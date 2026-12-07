@@ -1,0 +1,379 @@
+/* Scoped Friday sub-panel; no changes to rules, timers or other widgets. */
+.dodge-editor-panel {
+  --de-accent: #ffa1af;
+  --de-ink: #faf5f0;
+  --de-muted: #c6bdcc;
+  --de-edge: #645261;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 18px 0;
+  padding: clamp(16px, 3vw, 26px);
+  border: 1px solid var(--de-edge);
+  border-top: 4px solid var(--de-accent);
+  border-radius: 15px;
+  background: linear-gradient(130deg, #332531 0, #211e29 46%, #211e29 100%);
+  box-shadow: 0 4px 0 #100d15;
+  color: var(--de-ink);
+  font: 500 16px/1.55 system-ui, -apple-system, "Malgun Gothic", sans-serif;
+  text-align: left;
+  color-scheme: dark;
+  overflow-wrap: anywhere;
+}
+.dodge-editor-panel *,
+.dodge-editor-panel *::before,
+.dodge-editor-panel *::after { box-sizing: border-box; }
+.dodge-editor-panel [hidden] { display: none !important; }
+.dodge-editor-panel .dodge-editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0 0 14px;
+}
+.dodge-editor-panel .dodge-editor-heading { min-width: 0; }
+.dodge-editor-panel .dodge-editor-eyebrow {
+  margin: 0 0 5px;
+  color: var(--de-accent);
+  font: 750 11px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: .09em;
+}
+.dodge-editor-panel .dodge-editor-title {
+  margin: 0;
+  color: var(--de-ink);
+  font: 800 clamp(21px, 2.8vw, 27px)/1.3 system-ui, -apple-system, "Malgun Gothic", sans-serif;
+  letter-spacing: -.035em;
+}
+.dodge-editor-panel .dodge-editor-mode {
+  flex: none;
+  padding: 8px 12px;
+  border: 1px solid #956577;
+  border-radius: 9px;
+  background: #452c39;
+  color: #ffd3da;
+  font-size: 14px;
+  font-weight: 750;
+}
+.dodge-editor-panel .dodge-editor-storage {
+  margin: 0;
+  padding: 12px 14px;
+  border-left: 3px solid var(--de-accent);
+  border-radius: 0 8px 8px 0;
+  background: #3a2b37;
+  color: #f1dce2;
+  font-size: 14px;
+  line-height: 1.65;
+  word-break: keep-all;
+}
+.dodge-editor-panel .dodge-editor-instruction {
+  margin: 13px 0 20px;
+  color: var(--de-muted);
+  font-size: 14px;
+  line-height: 1.65;
+  word-break: keep-all;
+}
+.dodge-editor-panel .dodge-editor-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.dodge-editor-panel .dodge-editor-label {
+  display: block;
+  margin: 0 0 8px;
+  color: var(--de-ink);
+  font-size: 16px;
+  font-weight: 750;
+  line-height: 1.5;
+}
+.dodge-editor-panel .dodge-editor-navigator {
+  display: grid;
+  grid-template-columns: 98px minmax(0, 1fr) 98px;
+  gap: 9px;
+  align-items: stretch;
+}
+.dodge-editor-panel .dodge-editor-select,
+.dodge-editor-panel .dodge-editor-input {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 52px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #786573;
+  border-radius: 10px;
+  background: #15131d;
+  color: var(--de-ink);
+  font: 500 18px/1.5 system-ui, -apple-system, "Malgun Gothic", sans-serif;
+  letter-spacing: 0;
+  box-shadow: inset 0 2px 0 #100e15;
+  -webkit-text-fill-color: var(--de-ink);
+  scroll-margin-block: 90px;
+}
+.dodge-editor-panel .dodge-editor-select {
+  padding-right: 30px;
+  font-size: 16px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.dodge-editor-panel .dodge-editor-select option { background: #211e29; color: var(--de-ink); }
+.dodge-editor-panel .dodge-editor-input::placeholder { color: #aaa0af; opacity: 1; }
+.dodge-editor-panel .dodge-editor-input:focus,
+.dodge-editor-panel .dodge-editor-select:focus {
+  border-color: var(--de-accent);
+  outline: 3px solid #ffa1af42;
+  outline-offset: 2px;
+}
+.dodge-editor-panel .dodge-editor-input[aria-invalid="true"] { border-color: #ffada6; }
+.dodge-editor-panel .dodge-editor-description {
+  min-height: 145px;
+  resize: vertical;
+  white-space: pre-wrap;
+}
+.dodge-editor-panel .dodge-editor-help {
+  margin: 8px 0 17px;
+  color: var(--de-muted);
+  font-size: 13px;
+  line-height: 1.65;
+  word-break: keep-all;
+}
+.dodge-editor-panel .dodge-editor-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 19px 0 16px;
+  padding-top: 16px;
+  border-top: 1px solid #574452;
+}
+.dodge-editor-panel .dodge-editor-position {
+  color: var(--de-accent);
+  font: 750 13px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.dodge-editor-panel .dodge-editor-family {
+  max-width: 100%;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #39303e;
+  color: #dad0df;
+  font-size: 12px;
+}
+.dodge-editor-panel .dodge-editor-input + .dodge-editor-field-error { margin: 7px 0 13px; }
+.dodge-editor-panel .dodge-editor-input + .dodge-editor-field-error + .dodge-editor-label { margin-top: 18px; }
+.dodge-editor-panel .dodge-editor-field-error {
+  color: #ffb9b1;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.6;
+}
+.dodge-editor-panel .dodge-editor-status { margin: 0; color: #dbd3df; font-size: 14px; line-height: 1.65; }
+.dodge-editor-panel .dodge-editor-status:empty { display: none; }
+.dodge-editor-panel .dodge-editor-status:not(:empty) { margin: 12px 0; padding: 12px 14px; border-radius: 9px; background: #322e3c; }
+.dodge-editor-panel .dodge-editor-status.is-error { border: 1px solid #a16d69; background: #452e35; color: #ffe0d8; }
+.dodge-editor-panel .dodge-editor-footer {
+  margin-top: 18px;
+  padding-top: 15px;
+  border-top: 1px solid #574452;
+}
+.dodge-editor-panel .dodge-editor-unsaved { margin: 0 0 12px; color: var(--de-muted); font-size: 14px; font-weight: 650; }
+.dodge-editor-panel .dodge-editor-unsaved.has-changes { color: #ffcf91; }
+.dodge-editor-panel .dodge-editor-actions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(150px, 1fr);
+  gap: 9px;
+}
+.dodge-editor-panel .dodge-editor-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 52px;
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid #796775;
+  border-radius: 10px;
+  background: #37303e;
+  color: var(--de-ink);
+  font: 750 15px/1.45 system-ui, -apple-system, "Malgun Gothic", sans-serif;
+  text-align: center;
+  text-decoration: none;
+  letter-spacing: -.015em;
+  box-shadow: 0 2px 0 #100d15;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color .12s, border-color .12s;
+}
+.dodge-editor-panel .dodge-editor-button:focus-visible { outline: 3px solid #fff2a6; outline-offset: 3px; }
+.dodge-editor-panel .dodge-editor-button:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 0 #100d15; }
+.dodge-editor-panel .dodge-editor-save { background: var(--de-accent); border-color: #ffc1ca; color: #281a23; box-shadow: 0 3px 0 #754856; }
+.dodge-editor-panel .dodge-editor-reset { background: #292530; color: #dacdd6; font-size: 14px; }
+.dodge-editor-panel .dodge-editor-danger { background: #f2b5a7; border-color: #ffd1c5; color: #321d20; }
+.dodge-editor-panel .dodge-editor-button:disabled,
+.dodge-editor-panel .dodge-editor-select:disabled { opacity: .48; cursor: default; box-shadow: none; }
+.dodge-editor-panel .dodge-editor-input:disabled { opacity: .72; cursor: default; }
+.dodge-editor-panel .dodge-editor-confirm {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid #b48272;
+  border-radius: 12px;
+  background: #3c2c32;
+  scroll-margin-block: 80px;
+}
+.dodge-editor-panel .dodge-editor-confirm-title { display: block; color: #ffe1d6; font-size: 17px; font-weight: 750; }
+.dodge-editor-panel .dodge-editor-confirm-text { margin: 9px 0 14px; color: #efd6d2; font-size: 14px; line-height: 1.7; word-break: keep-all; }
+.dodge-editor-panel .dodge-editor-confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dodge-editor-panel .dodge-editor-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+@media (hover: hover) {
+  .dodge-editor-panel .dodge-editor-button:hover:not(:disabled) { background: #4b3b4b; border-color: var(--de-accent); }
+  .dodge-editor-panel .dodge-editor-save:hover:not(:disabled) { background: #ffb8c3; }
+  .dodge-editor-panel .dodge-editor-danger:hover:not(:disabled) { background: #ffc7b9; }
+}
+@media (max-width: 640px) {
+  .dodge-editor-panel .dodge-editor-header { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .dodge-editor-panel .dodge-editor-mode { padding: 6px 10px; }
+  .dodge-editor-panel .dodge-editor-actions { grid-template-columns: 1fr 1fr; }
+  .dodge-editor-panel .dodge-editor-save { grid-column: 1 / -1; grid-row: 1; }
+  .dodge-editor-panel .dodge-editor-button { padding-inline: 10px; }
+}
+@media (max-width: 440px) {
+  .dodge-editor-panel { padding: 15px; }
+  .dodge-editor-panel .dodge-editor-navigator { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .dodge-editor-panel .dodge-editor-select { grid-column: 1 / -1; grid-row: 1; }
+  .dodge-editor-panel .dodge-editor-nav { grid-row: 2; }
+  .dodge-editor-panel .dodge-editor-confirm-actions { grid-template-columns: 1fr; }
+  .dodge-editor-panel .dodge-editor-storage,
+  .dodge-editor-panel .dodge-editor-instruction { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dodge-editor-panel .dodge-editor-button { transition: none; }
+}
+
+/* Coach settings: visible before card navigation, with large touch targets. */
+.dodge-editor-panel .dodge-editor-odds {
+  min-width: 0;
+  margin: 0 0 18px;
+  padding: 14px;
+  border: 1px solid #796775;
+  border-radius: 12px;
+  background: #181722;
+}
+.dodge-editor-panel .dodge-editor-odds-title {
+  max-width: 100%;
+  padding: 0 6px;
+  color: #ffced6;
+  font-size: 17px;
+  font-weight: 800;
+}
+.dodge-editor-panel .dodge-editor-odds-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.dodge-editor-panel .dodge-editor-odds-caption {
+  margin: 0;
+  color: var(--de-ink);
+  font-size: 14px;
+  font-weight: 750;
+}
+.dodge-editor-panel .dodge-editor-weights-reset {
+  min-height: 48px;
+  padding: 10px 14px;
+  background: #343241;
+  white-space: nowrap;
+}
+.dodge-editor-panel .dodge-editor-odds-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.dodge-editor-panel .dodge-editor-odds-tier {
+  --de-tier: #d0d4de;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #514857;
+  border-top: 3px solid var(--de-tier);
+  border-radius: 10px;
+  background: #27232f;
+}
+.dodge-editor-panel .dodge-editor-odds-tier[data-rarity="rare"] { --de-tier: #a9d3ff; }
+.dodge-editor-panel .dodge-editor-odds-tier[data-rarity="epic"] { --de-tier: #d7b6ff; }
+.dodge-editor-panel .dodge-editor-odds-tier[data-rarity="legendary"] { --de-tier: #ffd69a; }
+.dodge-editor-panel .dodge-editor-odds-tier .dodge-editor-label {
+  color: var(--de-tier);
+  font-size: 15px;
+}
+.dodge-editor-panel .dodge-editor-weight {
+  min-height: 52px;
+  padding: 10px;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+}
+.dodge-editor-panel .dodge-editor-odds-percent {
+  display: block;
+  margin-top: 9px;
+  color: var(--de-tier);
+  font-size: clamp(20px, 2.4vw, 27px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+.dodge-editor-panel .dodge-editor-tier-count {
+  margin: 4px 0 0;
+  color: #dbd3df;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.dodge-editor-panel .dodge-editor-odds-summary {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #4d4759;
+  border-radius: 8px;
+  background: #2d2938;
+  color: #f4e3ce;
+  font-size: 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.dodge-editor-panel .dodge-editor-odds-error { margin: 8px 0; }
+.dodge-editor-panel .dodge-editor-odds-help { margin: 10px 0 12px; }
+.dodge-editor-panel .dodge-editor-pack-help { margin: 10px 0 0; }
+.dodge-editor-panel .dodge-editor-restore-help { margin: 6px 0 0; font-size: 12px; }
+.dodge-editor-panel .dodge-editor-identity-fields,
+.dodge-editor-panel .dodge-editor-effect-fields { min-width: 0; }
+.dodge-editor-panel .dodge-editor-rarity-select { margin-bottom: 17px; }
+.dodge-editor-panel .dodge-editor-rarity-select[aria-invalid="true"] { border-color: #ffada6; }
+.dodge-editor-panel .dodge-editor-rarity-select + .dodge-editor-field-error { margin: -10px 0 17px; }
+@media (max-width: 700px) {
+  .dodge-editor-panel .dodge-editor-odds-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dodge-editor-panel .dodge-editor-odds-tier { padding: 10px; }
+}
+@media (max-width: 440px) {
+  .dodge-editor-panel .dodge-editor-odds { padding: 10px; }
+  .dodge-editor-panel .dodge-editor-odds-title { font-size: 15px; }
+  .dodge-editor-panel .dodge-editor-odds-grid { gap: 8px; }
+}
+@media (min-width: 800px) and (orientation: landscape) {
+  .dodge-editor-panel .dodge-editor-card-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    align-items: start;
+    gap: 24px;
+  }
+  .dodge-editor-panel .dodge-editor-description { min-height: 196px; }
+}

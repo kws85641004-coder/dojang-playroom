@@ -1,0 +1,590 @@
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'dojang-sound';
+  const PREPARATION_FALLBACK = { ready: 1020, start: 1010 };
+  const PREPARATION_GAP = 1000;
+  const NATIVE_WATCHDOG = 4000;
+  const NATIVE_PREPARATION_WATCHDOG = 8000;
+  let enabled = true;
+  try { enabled = localStorage.getItem(STORAGE_KEY) !== 'off'; } catch (_) {}
+  let ctx = null;
+  let master = null;
+  let clickContext = null;
+  let activeSpeech = null;
+  let pendingSpeech = null;
+  let preparation = null;
+  const nodes = new Set();
+  const clock = { running: false, run: 0, remaining: null, seen: new Set(), ended: false };
+  const numbers = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구', '십'];
+  const clipNames = {
+    '준비': 'ready',
+    '시작': 'go',
+    '준비, 시작': 'start',
+    '방향을 바꿔요.': 'cycle',
+    '30초 남았습니다.': '30',
+    '20초 남았습니다.': '20',
+    '시간 종료!': 'end',
+    '경기 종료!': 'dodge-end',
+    '세 가지 능력 중 하나를 고르세요.': 'draw',
+    '능력을 선택했어요.': 'choose',
+    '백': '100'
+  };
+  numbers.forEach((text, n) => { if (n) clipNames[text] = String(n); });
+  const clipBytes = new Map();
+  const clipBuffers = new Map();
+  const scriptURL = document.currentScript && document.currentScript.src;
+  const clipBase = new URL('audio/ko/', scriptURL || document.baseURI || window.location.href);
+
+  // Same-origin WAVs need no Korean voice installation or external TTS service.
+  // Fetch bytes ahead of time; create/resume AudioContext only when audio is requested.
+  if (typeof window.fetch === 'function') {
+    Object.values(clipNames).forEach(name => {
+      window.fetch(new URL(name + '.wav', clipBase).href)
+        .then(response => response.ok ? response.arrayBuffer() : null)
+        .then(bytes => { if (bytes) clipBytes.set(name, bytes); })
+        .catch(() => {});
+    });
+  }
+
+  function audio() {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return null;
+    if (!ctx || ctx.state === 'closed') {
+      ctx = new AudioContext();
+      master = ctx.createGain();
+      master.connect(ctx.destination);
+      clipBuffers.clear();
+    }
+    master.gain.setValueAtTime(enabled ? 1 : 0, ctx.currentTime);
+    if (ctx.state === 'suspended') {
+      const resumed = ctx.resume();
+      if (resumed && resumed.catch) resumed.catch(() => {});
+    }
+    return ctx;
+  }
+
+  function track(node) {
+    nodes.add(node);
+    return node;
+  }
+
+  function tone(freq = 620, duration = 0.075, wave = 'sine', delay = 0) {
+    if (!enabled) return;
+    try {
+      const c = audio();
+      if (!c) return;
+      const oscillator = track(c.createOscillator());
+      const gain = c.createGain();
+      const at = c.currentTime + delay;
+      oscillator.type = wave;
+      oscillator.frequency.setValueAtTime(freq, at);
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(0.075, at + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
+      oscillator.connect(gain);
+      gain.connect(master);
+      oscillator.onended = () => {
+        nodes.delete(oscillator);
+        oscillator.disconnect();
+        gain.disconnect();
+      };
+      oscillator.start(at);
+      oscillator.stop(at + duration + 0.01);
+    } catch (_) {}
+  }
+
+  function playSound(kind = 'tap') {
+    if (!enabled) return;
+    if (kind === 'packDeal') {
+      [[330,0],[494,.08],[659,.16],[831,.24],[988,.33],[1319,.47]].forEach(([note,delay])=>tone(note,.12,'triangle',delay));
+    } else if (kind === 'packLock') {
+      [[660,0],[831,.07],[988,.15],[1320,.25]].forEach(([note,delay],i)=>tone(note,i===3?.28:.12,'sine',delay));
+    } else if (kind === 'start') {
+      tone(520, 0.12, 'triangle'); tone(760, 0.18, 'triangle', 0.14);
+    } else if (kind === 'shuttle') {
+      tone(1000, 0.12, 'sine');
+    } else if (kind === 'count') {
+      tone(880, 0.15);
+    } else if (kind === 'choose') {
+      tone(660, 0.1, 'triangle'); tone(990, 0.2, 'triangle', 0.1);
+    } else if (kind === 'draw') {
+      tone(380, 0.12); tone(540, 0.12, 'sine', 0.12); tone(820, 0.2, 'triangle', 0.24);
+    } else {
+      tone();
+    }
+  }
+
+  window.playGameSound = (kind = 'tap') => {
+    // Explicit effects from a real button's own handler replace its generic tap.
+    if (clickContext) {
+      if (clickContext.played) return;
+      clickContext.played = true;
+    }
+    playSound(kind);
+  };
+
+  function clearSpeechTimers(item) {
+    clearTimeout(item.wait);
+    clearTimeout(item.watchdog);
+    clearTimeout(item.fallback);
+  }
+
+  function stopSource(item) {
+    const group = item.sources || (item.source ? [item.source] : []);
+    item.source = null;
+    item.sources = null;
+    group.forEach(source => {
+      source.onended = null;
+      try { source.stop(); } catch (_) {}
+      try { source.disconnect(); } catch (_) {}
+      nodes.delete(source);
+    });
+  }
+
+  function cancelSpeech() {
+    const old = activeSpeech;
+    activeSpeech = null;
+    pendingSpeech = null;
+    if (old) {
+      clearSpeechTimers(old);
+      stopSource(old);
+    }
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (_) {}
+  }
+
+  function silence() {
+    cancelSpeech();
+    if (master && ctx) {
+      try {
+        master.gain.cancelScheduledValues(ctx.currentTime);
+        master.gain.setValueAtTime(0, ctx.currentTime);
+      } catch (_) {}
+    }
+    nodes.forEach(node => {
+      try { node.stop(); } catch (_) {}
+      try { node.disconnect(); } catch (_) {}
+    });
+    nodes.clear();
+  }
+
+  function currentPreparation(p) {
+    return preparation === p && clock.running && clock.run === p.run;
+  }
+
+  function valid(item) {
+    if (!enabled) return false;
+    if (item.kind === 'preparation') return currentPreparation(item.preparation);
+    if (item.kind !== 'tick') return true;
+    if (preparation || !clock.running || item.run !== clock.run) return false;
+    if (item.seconds <= 10) return item.seconds === clock.remaining;
+    // A queued milestone may follow the short intro, but never much later.
+    return clock.remaining <= item.seconds && clock.remaining > item.seconds - 3;
+  }
+
+  function finish(item, failed = false) {
+    if (activeSpeech !== item || item.failed) return;
+    clearSpeechTimers(item);
+    if (failed && item.kind === 'preparation') {
+      // Explicit failure/mute consumes the remainder of the phase's fixed budget,
+      // rather than skipping the physical ready / silence / start staging.
+      item.failed = true;
+      stopSource(item);
+      try { if (item.utterance) window.speechSynthesis.cancel(); } catch (_) {}
+      const remaining = Math.max(0, item.fallbackMs - (Date.now() - item.startedAt));
+      item.fallback = setTimeout(() => {
+        if (activeSpeech !== item || !currentPreparation(item.preparation)) return;
+        item.failed = false;
+        finish(item);
+      }, remaining);
+      return;
+    }
+    activeSpeech = null;
+    stopSource(item);
+    if (failed && item.utterance) {
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+    }
+    const next = pendingSpeech;
+    pendingSpeech = null;
+    if (item.onComplete) item.onComplete();
+    if (next && valid(next)) speak(next);
+  }
+
+  function koreanVoices() {
+    try {
+      return window.speechSynthesis.getVoices()
+        .filter(voice => /^ko(?:[-_]|$)/i.test(voice.lang || ''));
+    } catch (_) { return []; }
+  }
+
+  function nativeSpeech(item) {
+    if (activeSpeech !== item || !valid(item)) { finish(item, true); return; }
+    clearSpeechTimers(item);
+    stopSource(item);
+    try {
+      const synth = window.speechSynthesis;
+      const Utterance = window.SpeechSynthesisUtterance;
+      if (!synth || !Utterance) { finish(item, true); return; }
+      const utterance = new Utterance(item.text);
+      utterance.lang = 'ko-KR';
+      utterance.rate = item.kind === 'tick' && item.seconds <= 10 ? 0.92 : 0.82;
+      utterance.pitch = 1.05;
+      utterance.volume = 0.95;
+      // Voices can arrive asynchronously: consult the current list for each cue.
+      const korean = koreanVoices();
+      const voice = korean.find(v => v.localService) || korean[0];
+      if (voice) utterance.voice = voice;
+      utterance.onend = () => finish(item);
+      utterance.onerror = () => finish(item, true);
+      item.utterance = utterance;
+      // Normal native speech completes on onend, not the bundled WAV duration.
+      // A generous watchdog only handles engines that never signal completion.
+      const timeout = item.kind === 'preparation' ? NATIVE_PREPARATION_WATCHDOG
+        : item.kind === 'tick' && item.seconds <= 10 ? 900 : Math.max(NATIVE_WATCHDOG, item.text.length * 180);
+      item.watchdog = setTimeout(() => {
+        if (activeSpeech !== item || item.failed) return;
+        finish(item, true);
+      }, timeout);
+      synth.speak(utterance);
+    } catch (_) { finish(item, true); }
+  }
+
+  function speak(item) {
+    if (!valid(item)) return;
+    activeSpeech = item;
+    if (item.clipSequence) { speakSequence(item); return; }
+    // Custom stopwatch/end messages use native Korean TTS when available.
+    // Without it, an offline "시간 종료" is preferable to foreign-language gibberish.
+    const name = clipNames[item.text] || (item.kind === 'end' && !koreanVoices().length ? 'end' : null);
+    const bytes = name && clipBytes.get(name);
+    if (!bytes) { nativeSpeech(item); return; }
+    try {
+      const c = audio();
+      if (!c || typeof c.decodeAudioData !== 'function') { nativeSpeech(item); return; }
+      // Never let slow decoding delay a real-time cue indefinitely.
+      item.wait = setTimeout(() => {
+        if (activeSpeech === item && !item.source && !item.failed) {
+          item.native = true;
+          nativeSpeech(item);
+        }
+      }, 250);
+      const decoded = clipBuffers.has(name)
+        ? Promise.resolve(clipBuffers.get(name))
+        : new Promise((resolve, reject) => {
+          const result = c.decodeAudioData(bytes.slice(0), resolve, reject);
+          if (result && result.then) result.then(resolve, reject);
+        });
+      decoded.then(buffer => {
+        clipBuffers.set(name, buffer);
+        if (activeSpeech !== item || item.native || item.failed) return;
+        clearTimeout(item.wait);
+        if (!valid(item)) { finish(item, true); return; }
+        const source = track(c.createBufferSource());
+        source.buffer = buffer;
+        const rate = item.kind === 'preparation' ? 1 : 0.85;
+        if (source.playbackRate) source.playbackRate.value = rate;
+        source.connect(master);
+        item.source = source;
+        source.onended = () => finish(item);
+        const duration = Number(buffer.duration);
+        const expectedMs = Number.isFinite(duration) && duration > 0 ? duration / rate * 1000 : NATIVE_WATCHDOG;
+        // A missed buffer onended must not lock preparation or the speech queue.
+        const deadline = item.kind === 'preparation'
+          ? Math.max(0, item.fallbackMs - (Date.now() - item.startedAt), expectedMs)
+          : expectedMs + 100;
+        item.watchdog = setTimeout(() => finish(item, true), deadline);
+        source.start();
+      }).catch(() => {
+        clearTimeout(item.wait);
+        if (activeSpeech === item && !item.native && !item.failed) {
+          item.native = true;
+          nativeSpeech(item);
+        }
+      });
+    } catch (_) { nativeSpeech(item); }
+  }
+
+  // A composed number uses the same cached one-to-ten WAVs as countdowns.
+  // Sources share one AudioContext timeline; late/old counts are never queued.
+  function numberParts(n) {
+    const parts = [];
+    const hundreds = Math.floor(n / 100), tens = Math.floor(n % 100 / 10), ones = n % 10;
+    if (hundreds) { if (hundreds > 1) parts.push(String(hundreds)); parts.push('100'); }
+    if (tens) { if (tens > 1) parts.push(String(tens)); parts.push('10'); }
+    if (ones) parts.push(String(ones));
+    return parts;
+  }
+
+  function speakSequence(item) {
+    try {
+      const c = audio();
+      if (!c || typeof c.decodeAudioData !== 'function' || item.clipSequence.some(name => !clipBytes.has(name))) {
+        nativeSpeech(item); return;
+      }
+      item.wait = setTimeout(() => {
+        if (activeSpeech === item && !item.source) { item.native = true; nativeSpeech(item); }
+      }, 250);
+      const decode = name => clipBuffers.has(name) ? Promise.resolve(clipBuffers.get(name))
+        : new Promise((resolve, reject) => {
+          const result = c.decodeAudioData(clipBytes.get(name).slice(0), resolve, reject);
+          if (result && result.then) result.then(resolve, reject);
+        }).then(buffer => { clipBuffers.set(name, buffer); return buffer; });
+      Promise.all(item.clipSequence.map(decode)).then(buffers => {
+        if (activeSpeech !== item || item.native || !valid(item)) return;
+        clearTimeout(item.wait);
+        const rate = 0.9;
+        let offset = 0.14; // Keep the short arrival beep distinct from the spoken number.
+        item.sources = [];
+        buffers.forEach((buffer, index) => {
+          const source = track(c.createBufferSource());
+          source.buffer = buffer;
+          if (source.playbackRate) source.playbackRate.value = rate;
+          source.connect(master);
+          item.sources.push(source);
+          if (!item.source) item.source = source;
+          source.onended = index === buffers.length - 1 ? () => finish(item) : () => {
+            nodes.delete(source); try { source.disconnect(); } catch (_) {}
+          };
+          source.start(c.currentTime + offset);
+          offset += buffer.duration / rate + 0.015;
+        });
+        item.watchdog = setTimeout(() => finish(item, true), offset * 1000 + 100);
+      }).catch(() => {
+        if (activeSpeech === item && !item.native) { item.native = true; nativeSpeech(item); }
+      });
+    } catch (_) { nativeSpeech(item); }
+  }
+
+  function requestSpeech(item) {
+    if (!enabled || preparation) return;
+    if (activeSpeech && activeSpeech.kind === 'intro') {
+      // The intro is protected. There is at most ONE queued, current cue.
+      pendingSpeech = item;
+      return;
+    }
+    cancelSpeech();
+    speak(item);
+  }
+
+  window.sayGame = text => {
+    if (clickContext) clickContext.spoken = true;
+    if (!enabled || preparation || text == null || !String(text).trim()) return;
+    requestSpeech({ text: String(text), kind: 'game' });
+  };
+
+  function seconds(value) {
+    if (value === null || value === undefined || value === '' || typeof value === 'boolean') return null;
+    const n = Number(value);
+    return Number.isFinite(n) && n >= 0 ? Math.ceil(n) : null;
+  }
+
+  function tickCue(n) {
+    if (n === 30 || n === 20) return n + '초 남았습니다.';
+    return n >= 1 && n <= 10 ? numbers[n] : null;
+  }
+
+  function announce(n) {
+    const text = tickCue(n);
+    if (!text || clock.seen.has(n)) return;
+    clock.seen.add(n);
+    requestSpeech({ text, kind: 'tick', seconds: n, run: clock.run });
+  }
+
+  function cancelPreparation() {
+    const old = preparation;
+    preparation = null;
+    if (old) clearTimeout(old.timer);
+  }
+
+  function reset(initialSecondsOrNull) {
+    cancelPreparation();
+    silence();
+    clock.run++;
+    clock.running = true;
+    clock.ended = false;
+    clock.remaining = seconds(initialSecondsOrNull);
+    clock.seen = new Set();
+  }
+
+  function begin(initialSecondsOrNull, intro) {
+    reset(initialSecondsOrNull);
+    if (!enabled) return;
+    if (intro) speak({ text: intro, kind: 'intro', run: clock.run });
+    if (clock.remaining !== null) announce(clock.remaining);
+  }
+
+  function prepare(initialSecondsOrNull, callbacks = {}) {
+    reset(initialSecondsOrNull);
+    const p = { run: clock.run, timer: null };
+    preparation = p;
+    const { onPhase, onStart } = callbacks || {};
+    const requestedGap = Number(callbacks?.gapMs);
+    const gapMs = Number.isFinite(requestedGap) ? Math.max(1000, Math.min(30000, requestedGap)) : PREPARATION_GAP;
+    function notify(phase) {
+      if (!currentPreparation(p)) return false;
+      if (typeof onPhase === 'function') onPhase(phase);
+      // Callers may synchronously cancel/navigate inside a phase callback.
+      return currentPreparation(p);
+    }
+    function startClock() {
+      if (!currentPreparation(p)) return;
+      preparation = null;
+      // Start the milestone system without another ready/start intro.
+      if (enabled && clock.remaining !== null) announce(clock.remaining);
+      if (clock.running && clock.run === p.run && typeof onStart === 'function') onStart();
+    }
+    function phase(name, text, done) {
+      if (!notify(name)) return;
+      const item = { text, kind: 'preparation', preparation: p, run: p.run,
+        fallbackMs: PREPARATION_FALLBACK[name], startedAt: Date.now(),
+        onComplete() { if (currentPreparation(p)) done(); } };
+      if (enabled) speak(item);
+      else {
+        activeSpeech = item;
+        finish(item, true);
+      }
+    }
+    phase('ready', '준비', () => {
+      if (!notify('gap')) return;
+      const deadline = Date.now() + gapMs;
+      function gapTick() {
+        if (!currentPreparation(p)) return;
+        const left = Math.max(0, deadline - Date.now());
+        if (typeof callbacks.onGapTick === 'function') callbacks.onGapTick(Math.ceil(left / 1000));
+        if (!currentPreparation(p)) return;
+        if (left <= 0) phase('start', '시작', startClock);
+        else p.timer = setTimeout(gapTick, Math.min(100, left));
+      }
+      gapTick();
+    });
+    return () => {
+      // An old cancel function must not stop a newer run (or its finished clock).
+      if (!currentPreparation(p)) return;
+      cancelPreparation();
+      clock.running = false;
+      clock.run++;
+      silence();
+    };
+  }
+
+  // Timers call these methods at state changes; no polling of app globals.
+  window.clockAudio = {
+    prepare(initialSecondsOrNull = null, callbacks = {}) {
+      return prepare(initialSecondsOrNull, callbacks);
+    },
+    start(initialSecondsOrNull = null) {
+      begin(initialSecondsOrNull, '준비, 시작');
+    },
+    resume(initialSecondsOrNull = null) {
+      begin(initialSecondsOrNull, null);
+    },
+    cycle(period, message = '방향을 바꿔요.') {
+      const text = message == null || !String(message).trim() ? null : String(message);
+      begin(period, text);
+    },
+    shuttle(count, { unit = 'round' } = {}) {
+      const n = Number(count);
+      if (!Number.isInteger(n) || n < 1 || n > 999 || !clock.running || preparation || !enabled) return;
+      const parts = numberParts(n);
+      const spokenNumber = parts.map(name => name === '100' ? '백' : numbers[Number(name)]).join('');
+      requestSpeech({text: `${unit === 'leg' ? '구간' : '왕복'} ${spokenNumber} 회`, kind: 'game', clipSequence: parts});
+    },
+    tick(remainingSecs) {
+      if (preparation || !clock.running || clock.remaining === null) return;
+      const n = seconds(remainingSecs);
+      if (n === null || n === clock.remaining) return;
+      clock.remaining = n;
+      if (pendingSpeech && pendingSpeech.kind === 'tick' && !valid(pendingSpeech)) pendingSpeech = null;
+      if (activeSpeech && activeSpeech.kind === 'tick' && !valid(activeSpeech)) cancelSpeech();
+      // Only announce the supplied value, never replay skipped seconds.
+      announce(n);
+    },
+    end(message = '시간 종료!') {
+      if (clock.ended) return;
+      cancelPreparation();
+      silence();
+      clock.run++;
+      clock.running = false;
+      clock.ended = true;
+      const text = message == null || !String(message).trim() ? '시간 종료!' : String(message);
+      if (enabled) speak({ text, kind: 'end', run: clock.run });
+    },
+    stop() {
+      cancelPreparation();
+      clock.running = false;
+      clock.run++;
+      silence();
+    }
+  };
+
+  function syncToggle() {
+    const button = document.querySelector('#soundToggle');
+    if (!button) return;
+    // The app shell owns the CSS/SVG icon. Never replace its children/text.
+    button.setAttribute('aria-pressed', String(enabled));
+    button.setAttribute('aria-label', enabled ? '소리 끄기' : '소리 켜기');
+    button.setAttribute('title', enabled ? '소리 켜짐' : '소리 꺼짐');
+    button.setAttribute('data-sound', enabled ? 'on' : 'off');
+  }
+
+  function muteAudio() {
+    const item = activeSpeech;
+    silence();
+    // Muting stops sound, not the physical preparation countdown. Keep its
+    // phase deadline; do not replay a canceled cue after unmuting.
+    if (item && item.kind === 'preparation' && currentPreparation(item.preparation)) {
+      item.failed = false;
+      activeSpeech = item;
+      finish(item, true);
+    }
+  }
+
+  function setEnabled(value) {
+    enabled = value;
+    try { localStorage.setItem(STORAGE_KEY, enabled ? 'on' : 'off'); } catch (_) {}
+    if (!enabled) muteAudio();
+    syncToggle();
+  }
+
+  document.addEventListener('click', event => {
+    // .click()/dispatchEvent() are navigation helpers, not user gestures.
+    if (event.isTrusted !== true) return;
+    const target = event.target && (event.target.closest ? event.target : event.target.parentElement);
+    if (!target || !target.closest) return;
+    const button = target.closest('button, input[type="button"], input[type="submit"], input[type="reset"], [role="button"], [role="tab"], [role="menuitem"], [data-view], [data-go], .nav-item, a[href], summary');
+    if (!button || button.disabled || button.closest('[disabled], [aria-disabled="true"], [inert]')) return;
+    if (button.id === 'soundToggle') {
+      event.preventDefault();
+      setEnabled(!enabled);
+      if (enabled) playSound('tap');
+      return;
+    }
+    if (!enabled) return;
+    try { audio(); } catch (_) {}
+    const context = { played: false, spoken: false };
+    clickContext = context;
+    const isDraw = button.matches('#drawThree, #spinBtn, #rollBtn, #newGame, #newPower, [data-minigame]');
+    const isChoose = button.matches('[data-pack-choice]') || button.matches('.ability-choice');
+    const effect = button.id === 'drawThree' ? 'packDeal' : isChoose ? 'packLock' : isDraw ? 'draw' : 'tap';
+    const text = button.id === 'drawThree' ? '세 가지 능력 중 하나를 고르세요.'
+      : isChoose ? '능력을 선택했어요.' : null;
+    // After the button handler, avoid doubling an explicit playGameSound call.
+    const defer = window.queueMicrotask || (fn => Promise.resolve().then(fn));
+    defer(() => {
+      if (clickContext === context) clickContext = null;
+      if (!context.played) playSound(effect);
+      // Do not cancel a coach's live countdown/preparation for a card caption.
+      if (text && !context.spoken && !clock.running) window.sayGame(text);
+    });
+  }, true);
+
+  window.addEventListener('storage', event => {
+    if (event.key !== STORAGE_KEY && event.key !== null) return;
+    try { enabled = localStorage.getItem(STORAGE_KEY) !== 'off'; } catch (_) { return; }
+    if (!enabled) muteAudio();
+    syncToggle();
+  });
+  window.addEventListener('pagehide', () => window.clockAudio.stop());
+  document.addEventListener('DOMContentLoaded', syncToggle);
+  syncToggle();
+})();

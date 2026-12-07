@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#13131b">
+  <meta name="description" content="우리 도장의 요일별 수련과 게임, 수업 타이머를 한 곳에서 시작해요.">
+  <title>도장 플레이룸 — 태권도 수업 스튜디오</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/week.css">
+  <link rel="stylesheet" href="/minigames.css">
+  <link rel="stylesheet" href="/dodgeplus.css">
+  <link rel="stylesheet" href="/ui-upgrade.css">
+  <link rel="stylesheet" href="/class-tools.css">
+  <link rel="stylesheet" href="/reference-theme.css">
+  <link rel="stylesheet" href="/arcade.css">
+  <link rel="stylesheet" href="/monday-studio.css">
+  <link rel="stylesheet" href="/monday-wheel.css">
+  <link rel="stylesheet" href="/monday-dice.css">
+  <link rel="stylesheet" href="/dodge-pack.css">
+  <link rel="stylesheet" href="/dodge-editor.css">
+  <link rel="stylesheet" href="/dodge-tv.css">
+  <link rel="stylesheet" href="/monday-interval.css">
+  <link rel="stylesheet" href="/monday-records.css">
+  <link rel="stylesheet" href="/monday-shuttle.css">
+  <link rel="stylesheet" href="/classroom-wide.css">
+  <link rel="stylesheet" href="/monday-console.css">
+</head>
+<body>
+  <div id="app" class="app-shell" data-screen="home">
+    <header class="topbar"><div class="bar-inner">
+      <a class="arcade-brand" href="/" data-go="home" aria-label="도장 플레이룸 홈"><span class="brand-pad"><svg class="glyph " aria-hidden="true" focusable="false"><use href="/stage-icons.svg#arcade"></use></svg></span><span>도장 플레이룸<small>DOJANG ARCADE</small></span></a>
+      <div class="bar-actions"><button type="button" class="chrome-btn" id="soundToggle" aria-label="소리 끄기" aria-pressed="true" title="소리 끄기"><svg class="glyph sound-on" aria-hidden="true" focusable="false"><use href="/stage-icons.svg#speaker"></use></svg><svg class="glyph sound-off" aria-hidden="true" focusable="false"><use href="/stage-icons.svg#mute"></use></svg><span class="audio-on">소리 켜짐</span><span class="audio-off">소리 꺼짐</span></button><button type="button" class="chrome-btn" id="fullscreenBtn" aria-label="전체 화면" aria-pressed="false" title="전체 화면"><svg class="glyph " aria-hidden="true" focusable="false"><use href="/stage-icons.svg#expand"></use></svg><span>전체 화면</span></button></div>
+    </div></header>
+    <div class="workspace"><main id="main" class="main-content">
+      <section class="lobby-hero" aria-labelledby="lobbyTitle">
+        <div class="hero-scene" aria-hidden="true"></div>
+        <div class="lobby-intro"><div class="arcade-ticket"><span class="pixel-dot"></span> TRAINING ARCADE</div>
+          <h1 id="lobbyTitle">오늘의 수련을<br><em>시작할 시간!</em></h1>
+          <p>요일을 고르면 우리 도장의 수업이 열려요.</p>
+        </div><span class="scene-caption" aria-hidden="true"><i></i> DOJO WORLD　/　01</span>
+      </section>
+      <section class="stage-section" aria-labelledby="stageTitle">
+        <div class="lobby-heading"><div class="ruled-heading"><svg class="glyph " aria-hidden="true" focusable="false"><use href="/stage-icons.svg#grid"></use></svg><h2 id="stageTitle">요일별 스테이지</h2></div><span class="section-counter"><b>05</b> STAGES</span></div>
+        <div class="stage-grid">
+            <button class="stage-card" data-open-day="월요일" data-stage="1" aria-label="월요일 인터벌·타바타·셔틀런과 운동 측정 도구 열기">
+              <span class="stage-meta"><span>STAGE 01</span><span class="stage-state" aria-hidden="true">MON</span></span>
+              <span class="sprite-field" aria-hidden="true"><i></i><svg class="glyph sprite" aria-hidden="true" focusable="false"><use href="/stage-icons.svg#shoe"></use></svg><i></i></span>
+              <span class="card-day">월요일</span><span class="stage-bottom"><span>체조 · 체력</span><svg class="glyph " aria-hidden="true" focusable="false"><use href="/stage-icons.svg#arrow"></use></svg></span>
+            </button>
+            <button class="stage-card" data-open-day="화요일" data-stage="2" aria-label="화요일 도구 수업, 타이머·스톱워치 열기">
+              <span class="stage-meta"><span>STAGE 02</span><span class="stage-state" aria-hidden="true">TUE</span></span>
+              <span class="sprite-field" aria-hidden="true"><i></i><svg class="glyph sprite" aria-hidden="true" focusable="false"><use href="/stage-icons.svg#watch"></use></svg><i></i></span>
+              <span class="card-day">화요일</span><span class="stage-bottom"><span>도구 수업</span><svg class="glyph " aria-hidden="true" focusable="false"><use href="/stage-icons.svg#arrow"></use></svg></span>
+            </button>
+            <button class="stage-card" data-open-day="수요일" data-stage="3" aria-label="수요일 기본기 · 품새, 태극 품새 배우기 열기">
+              <span class="stage-meta"><span>STAGE 03</span><span class="stage-state" aria-hidden="true">WED</span></span>
+              <span class="sprite-field" aria-hidden="true"><i></i><svg class="glyph sprite" aria-hidden="true" focusable="false"><use href="/stage-icons.svg#gi"></use></svg><i></i></span>
+              <span class="card-day">수요일</span><span class="stage-bottom"><span>기본기 · 품새</span><svg class="glyph " aria-hidden="true" focusable="false"><use href="/stage-icons.svg#arrow"></use></svg></span>
+            </button>
+            <button class="stage-card" data-open-day="목요일" data-stage="4" aria-label="목요일 겨루기, 발차기 챌린지 열기">
+              <span class="stage-meta"><span>STAGE 04</span><span class="stage-state" aria-hidden="true">THU</span></span>
+              <span class="sprite-field" aria-hidden="true"><i></i><svg class="glyph sprite" aria-hidden="true" focusable="false"><use href="/stage-icons.svg#helm"></use></svg><i></i></span>
+              <span class="card-day">목요일</span><span class="stage-bottom"><span>겨루기</span><svg class="glyph " aria-hidden="true" focusable="false"><use href="/stage-icons.svg#arrow"></use></svg></span>
+            </button>
+            <button class="stage-card" data-open-day="금요일" data-stage="5" aria-label="금요일 레크리에이션, 능력 피구·미니 게임 열기">
+              <span class="stage-meta"><span>STAGE 05</span><span class="stage-state" aria-hidden="true">FRI</span></span>
+              <span class="sprite-field" aria-hidden="true"><i></i><svg class="glyph sprite" aria-hidden="true" focusable="false"><use href="/stage-icons.svg#ball"></use></svg><i></i></span>
+              <span class="card-day">금요일</span><span class="stage-bottom"><span>레크리에이션</span><svg class="glyph " aria-hidden="true" focusable="false"><use href="/stage-icons.svg#arrow"></use></svg></span>
+            </button>
+        </div>
+      </section>
+      <section class="quick-section" aria-labelledby="quickTitle"><div class="lobby-heading"><div class="ruled-heading"><svg class="glyph " aria-hidden="true" focusable="false"><use href="/stage-icons.svg#tools"></use></svg><h2 id="quickTitle">바로 쓰는 도구</h2></div></div>
+        <div class="quick-grid"><button class="quick-btn quick-timer" data-go="timer"><span class="quick-icon"><svg class="glyph " aria-hidden="true" focusable="false"><use href="/stage-icons.svg#timer"></use></svg></span><span><b>수업 타이머</b><small>운동과 휴식 시간 맞추기</small></span><svg class="glyph quick-next" aria-hidden="true" focusable="false"><use href="/stage-icons.svg#chevron"></use></svg></button>
+        <button class="quick-btn quick-tools" data-go="toolbox"><span class="quick-icon"><svg class="glyph " aria-hidden="true" focusable="false"><use href="/stage-icons.svg#tools"></use></svg></span><span><b>코치 도구함</b><small>팀 편성 · 수련 미션 · 퀴즈</small></span><svg class="glyph quick-next" aria-hidden="true" focusable="false"><use href="/stage-icons.svg#chevron"></use></svg></button></div>
+      </section>
+      <footer class="lobby-foot"><span>DOJANG PLAYROOM <i>/</i> CLASS CONSOLE</span><span>수업 연결 코드 <b id="sessionCode">연결 중</b></span></footer>
+    </main></div>
+  </div>
+  <div id="joinScreen" class="join-screen hidden"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/monday-wheel.js" defer></script>
+  <script src="/monday-dice.js" defer></script>
+  <script src="/monday-studio.js" defer></script>
+  <script src="/monday-interval.js" defer></script>
+  <script src="/monday-records.js" defer></script>
+  <script src="/monday-shuttle.js" defer></script>
+  <script src="/monday-lab.js" defer></script>
+  <script src="/app.js" defer></script>
+  <script src="/dodge-deck.js" defer></script>
+  <script src="/dodge-editor.js" defer></script>
+  <script src="/dodge-card-face.js" defer></script>
+  <script src="/dodge-pack.js" defer></script>
+  <script src="/dodgeplus.js" defer></script>
+  <script src="/dayprogram.js" defer></script>
+  <script src="/gamefx.js" defer></script>
+  <script src="/class-tools.js" defer></script>
+</body>
+</html>

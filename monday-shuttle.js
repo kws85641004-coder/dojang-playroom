@@ -1,0 +1,356 @@
+/* 20m common beep-test, 8.0 km/h start variant. No PAPS grading or arrival sensing. */
+(function (root) {
+  'use strict';
+
+  const KEY = 'dojang-monday-shuttle-v1';
+  const COUNTS = [7,8,8,9,9,10,10,11,11,11,12,12,13,13,13,14,14,15,15,16,16];
+  const SPEEDS = [8,9,9.5,10,10.5,11,11.5,12,12.5,13,13.5,14,14.5,15,15.5,16,16.5,17,17.5,18,18.5];
+  const LEVELS = Object.freeze(COUNTS.map((legs, index) => Object.freeze({ level:index + 1, legs, speed:SPEEDS[index] })));
+  const DEFAULTS = Object.freeze({ distance:20, multiplier:1, startLevel:1, voice:'round' });
+  const LATE_LIMIT_MS = 1000;
+
+  function validateSettings(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('설정을 읽을 수 없어요.');
+    const { distance, multiplier, startLevel, voice } = value;
+    if (![10,15,20].includes(distance)) throw new Error('편도 거리는 10m, 15m, 20m 중에서 골라 주세요.');
+    if (!Number.isFinite(multiplier) || multiplier < 0.5 || multiplier > 1.5 || Math.abs(multiplier * 20 - Math.round(multiplier * 20)) > 0.000001) {
+      throw new Error('배속은 0.50~1.50 사이, 0.05 단위로 입력해 주세요.');
+    }
+    if (!Number.isInteger(startLevel) || startLevel < 1 || startLevel > 21) throw new Error('시작 단계는 1~21 중에서 골라 주세요.');
+    if (!['round','leg'].includes(voice)) throw new Error('음성 기준을 골라 주세요.');
+    return { distance, multiplier:Math.round(multiplier * 20) / 20, startLevel, voice };
+  }
+
+  function totalLegs(startLevel = 1) {
+    return LEVELS.slice(startLevel - 1).reduce((sum, row) => sum + row.legs, 0);
+  }
+
+  // completed is the number of signalled legs in this session, including a later starting level.
+  function legAt(completed, startLevel = 1) {
+    if (!Number.isInteger(completed) || completed < 0 || !Number.isInteger(startLevel) || startLevel < 1 || startLevel > 21) return null;
+    let offset = completed;
+    for (const row of LEVELS.slice(startLevel - 1)) {
+      if (offset < row.legs) return { ...row, index:offset + 1 };
+      offset -= row.legs;
+    }
+    return null;
+  }
+
+  function intervalMs(speed, distance = 20, multiplier = 1) {
+    return distance * 3600 / speed / multiplier;
+  }
+
+  function fullRounds(completed) { return Math.floor(completed / 2); }
+  const helpers = Object.freeze({ levels:LEVELS, defaults:DEFAULTS, totalLegs, legAt, intervalMs, fullRounds, validateSettings, lateLimitMs:LATE_LIMIT_MS });
+  const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const speedText = value => Number(value.toFixed(2)).toString();
+  // Round upwards so the visible clock never says 0.0 before its signal.
+  const secondsText = ms => (Math.ceil(Math.max(0, ms) / 100) / 10).toFixed(1);
+
+  function mount(host) {
+    if (!host || typeof host.querySelector !== 'function') throw new TypeError('셔틀런을 표시할 영역이 필요해요.');
+    const doc = host.ownerDocument;
+    let config = { ...DEFAULTS }, notice = '';
+    try {
+      const raw = root.localStorage.getItem(KEY);
+      if (raw !== null) config = validateSettings(JSON.parse(raw));
+    } catch (_) {
+      notice = '저장된 설정을 읽지 못해 기본값으로 열었어요. 적용·저장 전까지 기존 저장값은 바꾸지 않아요.';
+    }
+    let status = 'idle', completed = 0, remaining = 0, deadline = 0;
+    let timer = null, cancelPreparation = null, token = 0, disposed = false, audioOwned = false;
+    let phaseText = '준비 안내 → 1초 쉬기 → 시작 안내가 끝나면 출발해요.';
+    let observer = null;
+    const q = selector => host.querySelector(selector);
+    const live = () => !disposed && host.isConnected;
+    const currentLeg = () => legAt(completed, config.startLevel);
+    const duration = () => {
+      const leg = currentLeg();
+      return leg ? intervalMs(leg.speed, config.distance, config.multiplier) : 0;
+    };
+    remaining = duration();
+
+    function clearTimer() { root.clearTimeout(timer); timer = null; }
+    function silence() {
+      if (audioOwned) root.clockAudio?.stop();
+      audioOwned = false;
+    }
+    function cancelPending() {
+      token++;
+      const cancel = cancelPreparation;
+      cancelPreparation = null;
+      if (typeof cancel === 'function') cancel();
+      clearTimer();
+    }
+    function persist() {
+      try {
+        root.localStorage.setItem(KEY, JSON.stringify(config));
+        return '설정을 이 브라우저에 저장했어요.';
+      } catch (_) { return '이번 화면에는 적용했지만 브라우저 저장은 실패했어요.'; }
+    }
+    function state() {
+      return Object.freeze({ status, completed, rounds:fullRounds(completed), remaining:status === 'running' ? Math.max(0, deadline - root.Date.now()) : remaining, deadline, settings:Object.freeze({ ...config }), nextLeg:currentLeg() });
+    }
+
+    function tableMarkup() {
+      let cumulative = 0;
+      return LEVELS.map(row => {
+        cumulative += row.legs;
+        return `<tr><th scope="row">${row.level}</th><td>${row.legs}</td><td>${row.speed.toFixed(1)}</td><td>${(intervalMs(row.speed) / 1000).toFixed(3)}</td><td>${cumulative}</td></tr>`;
+      }).join('');
+    }
+
+    function render() {
+      if (!live()) { if (!disposed) close(); return; }
+      host.innerHTML = `<section class="ms-shuttle" aria-label="점점 빨라지는 셔틀런">
+        <header class="ms-heading"><div><span class="ms-kicker">월요일 · 체력 리듬</span><h2>점점 빨라지는 <em>셔틀런</em></h2><p>신호에 맞춰 선에서 선으로, 단계가 오르면 조금 더 빠르게.</p></div><span class="ms-protocol">20m 비프테스트<br><b>8.0km/h 시작형</b></span></header>
+        <div class="ms-layout">
+          <div class="ms-main">
+            <div class="ms-stage" data-ms-stage>
+              <div class="ms-stage-top"><span id="msStatus">시작 전</span><span id="msLevel"></span></div>
+              <div class="ms-round"><strong id="msRounds">0</strong><span>완료 왕복</span></div>
+              <div class="ms-leg-count"><b id="msLegs">0</b> 편도 구간 <span id="msDirection">첫 출발 전</span></div>
+              <div class="ms-countdown"><span>다음 신호까지</span><strong id="msCountdown">9.0</strong><span>초</span></div>
+              <div class="ms-progress" id="msProgress" role="progressbar" aria-label="현재 편도 구간 진행" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="msProgressFill"></span></div>
+              <p class="ms-next" id="msNext"></p>
+              <p class="ms-phase" id="msPhase" role="status" aria-live="polite">${esc(phaseText)}</p>
+            </div>
+            <div class="ms-actions"><button type="button" class="ms-primary" id="msToggle">준비하고 시작</button><button type="button" id="msReset">처음부터</button></div>
+            <p class="ms-count-note">신호 기준 진행 횟수, 실제 도착 자동 감지 아님</p>
+            <p class="ms-definition"><b>1편도 구간</b> = 한쪽 선에서 반대쪽 선까지 · <b>1왕복</b> = 편도 2구간<br>횟수는 이번 시작부터 계산해요. 홀수 구간 뒤에는 돌아오는 중이에요.</p>
+          </div>
+          <aside class="ms-sidebar" aria-label="셔틀런 설정과 속도">
+            <div class="ms-speed-panel"><span class="ms-small-label" id="msReference"></span><dl><div><dt>기본 속도</dt><dd id="msBaseSpeed"></dd></div><div><dt>적용 속도</dt><dd id="msEffectiveSpeed"></dd></div></dl><p id="msInterval"></p></div>
+            <form class="ms-settings" id="msSettings" novalidate>
+              <h3>수업에 맞게 조절</h3>
+              <label for="msDistance">편도 거리<select id="msDistance">${[10,15,20].map(n => `<option value="${n}" ${config.distance === n ? 'selected' : ''}>${n}m${n === 20 ? ' · 기본' : ''}</option>`).join('')}</select></label>
+              <label for="msMultiplier">속도 배속 <span>0.50~1.50 · 0.05 단위</span><input id="msMultiplier" type="number" min="0.5" max="1.5" step="0.05" value="${config.multiplier.toFixed(2)}" inputmode="decimal"></label>
+              <label for="msStartLevel">시작 단계<select id="msStartLevel">${LEVELS.map(row => `<option value="${row.level}" ${row.level === config.startLevel ? 'selected' : ''}>${row.level}단계 · ${row.speed.toFixed(1)}km/h</option>`).join('')}</select></label>
+              <label for="msVoice">음성으로 셀 횟수<select id="msVoice"><option value="round" ${config.voice === 'round' ? 'selected' : ''}>완료 왕복마다 · 기본</option><option value="leg" ${config.voice === 'leg' ? 'selected' : ''}>편도 구간마다</option></select></label>
+              <p class="ms-apply-note">배속·음성은 진행 중 적용 가능해요. 배속을 바꾸면 남은 구간 비율을 유지해요.<br><b>거리·시작 단계를 바꾸면 횟수를 지우고 처음부터 적용해요.</b></p>
+              <button type="submit" id="msApply">설정 적용·저장</button>
+              <p class="ms-notice" id="msNotice" role="status" aria-live="polite">${esc(notice)}</p>
+            </form>
+          </aside>
+        </div>
+        <div class="ms-safety"><b>기록보다 안전이 먼저예요.</b> 선택한 편도 거리만큼 장애물 없는 직선 공간과 미끄럽지 않은 바닥을 확보해요. 방향을 바꿀 여유와 충분한 휴식을 주세요. 아프거나 어지럽거나 숨이 많이 차면 즉시 멈추고, 선생님이 언제든 일시정지해요. 끝까지 버티는 활동이 아니에요.</div>
+        <details class="ms-details"><summary>진행 방식 · 21단계 전체 표 · 출처</summary>
+          <div class="ms-method"><p>기본값은 <b>20m 일반 비프테스트 8.0km/h 시작형</b>이에요. 1단계 7편도 구간을 마치면 2단계가 되고, 이후에도 표의 구간 수를 채울 때만 빨라져요. 고정 시간으로 끝나는 타이머가 아니며, 21단계 마지막 신호에서 <b>표 완료</b>로 끝나요.</p>
+          <p>구간 간격(초) = 거리(m) × 3.6 ÷ 기본 속도(km/h) ÷ 배속. 20m·1배속은 <b>기본표준형(참고용)</b>, 거리 또는 배속을 바꾸면 <b>수업용 변형</b>이에요. 공식 PAPS 검사나 공식 체력 등급 판정이 아니며, 실제 이동·도착·개인 체력은 자동 측정하지 않아요.</p>
+          <p>단계는 대략 1분이지만 정확히 60초로 끊지 않아요. 아래 간격은 20m·1배속 기준이며 표시만 반올림했어요. 계산에는 반올림 전 값을 사용해요.</p>
+          <p>탭을 숨기면 신호 누락을 막기 위해 자동 일시정지해요. 신호 시각보다 1초 넘게 늦게 실행되면 놓친 구간을 더하지 않고 멈춰요. 이때 계속하면 해당 편도 구간의 전체 시간을 다시 드려요. 일반 일시정지는 남은 시간을 그대로 이어가요.</p></div>
+          <div class="ms-table-wrap" tabindex="0" aria-label="21단계 표 가로 스크롤"><table><caption>20m · 1배속 · 8.0km/h 시작형 전체 표</caption><thead><tr><th scope="col">단계</th><th scope="col">편도 구간 수</th><th scope="col">속도 km/h</th><th scope="col">구간 간격 초</th><th scope="col">누적 편도 구간</th></tr></thead><tbody>${tableMarkup()}</tbody></table></div>
+          <p class="ms-sources">표 출처: <a href="https://www.topendsports.com/testing/beep-table.htm" target="_blank" rel="noopener noreferrer">Topend Sports · Beep Test Calculations</a> · <a href="https://www.beeptestguide.com/table.htm" target="_blank" rel="noopener noreferrer">Beep Test Guide · 전체 표</a></p>
+          <p class="ms-variation">버전 주의: <a href="https://pubmed.ncbi.nlm.nih.gov/3184250/" target="_blank" rel="noopener noreferrer">Léger 등(1988)</a>의 8.5km/h 시작형은 이 화면의 8.0km/h 시작형과 같지 않아요. 서로 다른 첫 단계나 공식 검사 기준을 섞지 않았어요.</p>
+        </details>
+      </section>`;
+      q('#msToggle').onclick = toggle;
+      q('#msReset').onclick = reset;
+      q('#msSettings').onsubmit = event => {
+        event.preventDefault();
+        try {
+          const value = q('#msMultiplier').value;
+          if (!value.trim()) throw new Error('배속의 빈칸을 채워 주세요.');
+          configure({ distance:Number(q('#msDistance').value), multiplier:Number(value), startLevel:Number(q('#msStartLevel').value), voice:q('#msVoice').value });
+        } catch (error) { notice = error.message; q('#msNotice').textContent = notice; }
+      };
+      update();
+    }
+
+    function update() {
+      if (!live()) { if (!disposed) close(); return; }
+      const leg = currentLeg();
+      const shown = leg || { ...LEVELS[20], index:LEVELS[20].legs };
+      const ms = status === 'running' ? Math.max(0, deadline - root.Date.now()) : remaining;
+      const progress = status === 'finished' ? 100 : Math.max(0, Math.min(100, (1 - ms / duration()) * 100));
+      q('[data-ms-stage]').dataset.state = status;
+      q('#msStatus').textContent = ({ idle:'시작 전', preparing:'출발 준비', running:'신호에 맞춰 이동', paused:'일시정지', finished:'표 완료' })[status];
+      q('#msLevel').textContent = status === 'finished' ? '21단계 완료' : `${shown.level}단계 · 다음 ${shown.index} / ${shown.legs}구간`;
+      q('#msRounds').textContent = fullRounds(completed);
+      q('#msLegs').textContent = completed;
+      q('#msDirection').textContent = status === 'finished' ? '전체 표 진행 완료' : completed === 0 ? '첫 출발 전' : completed % 2 ? '돌아오는 중' : '왕복 완료 · 다시 출발';
+      q('#msCountdown').textContent = secondsText(ms);
+      q('#msProgress').setAttribute('aria-valuenow', String(Math.round(progress)));
+      q('#msProgressFill').style.width = `${progress}%`;
+      q('#msBaseSpeed').textContent = `${speedText(shown.speed)} km/h`;
+      q('#msEffectiveSpeed').textContent = `${speedText(shown.speed * config.multiplier)} km/h`;
+      q('#msInterval').textContent = `${config.distance}m · ${config.multiplier.toFixed(2)}배 · 편도 ${(intervalMs(shown.speed, config.distance, config.multiplier) / 1000).toFixed(2)}초`;
+      q('#msReference').textContent = config.distance === 20 && config.multiplier === 1 ? '기본표준형 · 참고용 / 공식 등급 아님' : '수업용 변형 · 공식 검사 아님';
+      const next = LEVELS[shown.level];
+      q('#msNext').textContent = status === 'finished' ? `${completed}편도 구간 · ${fullRounds(completed)}왕복, 수고했어요. 충분히 쉬어요.` : next ? `이 단계 ${shown.legs - shown.index + 1}구간 뒤 → ${next.level}단계 · ${speedText(next.speed * config.multiplier)}km/h` : `마지막 단계 · ${shown.legs - shown.index + 1}구간 뒤 표 완료`;
+      q('#msPhase').textContent = phaseText;
+      q('#msToggle').textContent = ({ idle:'준비하고 시작', preparing:'준비 취소', running:'일시정지', paused:'계속하기', finished:'다시 시작' })[status];
+    }
+
+    function schedule() {
+      clearTimer();
+      if (!live()) { close(); return; }
+      if (status !== 'running' && status !== 'preparing') return;
+      const delay = status === 'running' ? Math.max(1, Math.min(50, deadline - root.Date.now())) : 100;
+      timer = root.setTimeout(heartbeat, delay);
+    }
+
+    function pause(message = '일시정지했어요. 남은 시간부터 계속할 수 있어요.', restartLeg = false) {
+      if (disposed) return;
+      if (!live()) { close(); return; }
+      if (status !== 'running' && status !== 'preparing') return;
+      const wasPreparing = status === 'preparing';
+      const left = status === 'running' ? deadline - root.Date.now() : remaining;
+      cancelPending();
+      silence();
+      status = wasPreparing ? 'idle' : 'paused';
+      remaining = restartLeg || left <= 0 ? duration() : left;
+      deadline = 0;
+      phaseText = message;
+      update();
+    }
+
+    function announce(leg) {
+      const count = config.voice === 'leg' ? completed : fullRounds(completed);
+      if (config.voice === 'round' && completed % 2 !== 0) return;
+      if (typeof root.clockAudio?.shuttle === 'function') root.clockAudio.shuttle(count, { unit:config.voice, level:leg.level });
+      else root.clockAudio?.cycle(null, config.voice === 'round' ? `왕복 ${count}회` : `편도 ${count}구간`);
+    }
+
+    function heartbeat() {
+      timer = null;
+      if (!live()) { close(); return; }
+      if (status === 'preparing') { schedule(); return; }
+      if (status !== 'running') return;
+      const now = root.Date.now();
+      if (now - deadline > LATE_LIMIT_MS) {
+        pause('신호 실행이 1초 넘게 늦어 자동 일시정지했어요. 놓친 횟수는 더하지 않아요. 계속하면 이 편도 구간을 처음부터 진행해요.', true);
+        return;
+      }
+      if (now >= deadline) {
+        const leg = currentLeg();
+        completed++;
+        // cycle/shuttle may reset shared audio: request the count BEFORE the deadline beep.
+        announce(leg);
+        root.playGameSound?.('shuttle');
+        const next = currentLeg();
+        if (!next) {
+          status = 'finished';
+          remaining = 0;
+          deadline = 0;
+          phaseText = '표 완료. 선생님과 함께 천천히 걸으며 충분히 쉬어요.';
+          update();
+          return;
+        }
+        // Add to the original deadline, never to callback time: ordinary jitter cannot accumulate.
+        deadline += duration();
+      }
+      remaining = Math.max(0, deadline - now);
+      update();
+      schedule();
+    }
+
+    function run() {
+      if (!live()) { close(); return; }
+      if (doc.visibilityState === 'hidden') {
+        pause('화면이 숨겨져 출발하지 않았어요. 화면으로 돌아온 뒤 시작해 주세요.');
+        return;
+      }
+      status = 'running';
+      deadline = root.Date.now() + remaining;
+      phaseText = '신호마다 반대편 선으로 이동해요. 무리하지 말고 선생님 안내를 따라요.';
+      update();
+      schedule();
+    }
+
+    function toggle() {
+      if (!live()) { close(); return; }
+      if (status === 'running') { pause(); return; }
+      if (status === 'preparing') { pause('준비를 취소했어요. 준비하고 시작을 누르면 다시 출발해요.'); return; }
+      if (status === 'finished') reset();
+      if (status === 'paused') {
+        audioOwned = true;
+        root.clockAudio?.resume(null);
+        run();
+        return;
+      }
+      // Do not call pauseClocksForNavigation/stopClassToolSessions here: they may close this mount.
+      if (typeof root.stopTimer === 'function') root.stopTimer(true);
+      root.pauseDodgeClock?.(true);
+      root.pauseDayClocks?.(true);
+      status = 'preparing';
+      audioOwned = true;
+      const current = ++token;
+      phaseText = '준비…';
+      update();
+      schedule();
+      const onPhase = phase => {
+        if (!live()) { close(); return; }
+        if (current !== token || status !== 'preparing') return;
+        phaseText = phase === 'ready' ? '준비…' : phase === 'gap' ? '1초 쉬고 출발해요.' : '시작! 안내가 끝나면 출발해요.';
+        update();
+      };
+      const onStart = () => {
+        if (!live()) { close(); return; }
+        if (current !== token || status !== 'preparing') return;
+        cancelPreparation = null;
+        remaining = duration();
+        run();
+      };
+      if (typeof root.clockAudio?.prepare === 'function') {
+        const cancel = root.clockAudio.prepare(null, { onPhase, onStart });
+        // Also tolerate a synchronous onStart implementation in an embedding shell.
+        if (status === 'preparing' && current === token) cancelPreparation = cancel;
+      } else {
+        const wait = root.setTimeout(onStart, 3030);
+        cancelPreparation = () => root.clearTimeout(wait);
+      }
+    }
+
+    function reset() {
+      if (disposed) return;
+      cancelPending();
+      silence();
+      status = 'idle'; completed = 0; deadline = 0; remaining = duration();
+      phaseText = '준비 안내 → 1초 쉬기 → 시작 안내가 끝나면 출발해요.';
+      update();
+    }
+
+    function configure(options = {}) {
+      if (disposed) return;
+      const next = validateSettings({ ...config, ...options });
+      const structuralChange = next.distance !== config.distance || next.startLevel !== config.startLevel;
+      if (status === 'running' && root.Date.now() >= deadline) heartbeat();
+      const fraction = duration() ? Math.max(0, Math.min(1, (status === 'running' ? deadline - root.Date.now() : remaining) / duration())) : 1;
+      if (structuralChange) {
+        cancelPending(); silence();
+        status = 'idle'; completed = 0; deadline = 0;
+      }
+      config = next;
+      remaining = duration() * (structuralChange ? 1 : fraction);
+      if (status === 'running') { deadline = root.Date.now() + remaining; schedule(); }
+      notice = `${structuralChange ? '거리·시작 단계 변경으로 횟수를 초기화했어요. ' : '남은 구간 비율을 유지해 적용했어요. '}${persist()}`;
+      if (structuralChange) phaseText = '설정을 적용했어요. 준비하고 시작을 눌러 새로 출발해요.';
+      render();
+    }
+
+    function onVisibility() {
+      if (doc.visibilityState === 'hidden') pause('탭이나 화면이 숨겨져 자동 일시정지했어요. 화면으로 돌아온 뒤 계속하기를 눌러 주세요.');
+    }
+    function close() {
+      if (disposed) return;
+      cancelPending(); silence(); disposed = true;
+      doc.removeEventListener('visibilitychange', onVisibility);
+      root.removeEventListener('pagehide', close);
+      observer?.disconnect();
+      host.replaceChildren();
+    }
+    doc.addEventListener('visibilitychange', onVisibility);
+    root.addEventListener('pagehide', close);
+    if (typeof root.MutationObserver === 'function') {
+      observer = new root.MutationObserver(() => { if (!live()) close(); });
+      observer.observe(doc.documentElement, { childList:true, subtree:true });
+    }
+    render();
+    return Object.freeze({ close, pause, configure, getState:state });
+  }
+
+  const api = Object.freeze({ mount, protocol:helpers });
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (root && root.document) root.MondayShuttle = api;
+})(typeof window !== 'undefined' ? window : globalThis);
