@@ -140,7 +140,6 @@ window.DodgePowerStore = Object.freeze({
 
 const main=document.querySelector('#main'), joinScreen=document.querySelector('#joinScreen');let returnView='home';
 
-/* ===== 모든 화면 공통 UI (수·목·금 통일 + 구버전 요일 배너 완전 제거) ===== */
 function applyUnifiedAllScreensTheme(){
   if(document.getElementById('dojangUnifiedMasterStyle')) return;
   const style=document.createElement('style');
@@ -196,23 +195,34 @@ function applyUnifiedAllScreensTheme(){
       border: 1px solid #394566 !important;
       border-radius: 12px !important;
     }
-    /* 외부 스크립트가 만드는 구버전 요일 배너/중복 헤더 숨김 */
-    #main .day-tabs,
-    #main .week-tabs,
-    #main .week-nav,
-    #main > .back-link,
-    #main > h1.day-title {
-      display: none !important;
-    }
   `;
   document.head.appendChild(style);
 }
 
 function purgeOldDayBanners(rootEl){
   if(!rootEl) return;
-  rootEl.querySelectorAll('.day-tabs, .week-tabs, .week-nav, .back-link').forEach(el => {
-    if(!el.closest('#royUnifiedDayBanner')) el.remove();
+  const dayNames = new Set(['월요일','화요일','수요일','목요일','금요일']);
+
+  // 구버전 뒤로가기 버튼 제거
+  rootEl.querySelectorAll('.back-link').forEach(b => {
+    if(!b.closest('#royUnifiedDayBanner')) b.remove();
   });
+
+  // 월~금 버튼이 묶여 있는 구버전 요일 탭 컨테이너 제거
+  rootEl.querySelectorAll('div, nav, section, ul').forEach(box => {
+    if(box.id === 'royUnifiedDayBanner' || box.closest('#royUnifiedDayBanner')) return;
+    if(box.contains(rootEl.querySelector('#royUnifiedDayBanner'))) return;
+    const btns = Array.from(box.children).filter(ch => ch.tagName === 'BUTTON');
+    const matched = btns.filter(ch => dayNames.has((ch.textContent || '').trim()));
+    if(matched.length >= 3 && matched.length === btns.length){
+      box.remove();
+    }
+  });
+}
+
+function schedulePurgeOldDayBanners(){
+  purgeOldDayBanners(main);
+  [0, 40, 120, 280].forEach(ms => setTimeout(() => purgeOldDayBanners(main), ms));
 }
 
 function applyScrollLayout(){
@@ -388,6 +398,7 @@ function showView(view){
   if(view==='week'){
     if(chosenDay==='목요일'){
       renderThursdayStudio();
+      schedulePurgeOldDayBanners();
       applyScrollLayout();
       return;
     }
@@ -396,6 +407,7 @@ function showView(view){
       main.innerHTML=`<div style="width:100%;max-width:1240px;margin:0 auto;padding:18px;box-sizing:border-box;">${dayHeaderShell('금요일','한 판 능력 선택과 대형 타이머')}<div id="activityRoot"></div></div>`;
       wireDaySwitcher(main);
       drawDodge();
+      schedulePurgeOldDayBanners();
       applyScrollLayout();
       return;
     }
@@ -403,6 +415,7 @@ function showView(view){
       main.innerHTML=`<div style="width:100%;max-width:1240px;margin:0 auto;padding:18px;box-sizing:border-box;">${dayHeaderShell('수요일','품새 퀴즈 · 품새 배우기 · 듣고 맞추기')}<div id="activityRoot"></div></div>`;
       wireDaySwitcher(main);
       window.DojangPoomsaeStudio?.mount(main.querySelector('#activityRoot'));
+      schedulePurgeOldDayBanners();
       applyScrollLayout();
       return;
     }
@@ -414,7 +427,7 @@ function showView(view){
       wrap.innerHTML = dayHeaderShell(chosenDay, '오늘의 수련 활동');
       main.prepend(wrap);
       wireDaySwitcher(main);
-      setTimeout(() => purgeOldDayBanners(main), 40);
+      schedulePurgeOldDayBanners();
     }
     applyScrollLayout();
     return;
@@ -476,6 +489,7 @@ window.pauseClocksForNavigation=pauseClocksForNavigation;
 if(typeof MutationObserver!=='undefined')new MutationObserver(()=>{
   if((state.timer.running||state.timer.preparing)&&(state.view!=='timer'||!state.timer.node?.isConnected||$('#timerValue')!==state.timer.node))stopTimer();
   window.cleanupDodgeClock?.();window.cleanupDayClocks?.();window.cleanupClassClocks?.();
+  if(state.view==='week' && (chosenDay==='월요일' || chosenDay==='화요일')) purgeOldDayBanners(main);
   applyScrollLayout();
 }).observe(main,{childList:true,subtree:true});
 
@@ -843,7 +857,7 @@ function drawKick(){
   $('#coachRngCooldown').oninput=e=>{cfg.cooldown=+e.target.value;drawKick();};
 }
 
-/* ===== 목요일 겨루기 스튜디오 (타이머 시작으로 경기장 활성 연동 + 콤보 1번 칸 색상 통일) ===== */
+/* ===== 목요일 겨루기 스튜디오 ===== */
 function stopRoundTimer(){
   clearInterval(state.roundTimer.handle);
   state.roundTimer.handle=null;
@@ -1078,7 +1092,7 @@ function renderThursdayStudio(){
   });
 }
 
-/* ===== 휴대폰 참가 화면 (심판 버튼 터치 반응 개선) ===== */
+/* ===== 휴대폰 참가 화면 ===== */
 function drawJoin(){
   applyUnifiedAllScreensTheme();
   if(state.joinMode === 'referee'){
