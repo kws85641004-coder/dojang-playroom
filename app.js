@@ -28,11 +28,9 @@ const DEFAULT_DODGE_POWERS = [
 ];
 
 const POWER_STORAGE_KEY = 'dojang_arcade_dodge_powers_v3';
-const LEGACY_BACKUP_KEY = `${POWER_STORAGE_KEY}_legacy_backup`;
-const LEGACY_DODGE_STORAGE_KEYS = [
-  'dojang_arcade_dodge_powers_v2', 'dodge-powers-team', 'dodge-powers-individual',
-  'dojang-dodge-deck-v2-team', 'dojang-dodge-deck-v2-individual'
-];
+const COMBO_STORAGE_KEY = 'dojang_thursday_combos_v1';
+const DEFAULT_COMBO_ITEMS = ['앞차기', '돌려차기', '옆차기', '내려차기', '뒤차기', '뒤후려차기'];
+
 function normalizeDodgePower(item, index){
   const source = item && typeof item === 'object' ? item : {};
   return {
@@ -47,43 +45,29 @@ function normalizeDodgePower(item, index){
   };
 }
 function loadDodgePowers(){
-  let parsed = null;
   try{
     const raw = localStorage.getItem(POWER_STORAGE_KEY);
     if(raw){
       const value = JSON.parse(raw);
-      if(Array.isArray(value) && value.length) parsed = value.map(normalizeDodgePower);
+      if(Array.isArray(value) && value.length) return value.map(normalizeDodgePower);
     }
   }catch(_){}
-  if(parsed){
-    archiveAndClearLegacyDodgeKeys();
-    return parsed;
-  }
-
   const defaults = DEFAULT_DODGE_POWERS.map(normalizeDodgePower);
-  try{
-    localStorage.setItem(POWER_STORAGE_KEY, JSON.stringify(defaults));
-  }catch(_){ return defaults; }
-  archiveAndClearLegacyDodgeKeys();
+  try{ localStorage.setItem(POWER_STORAGE_KEY, JSON.stringify(defaults)); }catch(_){}
   return defaults;
 }
-function archiveAndClearLegacyDodgeKeys(){
+function saveDodgePowers(list){ try{ localStorage.setItem(POWER_STORAGE_KEY, JSON.stringify(list)); }catch(_){} }
+
+function loadComboItems(){
   try{
-    const legacy = {};
-    LEGACY_DODGE_STORAGE_KEYS.forEach(key => {
-      const raw = localStorage.getItem(key);
-      if(raw !== null) legacy[key] = raw;
-    });
-    const keys = Object.keys(legacy);
-    if(keys.length && localStorage.getItem(LEGACY_BACKUP_KEY) === null){
-      localStorage.setItem(LEGACY_BACKUP_KEY, JSON.stringify(legacy));
-    }
-    if(keys.length && localStorage.getItem(LEGACY_BACKUP_KEY) === null) return;
-    LEGACY_DODGE_STORAGE_KEYS.forEach(key => localStorage.removeItem(key));
+    const raw = JSON.parse(localStorage.getItem(COMBO_STORAGE_KEY) || 'null');
+    if(Array.isArray(raw) && raw.length) return raw.map(x => String(x).trim()).filter(Boolean);
   }catch(_){}
+  localStorage.setItem(COMBO_STORAGE_KEY, JSON.stringify(DEFAULT_COMBO_ITEMS));
+  return [...DEFAULT_COMBO_ITEMS];
 }
-function saveDodgePowers(list){
-  try{ localStorage.setItem(POWER_STORAGE_KEY, JSON.stringify(list)); }catch(_){}
+function saveComboItems(arr){
+  localStorage.setItem(COMBO_STORAGE_KEY, JSON.stringify(arr));
 }
 
 const TIER_META = {
@@ -91,6 +75,14 @@ const TIER_META = {
   strategy: { badge: '💛 전략 (보통)', color: '#facc15', bg: 'rgba(250,204,21,0.14)', border: 'rgba(250,204,21,0.45)' },
   flip: { badge: '❤️ 판뒤집기 (드물게)', color: '#fb7185', bg: 'rgba(251,113,133,0.14)', border: 'rgba(251,113,133,0.45)' }
 };
+
+function makeEmptyArenas(){
+  const a={};
+  for(let i=1;i<=10;i++){
+    a[i]={court:i,blueName:`${i}경기장 청색`,redName:`${i}경기장 홍색`,blueScore:0,redScore:0,active:false,seconds:90};
+  }
+  return a;
+}
 
 const state={
   view:'home',
@@ -100,13 +92,21 @@ const state={
   currentPowerId: null,
   dodgeEditorOpen: false,
   editingPowerId: null,
-  session:'',events:null,people:{},
-  joinCode:'',joined:false,hits:0,best:0,lastPower:0,measured:false,lastHit:0,baseline:0,shakeWindow:[],name:'',scoresPosted:0,
-  kickCfg:{threshold:16,cooldown:550,powerScale:1.0,locked:false},
-  kickBoard:{teamCount:6,duration:30,left:30,running:false,handle:null,showQr:false,showRank:false,baseHits:{}}
+  session:'',events:null,people:{},arenas:makeEmptyArenas(),
+  joinCode:'',joinMode:'kick',joinCourt:1,joined:false,hits:0,best:0,lastPower:0,measured:false,lastHit:0,baseline:0,shakeWindow:[],name:'',scoresPosted:0,
+  kickCfg:{threshold:22,cooldown:650,powerScale:1.0,locked:false},
+  kickTargetId:'__ALL__',
+  kickBoard:{teamCount:6,duration:30,left:30,running:false,handle:null,showQr:false,showRank:false,baseHits:{}},
+  thursdayTab:'score', // 'score' | 'combo' | 'referee'
+  roundTimer:{seconds:90,left:90,running:false,handle:null},
+  comboItems:loadComboItems(),
+  comboSeq:[],
+  comboIdx:0,
+  refCourt:1
 };
 state.currentPowerId = state.dodgePowers[0]?.id || null;
 state.editingPowerId = state.dodgePowers[0]?.id || null;
+
 window.DodgePowerStore = Object.freeze({
   list: () => state.dodgePowers.map(item => ({ ...item })),
   save: list => {
@@ -136,7 +136,6 @@ window.DodgePowerStore = Object.freeze({
 
 const main=document.querySelector('#main'), joinScreen=document.querySelector('#joinScreen');let returnView='home';
 
-/* ===== 반응형 교실 레이아웃 ===== */
 function applyScrollLayout(){
   const fit = window.matchMedia?.('(orientation: landscape) and (min-width: 900px) and (min-height: 600px)').matches;
   document.body.classList.toggle('classroom-fit', !!fit && location.pathname !== '/join');
@@ -176,9 +175,21 @@ function beginClockMeasurement(clock,initialSecs,{isCurrent,paint,onStart}){
   });
   if(current())clock.cancelPreparation=cancel;
 }
+
 const $=s=>document.querySelector(s); const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),2500)}
+function toast(msg){const t=$('#toast');if(!t)return;t.textContent=msg;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),2500)}
 async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});if(!r.ok)throw Error('서버 연결에 실패했어요.');return r.json()}
+
+function pruneFridayAndWedClutter(){
+  // 금요일 랜덤 게임 / 멈춰준비 / 동작기억하기 / 미션주사위 / 태권도퀴즈 제거
+  document.querySelectorAll('button,a').forEach(el => {
+    const txt = (el.textContent || '').replace(/\s+/g,' ').trim();
+    if(['랜덤 게임','랜덤 게임 ✦','멈춰! 준비!','동작 기억하기','미션 주사위','태권도 퀴즈'].includes(txt)){
+      el.remove();
+    }
+  });
+}
+
 const homeMarkup = main.innerHTML;
 let connectionLabel = '연결 중';
 const stageDays = ['월요일','화요일','수요일','목요일','금요일'];
@@ -187,16 +198,26 @@ const todayDay = stageDays[new Date().getDay()-1] || '';
 async function boot(){
   if(location.pathname==='/join'){
     joinScreen.classList.remove('hidden'); document.querySelector('.app-shell').classList.add('hidden');
-    state.joinCode=(new URLSearchParams(location.search).get('code')||'').toUpperCase(); drawJoin(); return;
+    const params = new URLSearchParams(location.search);
+    state.joinCode=(params.get('code')||'').toUpperCase();
+    state.joinMode=(params.get('mode')||'kick').toLowerCase();
+    state.joinCourt=Math.max(1,Math.min(10,Number(params.get('court')||1)));
+    drawJoin(); return;
   }
   applyScrollLayout();
   bind(); decorateHome();
   try {
-    const x=await api('/api/session',{}); state.session=x.code; connectionLabel=x.code; connectEvents();
+    const x=await api('/api/session',{});
+    state.session=x.code;
+    if(x.arenas) state.arenas=x.arenas;
+    connectionLabel=x.code;
+    connectEvents();
     if(state.view==='kick') drawKick();
+    if(state.view==='week' && chosenDay==='목요일') renderThursdayStudio();
   } catch { connectionLabel='오프라인'; toast('휴대폰 연결을 준비하지 못했어요. 요일별 수업은 그대로 사용할 수 있어요.'); }
   const chip=$('#sessionCode'); if(chip) chip.textContent=connectionLabel;
 }
+
 function bind(){
   document.querySelector('#app').addEventListener('click',event=>{
     const el=event.target.closest('[data-open-day],[data-go]'); if(!el) return;
@@ -210,13 +231,35 @@ function bind(){
   full.addEventListener('click',async()=>{try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen()}catch{toast('이 브라우저에서는 전체 화면을 사용할 수 없어요.')}});
   document.addEventListener('fullscreenchange',()=>{const on=!!document.fullscreenElement; const label=on?'전체 화면 종료':'전체 화면';full.setAttribute('aria-pressed',String(on));full.setAttribute('aria-label',label);full.title=label;full.querySelector('span').textContent=label});
 }
-function connectEvents(){state.events=new EventSource(`/api/session/${state.session}/events`);state.events.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.type==='snapshot'){state.people=d.people||{};if(state.view==='kick')drawKick()}if(d.type==='join'){state.people[d.person.id]=d.person;if(state.view==='kick')drawKick()}if(d.type==='kick'){state.people[d.person.id]=d.person;if(state.view==='kick')drawKick()}}catch{}}}
+
+function connectEvents(){
+  state.events=new EventSource(`/api/session/${state.session}/events`);
+  state.events.onmessage=e=>{
+    try{
+      const d=JSON.parse(e.data);
+      if(d.type==='snapshot'){
+        state.people=d.people||{};
+        if(d.arenas) state.arenas=d.arenas;
+        if(state.view==='kick')drawKick();
+        if(state.view==='week' && chosenDay==='목요일') renderThursdayStudio();
+      }
+      if(d.type==='join'){state.people[d.person.id]=d.person;if(state.view==='kick')drawKick()}
+      if(d.type==='kick'){state.people[d.person.id]=d.person;if(state.view==='kick')drawKick()}
+      if(d.type==='arena'){
+        if(d.arenas) state.arenas=d.arenas;
+        if(state.view==='week' && chosenDay==='목요일') renderThursdayStudio();
+      }
+    }catch{}
+  };
+}
+
 function showView(view){
   if(!['home','week','timer','toolbox','drill','dodge','kick'].includes(view)) view='home';
-  if(state.view==='drill') window.MondayStudio.close();
-  if(state.view==='week')window.MondayLab?.close();
+  if(state.view==='drill') window.MondayStudio?.close?.();
+  if(state.view==='week')window.MondayLab?.close?.();
   if(state.view==='dodge'&&typeof leaveDodgeScreen==='function')leaveDodgeScreen();
   if(state.view==='kick') stopKickBoardTimer();
+  stopRoundTimer();
   if(state.view!==view){
     if(typeof pauseClocksForNavigation==='function') pauseClocksForNavigation();
     if(state.view==='toolbox'&&typeof stopClassToolSessions==='function')stopClassToolSessions();
@@ -227,21 +270,43 @@ function showView(view){
   window.scrollTo(0,0);
   if(view==='home'){returnView='home';renderHome();return}
   if(view==='week'){
+    if(chosenDay==='목요일'){
+      renderThursdayStudio();
+      applyScrollLayout();
+      return;
+    }
     if(typeof renderWeek==='function') renderWeek();
+    if(chosenDay==='수요일' && window.DojangPoomsaeStudio){
+      setTimeout(()=>{
+        const target = document.querySelector('#activityRoot') || document.querySelector('#main');
+        if(target) window.DojangPoomsaeStudio.mount(target);
+      }, 60);
+    }
+    if(chosenDay==='금요일'){
+      setTimeout(()=>{
+        pruneFridayAndWedClutter();
+        state.dodgeEditorOpen=false;
+        const box = document.querySelector('#activityRoot') || document.querySelector('#main');
+        if(box && !box.querySelector('.scoreboard')) drawDodge();
+      }, 60);
+    }
     applyScrollLayout();
     return;
   }
   const fromDay=returnView==='week';
   main.innerHTML=`<div class="activity-view"><button class="back-link" data-back>← ${fromDay?chosenDay+' 수업':'수업 홈'}으로</button><div id="activityRoot"></div></div>`;
   main.querySelector('[data-back]').onclick=()=>{const destination=returnView;returnView='home';showView(destination)};
-  ({timer:drawTimer,drill:drawDrill,dodge:drawDodge,kick:drawKick,toolbox:renderClassTools})[view]();
+  if(view==='dodge'){pruneFridayAndWedClutter();drawDodge();return;}
+  ({timer:drawTimer,drill:drawDrill,kick:drawKick,toolbox:renderClassTools})[view]();
 }
+
 function decorateHome(){
   const current=main.querySelector(`[data-open-day="${todayDay}"]`);
   if(current){current.classList.add('is-today');current.querySelector('.stage-state').textContent='오늘';}
   const code=$('#sessionCode');if(code)code.textContent=connectionLabel;
 }
 function renderHome(){main.innerHTML=homeMarkup;decorateHome();}
+
 function drawTimer(){
   const r=$('#activityRoot');if(!r)return;
   if(state.timer.preparing)stopTimer();
@@ -279,321 +344,125 @@ function toggleTimer(){
   });
 }
 function bell(message='시간 종료!'){window.clockAudio?.end(message)}
-function pauseClocksForNavigation(quiet=false){stopTimer(true);stopKickBoardTimer();window.pauseDodgeClock?.(true);window.pauseDayClocks?.(true);window.MondayLab?.close();if(typeof stopClassToolSessions==='function')stopClassToolSessions();if(!quiet)window.clockAudio?.stop()}
+function pauseClocksForNavigation(quiet=false){stopTimer(true);stopKickBoardTimer();stopRoundTimer();window.pauseDodgeClock?.(true);window.pauseDayClocks?.(true);window.MondayLab?.close?.();if(typeof stopClassToolSessions==='function')stopClassToolSessions();if(!quiet)window.clockAudio?.stop()}
 window.pauseClocksForNavigation=pauseClocksForNavigation;
+
 if(typeof MutationObserver!=='undefined')new MutationObserver(()=>{
   if((state.timer.running||state.timer.preparing)&&(state.view!=='timer'||!state.timer.node?.isConnected||$('#timerValue')!==state.timer.node))stopTimer();
   window.cleanupDodgeClock?.();window.cleanupDayClocks?.();window.cleanupClassClocks?.();
   applyScrollLayout();
 }).observe(main,{childList:true,subtree:true});
+
 window.addEventListener('beforeunload',()=>pauseClocksForNavigation());
 window.addEventListener('resize',applyScrollLayout,{passive:true});
 window.addEventListener('orientationchange',applyScrollLayout,{passive:true});
 document.addEventListener('fullscreenchange',applyScrollLayout);
 function drawDrill(){window.MondayStudio.mount($('#activityRoot'))}
 
-/* ===== 능력 피구 (새 능력 목록 + 능력 편집기 UI) ===== */
-function getEnabledDodgePowers(){
-  const enabled = state.dodgePowers.filter(p => p.enabled !== false);
-  return enabled.length ? enabled : state.dodgePowers;
-}
-function getActiveDodgePower(){
-  const pool = getEnabledDodgePowers();
-  return pool.find(p => p.id === state.currentPowerId) || pool[0] || DEFAULT_DODGE_POWERS[0];
-}
+/* ===== 능력 피구 ===== */
+function getEnabledDodgePowers(){const enabled=state.dodgePowers.filter(p=>p.enabled!==false);return enabled.length?enabled:state.dodgePowers;}
+function getActiveDodgePower(){const pool=getEnabledDodgePowers();return pool.find(p=>p.id===state.currentPowerId)||pool[0]||DEFAULT_DODGE_POWERS[0];}
 function pickRandomDodgePower(){
-  const pool = getEnabledDodgePowers();
-  if(!pool.length) return;
-  if(pool.length === 1){
-    state.currentPowerId = pool[0].id;
-    return;
-  }
-  const candidates = pool.filter(p => p.id !== state.currentPowerId);
-  const chosen = candidates[Math.floor(Math.random() * candidates.length)] || pool[0];
-  state.currentPowerId = chosen.id;
+  const pool=getEnabledDodgePowers();if(!pool.length)return;
+  if(pool.length===1){state.currentPowerId=pool[0].id;return;}
+  const candidates=pool.filter(p=>p.id!==state.currentPowerId);
+  state.currentPowerId=(candidates[Math.floor(Math.random()*candidates.length)]||pool[0]).id;
 }
-
 function drawDodgeEditor(r){
-  const activeEdit = state.dodgePowers.find(p => p.id === state.editingPowerId) || state.dodgePowers[0];
-  if(activeEdit) state.editingPowerId = activeEdit.id;
-  const enabledCount = state.dodgePowers.filter(p => p.enabled !== false).length;
-
-  r.innerHTML = `
+  const activeEdit=state.dodgePowers.find(p=>p.id===state.editingPowerId)||state.dodgePowers[0];
+  if(activeEdit)state.editingPowerId=activeEdit.id;
+  const enabledCount=state.dodgePowers.filter(p=>p.enabled!==false).length;
+  r.innerHTML=`
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;">
-      <div>
-        <div style="font-size:12px;color:#facc15;font-weight:800;letter-spacing:0.06em;">증강 피구</div>
-        <h1 class="activity-title" style="margin:2px 0 0;">능력 편집기</h1>
-      </div>
+      <div><div style="font-size:12px;color:#facc15;font-weight:800;">능력 피구</div><h1 class="activity-title" style="margin:2px 0 0;">능력 편집기</h1></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button type="button" id="resetDefaultPowersBtn" style="padding:9px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:#25223e;color:#fff;font-weight:700;cursor:pointer;">기본 능력으로 되돌리기</button>
-        <button type="button" id="backToDodgeReadyBtn" style="padding:9px 16px;border-radius:10px;border:none;background:#facc15;color:#141224;font-weight:900;cursor:pointer;">경기 준비로 돌아가기</button>
+        <button type="button" id="backToDodgeReadyBtn" style="padding:9px 16px;border-radius:10px;border:none;background:#facc15;color:#141224;font-weight:900;cursor:pointer;">돌아가기</button>
       </div>
     </div>
-
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start;">
       <div style="background:rgba(20,18,36,0.92);border:1px solid rgba(255,255,255,0.14);border-radius:16px;padding:16px;color:#fff;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;font-size:13px;">
-          <span>등록된 능력 ${state.dodgePowers.length}개 · 사용 중 ${enabledCount}개</span>
-          <span style="color:#94a3b8;">체크를 끄면 후보에서 빠져요</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-size:13px;">
+          <span>등록 ${state.dodgePowers.length}개 · 사용 중 ${enabledCount}개</span>
         </div>
-
         <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
-          ${state.dodgePowers.map(p => {
-            const tm = TIER_META[p.tier] || TIER_META.fun;
-            const selected = activeEdit && activeEdit.id === p.id;
-            return `
-              <div data-select-power="${esc(p.id)}" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:${selected?'rgba(250,204,21,0.12)':'rgba(255,255,255,0.04)'};border:1.5px solid ${selected?'#facc15':'rgba(255,255,255,0.08)'};cursor:pointer;">
-                <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                  <input type="checkbox" data-toggle-power="${esc(p.id)}" ${p.enabled!==false?'checked':''} style="width:18px;height:18px;accent-color:#facc15;cursor:pointer;">
-                  <span style="font-size:13px;font-weight:800;color:${tm.color};flex-shrink:0;">${tm.badge.split(' ')[0]}</span>
-                  <strong style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.name)}</strong>
-                </div>
-                <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#cbd5e1;flex-shrink:0;">
-                  <span>${p.scope==='random'?'개인·랜덤':'팀 전체'}</span>
-                  <span>${esc(p.duration||'즉발')}</span>
-                </div>
+          ${state.dodgePowers.map(p=>{
+            const tm=TIER_META[p.tier]||TIER_META.fun;
+            const selected=activeEdit&&activeEdit.id===p.id;
+            return `<div data-select-power="${esc(p.id)}" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:${selected?'rgba(250,204,21,0.12)':'rgba(255,255,255,0.04)'};border:1.5px solid ${selected?'#facc15':'rgba(255,255,255,0.08)'};cursor:pointer;">
+              <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                <input type="checkbox" data-toggle-power="${esc(p.id)}" ${p.enabled!==false?'checked':''} style="width:18px;height:18px;accent-color:#facc15;">
+                <span style="font-size:13px;font-weight:800;color:${tm.color};">${tm.badge.split(' ')[0]}</span>
+                <strong style="font-size:15px;">${esc(p.name)}</strong>
               </div>
-            `;
+              <span style="font-size:12px;color:#cbd5e1;">${p.scope==='random'?'개인·랜덤':'팀 전체'}</span>
+            </div>`;
           }).join('')}
         </div>
-
-        <button type="button" id="addNewPowerBtn" style="width:100%;padding:12px;border-radius:12px;border:1px dashed rgba(250,204,21,0.5);background:rgba(250,204,21,0.08);color:#fde047;font-weight:800;font-size:15px;cursor:pointer;">
-          + 새 능력 추가
-        </button>
+        <button type="button" id="addNewPowerBtn" style="width:100%;padding:12px;border-radius:12px;border:1px dashed rgba(250,204,21,0.5);background:rgba(250,204,21,0.08);color:#fde047;font-weight:800;cursor:pointer;">+ 새 능력 추가</button>
       </div>
-
-      ${activeEdit ? `
+      ${activeEdit?`
         <div style="background:rgba(20,18,36,0.92);border:1px solid rgba(255,255,255,0.14);border-radius:16px;padding:18px;color:#fff;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
             <h2 style="margin:0;font-size:20px;">능력 수정</h2>
-            <button type="button" id="deletePowerBtn" style="padding:6px 12px;border-radius:8px;border:1px solid rgba(248,113,113,0.45);background:rgba(248,113,113,0.15);color:#fca5a5;font-weight:700;font-size:12px;cursor:pointer;">삭제</button>
+            <button type="button" id="deletePowerBtn" style="padding:6px 12px;border-radius:8px;border:1px solid rgba(248,113,113,0.45);background:rgba(248,113,113,0.15);color:#fca5a5;font-weight:700;cursor:pointer;">삭제</button>
           </div>
-
-          <div style="margin-bottom:14px;">
-            <div style="font-size:13px;color:#cbd5e1;margin-bottom:6px;font-weight:700;">① 적용 범위</div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <button type="button" data-edit-scope="team" style="padding:10px;border-radius:10px;border:1.5px solid ${activeEdit.scope==='team'?'#facc15':'rgba(255,255,255,0.16)'};background:${activeEdit.scope==='team'?'rgba(250,204,21,0.15)':'#191729'};color:#fff;font-weight:800;cursor:pointer;">팀 전체</button>
-              <button type="button" data-edit-scope="random" style="padding:10px;border-radius:10px;border:1.5px solid ${activeEdit.scope==='random'?'#facc15':'rgba(255,255,255,0.16)'};background:${activeEdit.scope==='random'?'rgba(250,204,21,0.15)':'#191729'};color:#fff;font-weight:800;cursor:pointer;">개인 (팀당 1명 랜덤)</button>
-            </div>
-          </div>
-
-          <div style="margin-bottom:14px;">
-            <div style="font-size:13px;color:#cbd5e1;margin-bottom:6px;font-weight:700;">② 지속시간</div>
-            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
-              ${['즉발','라운드 수만큼','세트 끝까지'].map(dur => `
-                <button type="button" data-edit-dur="${dur}" style="padding:9px;border-radius:10px;border:1.5px solid ${(activeEdit.duration||'즉발')===dur?'#facc15':'rgba(255,255,255,0.16)'};background:${(activeEdit.duration||'즉발')===dur?'rgba(250,204,21,0.15)':'#191729'};color:#fff;font-weight:700;font-size:13px;cursor:pointer;">${dur}</button>
-              `).join('')}
-            </div>
-          </div>
-
-          <div style="margin-bottom:14px;">
-            <div style="font-size:13px;color:#cbd5e1;margin-bottom:6px;font-weight:700;">③ 등급</div>
-            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
-              <button type="button" data-edit-tier="fun" style="padding:9px;border-radius:10px;border:1.5px solid ${activeEdit.tier==='fun'?'#4ade80':'rgba(255,255,255,0.16)'};background:${activeEdit.tier==='fun'?'rgba(74,222,128,0.16)':'#191729'};color:#4ade80;font-weight:800;font-size:12px;cursor:pointer;">💚 재미 (자주)</button>
-              <button type="button" data-edit-tier="strategy" style="padding:9px;border-radius:10px;border:1.5px solid ${activeEdit.tier==='strategy'?'#facc15':'rgba(255,255,255,0.16)'};background:${activeEdit.tier==='strategy'?'rgba(250,204,21,0.16)':'#191729'};color:#facc15;font-weight:800;font-size:12px;cursor:pointer;">💛 전략 (보통)</button>
-              <button type="button" data-edit-tier="flip" style="padding:9px;border-radius:10px;border:1.5px solid ${activeEdit.tier==='flip'?'#fb7185':'rgba(255,255,255,0.16)'};background:${activeEdit.tier==='flip'?'rgba(251,113,133,0.16)':'#191729'};color:#fb7185;font-weight:800;font-size:12px;cursor:pointer;">❤️ 판뒤집기</button>
-            </div>
-          </div>
-
           <div style="margin-bottom:12px;">
-            <label style="display:block;font-size:13px;color:#cbd5e1;margin-bottom:6px;font-weight:700;">이름</label>
-            <input id="editPowerName" type="text" value="${esc(activeEdit.name)}" style="width:100%;padding:10px 12px;border-radius:10px;background:#131122;color:#fff;border:1px solid rgba(255,255,255,0.2);font-size:15px;box-sizing:border-box;">
+            <label style="display:block;font-size:13px;color:#cbd5e1;margin-bottom:6px;">이름</label>
+            <input id="editPowerName" type="text" value="${esc(activeEdit.name)}" style="width:100%;padding:10px 12px;border-radius:10px;background:#131122;color:#fff;border:1px solid rgba(255,255,255,0.2);box-sizing:border-box;">
           </div>
-
           <div style="margin-bottom:14px;">
-            <label style="display:block;font-size:13px;color:#cbd5e1;margin-bottom:6px;font-weight:700;">설명 (화면에 표시)</label>
-            <input id="editPowerDesc" type="text" value="${esc(activeEdit.desc)}" style="width:100%;padding:10px 12px;border-radius:10px;background:#131122;color:#fff;border:1px solid rgba(255,255,255,0.2);font-size:14px;box-sizing:border-box;">
+            <label style="display:block;font-size:13px;color:#cbd5e1;margin-bottom:6px;">설명</label>
+            <input id="editPowerDesc" type="text" value="${esc(activeEdit.desc)}" style="width:100%;padding:10px 12px;border-radius:10px;background:#131122;color:#fff;border:1px solid rgba(255,255,255,0.2);box-sizing:border-box;">
           </div>
-
-          <button type="button" id="savePowerDetailBtn" style="width:100%;padding:11px;border-radius:12px;border:none;background:#22c55e;color:#fff;font-weight:800;font-size:15px;cursor:pointer;">변경 내용 저장</button>
+          <button type="button" id="savePowerDetailBtn" style="width:100%;padding:11px;border-radius:12px;border:none;background:#22c55e;color:#fff;font-weight:800;cursor:pointer;">변경 내용 저장</button>
         </div>
-      ` : ''}
+      `:''}
     </div>
   `;
-
-  r.querySelectorAll('[data-select-power]').forEach(el => {
-    el.onclick = (e) => {
-      if(e.target.matches('[data-toggle-power]')) return;
-      state.editingPowerId = el.dataset.selectPower;
-      drawDodge();
-    };
-  });
-
-  r.querySelectorAll('[data-toggle-power]').forEach(chk => {
-    chk.onchange = () => {
-      const target = state.dodgePowers.find(p => p.id === chk.dataset.togglePower);
-      if(target){
-        target.enabled = chk.checked;
-        saveDodgePowers(state.dodgePowers);
-        drawDodge();
-      }
-    };
-  });
-
-  r.querySelectorAll('[data-edit-scope]').forEach(btn => {
-    btn.onclick = () => {
-      if(!activeEdit) return;
-      activeEdit.scope = btn.dataset.editScope;
-      saveDodgePowers(state.dodgePowers);
-      drawDodge();
-    };
-  });
-
-  r.querySelectorAll('[data-edit-dur]').forEach(btn => {
-    btn.onclick = () => {
-      if(!activeEdit) return;
-      activeEdit.duration = btn.dataset.editDur;
-      saveDodgePowers(state.dodgePowers);
-      drawDodge();
-    };
-  });
-
-  r.querySelectorAll('[data-edit-tier]').forEach(btn => {
-    btn.onclick = () => {
-      if(!activeEdit) return;
-      activeEdit.tier = btn.dataset.editTier;
-      saveDodgePowers(state.dodgePowers);
-      drawDodge();
-    };
-  });
-
-  $('#savePowerDetailBtn')?.addEventListener('click', () => {
-    if(!activeEdit) return;
-    const n = ($('#editPowerName')?.value || '').trim();
-    const d = ($('#editPowerDesc')?.value || '').trim();
-    if(!n){ toast('능력 이름을 입력해 주세요.'); return; }
-    activeEdit.name = n;
-    activeEdit.desc = d || '사범님 규칙에 따라 재미있게 적용해요.';
-    saveDodgePowers(state.dodgePowers);
-    toast('능력을 저장했어요.');
-    drawDodge();
-  });
-
-  $('#addNewPowerBtn')?.addEventListener('click', () => {
-    const newId = 'p_' + Date.now();
-    const created = {
-      id: newId,
-      name: '새 능력',
-      desc: '새로운 능력 설명을 입력해 주세요',
-      tier: 'fun',
-      scope: 'team',
-      duration: '즉발',
-      enabled: true
-    };
-    state.dodgePowers.push(created);
-    state.editingPowerId = newId;
-    state.currentPowerId = newId;
-    saveDodgePowers(state.dodgePowers);
-    drawDodge();
-  });
-
-  $('#deletePowerBtn')?.addEventListener('click', () => {
-    if(!activeEdit) return;
-    if(state.dodgePowers.length <= 1){
-      toast('최소 1개 이상의 능력은 남겨두어야 해요.');
-      return;
-    }
-    state.dodgePowers = state.dodgePowers.filter(p => p.id !== activeEdit.id);
-    state.editingPowerId = state.dodgePowers[0]?.id || null;
-    if(state.currentPowerId === activeEdit.id){
-      state.currentPowerId = state.dodgePowers[0]?.id || null;
-    }
-    saveDodgePowers(state.dodgePowers);
-    toast('능력을 삭제했어요.');
-    drawDodge();
-  });
-
-  $('#resetDefaultPowersBtn')?.addEventListener('click', () => {
-    state.dodgePowers = DEFAULT_DODGE_POWERS.map(item => ({ ...item }));
-    state.currentPowerId = state.dodgePowers[0]?.id || null;
-    state.editingPowerId = state.dodgePowers[0]?.id || null;
-    saveDodgePowers(state.dodgePowers);
-    toast('기본 능력 26개로 되돌렸어요.');
-    drawDodge();
-  });
-
-  $('#backToDodgeReadyBtn')?.addEventListener('click', () => {
-    state.dodgeEditorOpen = false;
-    drawDodge();
-  });
+  r.querySelectorAll('[data-select-power]').forEach(el=>el.onclick=e=>{if(e.target.matches('[data-toggle-power]'))return;state.editingPowerId=el.dataset.selectPower;drawDodge();});
+  r.querySelectorAll('[data-toggle-power]').forEach(chk=>chk.onchange=()=>{const t=state.dodgePowers.find(p=>p.id===chk.dataset.togglePower);if(t){t.enabled=chk.checked;saveDodgePowers(state.dodgePowers);drawDodge();}});
+  $('#savePowerDetailBtn')?.addEventListener('click',()=>{if(!activeEdit)return;const n=($('#editPowerName')?.value||'').trim();const d=($('#editPowerDesc')?.value||'').trim();if(!n){toast('능력 이름을 입력해 주세요.');return;}activeEdit.name=n;activeEdit.desc=d;saveDodgePowers(state.dodgePowers);toast('저장했어요.');drawDodge();});
+  $('#addNewPowerBtn')?.addEventListener('click',()=>{const id='p_'+Date.now();state.dodgePowers.push({id,name:'새 능력',desc:'능력 설명',tier:'fun',scope:'team',duration:'즉발',enabled:true});state.editingPowerId=id;state.currentPowerId=id;saveDodgePowers(state.dodgePowers);drawDodge();});
+  $('#deletePowerBtn')?.addEventListener('click',()=>{if(!activeEdit||state.dodgePowers.length<=1)return;state.dodgePowers=state.dodgePowers.filter(p=>p.id!==activeEdit.id);state.editingPowerId=state.dodgePowers[0]?.id||null;state.currentPowerId=state.dodgePowers[0]?.id||null;saveDodgePowers(state.dodgePowers);drawDodge();});
+  $('#resetDefaultPowersBtn')?.addEventListener('click',()=>{state.dodgePowers=DEFAULT_DODGE_POWERS.map(x=>({...x}));state.currentPowerId=state.dodgePowers[0]?.id||null;state.editingPowerId=state.dodgePowers[0]?.id||null;saveDodgePowers(state.dodgePowers);drawDodge();});
+  $('#backToDodgeReadyBtn')?.addEventListener('click',()=>{state.dodgeEditorOpen=false;drawDodge();});
 }
 
 function drawDodge(){
   const r=$('#activityRoot');if(!r)return;
-  if(state.dodgeEditorOpen){
-    drawDodgeEditor(r);
-    return;
-  }
-
-  const p = getActiveDodgePower();
-  const tm = TIER_META[p.tier] || TIER_META.fun;
-  const enabledCount = state.dodgePowers.filter(item => item.enabled !== false).length;
-
+  if(state.dodgeEditorOpen){drawDodgeEditor(r);return;}
+  const p=getActiveDodgePower();
+  const tm=TIER_META[p.tier]||TIER_META.fun;
   r.innerHTML=`
     <h1 class="activity-title">능력 피구</h1>
-    <p class="activity-intro">우리 팀 친구들과 점수를 모으고 특별한 능력을 뽑아봐요.</p>
+    <p class="activity-intro">점수를 모으고 특별한 능력을 뽑아봐요.</p>
     <div class="view-panel">
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
-        <span style="font-size:13px;color:#cbd5e1;font-weight:700;">사용 중 능력 ${enabledCount}개</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <span style="font-size:13px;color:#cbd5e1;font-weight:700;">능력 피구 전용 모드</span>
         <button type="button" id="openPowerEditorBtn" style="padding:8px 14px;border-radius:10px;border:1px solid rgba(250,204,21,0.45);background:rgba(250,204,21,0.14);color:#fde047;font-weight:800;cursor:pointer;">⚙ 능력 편집기</button>
       </div>
-
-      <div class="scoreboard">${['파랑 팀','초록 팀'].map((t,i)=>`<div class="team-card"><div class="team-name">${t}</div><div class="team-score" id="score${i}">${state.scores[i]}</div><div class="score-actions"><button data-score="${i}" data-delta="-1" aria-label="점수 빼기">−</button><button class="add" data-score="${i}" data-delta="1" aria-label="점수 더하기">+</button></div><div class="team-caption">힘을 모아봐요!</div></div>`).join('')}</div>
+      <div class="scoreboard">${['파랑 팀','초록 팀'].map((t,i)=>`<div class="team-card"><div class="team-name">${t}</div><div class="team-score" id="score${i}">${state.scores[i]}</div><div class="score-actions"><button data-score="${i}" data-delta="-1">−</button><button class="add" data-score="${i}" data-delta="1">+</button></div><div class="team-caption">힘을 모아봐요!</div></div>`).join('')}</div>
       <button class="score-reset" id="resetScore">점수 처음으로</button>
-
       <div class="powerup" style="border:1.5px solid ${tm.border};background:${tm.bg};border-radius:16px;padding:16px;margin-top:12px;">
         <div style="display:flex;align-items:center;gap:12px;flex:1;">
           <div style="font-size:30px;font-weight:900;color:${tm.color};">${tm.badge.split(' ')[0]}</div>
           <div>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
-              <h3 style="margin:0;font-size:22px;">${esc(p.name)}</h3>
-              <span style="font-size:12px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,0.1);color:#e2e8f0;font-weight:700;">${p.scope==='random'?'개인·랜덤':'팀 전체'}</span>
-              <span style="font-size:12px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,0.1);color:${tm.color};font-weight:700;">${esc(p.duration||'즉발')}</span>
-            </div>
+            <h3 style="margin:0 0 4px;font-size:22px;">${esc(p.name)}</h3>
             <p style="margin:0;font-size:15px;">${esc(p.desc)}</p>
           </div>
         </div>
         <button class="power-button" id="newPower">능력 뽑기 ✦</button>
       </div>
-
-      <div style="margin-top:14px;padding:12px;border-radius:14px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);">
-        <div style="font-size:13px;font-weight:700;color:#cbd5e1;margin-bottom:8px;">등록된 능력 목록</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;">
-          ${state.dodgePowers.map(item => {
-            const meta = TIER_META[item.tier] || TIER_META.fun;
-            const isPicked = item.id === p.id;
-            const off = item.enabled === false;
-            return `
-              <button type="button" data-pick-id="${esc(item.id)}" style="text-align:left;padding:9px 11px;border-radius:10px;border:1px solid ${isPicked?'#facc15':'rgba(255,255,255,0.12)'};background:${isPicked?'rgba(250,204,21,0.16)':'rgba(255,255,255,0.03)'};color:${off?'#64748b':'#fff'};cursor:pointer;opacity:${off?'0.55':'1'};">
-                <div style="font-size:11px;font-weight:800;color:${meta.color};">${meta.badge.split(' ')[0]} · ${item.scope==='random'?'개인·랜덤':'팀 전체'}</div>
-                <div style="font-size:14px;font-weight:800;margin-top:2px;">${esc(item.name)}</div>
-              </button>
-            `;
-          }).join('')}
-        </div>
-      </div>
-
-      <p class="helper-note">사범님이 정한 안전 규칙을 먼저 확인하고 놀이를 시작해요.</p>
     </div>
   `;
-
   r.querySelectorAll('[data-score]').forEach(b=>b.onclick=()=>{const i=+b.dataset.score;state.scores[i]=Math.max(0,state.scores[i]+ +b.dataset.delta);$('#score'+i).textContent=state.scores[i]});
   $('#resetScore').onclick=()=>{state.scores=[0,0];drawDodge()};
-  $('#newPower').onclick=()=>{pickRandomDodgePower();drawDodge();};
-  $('#openPowerEditorBtn').onclick=()=>{state.dodgeEditorOpen=true;drawDodge();};
-  r.querySelectorAll('[data-pick-id]').forEach(btn=>{
-    btn.onclick=()=>{
-      const target = state.dodgePowers.find(item => item.id === btn.dataset.pickId);
-      if(!target) return;
-      target.enabled = true;
-      state.currentPowerId = target.id;
-      saveDodgePowers(state.dodgePowers);
-      drawDodge();
-    };
-  });
+  $('#newPower').onclick=()=>{pickRandomDodgePower();drawDodge()};
+  $('#openPowerEditorBtn').onclick=()=>{state.dodgeEditorOpen=true;drawDodge()};
 }
 
-/* ===== 발차기 챌린지 (스크롤 지원 · 20팀 전광판 · 최종 순위) ===== */
+/* ===== 발차기 챌린지 (1팀/4팀/20팀 차등 크기 + 사범님 설정 + 사범님 시작잠금) ===== */
 function stopKickBoardTimer(){
   clearInterval(state.kickBoard.handle);
   state.kickBoard.handle=null;
@@ -633,14 +502,19 @@ function startKickBoardTimer(){
     }
   },120);
 }
+
 function drawKick(){
   if(!$('#activityRoot')){if(state.view==='home')return;showView('kick');return;}
-  const r=$('#activityRoot'), kb=state.kickBoard;
-  const baseUrl=location.origin+'/join?code='+encodeURIComponent(state.session);
+  const r=$('#activityRoot'), kb=state.kickBoard, cfg=state.kickCfg;
+  const baseUrl=location.origin+'/join?code='+encodeURIComponent(state.session)+'&mode=kick';
   const joinedList=Object.values(state.people).slice(0,20);
   const teamCount=Math.max(1,Math.min(20,kb.teamCount));
-  const cols=teamCount===1?1:teamCount<=4?2:teamCount<=6?3:teamCount<=12?4:5;
-  const tileHeight=teamCount===1?'clamp(260px,54dvh,600px)':teamCount===2?'clamp(220px,42dvh,470px)':teamCount<=4?'clamp(200px,32dvh,370px)':teamCount<=6?'clamp(170px,27dvh,300px)':teamCount<=12?'clamp(150px,20dvh,240px)':'clamp(130px,15dvh,200px)';
+
+  // 팀 수에 따라 글씨·카드·바 크기를 확실하게 차등 적용
+  const scale = teamCount === 1 ? { cols: 1, minH: '420px', namePx: 34, countPx: 128, unitPx: 34, barH: 22, pad: 32 }
+    : teamCount <= 4 ? { cols: 2, minH: '260px', namePx: 26, countPx: 88, unitPx: 26, barH: 16, pad: 24 }
+    : teamCount <= 8 ? { cols: 4, minH: '190px', namePx: 19, countPx: 58, unitPx: 18, barH: 12, pad: 16 }
+    : { cols: 5, minH: '145px', namePx: 15, countPx: 42, unitPx: 14, barH: 9, pad: 12 };
 
   const cardsHtml=Array.from({length:teamCount},(_,i)=>{
     const p=joinedList[i];
@@ -648,25 +522,25 @@ function drawKick(){
     const power=p?(p.best||0):0;
     const pPct=Math.min(100,Math.max(0,power));
     return `
-      <div style="background:${p?'linear-gradient(160deg,#1e1b36,#141226)':'rgba(255,255,255,0.03)'};border:2px solid ${p?'rgba(167,139,250,0.45)':'rgba(255,255,255,0.08)'};border-radius:16px;padding:${teamCount<=4?20:14}px;display:flex;flex-direction:column;justify-content:space-between;min-height:${tileHeight};">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-          <span style="font-size:17px;font-weight:800;color:${p?'#fff':'rgba(255,255,255,0.35)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+      <div style="background:${p?'linear-gradient(155deg,#1d243b,#121726)':'rgba(255,255,255,0.03)'};border:2px solid ${p?'rgba(56,189,248,0.5)':'rgba(255,255,255,0.08)'};border-radius:20px;padding:${scale.pad}px;display:flex;flex-direction:column;justify-content:space-between;min-height:${scale.minH};">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span style="font-size:${scale.namePx}px;font-weight:900;color:${p?'#fff':'rgba(255,255,255,0.35)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
             ${p?esc(p.name||`${i+1}팀`):`${i+1}팀 대기`}
           </span>
-          <span style="font-size:11px;padding:2px 8px;border-radius:999px;background:${p?'rgba(52,211,153,0.2)':'rgba(255,255,255,0.06)'};color:${p?'#6ee7b7':'#94a3b8'};font-weight:700;flex-shrink:0;">
+          <span style="font-size:12px;padding:3px 9px;border-radius:999px;background:${p?'rgba(52,211,153,0.2)':'rgba(255,255,255,0.06)'};color:${p?'#6ee7b7':'#94a3b8'};font-weight:800;">
             ${p?'연결됨':'대기'}
           </span>
         </div>
-        <div style="text-align:center;margin:8px 0;">
-          <span style="font-size:${teamCount<=2?64:teamCount<=4?56:48}px;font-weight:900;line-height:1;color:${p?'#fde047':'rgba(255,255,255,0.18)'};letter-spacing:-1px;">${hits}</span>
-          <span style="font-size:18px;font-weight:700;color:#cbd5e1;margin-left:3px;">회</span>
+        <div style="text-align:center;margin:10px 0;">
+          <span style="font-size:${scale.countPx}px;font-weight:900;line-height:1;color:${p?'#fde047':'rgba(255,255,255,0.18)'};">${hits}</span>
+          <span style="font-size:${scale.unitPx}px;font-weight:800;color:#cbd5e1;margin-left:5px;">회</span>
         </div>
         <div>
-          <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:#93c5fd;margin-bottom:4px;">
+          <div style="display:flex;justify-content:space-between;font-size:${Math.max(13,scale.namePx-6)}px;font-weight:800;color:#7dd3fc;margin-bottom:6px;">
             <span>파워</span><span>${power}점</span>
           </div>
-          <div style="height:9px;border-radius:999px;background:rgba(255,255,255,0.1);overflow:hidden;">
-            <div style="height:100%;width:${pPct}%;background:linear-gradient(90deg,#38bdf8,#f472b6,#facc15);transition:width 0.15s;"></div>
+          <div style="height:${scale.barH}px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden;">
+            <div style="height:100%;width:${pPct}%;background:linear-gradient(90deg,#38bdf8,#34d399,#facc15);transition:width 0.15s;"></div>
           </div>
         </div>
       </div>
@@ -675,65 +549,88 @@ function drawKick(){
 
   const ranked=[...joinedList].sort((a,b)=>getRoundHits(b)-getRoundHits(a)||(b.best||0)-(a.best||0));
   const rankModalHtml=kb.showRank?`
-    <div style="position:fixed;inset:0;z-index:9999;background:rgba(10,8,20,0.88);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px 16px 84px;">
+    <div style="position:fixed;inset:0;z-index:9999;background:rgba(10,8,20,0.88);display:flex;align-items:center;justify-content:center;padding:16px;">
       <div style="width:100%;max-width:760px;max-height:80dvh;overflow:auto;background:#18152b;border:2px solid rgba(250,204,21,0.5);border-radius:22px;padding:20px;color:#fff;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
           <h2 style="margin:0;font-size:24px;color:#fde047;">🏆 최종 순위 발표</h2>
-          <button id="closeRankBtn" style="padding:8px 16px;border-radius:10px;border:none;background:#334155;color:#fff;font-weight:700;font-size:14px;cursor:pointer;">닫기</button>
+          <button id="closeRankBtn" style="padding:8px 16px;border-radius:10px;border:none;background:#334155;color:#fff;font-weight:700;cursor:pointer;">닫기</button>
         </div>
-        ${ranked.length?ranked.map((p,idx)=>`
-          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-radius:12px;margin-bottom:8px;background:${idx===0?'rgba(250,204,21,0.18)':idx===1?'rgba(148,163,184,0.18)':idx===2?'rgba(217,119,6,0.18)':'rgba(255,255,255,0.05)'};border:1px solid rgba(255,255,255,0.12);">
+        ${ranked.map((p,idx)=>`
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-radius:12px;margin-bottom:8px;background:rgba(255,255,255,0.06);">
             <div style="display:flex;align-items:center;gap:12px;">
-              <span style="font-size:20px;font-weight:900;min-width:44px;color:${idx===0?'#fde047':idx===1?'#e2e8f0':idx===2?'#fb923c':'#94a3b8'};">${idx+1}위</span>
+              <span style="font-size:20px;font-weight:900;color:#fde047;">${idx+1}위</span>
               <span style="font-size:19px;font-weight:800;">${esc(p.name||'도전자')}</span>
             </div>
-            <div style="text-align:right;">
+            <div>
               <span style="font-size:22px;font-weight:900;color:#fde047;">${getRoundHits(p)}회</span>
               <span style="font-size:14px;font-weight:700;color:#7dd3fc;margin-left:10px;">파워 ${p.best||0}점</span>
             </div>
           </div>
-        `).join(''):'<div style="padding:20px;text-align:center;color:#94a3b8;">참가한 팀이 아직 없습니다.</div>'}
+        `).join('')}
       </div>
     </div>
   `:'';
 
   const qrModalHtml=kb.showQr?`
-    <div style="position:fixed;inset:0;z-index:9998;background:rgba(10,8,20,0.82);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:16px 16px 84px;">
+    <div style="position:fixed;inset:0;z-index:9998;background:rgba(10,8,20,0.82);display:flex;align-items:center;justify-content:center;padding:16px;">
       <div style="background:#18162c;border:2px solid rgba(250,204,21,0.45);border-radius:20px;padding:22px;text-align:center;color:#fff;max-width:340px;width:100%;">
         <div style="font-size:19px;font-weight:900;margin-bottom:10px;">휴대폰 QR 참여</div>
         <img alt="QR" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(baseUrl)}" style="width:175px;height:175px;border-radius:12px;background:#fff;padding:8px;">
-        <div style="font-size:14px;color:#cbd5e1;margin:10px 0 14px;">접속 코드: <b style="color:#fde047;font-size:22px;letter-spacing:2px;">${esc(state.session)}</b></div>
-        <button id="hideQrBtn" style="width:100%;padding:10px;border-radius:12px;border:none;background:#fde047;color:#111;cursor:pointer;font-weight:900;font-size:15px;">닫기</button>
+        <div style="font-size:14px;color:#cbd5e1;margin:10px 0 14px;">코드: <b style="color:#fde047;font-size:22px;">${esc(state.session)}</b></div>
+        <button id="hideQrBtn" style="width:100%;padding:10px;border-radius:12px;border:none;background:#fde047;color:#111;font-weight:900;cursor:pointer;">닫기</button>
       </div>
     </div>
   `:'';
 
   r.innerHTML=`
-    <div style="display:flex;flex-direction:column;gap:14px;padding-bottom:84px;">
-      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:14px;background:rgba(20,18,36,0.94);border:1px solid rgba(255,255,255,0.14);">
+    <div style="display:flex;flex-direction:column;gap:14px;padding-bottom:64px;">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:16px;background:#161b2c;border:1px solid #334155;">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <div style="font-size:32px;font-weight:900;color:${kb.left<=5&&kb.running?'#fb7185':'#fde047'};min-width:96px;text-align:center;background:rgba(0,0,0,0.4);padding:4px 10px;border-radius:10px;">
-            ${fmt(kb.left)}
-          </div>
-          ${[10,20,30,60].map(sec=>`<button data-ksec="${sec}" style="padding:7px 11px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:${kb.duration===sec?'#7c3aed':'#262342'};color:#fff;font-weight:700;font-size:13px;cursor:pointer;">${sec}초</button>`).join('')}
-          <button id="kickStartBtn" style="padding:8px 16px;border-radius:10px;border:none;background:${kb.running?'#ef4444':'#22c55e'};color:#fff;font-weight:900;font-size:14px;cursor:pointer;">
+          <div style="font-size:32px;font-weight:900;color:${kb.running?'#34d399':'#fde047'};background:#0b1020;padding:4px 12px;border-radius:10px;">${fmt(kb.left)}</div>
+          <span style="font-size:12px;font-weight:800;padding:5px 10px;border-radius:999px;background:${kb.running?'rgba(16,185,129,0.2)':'rgba(248,113,113,0.18)'};color:${kb.running?'#6ee7b7':'#fca5a5'};">
+            ${kb.running?'카운트 진행 중':'시작 대기(카운트 안 됨)'}
+          </span>
+          ${[10,20,30,60].map(sec=>`<button data-ksec="${sec}" style="padding:7px 11px;border-radius:8px;border:1px solid #475569;background:${kb.duration===sec?'#2563eb':'#1e293b'};color:#fff;font-weight:700;cursor:pointer;">${sec}초</button>`).join('')}
+          <button id="kickStartBtn" style="padding:9px 16px;border-radius:10px;border:none;background:${kb.running?'#ef4444':'#10b981'};color:#fff;font-weight:900;cursor:pointer;">
             ${kb.running?'일시정지':'▶ 시작'}
           </button>
-          <button id="kickResetBtn" style="padding:8px 11px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:#262342;color:#fff;font-weight:700;font-size:13px;cursor:pointer;">초기화</button>
-          <button id="kickRankBtn" style="padding:8px 12px;border-radius:10px;border:none;background:#f59e0b;color:#111;font-weight:900;font-size:13px;cursor:pointer;">🏆 순위</button>
+          <button id="kickResetBtn" style="padding:8px 12px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;">초기화</button>
+          <button id="kickRankBtn" style="padding:8px 12px;border-radius:10px;border:none;background:#f59e0b;color:#111;font-weight:900;cursor:pointer;">🏆 순위</button>
         </div>
-
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <select id="kickTeamCountSel" style="padding:7px 10px;border-radius:8px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.22);font-weight:700;font-size:13px;">
+          <select id="kickTeamCountSel" style="padding:8px 10px;border-radius:8px;background:#0f172a;color:#fff;border:1px solid #475569;font-weight:700;">
             ${Array.from({length:20},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===teamCount?'selected':''}>${n}팀</option>`).join('')}
           </select>
-          <button id="toggleQrBtn" style="padding:8px 12px;border-radius:8px;border:1px solid rgba(250,204,21,0.45);background:rgba(250,204,21,0.14);color:#fde047;font-weight:800;font-size:13px;cursor:pointer;">
+          <button id="toggleQrBtn" style="padding:8px 12px;border-radius:8px;border:1px solid rgba(250,204,21,0.45);background:rgba(250,204,21,0.14);color:#fde047;font-weight:800;cursor:pointer;">
             QR (${esc(state.session)})
           </button>
         </div>
       </div>
 
-      <div style="display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:12px;">
+      <!-- 사범님 태블릿 발차기 감도 / 파워 배율 / 노카운트 일괄·개별 제어 -->
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;padding:12px 14px;border-radius:16px;background:#111728;border:1px solid #2b3857;color:#e2e8f0;font-size:13px;">
+        <div>
+          <label style="display:block;color:#93c5fd;font-weight:700;margin-bottom:4px;">적용 대상</label>
+          <select id="kickTargetSel" style="width:100%;padding:7px 8px;border-radius:8px;background:#1e293b;color:#fff;border:1px solid #475569;">
+            <option value="__ALL__" ${state.kickTargetId==='__ALL__'?'selected':''}>전체 일괄 적용</option>
+            ${joinedList.map(p=>`<option value="${esc(p.id)}" ${state.kickTargetId===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;"><span>감도(높을수록 둔함)</span><b>${cfg.threshold}</b></div>
+          <input id="coachRngThreshold" type="range" min="14" max="55" step="1" value="${cfg.threshold}" style="width:100%;">
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;"><span>파워 배율</span><b>${cfg.powerScale.toFixed(1)}x</b></div>
+          <input id="coachRngPower" type="range" min="0.4" max="2.0" step="0.1" value="${cfg.powerScale}" style="width:100%;">
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;"><span>노카운트</span><b>${(cfg.cooldown/1000).toFixed(2)}초</b></div>
+          <input id="coachRngCooldown" type="range" min="250" max="1600" step="50" value="${cfg.cooldown}" style="width:100%;">
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(${scale.cols},minmax(0,1fr));gap:12px;">
         ${cardsHtml}
       </div>
     </div>
@@ -741,62 +638,251 @@ function drawKick(){
     ${rankModalHtml}
   `;
 
-  r.querySelectorAll('[data-ksec]').forEach(b=>b.onclick=()=>{
-    stopKickBoardTimer();
-    kb.duration=+b.dataset.ksec;
-    kb.left=kb.duration;
-    kb.showRank=false;
-    drawKick();
-  });
+  r.querySelectorAll('[data-ksec]').forEach(b=>b.onclick=()=>{stopKickBoardTimer();kb.duration=+b.dataset.ksec;kb.left=kb.duration;kb.showRank=false;drawKick();});
   $('#kickStartBtn').onclick=startKickBoardTimer;
   $('#kickResetBtn').onclick=()=>{stopKickBoardTimer();kb.left=kb.duration;kb.showRank=false;snapshotKickBase();drawKick();};
   $('#kickRankBtn').onclick=()=>{stopKickBoardTimer();kb.showRank=true;drawKick();};
   $('#kickTeamCountSel').onchange=e=>{kb.teamCount=+e.target.value;drawKick();};
   $('#toggleQrBtn').onclick=()=>{kb.showQr=!kb.showQr;drawKick();};
-  const hideQr=$('#hideQrBtn'); if(hideQr) hideQr.onclick=()=>{kb.showQr=false;drawKick();};
-  const closeRank=$('#closeRankBtn'); if(closeRank) closeRank.onclick=()=>{kb.showRank=false;drawKick();};
+  $('#hideQrBtn')?.addEventListener('click',()=>{kb.showQr=false;drawKick();});
+  $('#closeRankBtn')?.addEventListener('click',()=>{kb.showRank=false;drawKick();});
+  $('#kickTargetSel').onchange=e=>{state.kickTargetId=e.target.value;};
+  $('#coachRngThreshold').oninput=e=>{cfg.threshold=+e.target.value;drawKick();};
+  $('#coachRngPower').oninput=e=>{cfg.powerScale=+e.target.value;drawKick();};
+  $('#coachRngCooldown').oninput=e=>{cfg.cooldown=+e.target.value;drawKick();};
 }
 
-/* ===== 휴대폰 참가 화면 (감도/파워/노카운트 + 전체화면 + 밀어서 잠금해제) ===== */
+/* ===== 목요일 겨루기 스튜디오 (6점 규칙 · 직접입력 타이머 · 콤보편집 · 1~10경기장 가로모드 심판) ===== */
+function stopRoundTimer(){
+  clearInterval(state.roundTimer.handle);
+  state.roundTimer.handle=null;
+  state.roundTimer.running=false;
+}
+function toggleRoundTimer(){
+  const rt=state.roundTimer;
+  if(rt.running){stopRoundTimer();renderThursdayStudio();return;}
+  if(rt.left<=0) rt.left=Math.max(1,rt.seconds);
+  rt.running=true;
+  const endAt=Date.now()+rt.left*1000;
+  renderThursdayStudio();
+  rt.handle=setInterval(()=>{
+    const left=Math.max(0,Math.ceil((endAt-Date.now())/1000));
+    if(left!==rt.left){
+      rt.left=left;
+      window.clockAudio?.tick?.(left);
+      if(left<=0){
+        stopRoundTimer();
+        bell('라운드 종료!');
+      }
+      if(state.view==='week' && chosenDay==='목요일') renderThursdayStudio();
+    }
+  },150);
+}
+
+function renderThursdayStudio(){
+  const r = document.querySelector('#main') || document.querySelector('#activityRoot');
+  if(!r) return;
+  const rt = state.roundTimer;
+  const arena = state.arenas[state.refCourt] || makeEmptyArenas()[1];
+  const refUrl = `${location.origin}/join?code=${encodeURIComponent(state.session)}&mode=referee&court=${state.refCourt}`;
+
+  r.innerHTML = `
+    <div style="padding:18px;max-width:1160px;margin:0 auto;color:#f8fafc;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+        <button type="button" id="thuBackHomeBtn" style="padding:8px 14px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:800;cursor:pointer;">← 수업 홈으로</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          ${[['score','🏆 점수 시스템·타이머'],['combo','🦶 발차기 콤보'],['referee','📱 1~10경기장 심판 QR']].map(([id,label])=>`
+            <button type="button" data-thu-tab="${id}" style="padding:9px 14px;border-radius:11px;border:1px solid ${state.thursdayTab===id?'#38bdf8':'#334155'};background:${state.thursdayTab===id?'#0284c7':'#1e293b'};color:#fff;font-weight:800;cursor:pointer;">${label}</button>
+          `).join('')}
+        </div>
+      </div>
+
+      ${state.thursdayTab === 'score' ? `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
+          <div style="padding:20px;border-radius:20px;background:#141b2d;border:1px solid #2e3d5e;">
+            <div style="font-size:12px;color:#38bdf8;font-weight:800;">WT 현행 득점 기준 (2026 개정 반영)</div>
+            <h2 style="margin:4px 0 14px;font:28px Jua;color:#fff;">겨루기 점수 시스템</h2>
+            <div style="display:grid;gap:8px;font-size:16px;">
+              <div style="display:flex;justify-content:space-between;padding:10px 14px;border-radius:12px;background:#1e293b;"><span>주먹 몸통 공격</span><b style="color:#7dd3fc;">1점</b></div>
+              <div style="display:flex;justify-content:space-between;padding:10px 14px;border-radius:12px;background:#1e293b;"><span>발 몸통 공격</span><b style="color:#7dd3fc;">2점</b></div>
+              <div style="display:flex;justify-content:space-between;padding:10px 14px;border-radius:12px;background:#1e293b;"><span>발 머리 공격</span><b style="color:#7dd3fc;">3점</b></div>
+              <div style="display:flex;justify-content:space-between;padding:10px 14px;border-radius:12px;background:#1e293b;"><span>몸통 회전 발차기</span><b style="color:#fde047;">4점</b></div>
+              <div style="display:flex;justify-content:space-between;padding:10px 14px;border-radius:12px;background:#1b2a4a;border:1px solid #facc15;"><span>머리 회전 발차기</span><b style="color:#fde047;font-size:20px;">6점</b></div>
+              <div style="display:flex;justify-content:space-between;padding:10px 14px;border-radius:12px;background:#1e293b;"><span>상대 감점</span><b style="color:#fb7185;">+1점</b></div>
+            </div>
+          </div>
+
+          <div style="padding:20px;border-radius:20px;background:#141b2d;border:1px solid #2e3d5e;text-align:center;">
+            <div style="font-size:12px;color:#34d399;font-weight:800;">CUSTOM ROUND TIMER</div>
+            <h2 style="margin:4px 0 10px;font:28px Jua;color:#fff;">라운드 타이머 (직접 입력)</h2>
+            <div style="font-size:68px;font-weight:900;color:#fde047;margin:8px 0;">${fmt(rt.left)}</div>
+            <div style="display:flex;justify-content:center;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+              <label style="font-size:14px;font-weight:700;">초 직접 입력:</label>
+              <input id="customRoundSecInput" type="number" min="1" max="999" value="${rt.seconds}" style="width:96px;padding:8px 10px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:18px;font-weight:800;text-align:center;" />
+              <button type="button" id="applyRoundSecBtn" style="padding:9px 14px;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-weight:900;cursor:pointer;">적용</button>
+            </div>
+            <div style="display:flex;justify-content:center;gap:10px;">
+              <button type="button" id="toggleRoundTimerBtn" style="padding:11px 22px;border-radius:12px;border:none;background:${rt.running?'#ef4444':'#10b981'};color:#fff;font:18px Jua;cursor:pointer;">${rt.running?'일시정지':'시작'}</button>
+              <button type="button" id="resetRoundTimerBtn" style="padding:11px 16px;border-radius:12px;border:1px solid #475569;background:#1e293b;color:#fff;font:17px Jua;cursor:pointer;">초기화</button>
+            </div>
+          </div>
+        </div>
+      ` : state.thursdayTab === 'combo' ? `
+        <div style="padding:20px;border-radius:20px;background:#141b2d;border:1px solid #2e3d5e;">
+          <h2 style="margin:0 0 6px;font:28px Jua;color:#fff;">발차기 콤보</h2>
+          <p style="margin:0 0 14px;color:#cbd5e1;">콤보 항목을 추가·수정·삭제하고 콤보를 뽑아 연습하세요.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+            ${state.comboItems.map((item, idx) => `
+              <span style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:#1e293b;border:1px solid #475569;font-weight:700;">
+                ${esc(item)}
+                <button type="button" data-del-combo="${idx}" style="border:none;background:transparent;color:#fca5a5;font-weight:900;cursor:pointer;">×</button>
+              </span>
+            `).join('')}
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;">
+            <input id="newComboMoveInput" placeholder="동작 추가 (예: 뛰어앞차기)" style="padding:9px 12px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;min-width:200px;" />
+            <button type="button" id="addComboMoveBtn" style="padding:9px 15px;border-radius:10px;border:none;background:#22c55e;color:#fff;font-weight:800;cursor:pointer;">항목 추가</button>
+            <button type="button" id="drawComboSeqBtn" style="padding:9px 15px;border-radius:10px;border:none;background:#6366f1;color:#fff;font-weight:800;cursor:pointer;">3동작 콤보 뽑기</button>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:18px;border-radius:16px;background:#0f172a;min-height:84px;">
+            ${state.comboSeq.length ? state.comboSeq.map((m, i)=>`
+              <div style="padding:12px 18px;border-radius:12px;background:${i===state.comboIdx?'#1d4ed8':'#1e293b'};border:1.5px solid ${i===state.comboIdx?'#93c5fd':'#334155'};font:22px Jua;color:#fff;">
+                ${i+1}. ${esc(m)}
+              </div>
+            `).join('') : '<span style="color:#94a3b8;">콤보 뽑기 버튼을 눌러 콤보를 만들어 보세요.</span>'}
+          </div>
+        </div>
+      ` : `
+        <div style="padding:18px;border-radius:20px;background:#141b2d;border:1px solid #2e3d5e;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+            <div>
+              <h2 style="margin:0;font:28px Jua;color:#fff;">1~10경기장 실시간 심판 전광판</h2>
+              <p style="margin:4px 0 0;color:#cbd5e1;font-size:14px;">사범님이 시작한 경기장만 심판 휴대폰 점수 입력이 반영됩니다.</p>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <select id="refCourtSelect" style="padding:8px 12px;border-radius:10px;background:#0f172a;color:#fff;border:1px solid #475569;font-weight:800;">
+                ${Array.from({length:10},(_,i)=>i+1).map(c=>`<option value="${c}" ${state.refCourt===c?'selected':''}>${c}경기장 심판 QR</option>`).join('')}
+              </select>
+              <a href="${esc(refUrl)}" target="_blank" style="padding:8px 12px;border-radius:10px;background:#38bdf8;color:#0f172a;font-weight:900;text-decoration:none;">심판 화면 열기</a>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:16px;align-items:center;padding:14px;border-radius:16px;background:#0f172a;border:1px solid #334155;margin-bottom:16px;flex-wrap:wrap;">
+            <img alt="심판 QR" src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(refUrl)}" style="width:120px;height:120px;border-radius:10px;background:#fff;padding:6px;">
+            <div style="flex:1;min-width:220px;">
+              <div style="font-size:17px;font-weight:900;color:#fde047;">${state.refCourt}경기장 심판 접속 QR (코드: ${esc(state.session)})</div>
+              <p style="margin:6px 0 10px;font-size:13px;color:#cbd5e1;">아이 심판 휴대폰을 가로로 돌리면 왼쪽 청색 / 오른쪽 홍색 버튼이 나옵니다.</p>
+              <button type="button" id="toggleArenaActiveBtn" style="padding:9px 16px;border-radius:10px;border:none;background:${arena.active?'#ef4444':'#10b981'};color:#fff;font-weight:900;cursor:pointer;">
+                ${arena.active?`${state.refCourt}경기장 경기 중지`:`▶ ${state.refCourt}경기장 경기 시작`}
+              </button>
+              <button type="button" id="resetArenaScoreBtn" style="padding:9px 14px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:800;margin-left:6px;cursor:pointer;">점수 초기화</button>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;">
+            ${Array.from({length:10},(_,i)=>i+1).map(c=>{
+              const item=state.arenas[c]||makeEmptyArenas()[c];
+              return `
+                <div style="padding:14px;border-radius:16px;background:#192238;border:1.5px solid ${item.active?'#34d399':'#334155'};">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                    <b style="font-size:17px;color:#fff;">${c}경기장</b>
+                    <span style="font-size:11px;padding:2px 8px;border-radius:999px;background:${item.active?'rgba(16,185,129,0.2)':'rgba(148,163,184,0.15)'};color:${item.active?'#6ee7b7':'#94a3b8'};font-weight:800;">
+                      ${item.active?'진행 중':'대기'}
+                    </span>
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center;">
+                    <div style="padding:8px;border-radius:10px;background:rgba(37,99,235,0.25);border:1px solid #60a5fa;">
+                      <div style="font-size:12px;color:#93c5fd;">청색</div>
+                      <div style="font-size:28px;font-weight:900;color:#fff;">${item.blueScore}</div>
+                    </div>
+                    <div style="padding:8px;border-radius:10px;background:rgba(225,29,72,0.25);border:1px solid #fb7185;">
+                      <div style="font-size:12px;color:#fda4af;">홍색</div>
+                      <div style="font-size:28px;font-weight:900;color:#fff;">${item.redScore}</div>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `}
+    </div>
+  `;
+
+  r.querySelector('#thuBackHomeBtn').onclick = () => showView('home');
+  r.querySelectorAll('[data-thu-tab]').forEach(b => b.onclick = () => { state.thursdayTab = b.dataset.thuTab; renderThursdayStudio(); });
+
+  r.querySelector('#applyRoundSecBtn')?.addEventListener('click', () => {
+    const val = Math.max(1, Math.min(999, Number(r.querySelector('#customRoundSecInput')?.value || 90)));
+    stopRoundTimer();
+    rt.seconds = val;
+    rt.left = val;
+    renderThursdayStudio();
+  });
+  r.querySelector('#toggleRoundTimerBtn')?.addEventListener('click', toggleRoundTimer);
+  r.querySelector('#resetRoundTimerBtn')?.addEventListener('click', () => { stopRoundTimer(); rt.left = rt.seconds; renderThursdayStudio(); });
+
+  r.querySelectorAll('[data-del-combo]').forEach(b => b.onclick = () => {
+    state.comboItems.splice(+b.dataset.delCombo, 1);
+    saveComboItems(state.comboItems);
+    renderThursdayStudio();
+  });
+  r.querySelector('#addComboMoveBtn')?.addEventListener('click', () => {
+    const txt = (r.querySelector('#newComboMoveInput')?.value || '').trim();
+    if(!txt) return;
+    state.comboItems.push(txt);
+    saveComboItems(state.comboItems);
+    renderThursdayStudio();
+  });
+  r.querySelector('#drawComboSeqBtn')?.addEventListener('click', () => {
+    if(!state.comboItems.length) return;
+    state.comboSeq = Array.from({length:3}, () => state.comboItems[Math.floor(Math.random()*state.comboItems.length)]);
+    state.comboIdx = 0;
+    renderThursdayStudio();
+  });
+
+  r.querySelector('#refCourtSelect')?.addEventListener('change', e => { state.refCourt = +e.target.value; renderThursdayStudio(); });
+  r.querySelector('#toggleArenaActiveBtn')?.addEventListener('click', async () => {
+    const nextActive = !arena.active;
+    arena.active = nextActive;
+    renderThursdayStudio();
+    if(state.session){
+      await api(`/api/session/${state.session}/arena-sync`, { court: state.refCourt, active: nextActive }).catch(()=>{});
+    }
+  });
+  r.querySelector('#resetArenaScoreBtn')?.addEventListener('click', async () => {
+    arena.blueScore = 0;
+    arena.redScore = 0;
+    renderThursdayStudio();
+    if(state.session){
+      await api(`/api/session/${state.session}/arena-sync`, { court: state.refCourt, blueScore: 0, redScore: 0 }).catch(()=>{});
+    }
+  });
+}
+
+/* ===== 휴대폰 참가 화면 (발차기 센서 잠금 + 1~10경기장 가로모드 청/홍 심판 점수판) ===== */
 function drawJoin(){
+  if(state.joinMode === 'referee'){
+    drawRefereePad();
+    return;
+  }
   const good=!!state.joinCode, cfg=state.kickCfg;
   joinScreen.innerHTML=`
     <div class="join-card">
       <div class="join-brand"><span class="brand-mark">도</span><div><strong style="font:18px Jua">도장 플레이룸</strong><small style="display:block;color:#8893a4;font-size:9px;letter-spacing:1px">KICK CHALLENGE</small></div></div>
       <h1>타격 챌린지 참가!</h1>
-      <p>${good?'사범님 화면에 연결했어요. 팀 이름을 입력하고 시작해요.':'참여 코드가 없어요. TV 화면의 QR을 다시 스캔해 주세요.'}</p>
-      <label for="nickname">팀 이름 / 별명</label>
-      <input id="nickname" maxlength="12" placeholder="예: 1팀 또는 태권용사" autocomplete="nickname">
-      <button class="join-primary" id="joinBtn" ${good?'':'disabled'}>참가하기</button>
-
-      <div id="sensorControls" class="${state.joined?'':'hidden'}" style="margin-top:14px;">
-        <div class="join-score" style="font-size:20px;margin-bottom:12px;">
-          발차기 <b id="myHits">${state.hits}</b>회 · 최고 파워 <b id="myBest">${state.best}</b>점
-        </div>
-
-        <div style="text-align:left;background:rgba(255,255,255,0.06);padding:12px;border-radius:12px;margin-bottom:12px;font-size:13px;">
-          <div style="margin-bottom:10px;">
-            <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>감도 (낮을수록 민감)</span><b id="valThreshold">${cfg.threshold}</b></div>
-            <input id="rngThreshold" type="range" min="8" max="35" step="1" value="${cfg.threshold}" style="width:100%;">
-          </div>
-          <div style="margin-bottom:10px;">
-            <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>파워 배율</span><b id="valPower">${cfg.powerScale.toFixed(1)}x</b></div>
-            <input id="rngPower" type="range" min="0.5" max="2.0" step="0.1" value="${cfg.powerScale}" style="width:100%;">
-          </div>
-          <div>
-            <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>노카운트 시간 (흔들림 방지)</span><b id="valCooldown">${(cfg.cooldown/1000).toFixed(2)}초</b></div>
-            <input id="rngCooldown" type="range" min="200" max="1500" step="50" value="${cfg.cooldown}" style="width:100%;">
-          </div>
-        </div>
-
-        <button class="join-primary" id="sensorBtn">센서 측정 시작 (전체화면·잠금)</button>
-        <div id="sensorStatus" class="sensor-live" style="margin-top:10px;"><i></i><span>설정 확인 후 측정 시작을 눌러주세요</span></div>
-      </div>
+      <p>${good?'접속 코드가 확인됐어요. 이름을 입력하면 바로 참가 및 잠금됩니다.':'참여 코드가 없어요. 화면의 QR을 다시 스캔해 주세요.'}</p>
+      <label for="nickname">이름 / 팀명</label>
+      <input id="nickname" maxlength="12" placeholder="예: 1팀 또는 이름" autocomplete="nickname">
+      <button class="join-primary" id="joinBtn" ${good?'':'disabled'}>참가 및 잠금 시작</button>
+      <div id="sensorStatus" class="sensor-live" style="margin-top:10px;"><i></i><span>사범님이 시작을 누르면 카운트됩니다.</span></div>
     </div>
 
     <div id="kickLockOverlay" style="display:${cfg.locked?'flex':'none'};position:fixed;inset:0;z-index:99999;background:#0b0a16;color:#fff;flex-direction:column;justify-content:space-between;align-items:center;padding:34px 20px;touch-action:none;user-select:none;">
       <div style="text-align:center;">
-        <div style="font-size:14px;color:#6ee7b7;font-weight:700;">● 측정 중 · 화면 잠금됨</div>
+        <div style="font-size:14px;color:${state.kickBoard.running?'#6ee7b7':'#fbbf24'};font-weight:800;">
+          ${state.kickBoard.running?'● 측정 중 · 화면 잠금됨':'⏸ 사범님 시작 대기 중 (잠금됨)'}
+        </div>
         <div style="font-size:28px;font-weight:900;margin-top:6px;">${esc(state.name||'도전자')}</div>
       </div>
       <div style="text-align:center;">
@@ -810,12 +896,7 @@ function drawJoin(){
     </div>
   `;
 
-  $('#joinBtn')?.addEventListener('click',join);
-  $('#sensorBtn')?.addEventListener('click',startMotion);
-  $('#rngThreshold')?.addEventListener('input',e=>{cfg.threshold=+e.target.value;$('#valThreshold').textContent=cfg.threshold;});
-  $('#rngPower')?.addEventListener('input',e=>{cfg.powerScale=+e.target.value;$('#valPower').textContent=cfg.powerScale.toFixed(1)+'x';});
-  $('#rngCooldown')?.addEventListener('input',e=>{cfg.cooldown=+e.target.value;$('#valCooldown').textContent=(cfg.cooldown/1000).toFixed(2)+'초';});
-
+  $('#joinBtn')?.addEventListener('click', joinAndLock);
   const slider=$('#unlockSlider');
   if(slider){
     slider.addEventListener('input',e=>{
@@ -828,26 +909,103 @@ function drawJoin(){
     });
     slider.addEventListener('change',e=>{if(+e.target.value<95) e.target.value=0;});
   }
+}
 
-  if(state.joined){$('#nickname').value=state.name;$('#nickname').disabled=true;}
-}
-async function join(){const n=$('#nickname').value.trim();if(!n){toast('팀 이름을 입력해 주세요.');return}state.name=n.slice(0,12);try{const x=await api(`/api/session/${state.joinCode}/join`,{name:state.name,id:crypto.randomUUID()});state.personId=x.person.id;state.joined=true;drawJoin();toast('참가했어요! 센서 시작을 눌러주세요.')}catch(e){toast('수업 코드를 확인해 주세요.')}}
-function setStatus(s){const el=$('#sensorStatus');if(el)el.innerHTML=`<i></i><span>${esc(s)}</span>`}
-async function startMotion(){
-  if(!state.joined){toast('먼저 참가하기를 눌러주세요.');return;}
-  if(!('DeviceMotionEvent'in window)){setStatus('이 기기에서 움직임 센서를 지원하지 않아요.');return;}
+async function joinAndLock(){
+  const n=($('#nickname')?.value||'').trim();
+  if(!n){toast('이름을 입력해 주세요.');return;}
+  state.name=n.slice(0,12);
   try{
-    if(typeof DeviceMotionEvent.requestPermission==='function'){
-      const p=await DeviceMotionEvent.requestPermission();
-      if(p!=='granted'){setStatus('권한이 허용되지 않았어요. 브라우저 설정을 확인해 주세요.');return;}
+    const x=await api(`/api/session/${state.joinCode}/join`,{name:state.name,id:crypto.randomUUID()});
+    state.personId=x.person.id;
+    state.joined=true;
+    state.kickCfg.locked=true;
+    if('DeviceMotionEvent' in window && typeof DeviceMotionEvent.requestPermission==='function'){
+      await DeviceMotionEvent.requestPermission().catch(()=>{});
     }
-  }catch{setStatus('센서 권한을 요청할 수 없어요. HTTPS 주소로 열어주세요.');return;}
-  try{if(!document.fullscreenElement) await document.documentElement.requestFullscreen();}catch{}
-  state.measured=true;state.baseline=0;state.shakeWindow=[];state.kickCfg.locked=true;
-  window.addEventListener('devicemotion',onMotion);
-  drawJoin();
+    try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();}catch{}
+    state.measured=true;state.baseline=0;
+    window.addEventListener('devicemotion',onMotion);
+    drawJoin();
+  }catch{toast('수업 코드를 확인해 주세요.');}
 }
+
+function drawRefereePad(){
+  const court = state.joinCourt;
+  const arena = state.arenas[court] || makeEmptyArenas()[court];
+  const scoreButtons = [1, 2, 3, 4, 6, -1, -2, -3];
+
+  joinScreen.innerHTML = `
+    <div style="min-height:100dvh;background:#0b1020;color:#fff;padding:12px;display:flex;flex-direction:column;gap:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#141d34;padding:10px 14px;border-radius:14px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <b style="font-size:17px;">${court}경기장 심판패드 (가로모드)</b>
+          <span style="font-size:12px;padding:3px 9px;border-radius:999px;background:${arena.active?'rgba(16,185,129,0.22)':'rgba(248,113,113,0.22)'};color:${arena.active?'#6ee7b7':'#fca5a5'};font-weight:800;">
+            ${arena.active?'경기 진행 중 (입력 가능)':'사범님 시작 대기'}
+          </span>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          ${Array.from({length:10},(_,i)=>i+1).map(c=>`
+            <button type="button" data-ref-c="${c}" style="padding:5px 8px;border-radius:7px;border:1px solid ${court===c?'#fde047':'#334155'};background:${court===c?'#1d4ed8':'#1e293b'};color:#fff;font-size:12px;font-weight:800;cursor:pointer;">${c}</button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div style="flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:360px;">
+        <!-- 왼쪽: 청색 -->
+        <div style="background:linear-gradient(180deg,#172554,#0f172a);border:2px solid #3b82f6;border-radius:18px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;">
+          <div style="text-align:center;">
+            <div style="font-size:16px;font-weight:800;color:#93c5fd;">청색 (BLUE)</div>
+            <div style="font-size:56px;font-weight:900;line-height:1.05;color:#fff;">${arena.blueScore}</div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+            ${scoreButtons.map(pt=>`
+              <button type="button" data-side="blue" data-pt="${pt}" style="padding:14px 6px;border-radius:12px;border:none;background:${pt>0?'#2563eb':'#334155'};color:#fff;font-size:18px;font-weight:900;cursor:pointer;">
+                ${pt>0?'+'+pt:pt}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- 오른쪽: 홍색 -->
+        <div style="background:linear-gradient(180deg,#4c0519,#0f172a);border:2px solid #f43f5e;border-radius:18px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;">
+          <div style="text-align:center;">
+            <div style="font-size:16px;font-weight:800;color:#fda4af;">홍색 (RED)</div>
+            <div style="font-size:56px;font-weight:900;line-height:1.05;color:#fff;">${arena.redScore}</div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+            ${scoreButtons.map(pt=>`
+              <button type="button" data-side="red" data-pt="${pt}" style="padding:14px 6px;border-radius:12px;border:none;background:${pt>0?'#e11d48':'#334155'};color:#fff;font-size:18px;font-weight:900;cursor:pointer;">
+                ${pt>0?'+'+pt:pt}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  joinScreen.querySelectorAll('[data-ref-c]').forEach(b=>{
+    b.onclick=()=>{state.joinCourt=+b.dataset.refC;drawRefereePad();};
+  });
+
+  joinScreen.querySelectorAll('[data-side]').forEach(btn=>{
+    btn.onclick=async()=>{
+      if(!arena.active){toast('사범님이 경기를 시작한 뒤 점수를 입력할 수 있어요.');return;}
+      const side=btn.dataset.side;
+      const delta=+btn.dataset.pt;
+      if(side==='blue') arena.blueScore=Math.max(0,arena.blueScore+delta);
+      else arena.redScore=Math.max(0,arena.redScore+delta);
+      drawRefereePad();
+      if(state.joinCode){
+        await api(`/api/session/${state.joinCode}/arena-score`,{court,side,delta}).catch(()=>toast('점수 전송에 실패했어요.'));
+      }
+    };
+  });
+}
+
 function onMotion(e){
+  if(!state.kickBoard.running) return;
   const a=e.acceleration;const g=e.accelerationIncludingGravity;
   if(!a||a.x==null){
     if(!g||g.x==null)return;
@@ -860,7 +1018,9 @@ function onMotion(e){
     recordPeak(mag);
   }
 }
+
 function recordPeak(mag){
+  if(!state.kickBoard.running) return;
   const now=Date.now(), cfg=state.kickCfg;
   if(mag<cfg.threshold||now-state.lastHit<cfg.cooldown) return;
   state.lastHit=now;
@@ -869,12 +1029,11 @@ function recordPeak(mag){
   const score=Math.max(1,Math.min(99,rawScore));
   state.lastPower=score;
   state.best=Math.max(state.best,score);
-  if($('#myHits')) $('#myHits').textContent=state.hits;
-  if($('#myBest')) $('#myBest').textContent=state.best;
   if($('#lockHits')) $('#lockHits').textContent=state.hits;
   if($('#lockPower')) $('#lockPower').textContent=score;
   if($('#lockBest')) $('#lockBest').textContent=state.best;
   api(`/api/session/${state.joinCode}/kick`,{id:state.personId,hits:state.hits,best:state.best}).catch(()=>toast('수업 화면과 연결이 끊겼어요.'));
 }
+
 function stopMotion(){window.removeEventListener('devicemotion',onMotion);state.measured=false;}
 boot();
