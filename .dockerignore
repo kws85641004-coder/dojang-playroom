@@ -1,0 +1,11 @@
+.git
+.gitignore
+.env
+.env.*
+*.pem
+*.key
+*service-account*.json
+*credentials*.json
+node_modules
+npm-debug.log*
+.DS_Store

@@ -19,6 +19,17 @@ const types = {
   '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8'
 };
 
+const publicFiles = new Set(['/index.html', '/mark.svg', '/stage-icons.svg']);
+for (const match of fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/(?:href|src)="(\/[^"#?]+)(?:#[^"]*)?"/g)) {
+  publicFiles.add(match[1]);
+}
+
+function isValidDateString(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ''))) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 function createInitialArenas() {
   const arenas = {};
   for (let i = 1; i <= 10; i++) {
@@ -199,6 +210,7 @@ function normalizeRecord(input) {
   const result = String(value.result || '').trim().slice(0, 120);
   const memo = String(value.memo || '').trim().slice(0, 500);
   if (!date) throw new Error('날짜를 입력해 주세요.');
+  if (!isValidDateString(date)) throw new Error('날짜 형식을 확인해 주세요.');
   if (!studentName) throw new Error('아이 이름을 선택해 주세요.');
   if (!title) throw new Error('내용을 입력해 주세요.');
   return { date, studentName, kind, title, result, memo };
@@ -319,6 +331,10 @@ function safeEqual(a, b) {
   return left.length === right.length && left.length > 0 && crypto.timingSafeEqual(left, right);
 }
 
+function hasCapability(req, header, expected) {
+  return Boolean(expected && safeEqual(req.headers[header] || '', expected));
+}
+
 function apiError(res, error) {
   console.error('[spec-records]', error?.message || error);
   if (error?.message?.startsWith('날짜') || error?.message?.startsWith('아이 ') || error?.message?.startsWith('내용') || error?.message?.includes('찾을 수 없')) {
@@ -330,7 +346,7 @@ function apiError(res, error) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (req.method === 'OPTIONS') {
-    res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,X-Spec-Session' });
+    res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,X-Spec-Session,X-Coach-Token,X-Participant-Token,X-Referee-Token' });
     return res.end();
   }
 
@@ -364,6 +380,7 @@ const server = http.createServer(async (req, res) => {
 
       if (req.method === 'GET' && url.pathname === '/api/spec/roster') {
         const dateStr = String(url.searchParams.get('date') || '').trim();
+        if (dateStr && !isValidDateString(dateStr)) return json(res, 400, { error: '날짜 형식을 확인해 주세요.' });
         const roster = await loadRoster(dateStr);
         return json(res, 200, roster);
       }
@@ -390,7 +407,7 @@ const server = http.createServer(async (req, res) => {
 
       if (req.method === 'GET' && url.pathname === '/api/spec/attendance') {
         const dateStr = String(url.searchParams.get('date') || '').trim();
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return json(res, 400, { error: '날짜 형식을 확인해 주세요.' });
+        if (!isValidDateString(dateStr)) return json(res, 400, { error: '날짜 형식을 확인해 주세요.' });
         const attendance = await getAttendanceForDate(dateStr);
         return json(res, 200, { date: dateStr, attendance });
       }
@@ -400,7 +417,7 @@ const server = http.createServer(async (req, res) => {
         const dateStr = String(body.date || '').trim();
         const studentName = String(body.studentName || '').trim().slice(0, 60);
         const mark = body.mark !== undefined ? String(body.mark).trim().slice(0, 10) : (body.present ? 'O' : '');
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !studentName) return json(res, 400, { error: '출석 정보를 확인해 주세요.' });
+        if (!isValidDateString(dateStr) || !studentName) return json(res, 400, { error: '출석 정보를 확인해 주세요.' });
         await upsertAttendance(dateStr, studentName, mark);
         return json(res, 200, { ok: true, mark });
       }
@@ -436,7 +453,7 @@ const server = http.createServer(async (req, res) => {
       const session = getSession(code);
       if (!session) return json(res, 404, { error: 'session_not_found' });
       if (req.method === 'GET' && action === 'events') {
-        res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', 'Connection': 'keep-alive', 'Access-Control-Allow-Origin': '*' });
+        res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', 'Connection': 'keep-alive' });
         res.write(`data: ${JSON.stringify({ type: 'snapshot', people: session.people, arenas: session.arenas, kickState: session.kickState })}\n\n`);
         session.clients.add(res);
         const ping = setInterval(() => res.write(': ping\n\n'), 20000);
@@ -447,26 +464,31 @@ const server = http.createServer(async (req, res) => {
         const data = await readBody(req);
         const id = String(data.id || crypto.randomUUID()).slice(0, 50);
         const name = String(data.name || '도전자').replace(/[<>]/g, '').trim().slice(0, 12) || '도전자';
-        // 같은 이름으로 재접속 시 기존 중복 항목 정리
-        for (const [oldId, person] of Object.entries(session.people)) {
-          if (person.name === name && oldId !== id) {
-            delete session.people[oldId];
-          }
+        const existing = session.people[id];
+        const existingToken = session.participantTokens.get(id);
+        if (existing && !hasCapability(req, 'x-participant-token', existingToken)) {
+          return json(res, 403, { error: 'participant_reconnect_forbidden' });
         }
-        session.people[id] = { id, name, hits: 0, best: 0 };
+        const participantToken = existingToken || crypto.randomBytes(24).toString('base64url');
+        const person = existing ? { ...existing, name } : { id, name, hits: 0, best: 0 };
+        session.participantTokens.set(id, participantToken);
+        session.people[id] = person;
         emit(session, { type: 'snapshot', people: session.people, arenas: session.arenas, kickState: session.kickState });
-        return json(res, 200, { person: session.people[id], kickState: session.kickState });
+        return json(res, 200, { person, participantToken, kickState: session.kickState });
       }
       if (req.method === 'POST' && action === 'kick') {
         const data = await readBody(req);
-        const person = session.people[String(data.id || '')];
+        const id = String(data.id || '');
+        const person = session.people[id];
         if (!person) return json(res, 404, { error: 'participant_not_found' });
+        if (!hasCapability(req, 'x-participant-token', session.participantTokens.get(id))) return json(res, 403, { error: 'participant_token_required' });
         person.hits = Math.max(0, Math.min(9999, Number(data.hits) || 0));
         person.best = Math.max(person.best, Math.min(99, Number(data.best) || 0));
         emit(session, { type: 'kick', person });
         return json(res, 200, { ok: true });
       }
       if (req.method === 'POST' && action === 'kick-sync') {
+        if (!hasCapability(req, 'x-coach-token', session.coachToken)) return json(res, 403, { error: 'coach_token_required' });
         const data = await readBody(req);
         if (typeof data.running === 'boolean') session.kickState.running = data.running;
         if (typeof data.threshold === 'number') session.kickState.threshold = Math.max(5, Math.min(80, data.threshold));
@@ -476,6 +498,7 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { kickState: session.kickState });
       }
       if (req.method === 'POST' && action === 'kick-reset') {
+        if (!hasCapability(req, 'x-coach-token', session.coachToken)) return json(res, 403, { error: 'coach_token_required' });
         session.kickState.running = false;
         for (const person of Object.values(session.people)) {
           person.hits = 0;
@@ -485,6 +508,7 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { ok: true, people: session.people, kickState: session.kickState });
       }
       if (req.method === 'POST' && action === 'arena-sync') {
+        if (!hasCapability(req, 'x-coach-token', session.coachToken)) return json(res, 403, { error: 'coach_token_required' });
         const data = await readBody(req);
         const court = Math.max(1, Math.min(10, Number(data.court) || 1));
         const current = session.arenas[court] || createInitialArenas()[court];
@@ -505,6 +529,10 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'POST' && action === 'arena-score') {
         const data = await readBody(req);
         const court = Math.max(1, Math.min(10, Number(data.court) || 1));
+        const refereeToken = session.refereeTokens[court];
+        if (!hasCapability(req, 'x-coach-token', session.coachToken) && !hasCapability(req, 'x-referee-token', refereeToken)) {
+          return json(res, 403, { error: 'referee_token_required' });
+        }
         const side = data.side === 'red' ? 'red' : 'blue';
         const delta = Number(data.delta || 0);
         const arena = session.arenas[court];
@@ -519,8 +547,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && url.pathname === '/api/session') {
-      const code = crypto.randomBytes(3).toString('hex').toUpperCase();
-      const session = { code, people: {}, arenas: createInitialArenas(), kickState: createInitialKickState(), clients: new Set(), created: Date.now() };
+      const code = crypto.randomBytes(6).toString('hex').toUpperCase();
+      const coachToken = crypto.randomBytes(32).toString('base64url');
+      const refereeTokens = Object.fromEntries(Array.from({ length: 10 }, (_, index) => [index + 1, crypto.randomBytes(24).toString('base64url')]));
+      const session = { code, coachToken, refereeTokens, participantTokens: new Map(), people: {}, arenas: createInitialArenas(), kickState: createInitialKickState(), clients: new Set(), created: Date.now() };
       sessions.set(code, session);
       setTimeout(() => {
         const value = sessions.get(code);
@@ -529,15 +559,15 @@ const server = http.createServer(async (req, res) => {
           sessions.delete(code);
         }
       }, 8 * 60 * 60 * 1000);
-      return json(res, 200, { code, arenas: session.arenas, kickState: session.kickState });
+      return json(res, 200, { code, coachToken, refereeTokens, arenas: session.arenas, kickState: session.kickState });
     }
 
     if (req.method === 'GET') {
       let file = decodeURIComponent(url.pathname === '/join' ? '/index.html' : url.pathname);
       if (file === '/') file = '/index.html';
-      if (file === '/manus-routes.json') file = '/public/manus-routes.json';
+      if (!publicFiles.has(file)) return json(res, 404, { error: 'not_found' });
       const resolved = path.resolve(root, `.${file}`);
-      if (!resolved.startsWith(root + path.sep) && resolved !== root) return json(res, 403, { error: 'forbidden' });
+      if (!resolved.startsWith(root + path.sep)) return json(res, 404, { error: 'not_found' });
       fs.readFile(resolved, (error, buffer) => {
         if (error) return json(res, 404, { error: 'not_found' });
         res.writeHead(200, { 'Content-Type': types[path.extname(resolved)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });

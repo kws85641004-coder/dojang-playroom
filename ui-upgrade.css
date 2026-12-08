@@ -4,7 +4,7 @@ button{transition:transform .18s ease,filter .18s ease,box-shadow .18s ease}
 button:focus-visible{outline:3px solid #59dfc0;outline-offset:3px}
 .icon-button:hover{transform:translateY(-2px);background:#e8edfb;color:#345cdb}
 .sound-toggle{font-size:20px;background:#eefaf6;color:#16866d}
-.hero-panel{background-image:linear-gradient(90deg,rgba(16,30,54,.98) 0%,rgba(16,30,54,.88) 38%,rgba(16,30,54,.18) 100%),url('/manus-storage/public/async-images/wKoAmGt7jRdeY9HfYjBH0A/image-1.webp');background-size:cover;background-position:center right;box-shadow:0 18px 42px rgba(20,39,67,.22)}
+.hero-panel{background-image:linear-gradient(110deg,#101e36 0%,#182b49 55%,#274160 100%);background-size:cover;background-position:center right;box-shadow:0 18px 42px rgba(20,39,67,.22)}
 .hero-panel:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 78% 35%,rgba(78,226,194,.16),transparent 35%)}
 .hero-art{background:transparent}.hero-art>*{display:none}
 .hero-tag{color:#8df1da;background:#ffffff15;border:1px solid #ffffff1d;border-radius:99px;padding:7px 10px;display:inline-flex}
@@ -21,7 +21,7 @@ button:focus-visible{outline:3px solid #59dfc0;outline-offset:3px}
 .timer-controls .primary{box-shadow:0 5px 0 #dba539,0 10px 24px #0003}
 /* 능력 피구: 카드 드로우 쇼 */
 .dodge-power-panel{position:relative;overflow:hidden;background:linear-gradient(135deg,#fff 10%,#f8faff 100%);border-color:#e1e7ff}
-.dodge-power-panel:before{content:'';position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(140deg,rgba(255,255,255,.82),rgba(255,255,255,.74)),url('/manus-storage/public/async-images/wKoAmGt7jRdeY9HfYjBH0A/image-2.webp');background-size:cover;background-position:center 42%;opacity:.46}
+.dodge-power-panel:before{content:'';position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(140deg,#fff9,#f4fff7cc,#e9edffcc);background-size:cover;background-position:center 42%;opacity:.46}
 .dodge-power-panel>*{position:relative;z-index:1}
 .dodge-panel-head{align-items:center}
 .dodge-panel-head .day-subtitle{font-size:clamp(22px,3vw,30px);margin-bottom:5px}
@@ -48,7 +48,7 @@ button:focus-visible{outline:3px solid #59dfc0;outline-offset:3px}
 .ability-choice>span:not(.ability-card-emblem){position:relative;z-index:1;color:#e7efff;font-size:clamp(14px,1.5vw,17px);line-height:1.65;max-width:34ch}
 .ability-choice.chosen{border-color:#ffe27e;box-shadow:0 0 0 5px #ffd2614c,0 22px 52px #283e784c,inset 0 0 24px #ffe1792b;animation:card-selected .58s cubic-bezier(.2,.95,.25,1.25) both}
 .ability-choice em{position:absolute;z-index:2;top:17px;right:16px;padding:8px 11px;border-radius:99px;background:#ffe27e;color:#263656;font:15px Jua;box-shadow:0 4px 15px #18274455;animation:badge-pop .36s both}
-.ability-placeholder{grid-column:1/-1;min-height:190px;border:2px dashed #bbc8ef;border-radius:22px;display:grid;place-content:center;text-align:center;color:#586b9b;font:clamp(18px,2.5vw,25px)/1.55 Jua;background:linear-gradient(135deg,#eef1ffdc,#edfff8dc),url('/manus-storage/public/async-images/wKoAmGt7jRdeY9HfYjBH0A/image-2.webp') center/cover}
+.ability-placeholder{grid-column:1/-1;min-height:190px;border:2px dashed #bbc8ef;border-radius:22px;display:grid;place-content:center;text-align:center;color:#586b9b;font:clamp(18px,2.5vw,25px)/1.55 Jua;background:linear-gradient(135deg,#eef1ff,#edfff8)}
 .chosen-ability{margin:18px 0 5px;padding:19px 22px;border:1px solid #f5d982;border-radius:18px;background:linear-gradient(100deg,#fff4c9,#fff,#e9fff4);box-shadow:0 9px 24px #54451c12;animation:banner-arrive .42s both}
 .chosen-ability>span{display:block;color:#9b7835;font-size:12px;font-weight:800;letter-spacing:.5px}
 .chosen-ability>b{display:block;margin-top:5px;color:#243550;font:clamp(24px,3vw,33px) Jua}

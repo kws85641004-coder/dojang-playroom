@@ -19,6 +19,7 @@ const classTools = {
   attendance: {
     loaded: false,
     loading: false,
+    requestId: 0,
     error: '',
     date: todayIsoDate(),
     names: [],
@@ -173,14 +174,16 @@ async function ensureSpecData(force = false) {
 async function ensureAttendanceData(dateStr = classTools.attendance.date, force = false) {
   const dateChanged = classTools.attendance.date !== dateStr;
   classTools.attendance.date = dateStr;
-  if (classTools.attendance.loading && !force) return;
+  if (classTools.attendance.loading && !force && !dateChanged) return false;
   if (classTools.attendance.loaded && !dateChanged && !force) return;
+  const requestId = ++classTools.attendance.requestId;
   classTools.attendance.loading = true;
   try {
     const [rosterRes, attRes] = await Promise.all([
       specFetch(`/api/spec/roster?date=${encodeURIComponent(dateStr)}`),
       specFetch(`/api/spec/attendance?date=${encodeURIComponent(dateStr)}`)
     ]);
+    if (requestId !== classTools.attendance.requestId || dateStr !== classTools.attendance.date) return false;
     const names = Array.isArray(rosterRes.names) ? rosterRes.names : [];
     const attMap = attRes.attendance || {};
     const records = {};
@@ -188,8 +191,14 @@ async function ensureAttendanceData(dateStr = classTools.attendance.date, force 
     classTools.attendance.names = names;
     classTools.attendance.records = records;
     classTools.attendance.loaded = true;
+    classTools.attendance.error = '';
+    return true;
+  } catch (error) {
+    if (requestId !== classTools.attendance.requestId || dateStr !== classTools.attendance.date) return false;
+    classTools.attendance.error = error.message || '출석부를 불러오지 못했어요.';
+    throw error;
   } finally {
-    classTools.attendance.loading = false;
+    if (requestId === classTools.attendance.requestId) classTools.attendance.loading = false;
   }
 }
 
@@ -338,6 +347,7 @@ function drawClassToolContent() {
         el.querySelectorAll('[data-att-name]').forEach(btn => {
           btn.onclick = async () => {
             const name = btn.dataset.attName;
+            const savedDate = s.attendance.date;
             const prevMark = String(s.attendance.records[name] || '').trim();
             const nextMark = prevMark === s.attendance.selectedMark ? '' : s.attendance.selectedMark;
 
@@ -363,10 +373,11 @@ function drawClassToolContent() {
             try {
               await specFetch('/api/spec/attendance', {
                 method: 'POST',
-                body: JSON.stringify({ date: s.attendance.date, studentName: name, mark: nextMark })
+                body: JSON.stringify({ date: savedDate, studentName: name, mark: nextMark })
               });
             } catch (err) {
               // 저장 실패 시에만 이전 상태로 복구
+              if (s.attendance.date !== savedDate) return;
               s.attendance.records[name] = prevMark;
               const prevVis = getAttendanceVisual(prevMark);
               btn.style.borderColor = prevVis.border;

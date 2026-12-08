@@ -95,11 +95,12 @@ const state={
   dodgeTimerLeft: 90,
   dodgeTimerRunning: false,
   dodgeTimerHandle: null,
-  session:'',events:null,people:{},arenas:makeEmptyArenas(),
+  session:'',coachToken:'',refereeTokens:{},refereeToken:'',events:null,people:{},arenas:makeEmptyArenas(),
   joinCode:'',joinMode:'kick',joinCourt:1,joined:false,hits:0,best:0,lastPower:0,measured:false,lastHit:0,baseline:0,shakeWindow:[],name:'',scoresPosted:0,
   kickCfg:{threshold:18,cooldown:650,powerScale:1.0,locked:false},
   kickTargetId:'__ALL__',
   kickBoard:{teamCount:1,duration:30,left:30,running:false,handle:null,showQr:false,showRank:false,baseHits:{}},
+  showCourtQrs:true,
   thursdayTab:'referee',
   roundTimer:{seconds:90,left:90,running:false,handle:null},
   comboItems:loadComboItems(),
@@ -366,7 +367,25 @@ function beginClockMeasurement(clock,initialSecs,{isCurrent,paint,onStart}){
 
 const $=s=>document.querySelector(s); const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(msg){const t=$('#toast');if(!t)return;t.textContent=msg;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),2500)}
-async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});if(!r.ok)throw Error('서버 연결에 실패했어요.');return r.json()}
+function makeQrDataUrl(value){
+  if(typeof window.qrcode!=='function') return '';
+  try{const qr=window.qrcode(0,'M');qr.addData(String(value));qr.make();return qr.createDataURL(4,8);}catch(error){console.error('QR generation failed',error);return '';}
+}
+async function api(path,body){
+  const headers=body?{'Content-Type':'application/json'}:{};
+  const match=path.match(/^\/api\/session\/([^/]+)\/([^/?]+)/);
+  if(match){
+    const code=decodeURIComponent(match[1]).toUpperCase(),action=match[2];
+    if(state.session===code&&state.coachToken) headers['X-Coach-Token']=state.coachToken;
+    else if(action==='arena-score'&&state.joinMode==='referee'&&state.refereeToken) headers['X-Referee-Token']=state.refereeToken;
+    else if((action==='kick'||action==='join')&&state.joinCode===code){
+      try{const token=sessionStorage.getItem(`dojang-kick-token:${code}`);if(token)headers['X-Participant-Token']=token;}catch(_){}
+    }
+  }
+  const r=await fetch(path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined});
+  if(!r.ok){const detail=await r.json().catch(()=>({}));throw Object.assign(new Error(detail.error||'서버 연결에 실패했어요.'),{status:r.status});}
+  return r.json();
+}
 
 const homeMarkup = main.innerHTML;
 let connectionLabel = '연결 중';
@@ -381,6 +400,7 @@ async function boot(){
     state.joinCode=(params.get('code')||'').toUpperCase();
     state.joinMode=(params.get('mode')||'kick').toLowerCase();
     state.joinCourt=Math.max(1,Math.min(10,Number(params.get('court')||1)));
+    state.refereeToken=params.get('token')||'';
     if(state.joinCode) connectEventsForJoin(state.joinCode);
     drawJoin(); return;
   }
@@ -389,6 +409,8 @@ async function boot(){
   try {
     const x=await api('/api/session',{});
     state.session=x.code;
+    state.coachToken=x.coachToken||'';
+    state.refereeTokens=x.refereeTokens||{};
     if(x.arenas) state.arenas=x.arenas;
     connectionLabel=x.code;
     connectEvents();
@@ -864,6 +886,7 @@ function drawKick(){
   if(!r){if(state.view==='home')return;showView('kick');return;}
   const kb=state.kickBoard, cfg=state.kickCfg;
   const baseUrl=location.origin+'/join?code='+encodeURIComponent(state.session)+'&mode=kick';
+  const kickQrSrc=makeQrDataUrl(baseUrl);
   const teamCount=Math.max(1,Math.min(20,kb.teamCount));
   const joinedList=Object.values(state.people).slice(0,teamCount);
 
@@ -927,15 +950,11 @@ function drawKick(){
     </div>
   `:'';
 
-  const qrModalHtml=kb.showQr?`
-    <div style="position:fixed;inset:0;z-index:9998;background:rgba(9,13,26,0.85);display:flex;align-items:center;justify-content:center;padding:16px;">
-      <div style="background:#121726;border:2px solid #fde047;border-radius:22px;padding:22px;text-align:center;color:#fff;max-width:340px;width:100%;">
-        <div style="font-size:20px;font-weight:800;margin-bottom:10px;">휴대폰 QR 참여</div>
-        <img alt="QR" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(baseUrl)}" style="width:175px;height:175px;border-radius:12px;background:#fff;padding:8px;">
-        <div style="font-size:15px;color:#cbd5e1;margin:10px 0 14px;">코드: <b style="color:#fde047;font-size:22px;">${esc(state.session)}</b></div>
-        <button id="hideQrBtn" style="width:100%;padding:11px;border-radius:12px;border:none;background:#fde047;color:#0f172a;font-size:17px;font-weight:800;cursor:pointer;">닫기</button>
-      </div>
-    </div>
+  const qrPanelHtml=kb.showQr?`
+    <section aria-label="휴대폰 참가 QR" style="display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;padding:16px;border:1px solid #fde047;border-radius:18px;background:#121726;color:#fff;">
+      <img alt="휴대폰 참가 QR 코드" src="${kickQrSrc}" style="width:160px;height:160px;border-radius:12px;background:#fff;padding:8px;">
+      <div><h2 style="margin:0 0 8px;font-size:22px;">휴대폰으로 챌린지 참가</h2><p style="margin:0 0 12px;color:#cbd5e1;">QR을 스캔해 이름을 입력하면 연결됩니다.<br>코드: <b style="color:#fde047;font-size:22px;">${esc(state.session)}</b></p><button type="button" id="hideQrBtn" style="padding:10px 16px;border-radius:12px;border:none;background:#fde047;color:#0f172a;font-size:16px;font-weight:800;cursor:pointer;">QR 숨기기</button></div>
+    </section>
   `:'';
 
   r.innerHTML=`
@@ -957,8 +976,8 @@ function drawKick(){
           <select id="kickTeamCountSel" style="padding:9px 11px;border-radius:10px;background:#0d1220;color:#fff;border:1px solid #394566;font-size:15px;font-weight:800;">
             ${Array.from({length:20},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===teamCount?'selected':''}>${n}팀</option>`).join('')}
           </select>
-          <button id="toggleQrBtn" style="padding:9px 13px;border-radius:10px;border:1px solid #fde047;background:#182035;color:#fde047;font-weight:800;cursor:pointer;">
-            QR (${esc(state.session)})
+          <button type="button" id="toggleQrBtn" aria-expanded="${kb.showQr}" style="padding:9px 13px;border-radius:10px;border:1px solid #fde047;background:#182035;color:#fde047;font-weight:800;cursor:pointer;">
+            ${kb.showQr?'QR 숨기기':'참가 QR 보기'}
           </button>
         </div>
       </div>
@@ -989,7 +1008,7 @@ function drawKick(){
         ${cardsHtml}
       </div>
     </div>
-    ${qrModalHtml}
+    ${qrPanelHtml}
     ${rankModalHtml}
   `;
 
@@ -1155,22 +1174,24 @@ function renderThursdayStudio(){
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
               ${visibleCount < 10 ? `<button type="button" id="addCourtBtn" style="padding:10px 16px;border-radius:12px;border:none;background:#38bdf8;color:#0f172a;font-size:16px;font-weight:800;cursor:pointer;">+ 경기장 추가 (${visibleCount+1}경기장)</button>` : ''}
               ${visibleCount > 1 ? `<button type="button" id="removeCourtBtn" style="padding:10px 14px;border-radius:12px;border:1px solid #394566;background:#182035;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">- 축소</button>` : ''}
+              <button type="button" id="toggleCourtQrBtn" aria-expanded="${state.showCourtQrs}" style="padding:10px 14px;border:1px solid #fde047;border-radius:12px;background:#182035;color:#fde047;font-size:15px;font-weight:800;cursor:pointer;">${state.showCourtQrs?'심판 QR 숨기기':'심판 QR 보기'}</button>
               <button type="button" id="resetAllArenaScoreBtn" style="padding:10px 14px;border-radius:12px;border:1px solid #394566;background:#0d1220;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">전체 점수 초기화</button>
             </div>
           </div>
 
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:18px;">
+          ${state.showCourtQrs?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:18px;">
             ${Array.from({length:visibleCount},(_,i)=>i+1).map(c=>{
-              const cUrl = `${location.origin}/join?code=${encodeURIComponent(state.session)}&mode=referee&court=${c}`;
+              const cUrl = `${location.origin}/join?code=${encodeURIComponent(state.session)}&mode=referee&court=${c}&token=${encodeURIComponent(state.refereeTokens[c]||'')}`;
+              const courtQrSrc=makeQrDataUrl(cUrl);
               return `
                 <div style="padding:14px;border-radius:16px;background:#182035;border:1px solid #2f3a59;text-align:center;">
                   <div style="font-size:17px;font-weight:800;color:#fde047;margin-bottom:8px;">${c}경기장 심판 QR</div>
-                  <img alt="${c}경기장 QR" src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(cUrl)}" style="width:124px;height:124px;border-radius:10px;background:#fff;padding:6px;">
+                  <img alt="${c}경기장 QR" src="${courtQrSrc}" style="width:124px;height:124px;border-radius:10px;background:#fff;padding:6px;">
                   <div style="font-size:13px;color:#94a3b8;margin-top:6px;">코드: <b style="color:#e2e8f0;">${esc(state.session)}</b></div>
                 </div>
               `;
             }).join('')}
-          </div>
+          </div>`:''}
 
           <div style="display:grid;grid-template-columns:repeat(${courtCols},minmax(0,1fr));gap:14px;">
             ${Array.from({length:visibleCount},(_,i)=>i+1).map(c=>{
@@ -1257,6 +1278,10 @@ function renderThursdayStudio(){
     state.visibleCourtsCount = Math.max(1, state.visibleCourtsCount - 1);
     renderThursdayStudio();
   });
+  r.querySelector('#toggleCourtQrBtn')?.addEventListener('click', () => {
+    state.showCourtQrs = !state.showCourtQrs;
+    renderThursdayStudio();
+  });
   r.querySelector('#resetAllArenaScoreBtn')?.addEventListener('click', async () => {
     for(let c=1; c<=visibleCount; c++){
       if(!state.arenas[c]) state.arenas[c] = makeEmptyArenas()[c];
@@ -1327,15 +1352,21 @@ async function joinAndLock(){
   const n=($('#nickname')?.value||'').trim();
   if(!n){toast('이름을 입력해 주세요.');return;}
   state.name=n.slice(0,12);
-  let uid = sessionStorage.getItem('dojang_kick_uid');
-  if(!uid){ uid = crypto.randomUUID(); sessionStorage.setItem('dojang_kick_uid', uid); }
+  let uid;
+  try { uid=sessionStorage.getItem('dojang_kick_uid'); if(!uid){uid=crypto.randomUUID();sessionStorage.setItem('dojang_kick_uid',uid);} }
+  catch { uid=crypto.randomUUID(); }
   try{
+    if('DeviceMotionEvent' in window && typeof DeviceMotionEvent.requestPermission==='function'){
+      const permission=await DeviceMotionEvent.requestPermission();
+      if(permission!=='granted'){toast('동작 센서 권한이 필요해요. 브라우저 설정을 확인해 주세요.');return;}
+    }
     const x=await api(`/api/session/${state.joinCode}/join`,{name:state.name,id:uid});
+    try{sessionStorage.setItem(`dojang-kick-token:${state.joinCode}`,x.participantToken);}catch{}
     state.personId=x.person.id;
     state.joined=true;
-    state.hits=0;
+    state.hits=Number(x.person.hits)||0;
     state.lastPower=0;
-    state.best=0;
+    state.best=Number(x.person.best)||0;
     state.kickCfg.locked=true;
     if(x.kickState){
       state.kickBoard.running = Boolean(x.kickState.running);
@@ -1343,14 +1374,11 @@ async function joinAndLock(){
       if(typeof x.kickState.cooldown === 'number') state.kickCfg.cooldown = x.kickState.cooldown;
       if(typeof x.kickState.powerScale === 'number') state.kickCfg.powerScale = x.kickState.powerScale;
     }
-    if('DeviceMotionEvent' in window && typeof DeviceMotionEvent.requestPermission==='function'){
-      await DeviceMotionEvent.requestPermission().catch(()=>{});
-    }
     try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();}catch{}
     state.measured=true;state.baseline=0;
     window.addEventListener('devicemotion',onMotion);
     drawJoin();
-  }catch{toast('수업 코드를 확인해 주세요.');}
+  }catch(error){toast(error.message||'수업 코드를 확인해 주세요.');}
 }
 
 function drawRefereePad(){
