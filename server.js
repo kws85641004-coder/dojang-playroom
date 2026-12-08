@@ -1,20 +1,393 @@
-const http=require('node:http');const fs=require('node:fs');const path=require('node:path');const crypto=require('node:crypto');
-const root=__dirname,port=Number(process.env.PORT||3000),sessions=new Map();
-const types={'.wav':'audio/wav','.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.json':'application/json; charset=utf-8'};
-function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Access-Control-Allow-Origin':'*'});res.end(JSON.stringify(data))}
-function emit(s,data){const line=`data: ${JSON.stringify(data)}\n\n`;for(const res of s.clients)res.write(line)}
-function readBody(req){return new Promise((resolve,reject)=>{let d='';req.on('data',c=>{d+=c;if(d.length>8192)reject(Error('body too large'))});req.on('end',()=>{try{resolve(JSON.parse(d||'{}'))}catch{reject(Error('invalid json'))}});req.on('error',reject)})}
-function getSession(code){return sessions.get(code)}
-const server=http.createServer(async(req,res)=>{const u=new URL(req.url,'http://localhost');if(req.method==='OPTIONS'){res.writeHead(204,{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Content-Type'});return res.end()}
-try{
-if(req.method==='GET'&&u.pathname==='/_app/health')return json(res,200,{ok:true});
-if(req.method==='POST'&&u.pathname==='/api/session'){let body={};try{body=await readBody(req)}catch{}let code=crypto.randomBytes(3).toString('hex').toUpperCase();const s={code,people:{},clients:new Set(),created:Date.now()};sessions.set(code,s);setTimeout(()=>{const v=sessions.get(code);if(v&&Date.now()-v.created>8*60*60*1000){for(const c of v.clients)c.end();sessions.delete(code)}},8*60*60*1000);return json(res,200,{code})}
-let m=u.pathname.match(/^\/api\/session\/([A-Z0-9]+)\/(events|join|kick)$/i);if(m){const code=m[1].toUpperCase(),action=m[2],s=getSession(code);if(!s)return json(res,404,{error:'session_not_found'});
-if(req.method==='GET'&&action==='events'){res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache, no-transform','Connection':'keep-alive','Access-Control-Allow-Origin':'*'});res.write(`data: ${JSON.stringify({type:'snapshot',people:s.people})}\n\n`);s.clients.add(res);const ping=setInterval(()=>res.write(': ping\n\n'),20000);req.on('close',()=>{clearInterval(ping);s.clients.delete(res)});return}
-if(req.method==='POST'&&action==='join'){const d=await readBody(req),id=String(d.id||crypto.randomUUID()).slice(0,50),name=String(d.name||'도전자').replace(/[<>]/g,'').slice(0,12)||'도전자';if(!s.people[id])s.people[id]={id,name,hits:0,best:0};emit(s,{type:'join',person:s.people[id]});return json(res,200,{person:s.people[id]})}
-if(req.method==='POST'&&action==='kick'){const d=await readBody(req),p=s.people[String(d.id||'')];if(!p)return json(res,404,{error:'participant_not_found'});p.hits=Math.max(0,Math.min(9999,Number(d.hits)||0));p.best=Math.max(p.best,Math.min(99,Number(d.best)||0));emit(s,{type:'kick',person:p});return json(res,200,{ok:true})}
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+
+const root = __dirname;
+const port = Number(process.env.PORT || 3000);
+const sessions = new Map();
+const specAuthSessions = new Map();
+const specLoginFailures = new Map();
+const SPEC_TAB = '스펙쌓기';
+const SPEC_HEADERS = ['ID', '날짜', '이름', '구분', '행사·심사명', '결과/급수', '메모', '수정일'];
+const SHEETS_API = 'https://sheets.googleapis.com/v4/spreadsheets';
+let cachedAccessToken = '';
+let cachedAccessTokenUntil = 0;
+
+const types = {
+  '.wav': 'audio/wav', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8'
+};
+
+function json(res, status, data) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'Access-Control-Allow-Origin': '*'
+  });
+  res.end(JSON.stringify(data));
 }
-if(req.method==='GET'){let file=decodeURIComponent(u.pathname==='/join'?'/index.html':u.pathname);if(file==='/')file='/index.html';if(file==='/manus-routes.json')file='/public/manus-routes.json';const resolved=path.resolve(root,'.'+file);if(!resolved.startsWith(root+path.sep)&&resolved!==root)return json(res,403,{error:'forbidden'});fs.readFile(resolved,(err,b)=>{if(err)return json(res,404,{error:'not_found'});res.writeHead(200,{'Content-Type':types[path.extname(resolved)]||'application/octet-stream','Cache-Control':'no-cache'});res.end(b)});return}
-json(res,404,{error:'not_found'});
-}catch(e){if(!res.headersSent)json(res,400,{error:'bad_request'});else res.end()}});
-server.listen(port,'0.0.0.0',()=>console.log(`Dojang studio listening on ${port}`));
+
+function emit(session, data) {
+  const line = `data: ${JSON.stringify(data)}\n\n`;
+  for (const client of session.clients) client.write(line);
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = '';
+    let settled = false;
+    req.on('data', chunk => {
+      if (settled) return;
+      data += chunk;
+      if (Buffer.byteLength(data) > 8192) {
+        settled = true;
+        reject(new Error('body too large'));
+      }
+    });
+    req.on('end', () => {
+      if (settled) return;
+      try { resolve(JSON.parse(data || '{}')); }
+      catch { reject(new Error('invalid json')); }
+    });
+    req.on('error', error => { if (!settled) reject(error); });
+  });
+}
+
+function getSession(code) { return sessions.get(code); }
+
+function getSpreadsheetId() { return String(process.env.SPEC_SPREADSHEET_ID || '').trim(); }
+
+function serviceAccount() {
+  const filename = String(process.env.GOOGLE_SERVICE_ACCOUNT_FILE || '').trim();
+  if (filename) return JSON.parse(fs.readFileSync(filename, 'utf8'));
+  const raw = String(process.env.GOOGLE_SERVICE_ACCOUNT_JSON || '').trim();
+  if (raw) return JSON.parse(raw);
+  throw new Error('Google service account credential is not configured');
+}
+
+function b64url(value) { return Buffer.from(value).toString('base64url'); }
+
+async function getSheetsToken() {
+  if (cachedAccessToken && Date.now() < cachedAccessTokenUntil) return cachedAccessToken;
+  const account = serviceAccount();
+  if (!account.client_email || !account.private_key) throw new Error('Invalid Google service account credential');
+  const now = Math.floor(Date.now() / 1000);
+  const header = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const payload = b64url(JSON.stringify({
+    iss: account.client_email,
+    scope: 'https://www.googleapis.com/auth/spreadsheets',
+    aud: account.token_uri || 'https://oauth2.googleapis.com/token',
+    iat: now,
+    exp: now + 3600
+  }));
+  const signingInput = `${header}.${payload}`;
+  const signer = crypto.createSign('RSA-SHA256');
+  signer.update(signingInput);
+  signer.end();
+  const assertion = `${signingInput}.${signer.sign(account.private_key, 'base64url')}`;
+  const tokenResponse = await fetch(account.token_uri || 'https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion })
+  });
+  const tokenData = await tokenResponse.json().catch(() => ({}));
+  if (!tokenResponse.ok || !tokenData.access_token) throw new Error(`Google token request failed (${tokenResponse.status})`);
+  cachedAccessToken = tokenData.access_token;
+  cachedAccessTokenUntil = Date.now() + Math.max(60, Number(tokenData.expires_in || 3600) - 90) * 1000;
+  return cachedAccessToken;
+}
+
+async function sheetsRequest(endpoint, options = {}) {
+  const token = await getSheetsToken();
+  const response = await fetch(`${SHEETS_API}/${endpoint}`, {
+    ...options,
+    headers: { Authorization: `Bearer ${token}`, ...(options.headers || {}) }
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const reason = data?.error?.message || `Google Sheets API error (${response.status})`;
+    const error = new Error(reason);
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+function spreadsheetEndpoint() {
+  const id = getSpreadsheetId();
+  if (!id) throw new Error('Spreadsheet ID is not configured');
+  return encodeURIComponent(id);
+}
+
+async function getSheetMetadata() {
+  const id = spreadsheetEndpoint();
+  return sheetsRequest(`${id}?fields=properties(title),sheets(properties(sheetId,title))`);
+}
+
+async function readValues(range) {
+  const id = spreadsheetEndpoint();
+  const encodedRange = encodeURIComponent(range);
+  const data = await sheetsRequest(`${id}/values/${encodedRange}?majorDimension=ROWS`);
+  return data.values || [];
+}
+
+async function writeValues(range, values) {
+  const id = spreadsheetEndpoint();
+  const encodedRange = encodeURIComponent(range);
+  return sheetsRequest(`${id}/values/${encodedRange}?valueInputOption=RAW`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ majorDimension: 'ROWS', values })
+  });
+}
+
+async function ensureSpecTab(metadata) {
+  const sheets = metadata.sheets || [];
+  let target = sheets.find(sheet => sheet.properties?.title === SPEC_TAB);
+  if (!target) {
+    const result = await sheetsRequest(`${spreadsheetEndpoint()}:batchUpdate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requests: [{ addSheet: { properties: { title: SPEC_TAB } } }] })
+    });
+    target = result.replies?.[0]?.addSheet;
+  }
+  const existing = await readValues(`${SPEC_TAB}!A1:H1`);
+  if (!existing.length || !existing[0]?.some(Boolean)) await writeValues(`${SPEC_TAB}!A1:H1`, [SPEC_HEADERS]);
+  return target?.properties?.sheetId ?? sheets.find(sheet => sheet.properties?.title === SPEC_TAB)?.properties?.sheetId;
+}
+
+function normalizeRecord(input) {
+  const value = input && typeof input === 'object' ? input : {};
+  const date = String(value.date || '').trim();
+  const studentName = String(value.studentName || '').trim().slice(0, 60);
+  const kind = String(value.kind || '').trim();
+  const title = String(value.title || '').trim().slice(0, 120);
+  const result = String(value.result || '').trim().slice(0, 120);
+  const memo = String(value.memo || '').trim().slice(0, 500);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) throw new Error('날짜를 확인해 주세요.');
+  if (!studentName) throw new Error('아이 이름을 선택해 주세요.');
+  if (!['행사', '심사', '기타'].includes(kind)) throw new Error('구분을 선택해 주세요.');
+  if (!title) throw new Error('행사 또는 심사 이름을 입력해 주세요.');
+  return { date, studentName, kind, title, result, memo };
+}
+
+function rowToRecord(row, rowIndex) {
+  if (!row || !row[0]) return null;
+  return {
+    id: String(row[0]), date: String(row[1] || ''), studentName: String(row[2] || ''),
+    kind: String(row[3] || ''), title: String(row[4] || ''), result: String(row[5] || ''),
+    memo: String(row[6] || ''), updatedAt: String(row[7] || ''), rowIndex
+  };
+}
+
+async function listRecords() {
+  const metadata = await getSheetMetadata();
+  await ensureSpecTab(metadata);
+  const values = await readValues(`${SPEC_TAB}!A2:H`);
+  return values.map((row, index) => rowToRecord(row, index + 2)).filter(Boolean)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt.localeCompare(a.updatedAt));
+}
+
+async function loadRoster() {
+  const metadata = await getSheetMetadata();
+  const titles = (metadata.sheets || []).map(sheet => String(sheet.properties?.title || ''));
+  const monthTabs = titles.filter(title => /^(?:[1-9]|1[0-2])월$/.test(title));
+  if (!monthTabs.length) throw new Error('월별 출석부 탭을 찾을 수 없습니다.');
+  const currentMonth = `${new Date().getMonth() + 1}월`;
+  const currentYearTab = monthTabs.includes(currentMonth) ? currentMonth : monthTabs
+    .slice().sort((a, b) => Number(b.slice(0, -1)) - Number(a.slice(0, -1)))[0];
+  const rows = await readValues(`'${currentYearTab}'!A4:B`);
+  const seen = new Set();
+  const names = [];
+  for (const row of rows) {
+    const name = String(row?.[1] || '').trim();
+    if (!name || name === '성명' || /^\d+시부$/.test(name) || /^\d+$/.test(name)) continue;
+    if (!seen.has(name)) { seen.add(name); names.push(name); }
+  }
+  return { monthTab: currentYearTab, names };
+}
+
+function hasGoogleCredentials() {
+  try { serviceAccount(); return true; } catch { return false; }
+}
+
+function isSpecConfigured() {
+  return Boolean(String(process.env.SPEC_ADMIN_PIN || '').trim() && getSpreadsheetId() && hasGoogleCredentials());
+}
+
+function authorizeSpec(req) {
+  const token = String(req.headers['x-spec-session'] || '');
+  const entry = specAuthSessions.get(token);
+  if (!entry || entry.expiresAt < Date.now()) {
+    if (token) specAuthSessions.delete(token);
+    return false;
+  }
+  entry.expiresAt = Date.now() + 6 * 60 * 60 * 1000;
+  return true;
+}
+
+function safeEqual(a, b) {
+  const left = Buffer.from(String(a));
+  const right = Buffer.from(String(b));
+  return left.length === right.length && left.length > 0 && crypto.timingSafeEqual(left, right);
+}
+
+function apiError(res, error) {
+  console.error('[spec-records]', error?.message || error);
+  if (error?.message?.startsWith('날짜') || error?.message?.startsWith('아이 ') || error?.message?.startsWith('구분') || error?.message?.startsWith('행사 ')) {
+    return json(res, 400, { error: error.message });
+  }
+  return json(res, 502, { error: 'Google Sheets 연결을 확인해 주세요. Render의 시트 설정과 권한을 확인해야 합니다.' });
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,X-Spec-Session' });
+    return res.end();
+  }
+
+  try {
+    if (req.method === 'GET' && url.pathname === '/_app/health') return json(res, 200, { ok: true });
+
+    if (req.method === 'GET' && url.pathname === '/api/spec/status') {
+      return json(res, 200, { configured: isSpecConfigured() });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/spec/auth') {
+      if (!isSpecConfigured()) return json(res, 503, { error: 'setup_required' });
+      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+      const failure = specLoginFailures.get(ip) || { count: 0, until: 0 };
+      if (failure.until > Date.now() && failure.count >= 5) return json(res, 429, { error: 'too_many_attempts' });
+      const body = await readBody(req);
+      if (!safeEqual(body.pin, process.env.SPEC_ADMIN_PIN)) {
+        const next = failure.until > Date.now() ? failure : { count: 0, until: Date.now() + 15 * 60 * 1000 };
+        next.count += 1;
+        specLoginFailures.set(ip, next);
+        return json(res, 401, { error: 'invalid_pin' });
+      }
+      specLoginFailures.delete(ip);
+      const token = crypto.randomBytes(32).toString('base64url');
+      specAuthSessions.set(token, { expiresAt: Date.now() + 6 * 60 * 60 * 1000 });
+      return json(res, 200, { token });
+    }
+
+    if (url.pathname.startsWith('/api/spec/') && url.pathname !== '/api/spec/status' && url.pathname !== '/api/spec/auth') {
+      if (!authorizeSpec(req)) return json(res, 401, { error: 'unauthorized' });
+      if (req.method === 'GET' && url.pathname === '/api/spec/roster') {
+        const roster = await loadRoster();
+        return json(res, 200, roster);
+      }
+      if (req.method === 'GET' && url.pathname === '/api/spec/records') {
+        const records = await listRecords();
+        return json(res, 200, { records });
+      }
+      if (req.method === 'POST' && url.pathname === '/api/spec/records') {
+        const body = await readBody(req);
+        const value = normalizeRecord(body);
+        const metadata = await getSheetMetadata();
+        await ensureSpecTab(metadata);
+        const id = crypto.randomUUID();
+        const updatedAt = new Date().toISOString();
+        const row = [id, value.date, value.studentName, value.kind, value.title, value.result, value.memo, updatedAt];
+        const range = encodeURIComponent(`${SPEC_TAB}!A:H`);
+        await sheetsRequest(`${spreadsheetEndpoint()}/values/${range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ majorDimension: 'ROWS', values: [row] })
+        });
+        return json(res, 201, { id });
+      }
+      const match = url.pathname.match(/^\/api\/spec\/records\/([0-9a-f-]{36})$/i);
+      if (match && (req.method === 'PUT' || req.method === 'DELETE')) {
+        const records = await listRecords();
+        const target = records.find(record => record.id === match[1]);
+        if (!target) return json(res, 404, { error: 'record_not_found' });
+        const metadata = await getSheetMetadata();
+        const sheetId = await ensureSpecTab(metadata);
+        if (req.method === 'PUT') {
+          const body = await readBody(req);
+          const value = normalizeRecord(body);
+          const updatedAt = new Date().toISOString();
+          await writeValues(`${SPEC_TAB}!A${target.rowIndex}:H${target.rowIndex}`, [[target.id, value.date, value.studentName, value.kind, value.title, value.result, value.memo, updatedAt]]);
+          return json(res, 200, { ok: true });
+        }
+        if (!Number.isInteger(sheetId)) throw new Error('Spec sheet ID is unavailable');
+        await sheetsRequest(`${spreadsheetEndpoint()}:batchUpdate`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ requests: [{ deleteDimension: { range: { sheetId, dimension: 'ROWS', startIndex: target.rowIndex - 1, endIndex: target.rowIndex } } }] })
+        });
+        return json(res, 200, { ok: true });
+      }
+      return json(res, 404, { error: 'not_found' });
+    }
+
+    const match = url.pathname.match(/^\/api\/session\/([A-Z0-9]+)\/(events|join|kick)$/i);
+    if (match) {
+      const code = match[1].toUpperCase();
+      const action = match[2];
+      const session = getSession(code);
+      if (!session) return json(res, 404, { error: 'session_not_found' });
+      if (req.method === 'GET' && action === 'events') {
+        res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', 'Connection': 'keep-alive', 'Access-Control-Allow-Origin': '*' });
+        res.write(`data: ${JSON.stringify({ type: 'snapshot', people: session.people })}\n\n`);
+        session.clients.add(res);
+        const ping = setInterval(() => res.write(': ping\n\n'), 20000);
+        req.on('close', () => { clearInterval(ping); session.clients.delete(res); });
+        return;
+      }
+      if (req.method === 'POST' && action === 'join') {
+        const data = await readBody(req);
+        const id = String(data.id || crypto.randomUUID()).slice(0, 50);
+        const name = String(data.name || '도전자').replace(/[<>]/g, '').slice(0, 12) || '도전자';
+        if (!session.people[id]) session.people[id] = { id, name, hits: 0, best: 0 };
+        emit(session, { type: 'join', person: session.people[id] });
+        return json(res, 200, { person: session.people[id] });
+      }
+      if (req.method === 'POST' && action === 'kick') {
+        const data = await readBody(req);
+        const person = session.people[String(data.id || '')];
+        if (!person) return json(res, 404, { error: 'participant_not_found' });
+        person.hits = Math.max(0, Math.min(9999, Number(data.hits) || 0));
+        person.best = Math.max(person.best, Math.min(99, Number(data.best) || 0));
+        emit(session, { type: 'kick', person });
+        return json(res, 200, { ok: true });
+      }
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/session') {
+      const code = crypto.randomBytes(3).toString('hex').toUpperCase();
+      const session = { code, people: {}, clients: new Set(), created: Date.now() };
+      sessions.set(code, session);
+      setTimeout(() => {
+        const value = sessions.get(code);
+        if (value && Date.now() - value.created > 8 * 60 * 60 * 1000) {
+          for (const client of value.clients) client.end();
+          sessions.delete(code);
+        }
+      }, 8 * 60 * 60 * 1000);
+      return json(res, 200, { code });
+    }
+
+    if (req.method === 'GET') {
+      let file = decodeURIComponent(url.pathname === '/join' ? '/index.html' : url.pathname);
+      if (file === '/') file = '/index.html';
+      if (file === '/manus-routes.json') file = '/public/manus-routes.json';
+      const resolved = path.resolve(root, `.${file}`);
+      if (!resolved.startsWith(root + path.sep) && resolved !== root) return json(res, 403, { error: 'forbidden' });
+      fs.readFile(resolved, (error, buffer) => {
+        if (error) return json(res, 404, { error: 'not_found' });
+        res.writeHead(200, { 'Content-Type': types[path.extname(resolved)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+        res.end(buffer);
+      });
+      return;
+    }
+    return json(res, 404, { error: 'not_found' });
+  } catch (error) {
+    if (url.pathname.startsWith('/api/spec/')) return apiError(res, error);
+    if (!res.headersSent) return json(res, 400, { error: 'bad_request' });
+    return res.end();
+  }
+});
+
+server.listen(port, '0.0.0.0', () => console.log(`Dojang studio listening on ${port}`));
