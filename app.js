@@ -131,7 +131,8 @@ window.DodgePowerStore = Object.freeze({
   },
   reset: () => {
     state.dodgePowers = DEFAULT_DODGE_POWERS.map(normalizeDodgePower);
-    state.currentPowerId = state.dodgePowers[0]?.id || null;
+    state.currentPowerId = nextFirstId();
+    function nextFirstId(){ return state.dodgePowers[0]?.id || null; }
     state.editingPowerId = state.dodgePowers[0]?.id || null;
     saveDodgePowers(state.dodgePowers);
     return state.dodgePowers.map(item => ({ ...item }));
@@ -141,18 +142,22 @@ window.DodgePowerStore = Object.freeze({
 const main=document.querySelector('#main'), joinScreen=document.querySelector('#joinScreen');let returnView='home';
 
 function applyUnifiedAllScreensTheme(){
-  if(document.getElementById('dojangUnifiedMasterStyle')) return;
-  const style=document.createElement('style');
-  style.id='dojangUnifiedMasterStyle';
+  let style=document.getElementById('dojangUnifiedMasterStyle');
+  if(!style){
+    style=document.createElement('style');
+    style.id='dojangUnifiedMasterStyle';
+    document.head.appendChild(style);
+  }
   style.textContent=`
     html, body {
       background: radial-gradient(circle at 85% 6%, rgba(56,189,248,0.14), transparent 36%), #0b0f1c !important;
       color: #f8fafc !important;
-      font-family: 'Jua', system-ui, -apple-system, sans-serif;
+      font-family: 'Jua', system-ui, -apple-system, sans-serif !important;
       touch-action: manipulation;
     }
     button, a, input, select, textarea {
       touch-action: manipulation;
+      font-family: 'Jua', system-ui, -apple-system, sans-serif !important;
     }
     .topbar, .bar-inner {
       background: #121726 !important;
@@ -195,7 +200,7 @@ function applyUnifiedAllScreensTheme(){
       border: 1px solid #394566 !important;
       border-radius: 12px !important;
     }
-    /* 월요일 하위 스튜디오/패널/카드까지 수목금 다크 네이비 톤으로 통일 */
+    /* 월요일 모든 카드/패널/버튼/숫자를 수목금 아케이드 톤으로 강제 통일 */
     body[data-stage="1"] #main section,
     body[data-stage="1"] #main article,
     body[data-stage="1"] #main .panel,
@@ -203,29 +208,34 @@ function applyUnifiedAllScreensTheme(){
     body[data-stage="1"] #main .studio-panel,
     body[data-stage="1"] #main .lab-panel,
     body[data-stage="1"] #main [class*="panel"],
-    body[data-stage="1"] #main [class*="card"] {
+    body[data-stage="1"] #main [class*="card"],
+    body[data-stage="1"] #main [class*="box"],
+    body[data-stage="1"] #main [class*="wrap"] {
       background: #121726 !important;
       border-color: #2a334d !important;
       border-radius: 20px !important;
       color: #f8fafc !important;
     }
-    body[data-stage="1"] #main button:not([data-switch-day]):not(#topBackHomeBtn) {
+    body[data-stage="1"] #main button:not([data-switch-day]):not(#topBackHomeBtn),
+    body[data-stage="1"] #main [role="button"]:not([data-switch-day]):not(#topBackHomeBtn) {
       background: #182035 !important;
+      background-image: none !important;
       border: 1.5px solid #2f3a59 !important;
-      border-radius: 12px !important;
+      border-radius: 14px !important;
       color: #f8fafc !important;
-      font-family: 'Jua', system-ui, sans-serif !important;
     }
-    body[data-stage="1"] #main button.is-active,
-    body[data-stage="1"] #main button.active,
-    body[data-stage="1"] #main button.selected,
-    body[data-stage="1"] #main button.primary {
-      background: linear-gradient(135deg, #facc15, #f59e0b) !important;
+    body[data-stage="1"] #main button.is-active:not([data-switch-day]),
+    body[data-stage="1"] #main button.active:not([data-switch-day]),
+    body[data-stage="1"] #main button.selected:not([data-switch-day]),
+    body[data-stage="1"] #main button.primary:not([data-switch-day]),
+    body[data-stage="1"] #main [aria-selected="true"]:not([data-switch-day]),
+    body[data-stage="1"] #main [aria-pressed="true"]:not([data-switch-day]) {
+      background: linear-gradient(135deg, #38bdf8, #0284c7) !important;
+      background-image: linear-gradient(135deg, #38bdf8, #0284c7) !important;
       border-color: #fde047 !important;
       color: #0f172a !important;
     }
   `;
-  document.head.appendChild(style);
 }
 
 function purgeOldDayBanners(rootEl){
@@ -249,13 +259,26 @@ function purgeOldDayBanners(rootEl){
 
 function harmonizeMondayUi(rootEl){
   if(!rootEl || chosenDay !== '월요일') return;
-  rootEl.querySelectorAll('section, article, div').forEach(el => {
+  rootEl.querySelectorAll('*').forEach(el => {
     if(el.id === 'royUnifiedDayBanner' || el.closest('#royUnifiedDayBanner')) return;
-    const bg = getComputedStyle(el).backgroundColor;
-    if(bg && (bg.includes('255, 255, 255') || bg.includes('248, 250, 252') || bg.includes('241, 245, 249') || bg.includes('34, 34, 34') || bg.includes('38, 38, 38'))){
-      el.style.background = '#121726';
-      el.style.borderColor = '#2a334d';
-      el.style.color = '#f8fafc';
+    const st = getComputedStyle(el);
+    const bg = st.backgroundColor || '';
+    const bgImg = st.backgroundImage || '';
+    if(bg.includes('255, 255, 255') || bg.includes('248, 250, 252') || bg.includes('241, 245, 249') || bg.includes('34, 34, 34') || bg.includes('38, 38, 38') || bg.includes('220, 38, 38') || bg.includes('239, 68, 68') || bg.includes('185, 28, 28') || bgImg.includes('rgb(220, 38, 38)') || bgImg.includes('rgb(239, 68, 68)')){
+      if(el.tagName === 'BUTTON' || el.getAttribute('role') === 'button'){
+        const active = el.classList.contains('active') || el.classList.contains('is-active') || el.classList.contains('selected') || el.getAttribute('aria-pressed') === 'true';
+        el.style.setProperty('background', active ? 'linear-gradient(135deg, #38bdf8, #0284c7)' : '#182035', 'important');
+        el.style.setProperty('border-color', active ? '#fde047' : '#2f3a59', 'important');
+        el.style.setProperty('color', active ? '#0f172a' : '#f8fafc', 'important');
+      } else if(el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA'){
+        el.style.setProperty('background', '#0d1220', 'important');
+        el.style.setProperty('border-color', '#394566', 'important');
+        el.style.setProperty('color', '#f8fafc', 'important');
+      } else if(['SECTION','ARTICLE','DIV','ASIDE','HEADER'].includes(el.tagName)){
+        el.style.setProperty('background', '#121726', 'important');
+        el.style.setProperty('border-color', '#2a334d', 'important');
+        el.style.setProperty('color', '#f8fafc', 'important');
+      }
     }
   });
 }
