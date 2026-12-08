@@ -10,8 +10,6 @@ const specAuthSessions = new Map();
 const specLoginFailures = new Map();
 const SPEC_TAB = '스펙쌓기';
 const SPEC_HEADERS = ['ID', '날짜', '이름', '구분', '행사·심사명', '결과/급수', '메모', '수정일'];
-const ATT_TAB = '출석체크';
-const ATT_HEADERS = ['날짜', '이름', '출석상태', '수정일'];
 const SHEETS_API = 'https://sheets.googleapis.com/v4/spreadsheets';
 let cachedAccessToken = '';
 let cachedAccessTokenUntil = 0;
@@ -160,24 +158,40 @@ async function writeValues(range, values) {
   });
 }
 
-async function ensureTab(metadata, tabTitle, headers, endCol = 'H') {
+async function ensureSpecTab(metadata) {
   const sheets = metadata.sheets || [];
-  let target = sheets.find(sheet => sheet.properties?.title === tabTitle);
+  let target = sheets.find(sheet => sheet.properties?.title === SPEC_TAB);
   if (!target) {
     const result = await sheetsRequest(`${spreadsheetEndpoint()}:batchUpdate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ requests: [{ addSheet: { properties: { title: tabTitle } } }] })
+      body: JSON.stringify({ requests: [{ addSheet: { properties: { title: SPEC_TAB } } }] })
     });
     target = result.replies?.[0]?.addSheet;
   }
-  const existing = await readValues(`${tabTitle}!A1:${endCol}1`);
-  if (!existing.length || !existing[0]?.some(Boolean)) await writeValues(`${tabTitle}!A1:${endCol}1`, [headers]);
-  return target?.properties?.sheetId ?? sheets.find(sheet => sheet.properties?.title === tabTitle)?.properties?.sheetId;
+  const existing = await readValues(`${SPEC_TAB}!A1:H1`);
+  if (!existing.length || !existing[0]?.some(Boolean)) await writeValues(`${SPEC_TAB}!A1:H1`, [SPEC_HEADERS]);
+  return target?.properties?.sheetId ?? sheets.find(sheet => sheet.properties?.title === SPEC_TAB)?.properties?.sheetId;
 }
 
-async function ensureSpecTab(metadata) { return ensureTab(metadata, SPEC_TAB, SPEC_HEADERS, 'H'); }
-async function ensureAttendanceTab(metadata) { return ensureTab(metadata, ATT_TAB, ATT_HEADERS, 'D'); }
+function columnIndexToLetter(idx) {
+  let num = idx + 1;
+  let str = '';
+  while (num > 0) {
+    const rem = (num - 1) % 26;
+    str = String.fromCharCode(65 + rem) + str;
+    num = Math.floor((num - 1) / 26);
+  }
+  return str;
+}
+
+function inferMarkForLabel(rawLabel, sectionLabel) {
+  const m = String(rawLabel || '').match(/([1-9])시부|\(([가-힣a-zA-Z]*?)([1-9])\)/);
+  if (m) return m[1] || m[3];
+  const secMatch = String(sectionLabel || '').match(/([1-9])시부/);
+  if (secMatch) return secMatch[1];
+  return 'O';
+}
 
 function normalizeRecord(input) {
   const value = input && typeof input === 'object' ? input : {};
@@ -210,15 +224,23 @@ async function listRecords() {
   return values.map((row, index) => rowToRecord(row, index + 2)).filter(Boolean);
 }
 
-async function loadRoster() {
-  const metadata = await getSheetMetadata();
+function pickMonthTab(metadata, dateStr) {
   const titles = (metadata.sheets || []).map(sheet => String(sheet.properties?.title || ''));
   const monthTabs = titles.filter(title => /^(?:[1-9]|1[0-2])월$/.test(title));
   if (!monthTabs.length) throw new Error('월별 출석부 탭을 찾을 수 없습니다.');
-  const currentMonth = `${new Date().getMonth() + 1}월`;
-  const currentYearTab = monthTabs.includes(currentMonth) ? currentMonth : monthTabs
-    .slice().sort((a, b) => Number(b.slice(0, -1)) - Number(a.slice(0, -1)))[0];
-  const rows = await readValues(`'${currentYearTab}'!A4:B`);
+  const monthNum = dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
+    ? Number(dateStr.slice(5, 7))
+    : (new Date().getMonth() + 1);
+  const wanted = `${monthNum}월`;
+  return monthTabs.includes(wanted)
+    ? wanted
+    : monthTabs.slice().sort((a, b) => Number(b.slice(0, -1)) - Number(a.slice(0, -1)))[0];
+}
+
+async function loadRoster(dateStr = '') {
+  const metadata = await getSheetMetadata();
+  const monthTab = pickMonthTab(metadata, dateStr);
+  const rows = await readValues(`'${monthTab}'!A4:B`);
   const seen = new Set();
   const names = [];
   for (const row of rows) {
@@ -226,47 +248,61 @@ async function loadRoster() {
     if (!name || name === '성명' || /^\d+시부$/.test(name) || /^\d+$/.test(name)) continue;
     if (!seen.has(name)) { seen.add(name); names.push(name); }
   }
-  return { monthTab: currentYearTab, names };
+  return { monthTab, names };
 }
 
 async function getAttendanceForDate(dateStr) {
   const metadata = await getSheetMetadata();
-  await ensureAttendanceTab(metadata);
-  const rows = await readValues(`${ATT_TAB}!A2:D`);
+  const monthTab = pickMonthTab(metadata, dateStr);
+  const dayNum = String(Number(String(dateStr || '').slice(8, 10)) || new Date().getDate());
+  const grid = await readValues(`'${monthTab}'!A3:AZ`);
+  const headerRow = grid[0] || [];
+  let colIdx = -1;
+  for (let c = 2; c < headerRow.length; c++) {
+    if (String(headerRow[c] || '').trim() === dayNum) { colIdx = c; break; }
+  }
   const map = {};
-  for (const row of rows) {
-    if (String(row?.[0] || '').trim() === dateStr) {
-      const name = String(row?.[1] || '').trim();
-      const status = String(row?.[2] || '').trim();
-      if (name) map[name] = status === '출석';
-    }
+  if (colIdx < 0) return map;
+  for (let r = 1; r < grid.length; r++) {
+    const rawName = String(grid[r]?.[1] || '').trim();
+    if (!rawName || rawName === '성명' || /^\d+시부$/.test(rawName) || /^\d+$/.test(rawName)) continue;
+    const cellVal = String(grid[r]?.[colIdx] || '').trim();
+    map[rawName] = Boolean(cellVal && cellVal !== '휴');
   }
   return map;
 }
 
 async function upsertAttendance(dateStr, studentName, present) {
   const metadata = await getSheetMetadata();
-  await ensureAttendanceTab(metadata);
-  const rows = await readValues(`${ATT_TAB}!A2:D`);
-  const nowIso = new Date().toISOString();
-  const statusText = present ? '출석' : '미출석';
-  let foundRowIndex = -1;
-  for (let i = 0; i < rows.length; i++) {
-    if (String(rows[i]?.[0] || '').trim() === dateStr && String(rows[i]?.[1] || '').trim() === studentName) {
-      foundRowIndex = i + 2;
+  const monthTab = pickMonthTab(metadata, dateStr);
+  const dayNum = String(Number(String(dateStr || '').slice(8, 10)) || new Date().getDate());
+  const grid = await readValues(`'${monthTab}'!A3:AZ`);
+  const headerRow = grid[0] || [];
+  let colIdx = -1;
+  for (let c = 2; c < headerRow.length; c++) {
+    if (String(headerRow[c] || '').trim() === dayNum) { colIdx = c; break; }
+  }
+  if (colIdx < 0) throw new Error(`${monthTab} 탭에서 ${dayNum}일 열을 찾을 수 없어요.`);
+
+  let currentSection = '';
+  let rowIdx = -1;
+  let rawLabel = studentName;
+  for (let r = 1; r < grid.length; r++) {
+    const aVal = String(grid[r]?.[0] || '').trim();
+    const bVal = String(grid[r]?.[1] || '').trim();
+    if (/^[1-9]시부$/.test(aVal)) currentSection = aVal;
+    if (/^[1-9]시부$/.test(bVal)) currentSection = bVal;
+    if (bVal === studentName) {
+      rowIdx = r + 3; // grid[0]이 3행이므로 r + 3
+      rawLabel = bVal;
       break;
     }
   }
-  if (foundRowIndex > 0) {
-    await writeValues(`${ATT_TAB}!A${foundRowIndex}:D${foundRowIndex}`, [[dateStr, studentName, statusText, nowIso]]);
-  } else {
-    const range = encodeURIComponent(`${ATT_TAB}!A:D`);
-    await sheetsRequest(`${spreadsheetEndpoint()}/values/${range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ majorDimension: 'ROWS', values: [[dateStr, studentName, statusText, nowIso]] })
-    });
-  }
+  if (rowIdx < 0) throw new Error(`${monthTab} 탭에서 ${studentName} 이름을 찾을 수 없어요.`);
+
+  const mark = present ? inferMarkForLabel(rawLabel, currentSection) : '';
+  const colLetter = columnIndexToLetter(colIdx);
+  await writeValues(`'${monthTab}'!${colLetter}${rowIdx}`, [[mark]]);
 }
 
 function hasGoogleCredentials() {
@@ -296,7 +332,7 @@ function safeEqual(a, b) {
 
 function apiError(res, error) {
   console.error('[spec-records]', error?.message || error);
-  if (error?.message?.startsWith('날짜') || error?.message?.startsWith('아이 ') || error?.message?.startsWith('내용')) {
+  if (error?.message?.startsWith('날짜') || error?.message?.startsWith('아이 ') || error?.message?.startsWith('내용') || error?.message?.includes('찾을 수 없')) {
     return json(res, 400, { error: error.message });
   }
   return json(res, 502, { error: 'Google Sheets 연결을 확인해 주세요. Render의 시트 설정과 권한을 확인해야 합니다.' });
@@ -338,7 +374,8 @@ const server = http.createServer(async (req, res) => {
       if (!authorizeSpec(req)) return json(res, 401, { error: 'unauthorized' });
 
       if (req.method === 'GET' && url.pathname === '/api/spec/roster') {
-        const roster = await loadRoster();
+        const dateStr = String(url.searchParams.get('date') || '').trim();
+        const roster = await loadRoster(dateStr);
         return json(res, 200, roster);
       }
 
