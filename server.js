@@ -21,6 +21,23 @@ const types = {
   '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8'
 };
 
+function createInitialArenas() {
+  const arenas = {};
+  for (let i = 1; i <= 10; i++) {
+    arenas[i] = {
+      court: i,
+      blueName: `${i}경기장 청색`,
+      redName: `${i}경기장 홍색`,
+      blueScore: 0,
+      redScore: 0,
+      active: false,
+      seconds: 90,
+      updatedAt: Date.now()
+    };
+  }
+  return arenas;
+}
+
 function json(res, status, data) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -57,7 +74,6 @@ function readBody(req) {
 }
 
 function getSession(code) { return sessions.get(code); }
-
 function getSpreadsheetId() { return String(process.env.SPEC_SPREADSHEET_ID || '').trim(); }
 
 function serviceAccount() {
@@ -160,13 +176,8 @@ async function ensureTab(metadata, tabTitle, headers, endCol = 'H') {
   return target?.properties?.sheetId ?? sheets.find(sheet => sheet.properties?.title === tabTitle)?.properties?.sheetId;
 }
 
-async function ensureSpecTab(metadata) {
-  return ensureTab(metadata, SPEC_TAB, SPEC_HEADERS, 'H');
-}
-
-async function ensureAttendanceTab(metadata) {
-  return ensureTab(metadata, ATT_TAB, ATT_HEADERS, 'D');
-}
+async function ensureSpecTab(metadata) { return ensureTab(metadata, SPEC_TAB, SPEC_HEADERS, 'H'); }
+async function ensureAttendanceTab(metadata) { return ensureTab(metadata, ATT_TAB, ATT_HEADERS, 'D'); }
 
 function normalizeRecord(input) {
   const value = input && typeof input === 'object' ? input : {};
@@ -392,15 +403,15 @@ const server = http.createServer(async (req, res) => {
       return json(res, 404, { error: 'not_found' });
     }
 
-    const match = url.pathname.match(/^\/api\/session\/([A-Z0-9]+)\/(events|join|kick)$/i);
+    const match = url.pathname.match(/^\/api\/session\/([A-Z0-9]+)\/(events|join|kick|arena-sync|arena-score)$/i);
     if (match) {
       const code = match[1].toUpperCase();
-      const action = match[2];
+      const action = match[2].toLowerCase();
       const session = getSession(code);
       if (!session) return json(res, 404, { error: 'session_not_found' });
       if (req.method === 'GET' && action === 'events') {
         res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', 'Connection': 'keep-alive', 'Access-Control-Allow-Origin': '*' });
-        res.write(`data: ${JSON.stringify({ type: 'snapshot', people: session.people })}\n\n`);
+        res.write(`data: ${JSON.stringify({ type: 'snapshot', people: session.people, arenas: session.arenas })}\n\n`);
         session.clients.add(res);
         const ping = setInterval(() => res.write(': ping\n\n'), 20000);
         req.on('close', () => { clearInterval(ping); session.clients.delete(res); });
@@ -423,11 +434,43 @@ const server = http.createServer(async (req, res) => {
         emit(session, { type: 'kick', person });
         return json(res, 200, { ok: true });
       }
+      if (req.method === 'POST' && action === 'arena-sync') {
+        const data = await readBody(req);
+        const court = Math.max(1, Math.min(10, Number(data.court) || 1));
+        const current = session.arenas[court] || createInitialArenas()[court];
+        session.arenas[court] = {
+          ...current,
+          court,
+          blueName: String(data.blueName ?? current.blueName).slice(0, 24),
+          redName: String(data.redName ?? current.redName).slice(0, 24),
+          blueScore: typeof data.blueScore === 'number' ? Math.max(0, data.blueScore) : current.blueScore,
+          redScore: typeof data.redScore === 'number' ? Math.max(0, data.redScore) : current.redScore,
+          active: typeof data.active === 'boolean' ? data.active : current.active,
+          seconds: typeof data.seconds === 'number' ? Math.max(0, data.seconds) : current.seconds,
+          updatedAt: Date.now()
+        };
+        emit(session, { type: 'arena', arenas: session.arenas, court });
+        return json(res, 200, { arenas: session.arenas });
+      }
+      if (req.method === 'POST' && action === 'arena-score') {
+        const data = await readBody(req);
+        const court = Math.max(1, Math.min(10, Number(data.court) || 1));
+        const side = data.side === 'red' ? 'red' : 'blue';
+        const delta = Number(data.delta || 0);
+        const arena = session.arenas[court];
+        if (!arena) return json(res, 404, { error: 'arena_not_found' });
+        if (!arena.active) return json(res, 409, { error: 'match_not_active', message: '사범님이 경기를 시작한 뒤 점수를 입력할 수 있어요.' });
+        if (side === 'blue') arena.blueScore = Math.max(0, arena.blueScore + delta);
+        else arena.redScore = Math.max(0, arena.redScore + delta);
+        arena.updatedAt = Date.now();
+        emit(session, { type: 'arena', arenas: session.arenas, court });
+        return json(res, 200, { arena });
+      }
     }
 
     if (req.method === 'POST' && url.pathname === '/api/session') {
       const code = crypto.randomBytes(3).toString('hex').toUpperCase();
-      const session = { code, people: {}, clients: new Set(), created: Date.now() };
+      const session = { code, people: {}, arenas: createInitialArenas(), clients: new Set(), created: Date.now() };
       sessions.set(code, session);
       setTimeout(() => {
         const value = sessions.get(code);
@@ -436,7 +479,7 @@ const server = http.createServer(async (req, res) => {
           sessions.delete(code);
         }
       }, 8 * 60 * 60 * 1000);
-      return json(res, 200, { code });
+      return json(res, 200, { code, arenas: session.arenas });
     }
 
     if (req.method === 'GET') {
