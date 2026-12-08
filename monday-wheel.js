@@ -10,8 +10,8 @@
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const mounts = new WeakMap();
   let nextId = 0;
-  let sessionValues = null;
-  let unsavedValues = null;
+  const sessionValues = new Map();
+  const unsavedValues = new Map();
 
   function normalize(angle) { return ((angle % 360) + 360) % 360; }
   function indexAtPointer(rotation, count) {
@@ -84,12 +84,18 @@
     return Math.floor(Math.random() * count);
   }
 
-  function mount(container) {
+  function mount(container, options = {}) {
     if (!container || typeof container.appendChild !== 'function') throw new TypeError('룰렛을 넣을 DOM 요소가 필요합니다.');
     const previous = mounts.get(container);
     if (previous) previous();
     const doc = container.ownerDocument || host.document;
     const win = doc.defaultView || host;
+    const config = options && typeof options === 'object' ? options : {};
+    const storageKey = typeof config.storageKey === 'string' && config.storageKey ? config.storageKey : STORAGE_KEY;
+    const defaults = validValues(config.defaults) ? config.defaults.slice() : DEFAULTS.slice();
+    const wheelTitle = typeof config.title === 'string' && config.title.trim() ? config.title.trim() : '달리기 룰렛';
+    const kickerText = typeof config.kicker === 'string' && config.kicker.trim() ? config.kicker.trim() : 'MONDAY / PLAY';
+    const helpText = typeof config.helpText === 'string' && config.helpText.trim() ? config.helpText.trim() : '2~12칸 · 달리기 과제와 시간을 바로 수정해요. 서로 부딪히지 않을 공간을 확보하고, 속도·거리·시간은 사범님 지도에 맞춰 조절해요.';
     const prefix = 'mw-' + (++nextId);
     const disposers = [];
     const composing = new Set();
@@ -140,39 +146,40 @@
     }
     function loadValues() {
       try {
-        const raw = win.localStorage.getItem(STORAGE_KEY);
-        if (unsavedValues) {
+        const raw = win.localStorage.getItem(storageKey);
+        const unsaved = unsavedValues.get(storageKey);
+        if (unsaved) {
           storageProblem = true;
           storageMessage = '저장하지 못한 변경은 이 화면에서만 유지돼요. 새로고침하면 사라질 수 있어요.';
-          return unsavedValues.slice();
+          return unsaved.slice();
         }
-        if (!raw) return DEFAULTS.slice();
+        if (!raw) return defaults.slice();
         const stored = JSON.parse(raw);
         if (stored && stored.version === 1 && validValues(stored.items)) return stored.items.slice();
         throw new Error('invalid saved exercises');
       } catch (_) {
         storageProblem = true;
         storageMessage = '저장 목록을 읽지 못했어요. 이 화면에서 사용할 수 있지만 저장 여부를 확인해 주세요.';
-        return sessionValues ? sessionValues.slice() : DEFAULTS.slice();
+        return sessionValues.has(storageKey) ? sessionValues.get(storageKey).slice() : defaults.slice();
       }
     }
     const entries = loadValues().map(value => ({ value, fallback: value }));
-    sessionValues = entries.map(entry => entry.value);
+    sessionValues.set(storageKey, entries.map(entry => entry.value));
 
     const root = element('section', 'mw-root');
     root.setAttribute('aria-labelledby', prefix + '-title');
     const layout = element('div', 'md-layout mw-layout');
     const play = element('div', 'md-play mw-play');
     const head = element('header', 'md-panelhead mw-panelhead');
-    const kicker = element('span', 'md-kicker mw-kicker', 'MONDAY / PLAY');
+    const kicker = element('span', 'md-kicker mw-kicker', kickerText);
     kicker.setAttribute('aria-hidden', 'true');
-    const title = element('h2', 'mw-title', '달리기 룰렛');
+    const title = element('h2', 'mw-title', wheelTitle);
     title.id = prefix + '-title';
     head.append(kicker, title);
 
     const stage = element('div', 'mw-stage');
     const svg = svgElement('svg', { viewBox: '0 0 520 520', class: 'mw-wheel', role: 'img', 'aria-labelledby': prefix + '-svgtitle ' + prefix + '-svgdesc' });
-    const svgTitle = svgElement('title', { id: prefix + '-svgtitle' }, '달리기 룰렛');
+    const svgTitle = svgElement('title', { id: prefix + '-svgtitle' }, wheelTitle);
     const svgDescription = svgElement('desc', { id: prefix + '-svgdesc' }, '맨 위의 고정 화살표가 가리키는 칸이 선택됩니다. 전체 운동명은 운동 목록과 선택 결과에서 읽을 수 있습니다.');
     const outer = svgElement('g', { 'aria-hidden': 'true', class: 'mw-ring' });
     outer.appendChild(svgElement('circle', { cx: 260, cy: 260, r: 244, fill: '#292332', stroke: '#625174', 'stroke-width': 2 }));
@@ -216,7 +223,7 @@
     editorTitle.id = prefix + '-editor-title';
     const countChip = element('span', 'md-chip mw-count');
     editorHead.append(editorTitle, countChip);
-    const help = element('p', 'mw-help', '2~12칸 · 달리기 과제와 시간을 바로 수정해요. 서로 부딪히지 않을 공간을 확보하고, 속도·거리·시간은 사범님 지도에 맞춰 조절해요.');
+    const help = element('p', 'mw-help', helpText);
     help.id = prefix + '-help';
     const fieldset = element('fieldset', 'mw-fields');
     fieldset.appendChild(element('legend', 'mw-sr-only', '룰렛에 넣을 운동 편집'));
@@ -244,16 +251,16 @@
     }
     function persist() {
       const values = canonicalValues();
-      sessionValues = values.slice();
+      sessionValues.set(storageKey, values.slice());
       try {
-        win.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, items: values }));
-        unsavedValues = null;
+        win.localStorage.setItem(storageKey, JSON.stringify({ version: 1, items: values }));
+        unsavedValues.delete(storageKey);
         storageProblem = false;
         storageMessage = entries.some(entry => !entry.value.trim())
           ? '빈 칸은 저장하지 않아요. 이전 이름을 유지하고 있어요.'
           : '변경 사항을 이 기기에 저장했어요. 모든 칸의 추첨 확률은 같아요.';
       } catch (_) {
-        unsavedValues = values.slice();
+        unsavedValues.set(storageKey, values.slice());
         storageProblem = true;
         storageMessage = '자동 저장에 실패했어요. 지금은 사용할 수 있지만 새로고침하면 변경이 사라질 수 있어요.';
       }
@@ -308,9 +315,10 @@
       paths = [];
       labels = [];
       const dense = entries.length >= 10;
-      const fontSize = dense ? 18 : entries.length === 9 ? 19 : entries.length >= 7 ? 21 : 24;
-      const capacity = 4;
-      const lineLimit = dense ? 2 : 3;
+      const fontSize = dense ? 16 : entries.length === 9 ? 19 : entries.length >= 7 ? 21 : 24;
+      const capacity = dense ? 5 : 4;
+      const lineLimit = 3;
+      const lineGap = fontSize * (dense ? 1 : 1.18);
       entries.forEach((entry, index) => {
         const path = svgElement('path', { d: sectorPath(index, entries.length), fill: COLORS[index], class: 'mw-slice', 'data-index': index });
         rotor.appendChild(path);
@@ -319,7 +327,7 @@
         const lines = wrapLabel(entry.value.trim() ? entry.value : entry.fallback, capacity, lineLimit);
         const text = svgElement('text', { 'text-anchor': 'middle', 'font-size': fontSize, fill: '#262135' });
         lines.forEach((line, lineIndex) => {
-          text.appendChild(svgElement('tspan', { x: 0, y: (lineIndex - (lines.length - 1) / 2) * fontSize * 1.18 + fontSize * 0.34 }, line));
+          text.appendChild(svgElement('tspan', { x: 0, y: (lineIndex - (lines.length - 1) / 2) * lineGap + fontSize * 0.34 }, line));
         });
         label.appendChild(text);
         labelLayer.appendChild(label);

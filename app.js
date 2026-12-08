@@ -134,7 +134,7 @@ function bind(){
     event.preventDefault();
     if(el.dataset.openDay){
       if(!stageDays.includes(el.dataset.openDay)) return;
-      chosenDay=el.dataset.openDay; returnView='home'; showView('week');
+      chosenDay=el.dataset.openDay;if(chosenDay==='목요일')thursdaySection='menu'; returnView='home'; showView('week');
     } else {returnView='home';showView(el.dataset.go);}
   });
   const full=$('#fullscreenBtn');
@@ -559,7 +559,7 @@ function startKickBoardTimer(){
       if(left<=0){
         stopKickBoardTimer();
         kb.showRank=true;
-        bell('발차기 챌린지 종료!');
+        bell('타격 챌린지 종료!');
       }
       if(state.view==='kick') drawKick();
     }
@@ -571,7 +571,8 @@ function drawKick(){
   const baseUrl=location.origin+'/join?code='+encodeURIComponent(state.session);
   const joinedList=Object.values(state.people).slice(0,20);
   const teamCount=Math.max(1,Math.min(20,kb.teamCount));
-  const cols=teamCount<=2?2:teamCount<=4?2:teamCount<=6?3:teamCount<=12?4:5;
+  const cols=teamCount===1?1:teamCount<=4?2:teamCount<=6?3:teamCount<=12?4:5;
+  const tileHeight=teamCount===1?'clamp(260px,54dvh,600px)':teamCount===2?'clamp(220px,42dvh,470px)':teamCount<=4?'clamp(200px,32dvh,370px)':teamCount<=6?'clamp(170px,27dvh,300px)':teamCount<=12?'clamp(150px,20dvh,240px)':'clamp(130px,15dvh,200px)';
 
   const cardsHtml=Array.from({length:teamCount},(_,i)=>{
     const p=joinedList[i];
@@ -579,7 +580,7 @@ function drawKick(){
     const power=p?(p.best||0):0;
     const pPct=Math.min(100,Math.max(0,power));
     return `
-      <div style="background:${p?'linear-gradient(160deg,#1e1b36,#141226)':'rgba(255,255,255,0.03)'};border:2px solid ${p?'rgba(167,139,250,0.45)':'rgba(255,255,255,0.08)'};border-radius:16px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;min-height:150px;">
+      <div style="background:${p?'linear-gradient(160deg,#1e1b36,#141226)':'rgba(255,255,255,0.03)'};border:2px solid ${p?'rgba(167,139,250,0.45)':'rgba(255,255,255,0.08)'};border-radius:16px;padding:${teamCount<=4?20:14}px;display:flex;flex-direction:column;justify-content:space-between;min-height:${tileHeight};">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
           <span style="font-size:17px;font-weight:800;color:${p?'#fff':'rgba(255,255,255,0.35)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
             ${p?esc(p.name||`${i+1}팀`):`${i+1}팀 대기`}
@@ -589,7 +590,7 @@ function drawKick(){
           </span>
         </div>
         <div style="text-align:center;margin:8px 0;">
-          <span style="font-size:48px;font-weight:900;line-height:1;color:${p?'#fde047':'rgba(255,255,255,0.18)'};letter-spacing:-1px;">${hits}</span>
+          <span style="font-size:${teamCount<=2?64:teamCount<=4?56:48}px;font-weight:900;line-height:1;color:${p?'#fde047':'rgba(255,255,255,0.18)'};letter-spacing:-1px;">${hits}</span>
           <span style="font-size:18px;font-weight:700;color:#cbd5e1;margin-left:3px;">회</span>
         </div>
         <div>
@@ -694,7 +695,7 @@ function drawJoin(){
   joinScreen.innerHTML=`
     <div class="join-card">
       <div class="join-brand"><span class="brand-mark">도</span><div><strong style="font:18px Jua">도장 플레이룸</strong><small style="display:block;color:#8893a4;font-size:9px;letter-spacing:1px">KICK CHALLENGE</small></div></div>
-      <h1>발차기 챌린지 참가!</h1>
+      <h1>타격 챌린지 참가!</h1>
       <p>${good?'사범님 화면에 연결했어요. 팀 이름을 입력하고 시작해요.':'참여 코드가 없어요. TV 화면의 QR을 다시 스캔해 주세요.'}</p>
       <label for="nickname">팀 이름 / 별명</label>
       <input id="nickname" maxlength="12" placeholder="예: 1팀 또는 태권용사" autocomplete="nickname">
