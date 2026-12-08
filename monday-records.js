@@ -7,6 +7,7 @@
   const DURATIONS = ['30초', '60초', '120초'];
 
   const state = {
+    isOpen: true,
     students: [],
     records: [],
     selectedGroup: '',
@@ -79,39 +80,10 @@
     };
   }
 
-  function shouldShowJumpPanel() {
-    const text = document.body ? document.body.innerText : '';
-    const isHome =
-      text.includes('화요일') &&
-      text.includes('수요일') &&
-      text.includes('목요일') &&
-      !text.includes('월요일');
-    if (isHome) return false;
-
-    const hasMonday = text.includes('월요일') && text.includes('줄넘기 기록실');
-    if (!hasMonday) return false;
-
-    const otherTools = ['인터벌', '타바타', '셔틀런', '달리기 룰렛', '근력운동 주사위'];
-    const activeOther = otherTools.some(name => {
-      const els = Array.from(document.querySelectorAll('button, [role="tab"], [role="button"], .card, .program-card, .tab, a, div'));
-      return els.some(el => {
-        if (el.closest('#royJumpRecordsHost')) return false;
-        const t = (el.textContent || '').trim();
-        if (!t.includes(name)) return false;
-        const cls = String(el.className || '');
-        const aria = el.getAttribute('aria-selected') || el.getAttribute('aria-pressed') || '';
-        return aria === 'true' || /active|selected|current/i.test(cls);
-      });
-    });
-
-    if (activeOther) return false;
-    return true;
-  }
-
   async function syncSheetData() {
     state.syncing = true;
     state.statusText = '구글 스프레드시트 출석부·기록 불러오는 중...';
-    if (shouldShowJumpPanel()) render();
+    if (state.isOpen) render();
     try {
       const res = await fetch(`${SHEET_API_URL}?action=all&t=${Date.now()}`, { method: 'GET' });
       const data = await res.json();
@@ -139,7 +111,7 @@
       state.statusText = '오프라인/연결 대기 중 (로컬 캐시 사용 가능)';
     } finally {
       state.syncing = false;
-      if (shouldShowJumpPanel()) render();
+      if (state.isOpen) render();
     }
   }
 
@@ -268,7 +240,7 @@
     const host = findMountContainer();
     if (!host) return;
 
-    if (!shouldShowJumpPanel()) {
+    if (!state.isOpen) {
       host.innerHTML = '';
       host.style.display = 'none';
       return;
@@ -326,45 +298,4 @@
             </div>
 
             <div>
-              <label style="display:block;font-size:12px;opacity:0.8;margin-bottom:4px;">줄넘기 종목</label>
-              <select id="jumpEventSel" style="width:100%;padding:9px;border-radius:10px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);">
-                ${EVENTS.map(ev => `<option value="${ev}" ${state.selectedEvent === ev ? 'selected' : ''}>${ev}</option>`).join('')}
-              </select>
-            </div>
-
-            <div>
-              <label style="display:block;font-size:12px;opacity:0.8;margin-bottom:4px;">측정 시간</label>
-              <select id="jumpDurationSel" style="width:100%;padding:9px;border-radius:10px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);">
-                ${DURATIONS.map(du => `<option value="${du}" ${state.selectedDuration === du ? 'selected' : ''}>${du}</option>`).join('')}
-              </select>
-            </div>
-
-            <div>
-              <label style="display:block;font-size:12px;opacity:0.8;margin-bottom:4px;">성공 횟수 (회)</label>
-              <input id="jumpCountInp" type="number" min="0" placeholder="0" style="width:100%;padding:9px;border-radius:10px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);box-sizing:border-box;" />
-            </div>
-
-            <div>
-              <label style="display:block;font-size:12px;opacity:0.8;margin-bottom:4px;">기록 파트너 (선택)</label>
-              <input id="jumpPartnerInp" type="text" placeholder="세어 준 친구/사범님" style="width:100%;padding:9px;border-radius:10px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);box-sizing:border-box;" />
-            </div>
-          </div>
-
-          <div style="margin-bottom:12px;">
-            <label style="display:block;font-size:12px;opacity:0.8;margin-bottom:4px;">메모 (선택)</label>
-            <input id="jumpMemoInp" type="text" placeholder="예: 연속 기록 갱신, 자세 좋음" style="width:100%;padding:9px;border-radius:10px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);box-sizing:border-box;" />
-          </div>
-
-          <button type="button" id="jumpSaveBtn" style="width:100%;padding:12px;border-radius:12px;border:none;background:#f3c68f;color:#181524;font-weight:800;font-size:15px;cursor:pointer;">
-            기록 저장하기 (스프레드시트 자동 저장)
-          </button>
-        </div>
-
-        <div style="padding:16px;border-radius:14px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);margin-bottom:16px;">
-          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
-            <h3 style="margin:0;font-size:16px;">나의 최고, 우리의 자랑</h3>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <select id="bestEventSel" style="padding:6px 8px;border-radius:8px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);">
-                ${EVENTS.map(ev => `<option value="${ev}" ${state.bestEvent === ev ? 'selected' : ''}>${ev}</option>`).join('')}
-              </select>
-              <select id="bestDurationSel" style="padding:6px 8px;border-radius:8px;background:#191729;color:#fff;border:1
+              <label style="display:block;font-size:12px;opacity:0.8;margin-bottom
