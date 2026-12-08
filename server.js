@@ -429,7 +429,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 404, { error: 'not_found' });
     }
 
-    const match = url.pathname.match(/^\/api\/session\/([A-Z0-9]+)\/(events|join|kick|kick-sync|arena-sync|arena-score)$/i);
+    const match = url.pathname.match(/^\/api\/session\/([A-Z0-9]+)\/(events|join|kick|kick-sync|kick-reset|arena-sync|arena-score)$/i);
     if (match) {
       const code = match[1].toUpperCase();
       const action = match[2].toLowerCase();
@@ -446,9 +446,15 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'POST' && action === 'join') {
         const data = await readBody(req);
         const id = String(data.id || crypto.randomUUID()).slice(0, 50);
-        const name = String(data.name || '도전자').replace(/[<>]/g, '').slice(0, 12) || '도전자';
-        if (!session.people[id]) session.people[id] = { id, name, hits: 0, best: 0 };
-        emit(session, { type: 'join', person: session.people[id] });
+        const name = String(data.name || '도전자').replace(/[<>]/g, '').trim().slice(0, 12) || '도전자';
+        // 같은 이름으로 재접속 시 기존 중복 항목 정리
+        for (const [oldId, person] of Object.entries(session.people)) {
+          if (person.name === name && oldId !== id) {
+            delete session.people[oldId];
+          }
+        }
+        session.people[id] = { id, name, hits: 0, best: 0 };
+        emit(session, { type: 'snapshot', people: session.people, arenas: session.arenas, kickState: session.kickState });
         return json(res, 200, { person: session.people[id], kickState: session.kickState });
       }
       if (req.method === 'POST' && action === 'kick') {
@@ -468,6 +474,15 @@ const server = http.createServer(async (req, res) => {
         if (typeof data.powerScale === 'number') session.kickState.powerScale = Math.max(0.2, Math.min(3.0, data.powerScale));
         emit(session, { type: 'kick-sync', kickState: session.kickState });
         return json(res, 200, { kickState: session.kickState });
+      }
+      if (req.method === 'POST' && action === 'kick-reset') {
+        session.kickState.running = false;
+        for (const person of Object.values(session.people)) {
+          person.hits = 0;
+          person.best = 0;
+        }
+        emit(session, { type: 'kick-reset', people: session.people, kickState: session.kickState });
+        return json(res, 200, { ok: true, people: session.people, kickState: session.kickState });
       }
       if (req.method === 'POST' && action === 'arena-sync') {
         const data = await readBody(req);
