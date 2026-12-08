@@ -1,16 +1,15 @@
-/* Monday interval / Tabata clock. Work time starts only after the complete go cue. */
+/* Monday interval clock. Work time starts only after the complete go cue. */
 (() => {
   'use strict';
   const LEGACY_KEY = 'dojang-monday-interval-v1';
-  const KEYS = {interval:'dojang-monday-interval-v2', tabata:'dojang-monday-tabata-v1'};
+  const KEY = 'dojang-monday-interval-v2';
   const EXERCISES = ['가볍게 제자리 걷기', '작은 스쿼트', '줄 없이 리듬 점프', '한 발 균형'];
   const LIMITS = {prep:[1,30,'준비 시간'], work:[5,600,'운동 시간'], rest:[0,300,'휴식 시간'], rounds:[1,30,'라운드']};
   const esc = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const fmt = seconds => `${String(Math.floor(seconds / 60)).padStart(2,'0')}:${String(seconds % 60).padStart(2,'0')}`;
 
-  function defaults(mode) {
-    return {prep:5, work:mode === 'tabata' ? 20 : 30, rest:mode === 'tabata' ? 10 : 15,
-      rounds:mode === 'tabata' ? 8 : 4, title:mode === 'tabata' ? '나의 타바타' : '나의 체력 인터벌', exercises:[...EXERCISES]};
+  function defaults() {
+    return {prep:5, work:30, rest:15, rounds:4, title:'나의 체력 인터벌', exercises:[...EXERCISES]};
   }
   function validate(config) {
     for (const [key,[min,max,label]] of Object.entries(LIMITS)) {
@@ -24,12 +23,12 @@
     return {...config, title:String(config.title || '나의 운동').trim() || '나의 운동', exercises:config.exercises.map(s => s.trim())};
   }
 
-  function mount(host, {mode = 'interval'} = {}) {
-    mode = mode === 'tabata' ? 'tabata' : 'interval';
-    let config = defaults(mode), notice = '';
+  function mount(host) {
+    const mode = 'interval';
+    let config = defaults(), notice = '';
     try {
       // The old profile belongs to interval only; never overwrite its exercises or other saved data.
-      const raw = localStorage.getItem(KEYS[mode]) || (mode === 'interval' ? localStorage.getItem(LEGACY_KEY) : null);
+      const raw = localStorage.getItem(KEY) || localStorage.getItem(LEGACY_KEY);
       if (raw) config = validate({...config, ...JSON.parse(raw)});
     } catch { notice = '저장된 설정을 읽지 못해 기본 시간으로 열었어요.'; }
     let status = 'idle', phase = 'work', round = 0, remaining = config.work * 1000;
@@ -62,7 +61,7 @@
     }
     function persist() {
       try {
-        localStorage.setItem(KEYS[mode], JSON.stringify(config));
+        localStorage.setItem(KEY, JSON.stringify(config));
         notice = '설정을 적용하고 이 브라우저에 저장했어요.';
       } catch { notice = '이번 화면에는 적용했지만 브라우저 저장은 실패했어요.'; }
     }
@@ -88,18 +87,18 @@
     }
     function render() {
       if (!live()) return;
-      host.innerHTML = `<section class="mi-clock" data-mi-mode="${mode}" aria-label="${mode === 'tabata' ? '타바타' : '인터벌'} 타이머">
-        <div class="mi-main"><header class="mi-heading"><div><span class="ml-kicker">MONDAY / ${mode === 'tabata' ? 'TABATA' : 'INTERVAL'}</span><h2 id="miTitleDisplay">${esc(config.title)}</h2></div><span class="mi-mode-tag">${mode === 'tabata' ? '타바타' : '인터벌'}</span></header>
+      host.innerHTML = `<section class="mi-clock" data-mi-mode="${mode}" aria-label="인터벌 타이머">
+        <div class="mi-main"><header class="mi-heading"><div><span class="ml-kicker">MONDAY / INTERVAL</span><h2 id="miTitleDisplay">${esc(config.title)}</h2></div><span class="mi-mode-tag">인터벌</span></header>
         <div class="mi-stage" data-mi-stage><div class="mi-state"><b id="miPhase"></b><span id="miSessionState"></span></div><div class="mi-digit" id="miClock" role="timer" aria-label="현재 단계 남은 시간"></div><span class="mi-exercise-label" id="miExerciseLabel">지금 할 운동</span><h3 id="miExercise"></h3><p id="miNext"></p><p class="mi-preparation" id="miPreparation" role="status" aria-live="polite"></p></div>
         <div class="mi-progress-line"><div class="mi-round-ring" id="miProgress" role="progressbar" aria-label="전체 라운드 진행" aria-valuemin="0" aria-valuemax="${config.rounds}"><span id="miRoundNumber"></span></div><div class="mi-progress-copy"><span class="mi-caption">ROUND PROGRESS</span><b id="miRound"></b><span>전체 남은 시간 <strong id="miTotalRemaining"></strong></span></div><div class="mi-total"><span>총 운동 + 휴식</span><b>${fmt((config.work + config.rest) * config.rounds)}</b></div></div>
         <div class="mi-actions"><button type="button" id="miToggle"></button><button type="button" id="miReset">처음부터</button></div></div>
         <aside class="mi-settings ${dirty ? 'mi-dirty' : ''}" aria-label="시간과 운동 설정"><div class="mi-settings-heading"><span class="ml-kicker">MAKE IT YOURS</span><h3>내 운동 설정</h3><p>시간을 조절하고, 적용한 뒤 시작해요.</p></div>
         <div class="mi-fields">${stepper('prep','준비','초')}${stepper('work','운동','초')}${stepper('rest','휴식','초')}${stepper('rounds','라운드','회')}</div>
-        <div class="mi-presets" role="group" aria-label="시간 빠른 설정"><button type="button" data-mi-preset="interval">인터벌 <small>30 / 15 × 4</small></button><button type="button" data-mi-preset="tabata">타바타 <small>20 / 10 × 8</small></button><button type="button" data-mi-preset="easy">가볍게 <small>15 / 15 × 4</small></button></div>
+        <div class="mi-presets" role="group" aria-label="시간 빠른 설정"><button type="button" data-mi-preset="interval">기본 인터벌 <small>30 / 15 × 4</small></button><button type="button" data-mi-preset="easy">가볍게 <small>15 / 15 × 4</small></button></div>
         <label class="mi-list-label" for="miTitle">운동 제목</label><input id="miTitle" type="text" value="${esc(draft.title)}" maxlength="100">
         <label class="mi-list-label" for="miExercises">운동 순서 · 한 줄에 하나씩</label><textarea id="miExercises" rows="4" spellcheck="false">${esc(draft.exercises)}</textarea><p class="mi-edit-help">위에서부터 순서대로 반복해요. 줄을 옮기면 운동 순서도 바뀌어요.</p>
         <button type="button" id="miApply">${dirty ? '변경 적용·저장' : '설정 적용·저장'}</button><p id="miNotice" class="mi-notice" role="status">${esc(dirty ? '아직 적용되지 않은 변경이 있어요. 적용·저장 후 시작해 주세요.' : notice)}</p><p class="mi-edit-help">진행 중 적용하면 현재 운동을 취소하고 처음으로 돌아가요.</p></aside>
-        <p class="ml-safety">타바타 기본은 20초 운동 · 10초 휴식 × 8라운드. 아이들 수준에 맞게 조절하고 불편하면 멈춰요. 마지막 라운드의 휴식까지 포함해요.</p></section>`;
+        <p class="ml-safety">운동과 휴식 시간을 수업에 맞게 조절해요. 불편하면 바로 멈추고 충분히 쉬어요. 마지막 라운드의 휴식까지 포함해요.</p></section>`;
       q('#miToggle').onclick = toggle;
       q('#miReset').onclick = reset;
       q('#miApply').onclick = applyDraft;
@@ -116,8 +115,7 @@
       for (const button of host.querySelectorAll('[data-mi-preset]')) button.onclick = () => {
         readDraft();
         const preset = button.dataset.miPreset;
-        const values = preset === 'tabata' ? {work:20,rest:10,rounds:8,title:'나의 타바타'}
-          : preset === 'easy' ? {work:15,rest:15,rounds:4,title:'가볍게 인터벌'} : {work:30,rest:15,rounds:4,title:'나의 체력 인터벌'};
+        const values = preset === 'easy' ? {work:15,rest:15,rounds:4,title:'가볍게 인터벌'} : {work:30,rest:15,rounds:4,title:'나의 체력 인터벌'};
         for (const [key,value] of Object.entries(values)) q(`#mi${key[0].toUpperCase()}${key.slice(1)}`).value = String(value);
         readDraft();
       };

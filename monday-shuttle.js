@@ -7,6 +7,13 @@
   const SPEEDS = [8,9,9.5,10,10.5,11,11.5,12,12.5,13,13.5,14,14.5,15,15.5,16,16.5,17,17.5,18,18.5];
   const LEVELS = Object.freeze(COUNTS.map((legs, index) => Object.freeze({ level:index + 1, legs, speed:SPEEDS[index] })));
   const DEFAULTS = Object.freeze({ distance:20, multiplier:1, startLevel:1, voice:'round' });
+  const COUNT_ONES = ['','하나','둘','셋','넷','다섯','여섯','일곱','여덟','아홉'];
+  const COUNT_TENS = ['','열','스물','서른','마흔','쉰','예순','일흔','여든','아흔'];
+  function koreanCount(n) {
+    if (n < 10) return COUNT_ONES[n];
+    if (n < 100) return COUNT_TENS[Math.floor(n / 10)] + COUNT_ONES[n % 10];
+    return String(n);
+  }
   const LATE_LIMIT_MS = 1000;
 
   function validateSettings(value) {
@@ -126,7 +133,7 @@
               <label for="msDistance">편도 거리<select id="msDistance">${[10,15,20].map(n => `<option value="${n}" ${config.distance === n ? 'selected' : ''}>${n}m${n === 20 ? ' · 기본' : ''}</option>`).join('')}</select></label>
               <label for="msMultiplier">속도 배속 <span>0.50~1.50 · 0.05 단위</span><input id="msMultiplier" type="number" min="0.5" max="1.5" step="0.05" value="${config.multiplier.toFixed(2)}" inputmode="decimal"></label>
               <label for="msStartLevel">시작 단계<select id="msStartLevel">${LEVELS.map(row => `<option value="${row.level}" ${row.level === config.startLevel ? 'selected' : ''}>${row.level}단계 · ${row.speed.toFixed(1)}km/h</option>`).join('')}</select></label>
-              <label for="msVoice">음성으로 셀 횟수<select id="msVoice"><option value="round" ${config.voice === 'round' ? 'selected' : ''}>완료 왕복마다 · 기본</option><option value="leg" ${config.voice === 'leg' ? 'selected' : ''}>편도 구간마다</option></select></label>
+              <label for="msVoice">음성 카운트<select id="msVoice"><option value="leg" ${config.voice === 'leg' ? 'selected' : ''}>편도 도착마다 · 하나, 둘, 셋</option><option value="round" ${config.voice === 'round' ? 'selected' : ''}>왕복 도착마다 · 돌아온 뒤</option></select></label>
               <p class="ms-apply-note">배속·음성은 진행 중 적용 가능해요. 배속을 바꾸면 남은 구간 비율을 유지해요.<br><b>거리·시작 단계를 바꾸면 횟수를 지우고 처음부터 적용해요.</b></p>
               <button type="submit" id="msApply">설정 적용·저장</button>
               <p class="ms-notice" id="msNotice" role="status" aria-live="polite">${esc(notice)}</p>
@@ -205,11 +212,15 @@
       update();
     }
 
-    function announce(leg) {
-      const count = config.voice === 'leg' ? completed : fullRounds(completed);
-      if (config.voice === 'round' && completed % 2 !== 0) return;
-      if (typeof root.clockAudio?.shuttle === 'function') root.clockAudio.shuttle(count, { unit:config.voice, level:leg.level });
-      else root.clockAudio?.cycle(null, config.voice === 'round' ? `왕복 ${count}회` : `편도 ${count}구간`);
+    function announce(leg, next) {
+      const countDue = config.voice === 'leg' || completed % 2 === 0;
+      const messages = [];
+      if (countDue) {
+        const count = config.voice === 'leg' ? completed : fullRounds(completed);
+        messages.push(koreanCount(count));
+      }
+      if (next && next.level > leg.level) messages.push(`${next.level}단계`);
+      if (messages.length) root.sayGame?.(messages.join(', '));
     }
 
     function heartbeat() {
@@ -225,10 +236,10 @@
       if (now >= deadline) {
         const leg = currentLeg();
         completed++;
-        // cycle/shuttle may reset shared audio: request the count BEFORE the deadline beep.
-        announce(leg);
-        root.playGameSound?.('shuttle');
         const next = currentLeg();
+        // Count only completed arrivals; announce a new level on the exact transition signal.
+        announce(leg, next);
+        root.playGameSound?.('shuttle');
         if (!next) {
           status = 'finished';
           remaining = 0;

@@ -4,7 +4,6 @@
   let activeClose=null;
   const tools=[
     ['interval','인터벌','운동 · 휴식 시간 설정'],
-    ['tabata','타바타','20초 · 10초 · 직접 수정'],
     ['shuttle','셔틀런','단계별 가속 · 왕복 카운트'],
     ['wheel','달리기 룰렛','달리기 운동 무작위 뽑기'],
     ['dice','근력운동 주사위','1·2개 선택 · 운동 뽑기'],
@@ -25,7 +24,7 @@
       else if(tab==='shuttle')api=window.MondayShuttle.mount(slot);
       else if(tab==='wheel')api=window.MondayWheel.mount(slot);
       else if(tab==='dice')api=window.MondayDice.mount(slot);
-      else api=window.MondayInterval.mount(slot,{mode:tab});
+      else api=window.MondayInterval.mount(slot);
       cleanup=typeof api==='function'?api:()=>api?.close();
     }
     host.querySelectorAll('[data-ml-tab]').forEach(b=>b.onclick=()=>show(b.dataset.mlTab));

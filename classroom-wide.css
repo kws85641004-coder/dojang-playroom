@@ -14,3 +14,45 @@ body{font-size:20px;line-height:1.5;background:#161621;background-image:radial-g
 @media(max-width:850px){.stage-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.stage-card{padding:18px;min-height:220px}.stage-card:last-child{grid-column:1/-1}.weekday-tabs{gap:7px}.weekday-feature-card{padding:17px;gap:12px}.weekday-feature-card>strong{font-size:18px;padding:10px}.dp-room .dp-card-copy>span{font-size:19px}.day-heading h1 span{display:block;margin:6px 0 0}.mi-fields label{font-size:18px}}
 @media(max-width:600px){:root{--class-gutter:13px}.arcade-brand{font-size:20px}.arcade-brand small{font-size:9px}.chrome-btn{width:46px;min-height:46px}.lobby-intro{padding:22px 18px;max-width:85%}.lobby-intro h1{font-size:37px}.lobby-intro p{font-size:19px;max-width:none}.stage-card{min-height:180px;position:relative;border-radius:19px;padding:14px}.sprite-field{position:static;height:59px;width:auto;margin:3px 0}.sprite-field .sprite{width:58px;height:58px}.stage-card:last-child .sprite-field{position:static}.stage-card:last-child .sprite{width:58px;height:58px}.card-day{font-size:29px}.stage-meta{font-size:12px}.stage-state{font-size:11px}.stage-bottom{font-size:17px;padding-top:10px}.stage-bottom .glyph{width:20px;height:20px}.quick-grid{grid-template-columns:1fr;gap:16px}.quick-btn{padding:18px}.quick-btn b{font-size:25px}.quick-btn small{font-size:18px}.weekday-tab{font-size:17px;min-height:53px;padding:8px 1px}.weekday-feature-card>span{display:none}.weekday-feature-card{flex-wrap:wrap}.weekday-feature-card>strong{margin-left:auto}.day-heading{padding:19px}.day-heading h1,.activity-title{font-size:34px}.day-heading p{font-size:20px}.day-heading h1 span{font-size:21px}.lobby-foot{font-size:12px}.dp-room .dp-modes button{font-size:18px}.dp-room .dp-card-copy b{font-size:29px}.dp-room .dp-banner p{font-size:19px}.poomsae-list li{font-size:21px}.score-guide{grid-template-columns:repeat(2,minmax(0,1fr))}.score-guide span{font-size:19px}}
 @media(prefers-reduced-motion:reduce){.stage-card{transition:none}}
+
+/* Fit the classroom canvas to landscape tablets; only the content region scrolls if needed. */
+@media (orientation:landscape) and (min-width:900px) and (min-height:600px) {
+  body.classroom-fit {
+    height:100vh;
+    height:100dvh;
+    overflow:hidden;
+  }
+  body.classroom-fit #app {
+    display:flex;
+    flex-direction:column;
+    height:100vh;
+    height:100dvh;
+    min-height:0;
+  }
+  body.classroom-fit .topbar { flex:0 0 auto; }
+  body.classroom-fit .workspace { flex:1 1 auto; min-height:0; }
+  body.classroom-fit #main {
+    height:100%;
+    min-height:0;
+    overflow-x:hidden;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    padding-top:clamp(8px,1.3vh,16px);
+    padding-bottom:max(12px,env(safe-area-inset-bottom));
+    scrollbar-gutter:stable;
+  }
+  body.classroom-fit #app[data-screen="home"] .lobby-hero { min-height:clamp(135px,18vh,190px); }
+  body.classroom-fit #app[data-screen="home"] .lobby-intro { padding-block:clamp(14px,2vh,24px); }
+  body.classroom-fit #app[data-screen="home"] .stage-section,
+  body.classroom-fit #app[data-screen="home"] .quick-section { margin-top:clamp(12px,1.8vh,20px); }
+  body.classroom-fit #app[data-screen="home"] .lobby-heading { margin-bottom:clamp(8px,1.2vh,13px); }
+  body.classroom-fit #app[data-screen="home"] .stage-grid { grid-template-columns:repeat(5,minmax(0,1fr)); gap:clamp(8px,1vw,15px); }
+  body.classroom-fit #app[data-screen="home"] .stage-card { min-height:clamp(128px,18vh,170px); padding:clamp(10px,1.1vw,17px); }
+  body.classroom-fit #app[data-screen="home"] .sprite-field { height:clamp(48px,7vh,68px); margin:0; }
+  body.classroom-fit #app[data-screen="home"] .sprite-field .sprite { width:clamp(48px,5vw,68px); height:clamp(48px,5vw,68px); }
+  body.classroom-fit #app[data-screen="home"] .quick-btn { min-height:72px; padding:clamp(10px,1.2vw,17px); }
+  body.classroom-fit #app[data-screen="home"] .lobby-foot { margin-top:12px; padding-top:8px; }
+  body.classroom-fit #app[data-screen="week"] .weekday-tabs { margin-bottom:clamp(8px,1.2vh,14px); }
+  body.classroom-fit #app[data-screen="week"] .day-heading { padding:clamp(12px,1.7vh,20px) clamp(16px,2vw,26px); margin-bottom:clamp(8px,1.2vh,14px); }
+  body.classroom-fit #app[data-screen="week"] .view-panel { padding:clamp(14px,1.8vh,24px); }
+}
