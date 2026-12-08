@@ -423,6 +423,16 @@ function connectEventsForJoin(code){
           if(typeof d.kickState.powerScale === 'number') state.kickCfg.powerScale = d.kickState.powerScale;
           updateJoinKickUiStatus();
         }
+        if(d.type === 'kick-reset'){
+          state.hits = 0;
+          state.lastPower = 0;
+          state.best = 0;
+          state.kickBoard.running = false;
+          if($('#lockHits')) $('#lockHits').textContent = '0';
+          if($('#lockPower')) $('#lockPower').textContent = '0';
+          if($('#lockBest')) $('#lockBest').textContent = '0';
+          updateJoinKickUiStatus();
+        }
       }catch{}
     };
   }catch{}
@@ -460,6 +470,11 @@ function connectEvents(){
       }
       if(d.type==='join'){state.people[d.person.id]=d.person;if(isKickVisible())drawKick()}
       if(d.type==='kick'){state.people[d.person.id]=d.person;if(isKickVisible())drawKick()}
+      if(d.type==='kick-reset'){
+        state.people = d.people || {};
+        state.kickBoard.baseHits = {};
+        if(isKickVisible()) drawKick();
+      }
       if(d.type==='arena'){
         if(d.arenas) state.arenas=d.arenas;
         if(state.view==='week' && chosenDay==='목요일' && state.thursdayTab==='referee') renderThursdayStudio();
@@ -849,8 +864,8 @@ function drawKick(){
   if(!r){if(state.view==='home')return;showView('kick');return;}
   const kb=state.kickBoard, cfg=state.kickCfg;
   const baseUrl=location.origin+'/join?code='+encodeURIComponent(state.session)+'&mode=kick';
-  const joinedList=Object.values(state.people).slice(0,20);
   const teamCount=Math.max(1,Math.min(20,kb.teamCount));
+  const joinedList=Object.values(state.people).slice(0,teamCount);
 
   const scale = teamCount === 1 ? { cols: 1, minH: '420px', namePx: 40, countPx: 148, unitPx: 38, barH: 24, pad: 32 }
     : teamCount <= 4 ? { cols: 2, minH: '260px', namePx: 28, countPx: 92, unitPx: 26, barH: 18, pad: 22 }
@@ -980,7 +995,20 @@ function drawKick(){
 
   r.querySelectorAll('[data-ksec]').forEach(b=>b.onclick=()=>{stopKickBoardTimer();kb.duration=+b.dataset.ksec;kb.left=kb.duration;kb.showRank=false;drawKick();});
   $('#kickStartBtn').onclick=startKickBoardTimer;
-  $('#kickResetBtn').onclick=()=>{stopKickBoardTimer();kb.left=kb.duration;kb.showRank=false;snapshotKickBase();drawKick();};
+  $('#kickResetBtn').onclick=async()=>{
+    stopKickBoardTimer();
+    kb.left=kb.duration;
+    kb.showRank=false;
+    kb.baseHits={};
+    for(const p of Object.values(state.people)){
+      p.hits = 0;
+      p.best = 0;
+    }
+    drawKick();
+    if(state.session){
+      await api(`/api/session/${state.session}/kick-reset`, {}).catch(()=>{});
+    }
+  };
   $('#kickRankBtn').onclick=()=>{stopKickBoardTimer();kb.showRank=true;drawKick();};
   $('#kickTeamCountSel').onchange=e=>{kb.teamCount=+e.target.value;drawKick();};
   $('#toggleQrBtn').onclick=()=>{kb.showQr=!kb.showQr;drawKick();};
@@ -1299,10 +1327,15 @@ async function joinAndLock(){
   const n=($('#nickname')?.value||'').trim();
   if(!n){toast('이름을 입력해 주세요.');return;}
   state.name=n.slice(0,12);
+  let uid = sessionStorage.getItem('dojang_kick_uid');
+  if(!uid){ uid = crypto.randomUUID(); sessionStorage.setItem('dojang_kick_uid', uid); }
   try{
-    const x=await api(`/api/session/${state.joinCode}/join`,{name:state.name,id:crypto.randomUUID()});
+    const x=await api(`/api/session/${state.joinCode}/join`,{name:state.name,id:uid});
     state.personId=x.person.id;
     state.joined=true;
+    state.hits=0;
+    state.lastPower=0;
+    state.best=0;
     state.kickCfg.locked=true;
     if(x.kickState){
       state.kickBoard.running = Boolean(x.kickState.running);
