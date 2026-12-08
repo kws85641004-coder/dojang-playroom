@@ -140,6 +140,10 @@ window.DodgePowerStore = Object.freeze({
 
 const main=document.querySelector('#main'), joinScreen=document.querySelector('#joinScreen');let returnView='home';
 
+function isKickVisible(){
+  return state.view==='kick' || (state.view==='week' && chosenDay==='목요일' && state.thursdayTab==='kick');
+}
+
 function applyUnifiedAllScreensTheme(){
   let style=document.getElementById('dojangUnifiedMasterStyle');
   if(!style){
@@ -378,8 +382,8 @@ async function boot(){
     if(x.arenas) state.arenas=x.arenas;
     connectionLabel=x.code;
     connectEvents();
-    if(state.view==='kick') drawKick();
-    if(state.view==='week' && chosenDay==='목요일') renderThursdayStudio();
+    if(isKickVisible()) drawKick();
+    if(state.view==='week' && chosenDay==='목요일' && state.thursdayTab!=='kick') renderThursdayStudio();
   } catch { connectionLabel='오프라인'; toast('휴대폰 연결을 준비하지 못했어요. 요일별 수업은 그대로 사용할 수 있어요.'); }
   const chip=$('#sessionCode'); if(chip) chip.textContent=connectionLabel;
 }
@@ -427,14 +431,14 @@ function connectEvents(){
       if(d.type==='snapshot'){
         state.people=d.people||{};
         if(d.arenas) state.arenas=d.arenas;
-        if(state.view==='kick')drawKick();
-        if(state.view==='week' && chosenDay==='목요일') renderThursdayStudio();
+        if(isKickVisible()) drawKick();
+        if(state.view==='week' && chosenDay==='목요일' && state.thursdayTab!=='kick') renderThursdayStudio();
       }
-      if(d.type==='join'){state.people[d.person.id]=d.person;if(state.view==='kick')drawKick()}
-      if(d.type==='kick'){state.people[d.person.id]=d.person;if(state.view==='kick')drawKick()}
+      if(d.type==='join'){state.people[d.person.id]=d.person;if(isKickVisible())drawKick()}
+      if(d.type==='kick'){state.people[d.person.id]=d.person;if(isKickVisible())drawKick()}
       if(d.type==='arena'){
         if(d.arenas) state.arenas=d.arenas;
-        if(state.view==='week' && chosenDay==='목요일') renderThursdayStudio();
+        if(state.view==='week' && chosenDay==='목요일' && state.thursdayTab==='referee') renderThursdayStudio();
       }
     }catch{}
   };
@@ -484,7 +488,7 @@ function showView(view){
   if(state.view==='drill') window.MondayStudio?.close?.();
   if(state.view==='week')window.MondayLab?.close?.();
   if(state.view==='dodge'&&typeof leaveDodgeScreen==='function')leaveDodgeScreen();
-  if(state.view==='kick') stopKickBoardTimer();
+  if(isKickVisible()) stopKickBoardTimer();
   stopRoundTimer();
   stopDodgeTimer();
   if(state.view!==view){
@@ -603,7 +607,7 @@ window.addEventListener('orientationchange',applyScrollLayout,{passive:true});
 document.addEventListener('fullscreenchange',applyScrollLayout);
 function drawDrill(){window.MondayStudio.mount($('#activityRoot'))}
 
-/* ===== 금요일 능력 피구 (dodgeplus.js 간섭 원천 차단 · 양팀 공통 1개 선택 · 대형 타이머) ===== */
+/* ===== 금요일 능력 피구 ===== */
 function stopDodgeTimer(){
   clearInterval(state.dodgeTimerHandle);
   state.dodgeTimerHandle=null;
@@ -773,7 +777,7 @@ function renderRoyFridayDodge(){
   });
 }
 
-/* ===== 발차기 챌린지 ===== */
+/* ===== 타격(발차기) 챌린지 ===== */
 function stopKickBoardTimer(){
   clearInterval(state.kickBoard.handle);
   state.kickBoard.handle=null;
@@ -809,21 +813,22 @@ function startKickBoardTimer(){
         kb.showRank=true;
         bell('타격 챌린지 종료!');
       }
-      if(state.view==='kick') drawKick();
+      if(isKickVisible()) drawKick();
     }
   },120);
 }
 
 function drawKick(){
-  if(!$('#activityRoot')){if(state.view==='home')return;showView('kick');return;}
-  const r=$('#activityRoot'), kb=state.kickBoard, cfg=state.kickCfg;
+  const r = $('#thursdayKickMount') || $('#activityRoot');
+  if(!r){if(state.view==='home')return;showView('kick');return;}
+  const kb=state.kickBoard, cfg=state.kickCfg;
   const baseUrl=location.origin+'/join?code='+encodeURIComponent(state.session)+'&mode=kick';
   const joinedList=Object.values(state.people).slice(0,20);
   const teamCount=Math.max(1,Math.min(20,kb.teamCount));
 
-  const scale = teamCount === 1 ? { cols: 1, minH: '460px', namePx: 42, countPx: 156, unitPx: 40, barH: 26, pad: 36 }
-    : teamCount <= 4 ? { cols: 2, minH: '280px', namePx: 30, countPx: 98, unitPx: 28, barH: 18, pad: 24 }
-    : teamCount <= 8 ? { cols: 4, minH: '195px', namePx: 20, countPx: 62, unitPx: 19, barH: 13, pad: 16 }
+  const scale = teamCount === 1 ? { cols: 1, minH: '420px', namePx: 40, countPx: 148, unitPx: 38, barH: 24, pad: 32 }
+    : teamCount <= 4 ? { cols: 2, minH: '260px', namePx: 28, countPx: 92, unitPx: 26, barH: 18, pad: 22 }
+    : teamCount <= 8 ? { cols: 4, minH: '190px', namePx: 19, countPx: 58, unitPx: 18, barH: 13, pad: 16 }
     : { cols: 5, minH: '145px', namePx: 15, countPx: 42, unitPx: 14, barH: 9, pad: 12 };
 
   const cardsHtml=Array.from({length:teamCount},(_,i)=>{
@@ -893,7 +898,7 @@ function drawKick(){
   `:'';
 
   r.innerHTML=`
-    <div style="display:flex;flex-direction:column;gap:14px;padding-bottom:64px;">
+    <div style="display:flex;flex-direction:column;gap:14px;padding-bottom:40px;">
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;border-radius:22px;background:#121726;border:1px solid #2a334d;">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <div style="font-size:34px;font-weight:900;color:${kb.running?'#38bdf8':'#fde047'};background:#0d1220;padding:4px 12px;border-radius:12px;">${fmt(kb.left)}</div>
@@ -961,7 +966,7 @@ function drawKick(){
   $('#coachRngCooldown').oninput=e=>{cfg.cooldown=+e.target.value;drawKick();};
 }
 
-/* ===== 목요일 겨루기 스튜디오 ===== */
+/* ===== 목요일 겨루기 스튜디오 (실시간 심판 전광판 · 발차기 콤보 · 타격 챌린지 3탭) ===== */
 function stopRoundTimer(){
   clearInterval(state.roundTimer.handle);
   state.roundTimer.handle=null;
@@ -1000,7 +1005,7 @@ function toggleRoundTimer(){
         syncAllVisibleArenas(false);
         bell('라운드 종료!');
       }
-      if(state.view==='week' && chosenDay==='목요일') renderThursdayStudio();
+      if(state.view==='week' && chosenDay==='목요일' && state.thursdayTab==='referee') renderThursdayStudio();
     }
   },150);
 }
@@ -1015,14 +1020,16 @@ function renderThursdayStudio(){
 
   r.innerHTML = `
     <div style="width:100%;max-width:1240px;margin:0 auto;padding:18px;box-sizing:border-box;color:#f8fafc;">
-      ${dayHeaderShell('목요일','실시간 심판 전광판 · 타이머 · 득점 기준 · 발차기 콤보')}
+      ${dayHeaderShell('목요일','실시간 심판 전광판 · 발차기 콤보 · 타격 챌린지')}
       <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
-        ${[['referee','📱 실시간 심판 전광판'],['combo','🦶 발차기 콤보']].map(([id,label])=>`
+        ${[['referee','📱 실시간 심판 전광판'],['combo','🦶 발차기 콤보'],['kick','🥊 타격 챌린지']].map(([id,label])=>`
           <button type="button" data-thu-tab="${id}" style="padding:12px 18px;border-radius:14px;border:1.5px solid ${state.thursdayTab===id?'#38bdf8':'#2f3a59'};background:${state.thursdayTab===id?'#38bdf8':'#182035'};color:${state.thursdayTab===id?'#0f172a':'#e2e8f0'};font-size:17px;font-weight:800;cursor:pointer;">${label}</button>
         `).join('')}
       </div>
 
-      ${state.thursdayTab === 'combo' ? `
+      ${state.thursdayTab === 'kick' ? `
+        <div id="thursdayKickMount"></div>
+      ` : state.thursdayTab === 'combo' ? `
         <div style="padding:22px;border-radius:22px;background:#121726;border:1px solid #2a334d;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
             <h2 style="margin:0;font-size:28px;color:#fff;">발차기 콤보</h2>
@@ -1056,7 +1063,6 @@ function renderThursdayStudio(){
         </div>
       ` : `
         <div style="padding:20px;border-radius:22px;background:#121726;border:1px solid #2a334d;">
-          <!-- 라운드 타이머 더 넓고 크게 / 겨루기 점수 폭 더 좁히고 글씨·숫자 크기 통일 -->
           <div style="display:grid;grid-template-columns:minmax(0,2.25fr) minmax(215px,0.72fr);gap:16px;margin-bottom:20px;">
             <div style="padding:28px 22px;border-radius:20px;background:#182035;border:1.5px solid #2f3a59;text-align:center;display:flex;flex-direction:column;justify-content:center;">
               <div style="font-size:14px;color:#38bdf8;font-weight:800;letter-spacing:1px;">ROUND TIMER</div>
@@ -1143,7 +1149,16 @@ function renderThursdayStudio(){
   `;
 
   wireDaySwitcher(r);
-  r.querySelectorAll('[data-thu-tab]').forEach(b => b.onclick = () => { state.thursdayTab = b.dataset.thuTab; renderThursdayStudio(); });
+  r.querySelectorAll('[data-thu-tab]').forEach(b => b.onclick = () => {
+    if(state.thursdayTab === 'kick' && b.dataset.thuTab !== 'kick') stopKickBoardTimer();
+    state.thursdayTab = b.dataset.thuTab;
+    renderThursdayStudio();
+  });
+
+  if(state.thursdayTab === 'kick'){
+    drawKick();
+    return;
+  }
 
   r.querySelector('#applyRoundSecBtn')?.addEventListener('click', () => {
     const val = Math.max(1, Math.min(999, Number(r.querySelector('#customRoundSecInput')?.value || 90)));
