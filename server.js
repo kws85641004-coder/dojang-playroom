@@ -36,6 +36,10 @@ function createInitialArenas() {
   return arenas;
 }
 
+function createInitialKickState() {
+  return { running: false, threshold: 18, cooldown: 650, powerScale: 1.0 };
+}
+
 function json(res, status, data) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -425,7 +429,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 404, { error: 'not_found' });
     }
 
-    const match = url.pathname.match(/^\/api\/session\/([A-Z0-9]+)\/(events|join|kick|arena-sync|arena-score)$/i);
+    const match = url.pathname.match(/^\/api\/session\/([A-Z0-9]+)\/(events|join|kick|kick-sync|arena-sync|arena-score)$/i);
     if (match) {
       const code = match[1].toUpperCase();
       const action = match[2].toLowerCase();
@@ -433,7 +437,7 @@ const server = http.createServer(async (req, res) => {
       if (!session) return json(res, 404, { error: 'session_not_found' });
       if (req.method === 'GET' && action === 'events') {
         res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', 'Connection': 'keep-alive', 'Access-Control-Allow-Origin': '*' });
-        res.write(`data: ${JSON.stringify({ type: 'snapshot', people: session.people, arenas: session.arenas })}\n\n`);
+        res.write(`data: ${JSON.stringify({ type: 'snapshot', people: session.people, arenas: session.arenas, kickState: session.kickState })}\n\n`);
         session.clients.add(res);
         const ping = setInterval(() => res.write(': ping\n\n'), 20000);
         req.on('close', () => { clearInterval(ping); session.clients.delete(res); });
@@ -445,7 +449,7 @@ const server = http.createServer(async (req, res) => {
         const name = String(data.name || '도전자').replace(/[<>]/g, '').slice(0, 12) || '도전자';
         if (!session.people[id]) session.people[id] = { id, name, hits: 0, best: 0 };
         emit(session, { type: 'join', person: session.people[id] });
-        return json(res, 200, { person: session.people[id] });
+        return json(res, 200, { person: session.people[id], kickState: session.kickState });
       }
       if (req.method === 'POST' && action === 'kick') {
         const data = await readBody(req);
@@ -455,6 +459,15 @@ const server = http.createServer(async (req, res) => {
         person.best = Math.max(person.best, Math.min(99, Number(data.best) || 0));
         emit(session, { type: 'kick', person });
         return json(res, 200, { ok: true });
+      }
+      if (req.method === 'POST' && action === 'kick-sync') {
+        const data = await readBody(req);
+        if (typeof data.running === 'boolean') session.kickState.running = data.running;
+        if (typeof data.threshold === 'number') session.kickState.threshold = Math.max(5, Math.min(80, data.threshold));
+        if (typeof data.cooldown === 'number') session.kickState.cooldown = Math.max(150, Math.min(2000, data.cooldown));
+        if (typeof data.powerScale === 'number') session.kickState.powerScale = Math.max(0.2, Math.min(3.0, data.powerScale));
+        emit(session, { type: 'kick-sync', kickState: session.kickState });
+        return json(res, 200, { kickState: session.kickState });
       }
       if (req.method === 'POST' && action === 'arena-sync') {
         const data = await readBody(req);
@@ -492,7 +505,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && url.pathname === '/api/session') {
       const code = crypto.randomBytes(3).toString('hex').toUpperCase();
-      const session = { code, people: {}, arenas: createInitialArenas(), clients: new Set(), created: Date.now() };
+      const session = { code, people: {}, arenas: createInitialArenas(), kickState: createInitialKickState(), clients: new Set(), created: Date.now() };
       sessions.set(code, session);
       setTimeout(() => {
         const value = sessions.get(code);
@@ -501,7 +514,7 @@ const server = http.createServer(async (req, res) => {
           sessions.delete(code);
         }
       }, 8 * 60 * 60 * 1000);
-      return json(res, 200, { code, arenas: session.arenas });
+      return json(res, 200, { code, arenas: session.arenas, kickState: session.kickState });
     }
 
     if (req.method === 'GET') {
