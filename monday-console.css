@@ -10,3 +10,17 @@
 #app .ml-content>.mw-app,#app .ml-content>.mdice-app{width:100%;max-width:none}
 @media(min-width:1500px){#app .ml-tools{grid-template-columns:repeat(6,minmax(0,1fr))}#app .ml-tools button{padding:17px 15px;min-height:108px}#app .ml-tools b{font-size:clamp(22px,1.65vw,32px)}#app .ml-tools small{font-size:16px}}
 @media(max-width:650px){#app .ml-tools{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}#app .ml-tools button{padding:16px 13px;min-height:100px}#app .ml-tools b{font-size:22px}#app .ml-tools small{font-size:14px}#app .ml-tools .ml-tool-no{right:9px;top:6px;font-size:10px}}
+
+/* Keep the strength-dice title balanced inside its compact tool card. */
+#app .ml-tools button[data-ml-tab="dice"] b {
+  white-space: nowrap;
+  font-size: clamp(16px, 1.5vw, 26px);
+  letter-spacing: -.075em;
+}
+@media (max-width: 650px) {
+  #app .ml-tools button[data-ml-tab="dice"] b {
+    white-space: normal;
+    font-size: clamp(15px, 4.7vw, 19px);
+    word-break: keep-all;
+  }
+}

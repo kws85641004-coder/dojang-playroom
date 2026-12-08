@@ -56,3 +56,20 @@ body{font-size:20px;line-height:1.5;background:#161621;background-image:radial-g
   body.classroom-fit #app[data-screen="week"] .day-heading { padding:clamp(12px,1.7vh,20px) clamp(16px,2vw,26px); margin-bottom:clamp(8px,1.2vh,14px); }
   body.classroom-fit #app[data-screen="week"] .view-panel { padding:clamp(14px,1.8vh,24px); }
 }
+
+
+/* Compact day title replaces the oversized weekday program banner. */
+#app .weekday-title {
+  margin: 2px 0 12px;
+  color: #f6f2e9;
+  font-size: clamp(24px, 2.2vw, 34px);
+  font-weight: 850;
+  letter-spacing: -.045em;
+  line-height: 1.2;
+}
+@media (orientation: landscape) and (min-width: 900px) and (min-height: 600px) {
+  body.classroom-fit #app[data-screen="week"] .weekday-title {
+    margin: 0 0 clamp(8px, 1vh, 12px);
+    font-size: clamp(23px, 2.1vw, 32px);
+  }
+}
