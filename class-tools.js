@@ -517,3 +517,132 @@ function stopNoiseMeter() {
 
 window.addEventListener('beforeunload', () => { stopNoiseMeter(); });
 function stopClassToolSessions() { stopNoiseMeter(); }
+
+/* ===== 수요일 품새(품새 퀴즈 · 품새 배우기 · 듣고 맞추기) ===== */
+(function () {
+  const STORAGE_KEY = 'dojang_poomsae_basics_v1';
+  const DEFAULT_BASICS = [
+    { id: 'st1', category: '서기동작', name: '주춤서기', tip: '양발을 어깨너비 두 배로 벌리고 무릎을 굽혀 체중을 고르게 실어요.' },
+    { id: 'st2', category: '서기동작', name: '앞굽이', tip: '앞무릎을 굽혀 발끝이 넘지 않게 하고 뒷발은 곧게 뻗어요.' },
+    { id: 'st3', category: '서기동작', name: '뒷굽이', tip: '체중을 뒷발에 두고 허리를 바로 세워 균형을 잡아요.' },
+    { id: 'pn1', category: '지르기 동작', name: '몸통 지르기', tip: '주먹을 꽉 쥐고 몸통 중앙으로 빠르고 곧게 뻗어 지릅니다.' },
+    { id: 'pn2', category: '지르기 동작', name: '얼굴 지르기', tip: '시선을 유지하며 얼굴 높이에 맞춰 정확하게 지릅니다.' },
+    { id: 'tk1', category: '찌르기 동작', name: '한손 끝 찌르기', tip: '손가락 끝을 모아 표적을 향해 날카롭고 곧게 뻗어 찌릅니다.' },
+    { id: 'stf1', category: '치기 동작', name: '등주먹 앞치기', tip: '손등 바깥쪽으로 원을 그리며 빠르게 치고 바로 당깁니다.' },
+    { id: 'stf2', category: '치기 동작', name: '메주먹 내려치기', tip: '주먹 아래쪽으로 위에서 아래로 힘차게 내려칩니다.' },
+    { id: 'kk1', category: '차기 동작', name: '앞차기', tip: '무릎을 끌어올린 뒤 발끝을 펴고 차며 다시 무릎을 접어요.' },
+    { id: 'kk2', category: '차기 동작', name: '돌려차기', tip: '축발을 돌리며 허리 회전과 함께 옆에서 휘둘러 차요.' },
+    { id: 'kk3', category: '차기 동작', name: '옆차기', tip: '옆구리를 틀어 발뒤꿈치·발날로 힘차게 뻗어 차요.' },
+    { id: 'bk1', category: '막기 동작', name: '아래막기', tip: '팔뚝 바깥쪽으로 아래에서 위로 쓸어내리며 막아요.' },
+    { id: 'bk2', category: '막기 동작', name: '몸통 바깥막기', tip: '안에서 바깥쪽으로 팔을 뻗어 몸통 공격을 막아요.' },
+    { id: 'bk3', category: '막기 동작', name: '얼굴막기', tip: '이마 위쪽으로 단단히 올려 얼굴을 보호해요.' }
+  ];
+  const POOMSAE_BANK = [
+    { poomsae: '태극 1장', soundType: 'block', moves: ['아래막기', '몸통지르기', '몸통바깥막기', '몸통지르기', '얼굴막기', '앞차기'] },
+    { poomsae: '태극 2장', soundType: 'kick', moves: ['아래막기', '앞차기', '얼굴지르기', '몸통안막기', '앞차기', '몸통지르기'] },
+    { poomsae: '태극 3장', soundType: 'punch', moves: ['아래막기', '앞차기', '몸통지르기', '손날목치기', '앞차기', '몸통지르기'] },
+    { poomsae: '태극 4장', soundType: 'kiai', moves: ['손날몸통막기', '앞차기', '관통찌르기', '등주먹얼굴앞치기', '옆차기'] },
+    { poomsae: '태극 5장', soundType: 'kick', moves: ['아래막기', '메주먹내려치기', '앞차기', '몸통안막기', '옆차기'] },
+    { poomsae: '태극 6장', soundType: 'block', moves: ['바탕손몸통막기', '앞차기', '얼굴막기', '몸통바깥막기', '앞차기'] },
+    { poomsae: '태극 7장', soundType: 'kiai', moves: ['손날아래막기', '범서기', '안주먹몸통막기', '앞차기', '가위막기'] },
+    { poomsae: '태극 8장', soundType: 'punch', moves: ['몸통바깥막기', '앞차기', '몸통지르기', '뒤차기', '얼굴막기'] },
+    { poomsae: '고려', soundType: 'kiai', moves: ['선풍기막기', '옆차기', '한손날얼굴치기', '바탕손턱치기', '돌려차기'] }
+  ];
+
+  function loadBasics() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (Array.isArray(raw) && raw.length) return raw;
+    } catch {}
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_BASICS));
+    return DEFAULT_BASICS.map(x => ({ ...x }));
+  }
+  function saveBasics(list) { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); }
+
+  function playTechniqueAudio(type) {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        const ctx = new AudioCtx(), now = ctx.currentTime, osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = type === 'block' ? 'triangle' : type === 'kick' ? 'square' : 'sawtooth';
+        osc.frequency.setValueAtTime(type === 'kiai' ? 340 : 190, now);
+        osc.frequency.exponentialRampToValueAtTime(85, now + 0.35);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(now); osc.stop(now + 0.4);
+      }
+    } catch {}
+    try {
+      if ('speechSynthesis' in window) {
+        const msg = type === 'block' ? '탁! 막기 소리' : type === 'punch' ? '칫! 지르기 소리' : type === 'kick' ? '차악! 차기 소리' : '기합! 소리';
+        const u = new SpeechSynthesisUtterance(msg);
+        u.lang = 'ko-KR';
+        speechSynthesis.cancel(); speechSynthesis.speak(u);
+      }
+    } catch {}
+  }
+
+  const st = { mode: null, basics: loadBasics(), cat: '전체', editId: '', quiz: null, ans: null, listen: null, listenMsg: '' };
+  function pickQuiz() {
+    const p = POOMSAE_BANK[Math.floor(Math.random() * POOMSAE_BANK.length)];
+    const ans = p.moves[Math.floor(Math.random() * p.moves.length)];
+    const pool = st.basics.map(b => b.name).filter(n => n !== ans).sort(() => Math.random() - 0.5).slice(0, 2);
+    const options = [ans, ...pool].sort(() => Math.random() - 0.5);
+    st.quiz = { q: `${p.poomsae} 주요 동작으로 알맞은 것은?`, options, answerIndex: options.indexOf(ans) };
+  }
+  function pickListen() { st.listen = POOMSAE_BANK[Math.floor(Math.random() * POOMSAE_BANK.length)]; st.listenMsg = ''; }
+
+  function mount(el) {
+    if (!el) return;
+    if (!st.mode) {
+      el.innerHTML = `<div style="padding:20px;border-radius:20px;background:#181c2c;border:1px solid #353d5c;color:#fff;"><h2 style="margin:0 0 6px;font:30px Jua;">수요일 품새</h2><p style="margin:0 0 16px;color:#cbd5e1;">원하는 항목을 눌러 들어가세요.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;"><button type="button" data-pm="quiz" style="padding:20px;border-radius:16px;border:1px solid #4f46e5;background:#222a44;color:#fff;font:23px Jua;cursor:pointer;">🧠 품새 퀴즈</button><button type="button" data-pm="learn" style="padding:20px;border-radius:16px;border:1px solid #0ea5e9;background:#1c3148;color:#fff;font:23px Jua;cursor:pointer;">🥋 품새 배우기</button><button type="button" data-pm="listen" style="padding:20px;border-radius:16px;border:1px solid #10b981;background:#1a3836;color:#fff;font:23px Jua;cursor:pointer;">👂 듣고 맞추기</button></div></div>`;
+      el.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => { st.mode = b.dataset.pm; st.ans = null; if (st.mode === 'quiz') pickQuiz(); if (st.mode === 'listen') pickListen(); mount(el); });
+      return;
+    }
+    const top = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;"><button type="button" id="pmBack" style="padding:8px 12px;border-radius:10px;border:1px solid #475569;background:#242c44;color:#fff;font-weight:800;cursor:pointer;">← 품새 메뉴</button><button type="button" data-pm="quiz" style="padding:8px 12px;border-radius:10px;border:1px solid #475569;background:#1b2236;color:#fff;font-weight:700;cursor:pointer;">품새 퀴즈</button><button type="button" data-pm="learn" style="padding:8px 12px;border-radius:10px;border:1px solid #475569;background:#1b2236;color:#fff;font-weight:700;cursor:pointer;">품새 배우기</button><button type="button" data-pm="listen" style="padding:8px 12px;border-radius:10px;border:1px solid #475569;background:#1b2236;color:#fff;font-weight:700;cursor:pointer;">듣고 맞추기</button></div>`;
+    if (st.mode === 'learn') {
+      const cats = ['전체', '서기동작', '지르기 동작', '찌르기 동작', '치기 동작', '차기 동작', '막기 동작'];
+      const items = st.cat === '전체' ? st.basics : st.basics.filter(x => x.category === st.cat);
+      const ed = st.basics.find(x => x.id === st.editId) || null;
+      el.innerHTML = `<div style="padding:18px;border-radius:20px;background:#181c2c;border:1px solid #353d5c;color:#fff;">${top}<h2 style="margin:0 0 10px;font:28px Jua;">품새 배우기</h2><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">${cats.map(c => `<button type="button" data-c="${c}" style="padding:6px 11px;border-radius:999px;border:1px solid #475569;background:${st.cat===c?'#0284c7':'#22293e'};color:#fff;font-weight:700;cursor:pointer;">${c}</button>`).join('')}</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-bottom:14px;">${items.map(x => `<div style="padding:12px;border-radius:12px;background:#22283d;border:1px solid #3c4666;"><div style="font-size:11px;color:#7dd3fc;font-weight:800;">${x.category}</div><div style="font:19px Jua;margin:3px 0;">${x.name}</div><div style="font-size:13px;color:#cbd5e1;margin-bottom:8px;">${x.tip}</div><button type="button" data-ed="${x.id}" style="padding:5px 9px;border-radius:7px;border:1px solid #64748b;background:#181e30;color:#fff;font-size:12px;cursor:pointer;">수정</button> <button type="button" data-rm="${x.id}" style="padding:5px 9px;border-radius:7px;border:1px solid #f87171;background:#3a1d28;color:#fca5a5;font-size:12px;cursor:pointer;">삭제</button></div>`).join('')}</div><div style="display:flex;gap:8px;flex-wrap:wrap;"><select id="bCat" style="padding:8px;border-radius:9px;background:#111626;color:#fff;border:1px solid #475569;">${cats.slice(1).map(c => `<option ${(ed?.category||'서기동작')===c?'selected':''}>${c}</option>`).join('')}</select><input id="bName" placeholder="동작 이름" value="${ed?.name||''}" style="padding:8px;border-radius:9px;background:#111626;color:#fff;border:1px solid #475569;"><input id="bTip" placeholder="설명" value="${ed?.tip||''}" style="padding:8px;border-radius:9px;background:#111626;color:#fff;border:1px solid #475569;flex:1;"><button type="button" id="bSave" style="padding:8px 14px;border-radius:9px;border:none;background:#22c55e;color:#fff;font-weight:800;cursor:pointer;">${ed?'수정 저장':'추가'}</button></div></div>`;
+      el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { st.cat = b.dataset.c; mount(el); });
+      el.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { st.editId = b.dataset.ed; mount(el); });
+      el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { st.basics = st.basics.filter(x => x.id !== b.dataset.rm); saveBasics(st.basics); mount(el); });
+      el.querySelector('#bSave').onclick = () => {
+        const category = el.querySelector('#bCat').value, name = (el.querySelector('#bName').value || '').trim(), tip = (el.querySelector('#bTip').value || '').trim() || '정확한 자세로 연습해요.';
+        if (!name) return;
+        if (ed) { ed.category = category; ed.name = name; ed.tip = tip; st.editId = ''; }
+        else st.basics.push({ id: 'b_' + Date.now(), category, name, tip });
+        saveBasics(st.basics); mount(el);
+      };
+    } else if (st.mode === 'listen') {
+      if (!st.listen) pickListen();
+      const opts = POOMSAE_BANK.map(x => x.poomsae).sort(() => Math.random() - 0.5).slice(0, 4);
+      if (!opts.includes(st.listen.poomsae)) opts[0] = st.listen.poomsae;
+      opts.sort(() => Math.random() - 0.5);
+      el.innerHTML = `<div style="padding:20px;border-radius:20px;background:#181c2c;border:1px solid #353d5c;color:#fff;text-align:center;">${top}<h2 style="margin:0 0 12px;font:28px Jua;">듣고 맞추기</h2><button type="button" id="sndPlay" style="padding:13px 22px;border-radius:13px;border:none;background:#10b981;color:#fff;font:19px Jua;cursor:pointer;">🔊 소리 듣기</button><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:520px;margin:16px auto;">${opts.map(n => `<button type="button" data-g="${n}" style="padding:12px;border-radius:11px;border:1px solid #475569;background:#222a40;color:#fff;font:18px Jua;cursor:pointer;">${n}</button>`).join('')}</div><div style="min-height:26px;font:18px Jua;color:#fde047;">${st.listenMsg}</div><button type="button" id="sndNext" style="margin-top:10px;padding:9px 16px;border-radius:10px;border:none;background:#6366f1;color:#fff;font:16px Jua;cursor:pointer;">다음 문제</button></div>`;
+      el.querySelector('#sndPlay').onclick = () => playTechniqueAudio(st.listen.soundType);
+      el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { st.listenMsg = b.dataset.g === st.listen.poomsae ? `정답! (${st.listen.poomsae})` : `아쉬워요, 정답은 ${st.listen.poomsae}예요.`; mount(el); });
+      el.querySelector('#sndNext').onclick = () => { pickListen(); mount(el); };
+    } else {
+      if (!st.quiz) pickQuiz();
+      el.innerHTML = `<div style="padding:20px;border-radius:20px;background:#181c2c;border:1px solid #353d5c;color:#fff;text-align:center;">${top}<h2 style="margin:0 0 12px;font:28px Jua;">품새 퀴즈</h2><div style="font:22px Jua;margin-bottom:14px;">${st.quiz.q}</div><div style="display:grid;gap:9px;max-width:560px;margin:0 auto;">${st.quiz.options.map((o, i) => `<button type="button" data-qo="${i}" style="padding:12px;border-radius:11px;border:1px solid #475569;background:#222a40;color:#fff;font-size:16px;font-weight:700;cursor:pointer;">${o}</button>`).join('')}</div><div style="min-height:26px;margin-top:12px;font:18px Jua;color:#85e6cb;">${st.ans === null ? '' : (st.ans === st.quiz.answerIndex ? '정답이에요!' : `정답은 '${st.quiz.options[st.quiz.answerIndex]}'예요.`)}</div><button type="button" id="qNext" style="margin-top:10px;padding:9px 16px;border-radius:10px;border:none;background:#4f46e5;color:#fff;font:16px Jua;cursor:pointer;">다음 퀴즈</button></div>`;
+      el.querySelectorAll('[data-qo]').forEach(b => b.onclick = () => { st.ans = +b.dataset.qo; mount(el); });
+      el.querySelector('#qNext').onclick = () => { st.ans = null; pickQuiz(); mount(el); };
+    }
+    el.querySelector('#pmBack')?.addEventListener('click', () => { st.mode = null; mount(el); });
+    el.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => { st.mode = b.dataset.pm; st.ans = null; if (st.mode === 'quiz') pickQuiz(); if (st.mode === 'listen') pickListen(); mount(el); });
+  }
+
+  window.DojangPoomsaeStudio = { mount };
+  const origRenderWeek = window.renderWeek;
+  if (typeof origRenderWeek === 'function') {
+    window.renderWeek = function () {
+      origRenderWeek.apply(this, arguments);
+      if (typeof chosenDay !== 'undefined' && chosenDay === '수요일') {
+        setTimeout(() => mount(document.querySelector('#activityRoot') || document.querySelector('#main')), 50);
+      }
+    };
+  }
+})();
