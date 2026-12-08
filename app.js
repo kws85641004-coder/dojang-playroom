@@ -100,6 +100,23 @@ function applyScrollLayout(){
   document.body.classList.add('scroll-ready');
 }
 
+/* ===== 타바타 카드/버튼 숨김 ===== */
+function hideTabataElements(){
+  const root=document.querySelector('#main');
+  if(!root) return;
+  const targets=Array.from(root.querySelectorAll('button,[role="button"],[role="tab"],.card,.program-card,.tool-card,.activity-card,a,div,span'));
+  for(const el of targets){
+    if(el.closest('#royJumpRecordsHost')||el.closest('#activityRoot')) continue;
+    const t=(el.textContent||'').trim();
+    if(t==='타바타'||/^타바타(\s|$|·|\n)/.test(t)){
+      const card=el.closest('button,[role="button"],[role="tab"],.card,.program-card,.tool-card,.activity-card,li,article')||el;
+      if(card.children.length<=8 && card.textContent.length<120){
+        card.style.display='none';
+      }
+    }
+  }
+}
+
 /* ===== 월·화·수·목·금 요일 화면 배너 전체 삭제 ===== */
 function hideAllDayBanners(){
   if(state.view!=='week') return;
@@ -127,6 +144,115 @@ function hideAllDayBanners(){
       }
       box.style.display='none';
     }
+  }
+}
+
+/* ===== 셔틀런 음성 안내 (편도 하나·둘 카운트 + 단계 상승 안내, 왕복/구간 제거) ===== */
+const KO_ONES=['','하나','둘','셋','넷','다섯','여섯','일곱','여덟','아홉'];
+const KO_TENS=['','열','스물','서른','마흔','쉰','예순','일흔','여든','아흔'];
+function toKoreanOneWayCount(num){
+  const n=Math.max(1,Math.floor(Number(num)||1));
+  if(n<10) return KO_ONES[n];
+  if(n<100){
+    const ten=Math.floor(n/10);
+    const one=n%10;
+    return `${KO_TENS[ten]}${KO_ONES[one]}`;
+  }
+  return String(n);
+}
+
+function speakShuttleText(text){
+  if(!text) return;
+  try{
+    if('speechSynthesis' in window){
+      window.speechSynthesis.cancel();
+      const u=new SpeechSynthesisUtterance(text);
+      u.lang='ko-KR';
+      u.rate=1.05;
+      window.speechSynthesis.speak(u);
+      return;
+    }
+  }catch(_){}
+  if(typeof window.clockAudio?.speak==='function'){
+    window.clockAudio.speak(text);
+  }
+}
+
+function installShuttleOneWaySpeech(){
+  if(window.__shuttleOneWayInstalled) return;
+  window.__shuttleOneWayInstalled=true;
+
+  let oneWayCount=0;
+  let lastStage=1;
+  let lastSpokenKey='';
+
+  function announce(msg,key){
+    if(!msg||key===lastSpokenKey) return;
+    lastSpokenKey=key;
+    setTimeout(()=>{ if(lastSpokenKey===key) lastSpokenKey=''; },600);
+    speakShuttleText(msg);
+  }
+
+  function scanShuttleDom(){
+    const root=document.querySelector('#main');
+    if(!root) return;
+    const rawText=(root.innerText||'');
+    if(!rawText.includes('셔틀런')) return;
+
+    // 화면 텍스트에서 '왕복' 표기 제거
+    const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+    let node;
+    while((node=walker.nextNode())){
+      if(node.parentElement&&node.parentElement.closest('#royJumpRecordsHost')) continue;
+      if(node.nodeValue&&node.nodeValue.includes('왕복')){
+        node.nodeValue=node.nodeValue.replace(/왕복/g,'편도');
+      }
+    }
+
+    // 단계 변화 감지 (예: 1단계 -> 2단계)
+    const stageMatch=rawText.match(/(\d+)\s*단계/);
+    if(stageMatch){
+      const stg=Number(stageMatch[1]);
+      if(stg>0 && stg!==lastStage){
+        const prevStage=lastStage;
+        lastStage=stg;
+        if(stg>prevStage){
+          announce(`${stg}단계`, `stage_${stg}`);
+        }
+      }
+    }
+  }
+
+  // 셔틀런 시작/편도 카운트 버튼 클릭 시 편도 하나·둘 음성 안내
+  document.addEventListener('click',(e)=>{
+    const btn=e.target.closest('button,[role="button"]');
+    if(!btn) return;
+    const mainText=(document.querySelector('#main')?.innerText||'');
+    if(!mainText.includes('셔틀런')) return;
+
+    const bText=(btn.textContent||'').trim();
+    if(/시작|재시작|리셋|초기화/.test(bText)){
+      if(/초기화|리셋/.test(bText)){
+        oneWayCount=0;
+        lastStage=1;
+        lastSpokenKey='';
+      }else{
+        oneWayCount=1;
+        announce(toKoreanOneWayCount(oneWayCount), `oneway_${oneWayCount}_${Date.now()}`);
+      }
+      return;
+    }
+
+    if(/다음|편도|카운트|성공|\+/.test(bText) && !/왕복/.test(bText)){
+      oneWayCount += 1;
+      announce(toKoreanOneWayCount(oneWayCount), `oneway_${oneWayCount}_${Date.now()}`);
+    }
+  },true);
+
+  if(typeof MutationObserver!=='undefined'){
+    new MutationObserver(()=>{
+      scanShuttleDom();
+    }).observe(document.body,{childList:true,subtree:true,characterData:true});
   }
 }
 
@@ -179,7 +305,8 @@ async function boot(){
     state.joinCode=(new URLSearchParams(location.search).get('code')||'').toUpperCase(); drawJoin(); return;
   }
   applyScrollLayout();
-  bind(); decorateHome();
+  installShuttleOneWaySpeech();
+  bind(); decorateHome(); hideTabataElements();
   try {
     const x=await api('/api/session',{}); state.session=x.code; connectionLabel=x.code; connectEvents();
     if(state.view==='kick') drawKick();
@@ -214,19 +341,20 @@ function showView(view){
   if(view==='week'||returnView==='week')shell.dataset.stage=String(stageDays.indexOf(chosenDay)+1);else delete shell.dataset.stage;
   applyScrollLayout();
   window.scrollTo(0,0);
-  if(view==='home'){returnView='home';renderHome();return}
-  if(view==='week'){renderWeek();hideAllDayBanners();applyScrollLayout();return}
+  if(view==='home'){returnView='home';renderHome();hideTabataElements();return}
+  if(view==='week'){renderWeek();hideAllDayBanners();hideTabataElements();applyScrollLayout();return}
   const fromDay=returnView==='week';
   main.innerHTML=`<div class="activity-view"><button class="back-link" data-back>← ${fromDay?chosenDay+' 수업':'수업 홈'}으로</button><div id="activityRoot"></div></div>`;
   main.querySelector('[data-back]').onclick=()=>{const destination=returnView;returnView='home';showView(destination)};
   ({timer:drawTimer,drill:drawDrill,dodge:drawDodge,kick:drawKick,toolbox:renderClassTools})[view]();
+  hideTabataElements();
 }
 function decorateHome(){
   const current=main.querySelector(`[data-open-day="${todayDay}"]`);
   if(current){current.classList.add('is-today');current.querySelector('.stage-state').textContent='오늘';}
   const code=$('#sessionCode');if(code)code.textContent=connectionLabel;
 }
-function renderHome(){main.innerHTML=homeMarkup;decorateHome()}
+function renderHome(){main.innerHTML=homeMarkup;decorateHome();hideTabataElements();}
 function drawTimer(){
   const r=$('#activityRoot');if(!r)return;
   if(state.timer.preparing)stopTimer();
@@ -271,6 +399,7 @@ if(typeof MutationObserver!=='undefined')new MutationObserver(()=>{
   if((state.timer.running||state.timer.preparing)&&(state.view!=='timer'||!state.timer.node?.isConnected||$('#timerValue')!==state.timer.node))stopTimer();
   window.cleanupDodgeClock?.();window.cleanupDayClocks?.();window.cleanupClassClocks?.();
   if(state.view==='week') hideAllDayBanners();
+  hideTabataElements();
   applyScrollLayout();
 }).observe(main,{childList:true,subtree:true});
 window.addEventListener('beforeunload',()=>pauseClocksForNavigation());
