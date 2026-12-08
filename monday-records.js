@@ -49,15 +49,29 @@
     } catch (_) {}
   }
 
+  function parseEventAndDuration(rawEvent, rawDuration) {
+    let ev = String(rawEvent || '이중뛰기').trim();
+    let du = String(rawDuration || '').trim();
+    const match = ev.match(/^(.*?)\s*\((\d+초)\)$/);
+    if (match) {
+      ev = match[1].trim();
+      if (!du) du = match[2].trim();
+    }
+    if (!du) du = '30초';
+    return { event: ev, duration: du };
+  }
+
   function normalizeRec(item, idx = 0) {
+    const parsed = parseEventAndDuration(item.event, item.duration);
     return {
-      id: item.id || `${item.date || ''}_${item.name || ''}_${item.event || ''}_${item.value || 0}_${idx}`,
+      id: item.id || `${item.rowNumber || 'local'}_${item.date || ''}_${item.name || ''}_${idx}`,
+      rowNumber: Number(item.rowNumber || 0) || 0,
       date: String(item.date || todayStr()).slice(0, 10),
       group: String(item.group || '').trim(),
       name: String(item.name || '').trim(),
       category: String(item.category || '줄넘기').trim(),
-      event: String(item.event || '이중뛰기').trim(),
-      duration: String(item.duration || '30초').trim(),
+      event: parsed.event,
+      duration: parsed.duration,
       value: Number(item.value ?? item.count ?? 0) || 0,
       unit: String(item.unit || '회').trim(),
       partner: String(item.partner || '').trim(),
@@ -100,25 +114,102 @@
     }
   }
 
-  async function pushRecordToSheet(rec) {
-    state.records.push(rec);
-    saveCache();
-    state.statusText = `${rec.name} 기록(${rec.value}${rec.unit}) 스프레드시트 저장 중...`;
+  async function sendSheetAction(payload, pendingMsg, doneMsg) {
+    state.statusText = pendingMsg;
     render();
-
     try {
       await fetch(SHEET_API_URL, {
         method: 'POST',
         mode: 'no-cors',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(rec)
+        body: JSON.stringify(payload)
       });
-      state.statusText = `${rec.name} 기록이 '체력측정기록' 시트에 전송되었습니다.`;
+      state.statusText = doneMsg;
       setTimeout(syncSheetData, 1200);
     } catch (err) {
-      state.statusText = '전송 중 오류 발생 (기기에 임시 저장됨)';
+      state.statusText = '전송 중 오류 발생 (인터넷 연결을 확인해 주세요)';
     }
     render();
+  }
+
+  async function pushRecordToSheet(rec) {
+    state.records.push(rec);
+    saveCache();
+    await sendSheetAction(
+      {
+        action: 'add',
+        date: rec.date,
+        group: rec.group,
+        name: rec.name,
+        category: rec.category,
+        event: `${rec.event} (${rec.duration})`,
+        value: rec.value,
+        unit: rec.unit,
+        partner: rec.partner,
+        memo: rec.memo
+      },
+      `${rec.name} 기록(${rec.value}${rec.unit}) 저장 중...`,
+      `${rec.name} 기록이 '체력측정기록' 시트에 저장되었습니다.`
+    );
+  }
+
+  async function editRecord(rec) {
+    if (!rec.rowNumber) {
+      alert('아직 시트 행 번호가 동기화되지 않았습니다. 우측 상단 [출석부 새로고침]을 한 번 누른 뒤 다시 시도해 주세요.');
+      return;
+    }
+    const nextValStr = prompt(`[${rec.name} · ${rec.event} (${rec.duration})]\n수정할 횟수를 입력해 주세요:`, String(rec.value));
+    if (nextValStr === null) return;
+    const nextVal = Number(nextValStr.trim());
+    if (Number.isNaN(nextVal) || nextVal < 0) {
+      alert('0 이상의 숫자만 입력해 주세요.');
+      return;
+    }
+    const nextMemo = prompt('메모 수정 (그대로 두려면 확인):', rec.memo || '');
+    const finalMemo = nextMemo === null ? rec.memo : nextMemo.trim();
+
+    rec.value = nextVal;
+    rec.memo = finalMemo;
+    saveCache();
+
+    await sendSheetAction(
+      {
+        action: 'update',
+        rowNumber: rec.rowNumber,
+        date: rec.date,
+        group: rec.group,
+        name: rec.name,
+        category: rec.category,
+        event: `${rec.event} (${rec.duration})`,
+        value: nextVal,
+        unit: rec.unit,
+        partner: rec.partner,
+        memo: finalMemo
+      },
+      `${rec.name} 기록 수정 중...`,
+      `${rec.name} 기록이 ${nextVal}${rec.unit}(으)로 수정되었습니다.`
+    );
+  }
+
+  async function removeRecord(rec) {
+    if (!rec.rowNumber) {
+      alert('아직 시트 행 번호가 동기화되지 않았습니다. 우측 상단 [출석부 새로고침]을 한 번 누른 뒤 다시 시도해 주세요.');
+      return;
+    }
+    const ok = confirm(`[${rec.name} · ${rec.date} · ${rec.event} ${rec.value}${rec.unit}]\n이 기록을 스프레드시트에서 정말 삭제할까요?`);
+    if (!ok) return;
+
+    state.records = state.records.filter(r => r.id !== rec.id);
+    saveCache();
+
+    await sendSheetAction(
+      {
+        action: 'delete',
+        rowNumber: rec.rowNumber
+      },
+      `${rec.name} 기록 삭제 중...`,
+      `${rec.name} 기록이 스프레드시트에서 삭제되었습니다.`
+    );
   }
 
   function findMountContainer() {
@@ -165,7 +256,7 @@
   function getBestList() {
     const filtered = state.records.filter(r => {
       if (state.bestEvent && r.event !== state.bestEvent) return false;
-      if (state.bestDuration && r.duration && r.duration !== state.bestDuration) return false;
+      if (state.bestDuration && r.duration !== state.bestDuration) return false;
       if (state.bestScope === 'today' && r.date !== todayStr()) return false;
       return true;
     });
@@ -324,14 +415,18 @@
           ${
             growthList.length
               ? growthList.slice(0, 30).map(rec => `
-                  <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.04);margin-bottom:6px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.04);margin-bottom:6px;">
                     <div>
                       <strong>${escapeHtml(rec.name)}</strong>
                       ${rec.group ? `<span style="opacity:0.75;font-size:12px;">(${escapeHtml(rec.group)})</span>` : ''}
-                      <div style="font-size:12px;opacity:0.8;">${escapeHtml(rec.date)} · ${escapeHtml(rec.event)}${rec.duration ? ` · ${escapeHtml(rec.duration)}` : ''}${rec.partner ? ` · 파트너: ${escapeHtml(rec.partner)}` : ''}</div>
+                      <div style="font-size:12px;opacity:0.8;">${escapeHtml(rec.date)} · ${escapeHtml(rec.event)} · ${escapeHtml(rec.duration)}${rec.partner ? ` · 파트너: ${escapeHtml(rec.partner)}` : ''}</div>
                       ${rec.memo ? `<div style="font-size:12px;opacity:0.7;">메모: ${escapeHtml(rec.memo)}</div>` : ''}
                     </div>
-                    <div style="font-size:16px;font-weight:800;color:#8be9fd;">${rec.value}${escapeHtml(rec.unit)}</div>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      <div style="font-size:16px;font-weight:800;color:#8be9fd;margin-right:4px;">${rec.value}${escapeHtml(rec.unit)}</div>
+                      <button type="button" data-edit-id="${escapeHtml(rec.id)}" style="padding:5px 9px;border-radius:7px;border:1px solid rgba(255,255,255,0.22);background:#2c2a44;color:#fff;font-size:12px;cursor:pointer;">수정</button>
+                      <button type="button" data-del-id="${escapeHtml(rec.id)}" style="padding:5px 9px;border-radius:7px;border:1px solid rgba(255,107,107,0.4);background:rgba(255,107,107,0.16);color:#ff8787;font-size:12px;cursor:pointer;">삭제</button>
+                    </div>
                   </div>
                 `).join('')
               : `<div style="padding:14px;border-radius:10px;background:rgba(255,255,255,0.03);opacity:0.8;font-size:14px;">표시할 기록이 없어요. 새 도전을 남겨 주세요!</div>`
@@ -402,14 +497,12 @@
         const matched = state.students.find(s => s.name === nameVal);
         const groupVal = matched ? matched.group : (state.selectedGroup || '');
 
-        const eventWithDuration = duVal ? `${evVal} (${duVal})` : evVal;
-
         pushRecordToSheet(normalizeRec({
           date: dateVal,
           group: groupVal,
           name: nameVal,
           category: '줄넘기',
-          event: eventWithDuration,
+          event: evVal,
           duration: duVal,
           value: countVal,
           unit: '회',
@@ -435,6 +528,22 @@
         render();
       };
     }
+
+    document.querySelectorAll('[data-edit-id]').forEach(btn => {
+      btn.onclick = () => {
+        const id = btn.getAttribute('data-edit-id');
+        const target = state.records.find(r => r.id === id);
+        if (target) editRecord(target);
+      };
+    });
+
+    document.querySelectorAll('[data-del-id]').forEach(btn => {
+      btn.onclick = () => {
+        const id = btn.getAttribute('data-del-id');
+        const target = state.records.find(r => r.id === id);
+        if (target) removeRecord(target);
+      };
+    });
   }
 
   loadCache();
