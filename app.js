@@ -131,8 +131,7 @@ window.DodgePowerStore = Object.freeze({
   },
   reset: () => {
     state.dodgePowers = DEFAULT_DODGE_POWERS.map(normalizeDodgePower);
-    state.currentPowerId = nextFirstId();
-    function nextFirstId(){ return state.dodgePowers[0]?.id || null; }
+    state.currentPowerId = state.dodgePowers[0]?.id || null;
     state.editingPowerId = state.dodgePowers[0]?.id || null;
     saveDodgePowers(state.dodgePowers);
     return state.dodgePowers.map(item => ({ ...item }));
@@ -200,40 +199,55 @@ function applyUnifiedAllScreensTheme(){
       border: 1px solid #394566 !important;
       border-radius: 12px !important;
     }
-    /* 월요일 모든 카드/패널/버튼/숫자를 수목금 아케이드 톤으로 강제 통일 */
-    body[data-stage="1"] #main section,
-    body[data-stage="1"] #main article,
-    body[data-stage="1"] #main .panel,
-    body[data-stage="1"] #main .card,
-    body[data-stage="1"] #main .studio-panel,
-    body[data-stage="1"] #main .lab-panel,
-    body[data-stage="1"] #main [class*="panel"],
-    body[data-stage="1"] #main [class*="card"],
-    body[data-stage="1"] #main [class*="box"],
-    body[data-stage="1"] #main [class*="wrap"] {
+    /* 월요일(#app[data-stage="1"]) & 화요일(#app[data-stage="2"]) 폭·배경·카드·버튼 강제 통일 */
+    #app[data-stage="1"] #main > *:not(#royUnifiedBannerWrap),
+    #app[data-stage="2"] #main > *:not(#royUnifiedBannerWrap) {
+      max-width: 1240px !important;
+      margin-left: auto !important;
+      margin-right: auto !important;
+      box-sizing: border-box !important;
+    }
+    #app[data-stage="1"] #main section,
+    #app[data-stage="1"] #main article,
+    #app[data-stage="1"] #main [class*="panel"],
+    #app[data-stage="1"] #main [class*="card"],
+    #app[data-stage="1"] #main [class*="box"],
+    #app[data-stage="1"] #main [class*="wrap"],
+    #app[data-stage="1"] #main [class*="console"],
+    #app[data-stage="1"] #main [class*="interval"],
+    #app[data-stage="1"] #main [class*="studio"],
+    #app[data-stage="1"] #main [class*="shuttle"],
+    #app[data-stage="1"] #main [class*="wheel"],
+    #app[data-stage="1"] #main [class*="record"] {
       background: #121726 !important;
+      background-image: none !important;
       border-color: #2a334d !important;
       border-radius: 20px !important;
       color: #f8fafc !important;
     }
-    body[data-stage="1"] #main button:not([data-switch-day]):not(#topBackHomeBtn),
-    body[data-stage="1"] #main [role="button"]:not([data-switch-day]):not(#topBackHomeBtn) {
+    #app[data-stage="1"] #main button:not([data-switch-day]):not(#topBackHomeBtn),
+    #app[data-stage="1"] #main [role="button"]:not([data-switch-day]):not(#topBackHomeBtn) {
       background: #182035 !important;
       background-image: none !important;
       border: 1.5px solid #2f3a59 !important;
       border-radius: 14px !important;
       color: #f8fafc !important;
     }
-    body[data-stage="1"] #main button.is-active:not([data-switch-day]),
-    body[data-stage="1"] #main button.active:not([data-switch-day]),
-    body[data-stage="1"] #main button.selected:not([data-switch-day]),
-    body[data-stage="1"] #main button.primary:not([data-switch-day]),
-    body[data-stage="1"] #main [aria-selected="true"]:not([data-switch-day]),
-    body[data-stage="1"] #main [aria-pressed="true"]:not([data-switch-day]) {
+    #app[data-stage="1"] #main button.is-active:not([data-switch-day]),
+    #app[data-stage="1"] #main button.active:not([data-switch-day]),
+    #app[data-stage="1"] #main button.selected:not([data-switch-day]),
+    #app[data-stage="1"] #main button.primary:not([data-switch-day]),
+    #app[data-stage="1"] #main [aria-selected="true"]:not([data-switch-day]),
+    #app[data-stage="1"] #main [aria-pressed="true"]:not([data-switch-day]) {
       background: linear-gradient(135deg, #38bdf8, #0284c7) !important;
       background-image: linear-gradient(135deg, #38bdf8, #0284c7) !important;
       border-color: #fde047 !important;
       color: #0f172a !important;
+    }
+    #app[data-stage="1"] #main [class*="clock"],
+    #app[data-stage="1"] #main [class*="time"],
+    #app[data-stage="1"] #main [class*="timer"] {
+      color: #fde047 !important;
     }
   `;
 }
@@ -244,6 +258,12 @@ function purgeOldDayBanners(rootEl){
 
   rootEl.querySelectorAll('.back-link').forEach(b => {
     if(!b.closest('#royUnifiedDayBanner')) b.remove();
+  });
+
+  // 중복 '월요일' / '화요일' 단독 제목 제거
+  rootEl.querySelectorAll('h1, h2, .day-title, .week-title').forEach(h => {
+    if(h.closest('#royUnifiedDayBanner')) return;
+    if(dayNames.has((h.textContent || '').trim())) h.remove();
   });
 
   rootEl.querySelectorAll('div, nav, section, ul').forEach(box => {
@@ -257,39 +277,9 @@ function purgeOldDayBanners(rootEl){
   });
 }
 
-function harmonizeMondayUi(rootEl){
-  if(!rootEl || chosenDay !== '월요일') return;
-  rootEl.querySelectorAll('*').forEach(el => {
-    if(el.id === 'royUnifiedDayBanner' || el.closest('#royUnifiedDayBanner')) return;
-    const st = getComputedStyle(el);
-    const bg = st.backgroundColor || '';
-    const bgImg = st.backgroundImage || '';
-    if(bg.includes('255, 255, 255') || bg.includes('248, 250, 252') || bg.includes('241, 245, 249') || bg.includes('34, 34, 34') || bg.includes('38, 38, 38') || bg.includes('220, 38, 38') || bg.includes('239, 68, 68') || bg.includes('185, 28, 28') || bgImg.includes('rgb(220, 38, 38)') || bgImg.includes('rgb(239, 68, 68)')){
-      if(el.tagName === 'BUTTON' || el.getAttribute('role') === 'button'){
-        const active = el.classList.contains('active') || el.classList.contains('is-active') || el.classList.contains('selected') || el.getAttribute('aria-pressed') === 'true';
-        el.style.setProperty('background', active ? 'linear-gradient(135deg, #38bdf8, #0284c7)' : '#182035', 'important');
-        el.style.setProperty('border-color', active ? '#fde047' : '#2f3a59', 'important');
-        el.style.setProperty('color', active ? '#0f172a' : '#f8fafc', 'important');
-      } else if(el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA'){
-        el.style.setProperty('background', '#0d1220', 'important');
-        el.style.setProperty('border-color', '#394566', 'important');
-        el.style.setProperty('color', '#f8fafc', 'important');
-      } else if(['SECTION','ARTICLE','DIV','ASIDE','HEADER'].includes(el.tagName)){
-        el.style.setProperty('background', '#121726', 'important');
-        el.style.setProperty('border-color', '#2a334d', 'important');
-        el.style.setProperty('color', '#f8fafc', 'important');
-      }
-    }
-  });
-}
-
 function schedulePurgeOldDayBanners(){
   purgeOldDayBanners(main);
-  harmonizeMondayUi(main);
-  [0, 40, 120, 280, 500].forEach(ms => setTimeout(() => {
-    purgeOldDayBanners(main);
-    harmonizeMondayUi(main);
-  }, ms));
+  [0, 40, 120, 280, 500].forEach(ms => setTimeout(() => purgeOldDayBanners(main), ms));
 }
 
 function applyScrollLayout(){
@@ -490,6 +480,7 @@ function showView(view){
       renderWeek();
       purgeOldDayBanners(main);
       const wrap = document.createElement('div');
+      wrap.id = 'royUnifiedBannerWrap';
       wrap.style.cssText = 'width:100%;max-width:1240px;margin:0 auto;padding:18px 18px 0;box-sizing:border-box;';
       wrap.innerHTML = dayHeaderShell(chosenDay, '오늘의 수련 활동');
       main.prepend(wrap);
@@ -558,7 +549,6 @@ if(typeof MutationObserver!=='undefined')new MutationObserver(()=>{
   window.cleanupDodgeClock?.();window.cleanupDayClocks?.();window.cleanupClassClocks?.();
   if(state.view==='week' && (chosenDay==='월요일' || chosenDay==='화요일')){
     purgeOldDayBanners(main);
-    harmonizeMondayUi(main);
   }
   applyScrollLayout();
 }).observe(main,{childList:true,subtree:true});
