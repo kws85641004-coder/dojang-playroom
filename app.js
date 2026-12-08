@@ -195,6 +195,35 @@ function applyUnifiedAllScreensTheme(){
       border: 1px solid #394566 !important;
       border-radius: 12px !important;
     }
+    /* 월요일 하위 스튜디오/패널/카드까지 수목금 다크 네이비 톤으로 통일 */
+    body[data-stage="1"] #main section,
+    body[data-stage="1"] #main article,
+    body[data-stage="1"] #main .panel,
+    body[data-stage="1"] #main .card,
+    body[data-stage="1"] #main .studio-panel,
+    body[data-stage="1"] #main .lab-panel,
+    body[data-stage="1"] #main [class*="panel"],
+    body[data-stage="1"] #main [class*="card"] {
+      background: #121726 !important;
+      border-color: #2a334d !important;
+      border-radius: 20px !important;
+      color: #f8fafc !important;
+    }
+    body[data-stage="1"] #main button:not([data-switch-day]):not(#topBackHomeBtn) {
+      background: #182035 !important;
+      border: 1.5px solid #2f3a59 !important;
+      border-radius: 12px !important;
+      color: #f8fafc !important;
+      font-family: 'Jua', system-ui, sans-serif !important;
+    }
+    body[data-stage="1"] #main button.is-active,
+    body[data-stage="1"] #main button.active,
+    body[data-stage="1"] #main button.selected,
+    body[data-stage="1"] #main button.primary {
+      background: linear-gradient(135deg, #facc15, #f59e0b) !important;
+      border-color: #fde047 !important;
+      color: #0f172a !important;
+    }
   `;
   document.head.appendChild(style);
 }
@@ -203,12 +232,10 @@ function purgeOldDayBanners(rootEl){
   if(!rootEl) return;
   const dayNames = new Set(['월요일','화요일','수요일','목요일','금요일']);
 
-  // 구버전 뒤로가기 버튼 제거
   rootEl.querySelectorAll('.back-link').forEach(b => {
     if(!b.closest('#royUnifiedDayBanner')) b.remove();
   });
 
-  // 월~금 버튼이 묶여 있는 구버전 요일 탭 컨테이너 제거
   rootEl.querySelectorAll('div, nav, section, ul').forEach(box => {
     if(box.id === 'royUnifiedDayBanner' || box.closest('#royUnifiedDayBanner')) return;
     if(box.contains(rootEl.querySelector('#royUnifiedDayBanner'))) return;
@@ -220,9 +247,26 @@ function purgeOldDayBanners(rootEl){
   });
 }
 
+function harmonizeMondayUi(rootEl){
+  if(!rootEl || chosenDay !== '월요일') return;
+  rootEl.querySelectorAll('section, article, div').forEach(el => {
+    if(el.id === 'royUnifiedDayBanner' || el.closest('#royUnifiedDayBanner')) return;
+    const bg = getComputedStyle(el).backgroundColor;
+    if(bg && (bg.includes('255, 255, 255') || bg.includes('248, 250, 252') || bg.includes('241, 245, 249') || bg.includes('34, 34, 34') || bg.includes('38, 38, 38'))){
+      el.style.background = '#121726';
+      el.style.borderColor = '#2a334d';
+      el.style.color = '#f8fafc';
+    }
+  });
+}
+
 function schedulePurgeOldDayBanners(){
   purgeOldDayBanners(main);
-  [0, 40, 120, 280].forEach(ms => setTimeout(() => purgeOldDayBanners(main), ms));
+  harmonizeMondayUi(main);
+  [0, 40, 120, 280, 500].forEach(ms => setTimeout(() => {
+    purgeOldDayBanners(main);
+    harmonizeMondayUi(main);
+  }, ms));
 }
 
 function applyScrollLayout(){
@@ -489,7 +533,10 @@ window.pauseClocksForNavigation=pauseClocksForNavigation;
 if(typeof MutationObserver!=='undefined')new MutationObserver(()=>{
   if((state.timer.running||state.timer.preparing)&&(state.view!=='timer'||!state.timer.node?.isConnected||$('#timerValue')!==state.timer.node))stopTimer();
   window.cleanupDodgeClock?.();window.cleanupDayClocks?.();window.cleanupClassClocks?.();
-  if(state.view==='week' && (chosenDay==='월요일' || chosenDay==='화요일')) purgeOldDayBanners(main);
+  if(state.view==='week' && (chosenDay==='월요일' || chosenDay==='화요일')){
+    purgeOldDayBanners(main);
+    harmonizeMondayUi(main);
+  }
   applyScrollLayout();
 }).observe(main,{childList:true,subtree:true});
 
