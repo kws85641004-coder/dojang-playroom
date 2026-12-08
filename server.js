@@ -10,6 +10,8 @@ const specAuthSessions = new Map();
 const specLoginFailures = new Map();
 const SPEC_TAB = '스펙쌓기';
 const SPEC_HEADERS = ['ID', '날짜', '이름', '구분', '행사·심사명', '결과/급수', '메모', '수정일'];
+const ATT_TAB = '출석체크';
+const ATT_HEADERS = ['날짜', '이름', '출석상태', '수정일'];
 const SHEETS_API = 'https://sheets.googleapis.com/v4/spreadsheets';
 let cachedAccessToken = '';
 let cachedAccessTokenUntil = 0;
@@ -40,7 +42,7 @@ function readBody(req) {
     req.on('data', chunk => {
       if (settled) return;
       data += chunk;
-      if (Buffer.byteLength(data) > 8192) {
+      if (Buffer.byteLength(data) > 16384) {
         settled = true;
         reject(new Error('body too large'));
       }
@@ -142,34 +144,42 @@ async function writeValues(range, values) {
   });
 }
 
-async function ensureSpecTab(metadata) {
+async function ensureTab(metadata, tabTitle, headers, endCol = 'H') {
   const sheets = metadata.sheets || [];
-  let target = sheets.find(sheet => sheet.properties?.title === SPEC_TAB);
+  let target = sheets.find(sheet => sheet.properties?.title === tabTitle);
   if (!target) {
     const result = await sheetsRequest(`${spreadsheetEndpoint()}:batchUpdate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ requests: [{ addSheet: { properties: { title: SPEC_TAB } } }] })
+      body: JSON.stringify({ requests: [{ addSheet: { properties: { title: tabTitle } } }] })
     });
     target = result.replies?.[0]?.addSheet;
   }
-  const existing = await readValues(`${SPEC_TAB}!A1:H1`);
-  if (!existing.length || !existing[0]?.some(Boolean)) await writeValues(`${SPEC_TAB}!A1:H1`, [SPEC_HEADERS]);
-  return target?.properties?.sheetId ?? sheets.find(sheet => sheet.properties?.title === SPEC_TAB)?.properties?.sheetId;
+  const existing = await readValues(`${tabTitle}!A1:${endCol}1`);
+  if (!existing.length || !existing[0]?.some(Boolean)) await writeValues(`${tabTitle}!A1:${endCol}1`, [headers]);
+  return target?.properties?.sheetId ?? sheets.find(sheet => sheet.properties?.title === tabTitle)?.properties?.sheetId;
+}
+
+async function ensureSpecTab(metadata) {
+  return ensureTab(metadata, SPEC_TAB, SPEC_HEADERS, 'H');
+}
+
+async function ensureAttendanceTab(metadata) {
+  return ensureTab(metadata, ATT_TAB, ATT_HEADERS, 'D');
 }
 
 function normalizeRecord(input) {
   const value = input && typeof input === 'object' ? input : {};
-  const date = String(value.date || '').trim();
+  const date = String(value.date || '').trim().slice(0, 30);
   const studentName = String(value.studentName || '').trim().slice(0, 60);
-  const kind = String(value.kind || '').trim();
+  const kindRaw = String(value.kind || '스펙').trim();
+  const kind = ['행사', '심사', '기타', '스펙'].includes(kindRaw) ? kindRaw : '스펙';
   const title = String(value.title || '').trim().slice(0, 120);
   const result = String(value.result || '').trim().slice(0, 120);
   const memo = String(value.memo || '').trim().slice(0, 500);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) throw new Error('날짜를 확인해 주세요.');
+  if (!date) throw new Error('날짜를 입력해 주세요.');
   if (!studentName) throw new Error('아이 이름을 선택해 주세요.');
-  if (!['행사', '심사', '기타'].includes(kind)) throw new Error('구분을 선택해 주세요.');
-  if (!title) throw new Error('행사 또는 심사 이름을 입력해 주세요.');
+  if (!title) throw new Error('내용을 입력해 주세요.');
   return { date, studentName, kind, title, result, memo };
 }
 
@@ -186,8 +196,7 @@ async function listRecords() {
   const metadata = await getSheetMetadata();
   await ensureSpecTab(metadata);
   const values = await readValues(`${SPEC_TAB}!A2:H`);
-  return values.map((row, index) => rowToRecord(row, index + 2)).filter(Boolean)
-    .sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt.localeCompare(a.updatedAt));
+  return values.map((row, index) => rowToRecord(row, index + 2)).filter(Boolean);
 }
 
 async function loadRoster() {
@@ -207,6 +216,46 @@ async function loadRoster() {
     if (!seen.has(name)) { seen.add(name); names.push(name); }
   }
   return { monthTab: currentYearTab, names };
+}
+
+async function getAttendanceForDate(dateStr) {
+  const metadata = await getSheetMetadata();
+  await ensureAttendanceTab(metadata);
+  const rows = await readValues(`${ATT_TAB}!A2:D`);
+  const map = {};
+  for (const row of rows) {
+    if (String(row?.[0] || '').trim() === dateStr) {
+      const name = String(row?.[1] || '').trim();
+      const status = String(row?.[2] || '').trim();
+      if (name) map[name] = status === '출석';
+    }
+  }
+  return map;
+}
+
+async function upsertAttendance(dateStr, studentName, present) {
+  const metadata = await getSheetMetadata();
+  await ensureAttendanceTab(metadata);
+  const rows = await readValues(`${ATT_TAB}!A2:D`);
+  const nowIso = new Date().toISOString();
+  const statusText = present ? '출석' : '미출석';
+  let foundRowIndex = -1;
+  for (let i = 0; i < rows.length; i++) {
+    if (String(rows[i]?.[0] || '').trim() === dateStr && String(rows[i]?.[1] || '').trim() === studentName) {
+      foundRowIndex = i + 2;
+      break;
+    }
+  }
+  if (foundRowIndex > 0) {
+    await writeValues(`${ATT_TAB}!A${foundRowIndex}:D${foundRowIndex}`, [[dateStr, studentName, statusText, nowIso]]);
+  } else {
+    const range = encodeURIComponent(`${ATT_TAB}!A:D`);
+    await sheetsRequest(`${spreadsheetEndpoint()}/values/${range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ majorDimension: 'ROWS', values: [[dateStr, studentName, statusText, nowIso]] })
+    });
+  }
 }
 
 function hasGoogleCredentials() {
@@ -236,7 +285,7 @@ function safeEqual(a, b) {
 
 function apiError(res, error) {
   console.error('[spec-records]', error?.message || error);
-  if (error?.message?.startsWith('날짜') || error?.message?.startsWith('아이 ') || error?.message?.startsWith('구분') || error?.message?.startsWith('행사 ')) {
+  if (error?.message?.startsWith('날짜') || error?.message?.startsWith('아이 ') || error?.message?.startsWith('내용')) {
     return json(res, 400, { error: error.message });
   }
   return json(res, 502, { error: 'Google Sheets 연결을 확인해 주세요. Render의 시트 설정과 권한을 확인해야 합니다.' });
@@ -276,14 +325,17 @@ const server = http.createServer(async (req, res) => {
 
     if (url.pathname.startsWith('/api/spec/') && url.pathname !== '/api/spec/status' && url.pathname !== '/api/spec/auth') {
       if (!authorizeSpec(req)) return json(res, 401, { error: 'unauthorized' });
+
       if (req.method === 'GET' && url.pathname === '/api/spec/roster') {
         const roster = await loadRoster();
         return json(res, 200, roster);
       }
+
       if (req.method === 'GET' && url.pathname === '/api/spec/records') {
         const records = await listRecords();
         return json(res, 200, { records });
       }
+
       if (req.method === 'POST' && url.pathname === '/api/spec/records') {
         const body = await readBody(req);
         const value = normalizeRecord(body);
@@ -298,6 +350,24 @@ const server = http.createServer(async (req, res) => {
         });
         return json(res, 201, { id });
       }
+
+      if (req.method === 'GET' && url.pathname === '/api/spec/attendance') {
+        const dateStr = String(url.searchParams.get('date') || '').trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return json(res, 400, { error: '날짜 형식을 확인해 주세요.' });
+        const attendance = await getAttendanceForDate(dateStr);
+        return json(res, 200, { date: dateStr, attendance });
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/spec/attendance') {
+        const body = await readBody(req);
+        const dateStr = String(body.date || '').trim();
+        const studentName = String(body.studentName || '').trim().slice(0, 60);
+        const present = Boolean(body.present);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !studentName) return json(res, 400, { error: '출석 정보를 확인해 주세요.' });
+        await upsertAttendance(dateStr, studentName, present);
+        return json(res, 200, { ok: true });
+      }
+
       const match = url.pathname.match(/^\/api\/spec\/records\/([0-9a-f-]{36})$/i);
       if (match && (req.method === 'PUT' || req.method === 'DELETE')) {
         const records = await listRecords();
