@@ -140,7 +140,6 @@ window.DodgePowerStore = Object.freeze({
 
 const main=document.querySelector('#main'), joinScreen=document.querySelector('#joinScreen');let returnView='home';
 
-/* ===== 모든 화면 공통 UI (수·목·금 아케이드 다크 네이비 + 스카이 블루 + 골드 통일) ===== */
 function applyUnifiedAllScreensTheme(){
   if(document.getElementById('dojangUnifiedMasterStyle')) return;
   const style=document.createElement('style');
@@ -192,8 +191,26 @@ function applyUnifiedAllScreensTheme(){
       border: 1px solid #394566 !important;
       border-radius: 12px !important;
     }
+    /* 외부 요일 스크립트가 만든 중복 헤더/중복 뒤로가기 제거 */
+    #main > .back-link:not(#topBackHomeBtn),
+    #main > .day-tabs,
+    #main > h1.day-title,
+    .week-nav,
+    .week-tabs {
+      display: none !important;
+    }
   `;
   document.head.appendChild(style);
+}
+
+function cleanupDuplicateWeekChrome(rootEl){
+  if(!rootEl) return;
+  const backs = rootEl.querySelectorAll('.back-link');
+  backs.forEach((b, idx) => {
+    if(b.id !== 'topBackHomeBtn' || idx > 0) b.remove();
+  });
+  const dayTabGroups = rootEl.querySelectorAll('.day-tabs, .week-tabs');
+  dayTabGroups.forEach(g => g.remove());
 }
 
 function applyScrollLayout(){
@@ -312,7 +329,7 @@ function connectEvents(){
 
 function dayHeaderShell(activeDay, subtitle){
   return `
-    <div style="background:radial-gradient(circle at 85% 10%,rgba(56,189,248,0.16),transparent 42%),#121726;border:1px solid #2a334d;border-radius:22px;padding:18px 20px;margin-bottom:18px;box-shadow:0 14px 32px rgba(5,9,20,0.45);">
+    <div style="width:100%;max-width:1240px;margin:0 auto 18px;box-sizing:border-box;background:radial-gradient(circle at 85% 10%,rgba(56,189,248,0.16),transparent 42%),#121726;border:1px solid #2a334d;border-radius:22px;padding:18px 20px;box-shadow:0 14px 32px rgba(5,9,20,0.45);">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
         <button type="button" id="topBackHomeBtn" style="padding:9px 16px;border-radius:12px;border:1px solid #394566;background:#182035;color:#f8fafc;font:17px Jua;cursor:pointer;">← 수업 홈으로</button>
         <span style="font-size:12px;font-weight:900;letter-spacing:1.4px;color:#38bdf8;">DOJANG ARCADE · ${esc(activeDay)}</span>
@@ -334,7 +351,9 @@ function dayHeaderShell(activeDay, subtitle){
 }
 
 function wireDaySwitcher(rootEl){
-  rootEl.querySelector('#topBackHomeBtn')?.addEventListener('click', () => showView('home'));
+  rootEl.querySelectorAll('#topBackHomeBtn').forEach(btn => {
+    btn.onclick = () => showView('home');
+  });
   rootEl.querySelectorAll('[data-switch-day]').forEach(btn => {
     btn.onclick = () => {
       const targetDay = btn.dataset.switchDay;
@@ -372,14 +391,14 @@ function showView(view){
     }
     if(chosenDay==='금요일'){
       if(!state.draftChoiceIds.length) rollThreeChoices();
-      main.innerHTML=`<div class="activity-view">${dayHeaderShell('금요일','한 판 능력 선택과 대형 타이머')}<div id="activityRoot"></div></div>`;
+      main.innerHTML=`<div style="width:100%;max-width:1240px;margin:0 auto;padding:18px;box-sizing:border-box;">${dayHeaderShell('금요일','한 판 능력 선택과 대형 타이머')}<div id="activityRoot"></div></div>`;
       wireDaySwitcher(main);
       drawDodge();
       applyScrollLayout();
       return;
     }
     if(chosenDay==='수요일'){
-      main.innerHTML=`<div class="activity-view">${dayHeaderShell('수요일','품새 퀴즈 · 품새 배우기 · 듣고 맞추기')}<div id="activityRoot"></div></div>`;
+      main.innerHTML=`<div style="width:100%;max-width:1240px;margin:0 auto;padding:18px;box-sizing:border-box;">${dayHeaderShell('수요일','품새 퀴즈 · 품새 배우기 · 듣고 맞추기')}<div id="activityRoot"></div></div>`;
       wireDaySwitcher(main);
       window.DojangPoomsaeStudio?.mount(main.querySelector('#activityRoot'));
       applyScrollLayout();
@@ -387,15 +406,13 @@ function showView(view){
     }
     if(typeof renderWeek==='function'){
       renderWeek();
-      setTimeout(() => {
-        const wRoot = document.querySelector('#main');
-        if(wRoot && !wRoot.querySelector('#topBackHomeBtn')){
-          const wrap = document.createElement('div');
-          wrap.innerHTML = dayHeaderShell(chosenDay, '오늘의 수련 활동');
-          wRoot.prepend(wrap.firstElementChild);
-          wireDaySwitcher(wRoot);
-        }
-      }, 20);
+      cleanupDuplicateWeekChrome(main);
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'width:100%;max-width:1240px;margin:0 auto;padding:18px 18px 0;box-sizing:border-box;';
+      wrap.innerHTML = dayHeaderShell(chosenDay, '오늘의 수련 활동');
+      main.prepend(wrap);
+      wireDaySwitcher(main);
+      setTimeout(() => { cleanupDuplicateWeekChrome(main); }, 30);
     }
     applyScrollLayout();
     return;
@@ -862,7 +879,7 @@ function renderThursdayStudio(){
   const courtBig = visibleCount <= 2;
 
   r.innerHTML = `
-    <div style="padding:18px;max-width:1240px;margin:0 auto;color:#f8fafc;">
+    <div style="width:100%;max-width:1240px;margin:0 auto;padding:18px;box-sizing:border-box;color:#f8fafc;">
       ${dayHeaderShell('목요일','실시간 심판 전광판 · 타이머 · 득점 기준 · 발차기 콤보')}
       <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
         ${[['referee','📱 실시간 심판 전광판'],['combo','🦶 발차기 콤보']].map(([id,label])=>`
