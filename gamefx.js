@@ -553,6 +553,9 @@
     if (!target || !target.closest) return;
     const button = target.closest('button, input[type="button"], input[type="submit"], input[type="reset"], [role="button"], [role="tab"], [role="menuitem"], [data-view], [data-go], .nav-item, a[href], summary');
     if (!button || button.disabled || button.closest('[disabled], [aria-disabled="true"], [inert]')) return;
+    const quietGame = button.closest('[data-suppress-game-speech]');
+    const localMute = button.closest('[data-sfx-off="true"]');
+    if (localMute) return;
     if (button.id === 'soundToggle') {
       event.preventDefault();
       setEnabled(!enabled);
@@ -566,13 +569,13 @@
     const isDraw = button.matches('#drawThree, #spinBtn, #rollBtn, #newGame, #newPower, [data-minigame]');
     const isChoose = button.matches('[data-pack-choice]') || button.matches('.ability-choice');
     const effect = button.id === 'drawThree' ? 'packDeal' : isChoose ? 'packLock' : isDraw ? 'draw' : 'tap';
-    const text = button.id === 'drawThree' ? '세 가지 능력 중 하나를 고르세요.'
+    const text = quietGame ? null : button.id === 'drawThree' ? '세 가지 능력 중 하나를 고르세요.'
       : isChoose ? '능력을 선택했어요.' : null;
     // After the button handler, avoid doubling an explicit playGameSound call.
     const defer = window.queueMicrotask || (fn => Promise.resolve().then(fn));
     defer(() => {
       if (clickContext === context) clickContext = null;
-      if (!context.played) playSound(effect);
+      if (!context.played && !quietGame) playSound(effect);
       // Do not cancel a coach's live countdown/preparation for a card caption.
       if (text && !context.spoken && !clock.running) window.sayGame(text);
     });

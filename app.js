@@ -27,16 +27,62 @@ const DEFAULT_DODGE_POWERS = [
   { id: 'p26', name: '축구왕 슛돌이', desc: '발기술과 스텝으로 재치 있게 움직여요', tier: 'fun', scope: 'team', duration: '즉발', enabled: true }
 ];
 
-const POWER_STORAGE_KEY = 'dojang_arcade_dodge_powers_v2';
+const POWER_STORAGE_KEY = 'dojang_arcade_dodge_powers_v3';
+const LEGACY_BACKUP_KEY = `${POWER_STORAGE_KEY}_legacy_backup`;
+const LEGACY_DODGE_STORAGE_KEYS = [
+  'dojang_arcade_dodge_powers_v2', 'dodge-powers-team', 'dodge-powers-individual',
+  'dojang-dodge-deck-v2-team', 'dojang-dodge-deck-v2-individual'
+];
+function normalizeDodgePower(item, index){
+  const source = item && typeof item === 'object' ? item : {};
+  return {
+    id: String(source.id || `p${String(index + 1).padStart(2,'0')}`),
+    name: String(source.name || '새 능력'),
+    desc: String(source.desc ?? source.description ?? ''),
+    tier: ['fun','strategy','flip'].includes(source.tier) ? source.tier : 'fun',
+    scope: source.scope === 'random' ? 'random' : 'team',
+    duration: String(source.duration || '즉발'),
+    enabled: source.enabled !== false,
+    instantWin: source.instantWin === true
+  };
+}
 function loadDodgePowers(){
+  let parsed = null;
   try{
     const raw = localStorage.getItem(POWER_STORAGE_KEY);
     if(raw){
-      const parsed = JSON.parse(raw);
-      if(Array.isArray(parsed) && parsed.length) return parsed;
+      const value = JSON.parse(raw);
+      if(Array.isArray(value) && value.length) parsed = value.map(normalizeDodgePower);
     }
   }catch(_){}
-  return DEFAULT_DODGE_POWERS.map(item => ({ ...item }));
+  if(parsed){
+    archiveAndClearLegacyDodgeKeys();
+    return parsed;
+  }
+
+  const defaults = DEFAULT_DODGE_POWERS.map(normalizeDodgePower);
+  try{
+    // 새 능력 목록을 먼저 기록합니다. 쓰기가 실패하면 기존 저장은 그대로 둡니다.
+    localStorage.setItem(POWER_STORAGE_KEY, JSON.stringify(defaults));
+  }catch(_){ return defaults; }
+  archiveAndClearLegacyDodgeKeys();
+  return defaults;
+}
+function archiveAndClearLegacyDodgeKeys(){
+  try{
+    const legacy = {};
+    LEGACY_DODGE_STORAGE_KEYS.forEach(key => {
+      const raw = localStorage.getItem(key);
+      if(raw !== null) legacy[key] = raw;
+    });
+    const keys = Object.keys(legacy);
+    if(keys.length && localStorage.getItem(LEGACY_BACKUP_KEY) === null){
+      // 옛 능력은 새 앱에서 쓰지 않되, 이전 편집 내용은 복구 가능한 형태로 보존합니다.
+      localStorage.setItem(LEGACY_BACKUP_KEY, JSON.stringify(legacy));
+    }
+    if(keys.length && localStorage.getItem(LEGACY_BACKUP_KEY) === null) return;
+    LEGACY_DODGE_STORAGE_KEYS.forEach(key => localStorage.removeItem(key));
+  }catch(_){ /* 백업에 실패하면 원본 키를 지우지 않습니다. */ }
 }
 function saveDodgePowers(list){
   try{ localStorage.setItem(POWER_STORAGE_KEY, JSON.stringify(list)); }catch(_){}
@@ -63,6 +109,32 @@ const state={
 };
 state.currentPowerId = state.dodgePowers[0]?.id || null;
 state.editingPowerId = state.dodgePowers[0]?.id || null;
+window.DodgePowerStore = Object.freeze({
+  list: () => state.dodgePowers.map(item => ({ ...item })),
+  save: list => {
+    if(!Array.isArray(list) || list.length < 3) throw new Error('능력은 최소 3개 이상 남겨 주세요.');
+    const next = list.map(normalizeDodgePower);
+    if(next.filter(item => item.enabled).length < 3) throw new Error('경기 카드팩을 위해 능력 3개 이상을 켜 주세요.');
+    const ids = new Set();
+    for(const item of next){
+      if(ids.has(item.id)) throw new Error('능력 ID가 겹칩니다. 편집기를 다시 열어 주세요.');
+      ids.add(item.id);
+      if(!item.name.trim() || !item.desc.trim()) throw new Error('능력 이름과 설명을 입력해 주세요.');
+    }
+    state.dodgePowers = next;
+    state.currentPowerId = next[0]?.id || null;
+    state.editingPowerId = next[0]?.id || null;
+    saveDodgePowers(next);
+    return next.map(item => ({ ...item }));
+  },
+  reset: () => {
+    state.dodgePowers = DEFAULT_DODGE_POWERS.map(normalizeDodgePower);
+    state.currentPowerId = state.dodgePowers[0]?.id || null;
+    state.editingPowerId = state.dodgePowers[0]?.id || null;
+    saveDodgePowers(state.dodgePowers);
+    return state.dodgePowers.map(item => ({ ...item }));
+  }
+});
 
 const main=document.querySelector('#main'), joinScreen=document.querySelector('#joinScreen');let returnView='home';
 
