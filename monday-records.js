@@ -333,6 +333,7 @@
 
     isRendering = true;
     observer.disconnect();
+    (document.querySelector('#main') || document.body).classList.toggle('jump-records-active', shouldShow);
 
     try {
       const host = ensureHost();
@@ -353,22 +354,23 @@
       const bestList = getBestList();
       const growthList = getGrowthList();
 
-      host.innerHTML = `
-        <div id="jumpRecordsPanel" style="max-width:980px;margin:18px auto 48px;padding:20px;border-radius:18px;background:rgba(20,18,34,0.94);border:1px solid rgba(255,255,255,0.14);color:#f5f5fa;font-family:inherit;">
-          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;">
+        host.innerHTML = `
+        <div id="jumpRecordsPanel" class="jump-record-room">
+          <div class="jump-record-header">
             <div>
-              <div style="font-size:12px;letter-spacing:0.08em;color:#f3a683;font-weight:700;">JUMP ROPE LOG · GOOGLE SHEETS SYNC</div>
-              <h2 style="margin:4px 0 0;font-size:22px;">줄넘기 기록실</h2>
+              <div class="jump-record-kicker">JUMP ROPE LOG · GOOGLE SHEETS SYNC</div>
+              <h2 class="jump-record-title">줄넘기 기록실</h2>
             </div>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span style="font-size:12px;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,0.08);">${escapeHtml(state.statusText)}</span>
-              <button type="button" id="jumpSyncBtn" style="padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:#2b2845;color:#fff;cursor:pointer;font-weight:600;">
+            <div class="jump-record-tools">
+              <span class="jump-record-status">${escapeHtml(state.statusText)}</span>
+              <button type="button" id="jumpSyncBtn" class="jump-record-sync">
                 ${state.syncing ? '불러오는 중...' : '출석부 새로고침'}
               </button>
             </div>
           </div>
 
-          <div style="padding:16px;border-radius:14px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);margin-bottom:16px;">
+          <div class="jump-record-layout">
+          <div class="jump-record-card jump-record-entry">
             <h3 style="margin:0 0 12px;font-size:16px;">오늘의 도전 남기기</h3>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:10px;">
               <div>
@@ -432,7 +434,8 @@
             </button>
           </div>
 
-          <div style="padding:16px;border-radius:14px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);margin-bottom:16px;">
+          <div class="jump-record-results">
+          <div class="jump-record-card jump-record-ranking">
             <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
               <h3 style="margin:0;font-size:16px;">나의 최고, 우리의 자랑</h3>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -452,16 +455,16 @@
             ${
               bestList.length
                 ? bestList.slice(0, 10).map((item, idx) => `
-                    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,0.04);margin-bottom:6px;">
-                      <div><strong>${idx + 1}위 · ${escapeHtml(item.name)}</strong> <span style="opacity:0.75;font-size:12px;">${escapeHtml(item.group)}</span></div>
-                      <div style="font-weight:700;color:#ffd166;">${item.value}${escapeHtml(item.unit)}</div>
+                    <div class="jump-record-best-row" data-rank="${idx + 1}" style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,0.04);margin-bottom:6px;">
+                      <div><strong>${idx + 1}위 · ${escapeHtml(item.name)}</strong> <span class="jump-record-group">${escapeHtml(item.group)}</span></div>
+                      <div class="jump-record-best-score" style="font-weight:700;color:#ffd166;">${item.value}${escapeHtml(item.unit)}</div>
                     </div>
                   `).join('')
-                : `<div style="padding:14px;border-radius:10px;background:rgba(255,255,255,0.03);opacity:0.8;font-size:14px;">아직 이 조건의 기록이 없어요. 첫 도전의 주인공이 되어 보세요!</div>`
+                : `<div class="jump-record-empty" style="padding:14px;border-radius:10px;background:rgba(255,255,255,0.03);opacity:0.8;font-size:14px;">아직 이 조건의 기록이 없어요. 첫 도전의 주인공이 되어 보세요!</div>`
             }
           </div>
 
-          <div style="padding:16px;border-radius:14px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);">
+          <div class="jump-record-card jump-record-history">
             <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
               <h3 style="margin:0;font-size:16px;">한 번 한 번이 나의 성장 (총 ${growthList.length}건)</h3>
               <input id="jumpFilterInp" type="text" value="${escapeHtml(state.filterName)}" placeholder="아이 이름 또는 부별 검색" style="padding:7px 10px;border-radius:8px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);" />
@@ -470,22 +473,24 @@
             ${
               growthList.length
                 ? growthList.slice(0, 30).map(rec => `
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.04);margin-bottom:6px;">
+                    <div class="jump-record-log-row" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.04);margin-bottom:6px;">
                       <div>
                         <strong>${escapeHtml(rec.name)}</strong>
-                        ${rec.group ? `<span style="opacity:0.75;font-size:12px;">(${escapeHtml(rec.group)})</span>` : ''}
-                        <div style="font-size:12px;opacity:0.8;">${escapeHtml(rec.date)} · ${escapeHtml(rec.event)} · ${escapeHtml(rec.duration)}${rec.partner ? ` · 파트너: ${escapeHtml(rec.partner)}` : ''}</div>
-                        ${rec.memo ? `<div style="font-size:12px;opacity:0.7;">메모: ${escapeHtml(rec.memo)}</div>` : ''}
+                        ${rec.group ? `<span class="jump-record-group">(${escapeHtml(rec.group)})</span>` : ''}
+                        <div class="jump-record-meta">${escapeHtml(rec.date)} · ${escapeHtml(rec.event)} · ${escapeHtml(rec.duration)}${rec.partner ? ` · 파트너: ${escapeHtml(rec.partner)}` : ''}</div>
+                        ${rec.memo ? `<div class="jump-record-meta">메모: ${escapeHtml(rec.memo)}</div>` : ''}
                       </div>
                       <div style="display:flex;align-items:center;gap:8px;">
-                        <div style="font-size:16px;font-weight:800;color:#8be9fd;margin-right:4px;">${rec.value}${escapeHtml(rec.unit)}</div>
-                        <button type="button" data-edit-id="${escapeHtml(rec.id)}" style="padding:5px 9px;border-radius:7px;border:1px solid rgba(255,255,255,0.22);background:#2c2a44;color:#fff;font-size:12px;cursor:pointer;">수정</button>
-                        <button type="button" data-del-id="${escapeHtml(rec.id)}" style="padding:5px 9px;border-radius:7px;border:1px solid rgba(255,107,107,0.4);background:rgba(255,107,107,0.16);color:#ff8787;font-size:12px;cursor:pointer;">삭제</button>
+                        <div class="jump-record-log-score" style="font-size:16px;font-weight:800;color:#8be9fd;margin-right:4px;">${rec.value}${escapeHtml(rec.unit)}</div>
+                        <button type="button" class="jump-record-row-edit" data-edit-id="${escapeHtml(rec.id)}" style="padding:5px 9px;border-radius:7px;border:1px solid rgba(255,255,255,0.22);background:#2c2a44;color:#fff;font-size:12px;cursor:pointer;">수정</button>
+                        <button type="button" class="jump-record-row-delete" data-del-id="${escapeHtml(rec.id)}" style="padding:5px 9px;border-radius:7px;border:1px solid rgba(255,107,107,0.4);background:rgba(255,107,107,0.16);color:#ff8787;font-size:12px;cursor:pointer;">삭제</button>
                       </div>
                     </div>
                   `).join('')
-                : `<div style="padding:14px;border-radius:10px;background:rgba(255,255,255,0.03);opacity:0.8;font-size:14px;">표시할 기록이 없어요. 새 도전을 남겨 주세요!</div>`
+                : `<div class="jump-record-empty" style="padding:14px;border-radius:10px;background:rgba(255,255,255,0.03);opacity:0.8;font-size:14px;">표시할 기록이 없어요. 새 도전을 남겨 주세요!</div>`
             }
+          </div>
+          </div>
           </div>
         </div>
       `;
