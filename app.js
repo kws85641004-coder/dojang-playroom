@@ -140,6 +140,7 @@ window.DodgePowerStore = Object.freeze({
 
 const main=document.querySelector('#main'), joinScreen=document.querySelector('#joinScreen');let returnView='home';
 
+/* ===== 모든 화면 공통 UI (수·목·금 통일 + 구버전 요일 배너 완전 제거) ===== */
 function applyUnifiedAllScreensTheme(){
   if(document.getElementById('dojangUnifiedMasterStyle')) return;
   const style=document.createElement('style');
@@ -149,6 +150,10 @@ function applyUnifiedAllScreensTheme(){
       background: radial-gradient(circle at 85% 6%, rgba(56,189,248,0.14), transparent 36%), #0b0f1c !important;
       color: #f8fafc !important;
       font-family: 'Jua', system-ui, -apple-system, sans-serif;
+      touch-action: manipulation;
+    }
+    button, a, input, select, textarea {
+      touch-action: manipulation;
     }
     .topbar, .bar-inner {
       background: #121726 !important;
@@ -191,26 +196,23 @@ function applyUnifiedAllScreensTheme(){
       border: 1px solid #394566 !important;
       border-radius: 12px !important;
     }
-    /* 외부 요일 스크립트가 만든 중복 헤더/중복 뒤로가기 제거 */
-    #main > .back-link:not(#topBackHomeBtn),
-    #main > .day-tabs,
-    #main > h1.day-title,
-    .week-nav,
-    .week-tabs {
+    /* 외부 스크립트가 만드는 구버전 요일 배너/중복 헤더 숨김 */
+    #main .day-tabs,
+    #main .week-tabs,
+    #main .week-nav,
+    #main > .back-link,
+    #main > h1.day-title {
       display: none !important;
     }
   `;
   document.head.appendChild(style);
 }
 
-function cleanupDuplicateWeekChrome(rootEl){
+function purgeOldDayBanners(rootEl){
   if(!rootEl) return;
-  const backs = rootEl.querySelectorAll('.back-link');
-  backs.forEach((b, idx) => {
-    if(b.id !== 'topBackHomeBtn' || idx > 0) b.remove();
+  rootEl.querySelectorAll('.day-tabs, .week-tabs, .week-nav, .back-link').forEach(el => {
+    if(!el.closest('#royUnifiedDayBanner')) el.remove();
   });
-  const dayTabGroups = rootEl.querySelectorAll('.day-tabs, .week-tabs');
-  dayTabGroups.forEach(g => g.remove());
 }
 
 function applyScrollLayout(){
@@ -329,7 +331,7 @@ function connectEvents(){
 
 function dayHeaderShell(activeDay, subtitle){
   return `
-    <div style="width:100%;max-width:1240px;margin:0 auto 18px;box-sizing:border-box;background:radial-gradient(circle at 85% 10%,rgba(56,189,248,0.16),transparent 42%),#121726;border:1px solid #2a334d;border-radius:22px;padding:18px 20px;box-shadow:0 14px 32px rgba(5,9,20,0.45);">
+    <div id="royUnifiedDayBanner" style="width:100%;max-width:1240px;margin:0 auto 18px;box-sizing:border-box;background:radial-gradient(circle at 85% 10%,rgba(56,189,248,0.16),transparent 42%),#121726;border:1px solid #2a334d;border-radius:22px;padding:18px 20px;box-shadow:0 14px 32px rgba(5,9,20,0.45);">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
         <button type="button" id="topBackHomeBtn" style="padding:9px 16px;border-radius:12px;border:1px solid #394566;background:#182035;color:#f8fafc;font:17px Jua;cursor:pointer;">← 수업 홈으로</button>
         <span style="font-size:12px;font-weight:900;letter-spacing:1.4px;color:#38bdf8;">DOJANG ARCADE · ${esc(activeDay)}</span>
@@ -406,13 +408,13 @@ function showView(view){
     }
     if(typeof renderWeek==='function'){
       renderWeek();
-      cleanupDuplicateWeekChrome(main);
+      purgeOldDayBanners(main);
       const wrap = document.createElement('div');
       wrap.style.cssText = 'width:100%;max-width:1240px;margin:0 auto;padding:18px 18px 0;box-sizing:border-box;';
       wrap.innerHTML = dayHeaderShell(chosenDay, '오늘의 수련 활동');
       main.prepend(wrap);
       wireDaySwitcher(main);
-      setTimeout(() => { cleanupDuplicateWeekChrome(main); }, 30);
+      setTimeout(() => purgeOldDayBanners(main), 40);
     }
     applyScrollLayout();
     return;
@@ -841,17 +843,31 @@ function drawKick(){
   $('#coachRngCooldown').oninput=e=>{cfg.cooldown=+e.target.value;drawKick();};
 }
 
-/* ===== 목요일 겨루기 스튜디오 ===== */
+/* ===== 목요일 겨루기 스튜디오 (타이머 시작으로 경기장 활성 연동 + 콤보 1번 칸 색상 통일) ===== */
 function stopRoundTimer(){
   clearInterval(state.roundTimer.handle);
   state.roundTimer.handle=null;
   state.roundTimer.running=false;
 }
+function syncArenaActiveState(court, active){
+  const targetCourt = Math.max(1, Math.min(10, Number(court) || 1));
+  if(!state.arenas[targetCourt]) state.arenas[targetCourt] = makeEmptyArenas()[targetCourt];
+  state.arenas[targetCourt].active = Boolean(active);
+  if(state.session){
+    api(`/api/session/${state.session}/arena-sync`, { court: targetCourt, active: Boolean(active) }).catch(()=>{});
+  }
+}
 function toggleRoundTimer(){
   const rt=state.roundTimer;
-  if(rt.running){stopRoundTimer();renderThursdayStudio();return;}
+  if(rt.running){
+    stopRoundTimer();
+    syncArenaActiveState(state.refCourt, false);
+    renderThursdayStudio();
+    return;
+  }
   if(rt.left<=0) rt.left=Math.max(1,rt.seconds);
   rt.running=true;
+  syncArenaActiveState(state.refCourt, true);
   const endAt=Date.now()+rt.left*1000;
   renderThursdayStudio();
   rt.handle=setInterval(()=>{
@@ -861,6 +877,7 @@ function toggleRoundTimer(){
       window.clockAudio?.tick?.(left);
       if(left<=0){
         stopRoundTimer();
+        syncArenaActiveState(state.refCourt, false);
         bell('라운드 종료!');
       }
       if(state.view==='week' && chosenDay==='목요일') renderThursdayStudio();
@@ -894,10 +911,10 @@ function renderThursdayStudio(){
             <button type="button" id="drawComboSeqBtn" style="padding:12px 22px;border-radius:14px;border:none;background:#fde047;color:#0f172a;font:20px Jua;cursor:pointer;">3동작 콤보 뽑기</button>
           </div>
 
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;padding:24px;border-radius:18px;background:#0d1220;border:1.5px solid #38bdf8;min-height:150px;align-items:center;margin-bottom:22px;">
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:24px;border-radius:18px;background:#0d1220;border:1.5px solid #38bdf8;min-height:150px;align-items:center;margin-bottom:22px;">
             ${state.comboSeq.length ? state.comboSeq.map((m, i)=>`
-              <div style="padding:22px 16px;border-radius:16px;background:${i===state.comboIdx?'#1d4ed8':'#182035'};border:2px solid ${i===state.comboIdx?'#fde047':'#2f3a59'};text-align:center;">
-                <div style="font-size:16px;font-weight:800;color:#38bdf8;margin-bottom:4px;">${i+1}번째</div>
+              <div style="padding:22px 16px;border-radius:16px;background:#182035;border:1.5px solid #2f3a59;text-align:center;">
+                <div style="font-size:16px;font-weight:800;color:#94a3b8;margin-bottom:4px;">${i+1}번째</div>
                 <div style="font:34px Jua;color:#fff;">${esc(m)}</div>
               </div>
             `).join('') : '<div style="grid-column:1/-1;text-align:center;font:24px Jua;color:#94a3b8;">3동작 콤보 뽑기 버튼을 눌러 보세요.</div>'}
@@ -932,7 +949,7 @@ function renderThursdayStudio(){
                 <button type="button" id="applyRoundSecBtn" style="padding:9px 14px;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font:16px Jua;cursor:pointer;">적용</button>
               </div>
               <div style="display:flex;justify-content:center;gap:10px;">
-                <button type="button" id="toggleRoundTimerBtn" style="padding:11px 22px;border-radius:12px;border:none;background:${rt.running?'#ef4444':'#fde047'};color:${rt.running?'#fff':'#0f172a'};font:19px Jua;cursor:pointer;">${rt.running?'일시정지':'시작'}</button>
+                <button type="button" id="toggleRoundTimerBtn" style="padding:11px 22px;border-radius:12px;border:none;background:${rt.running?'#ef4444':'#fde047'};color:${rt.running?'#fff':'#0f172a'};font:19px Jua;cursor:pointer;">${rt.running?'정지':'시작'}</button>
                 <button type="button" id="resetRoundTimerBtn" style="padding:11px 16px;border-radius:12px;border:1px solid #394566;background:#0d1220;color:#fff;font:18px Jua;cursor:pointer;">초기화</button>
               </div>
             </div>
@@ -954,7 +971,7 @@ function renderThursdayStudio(){
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
             <div>
               <h2 style="margin:0;font:30px Jua;color:#fff;">실시간 심판 전광판 (${visibleCount}개 경기장)</h2>
-              <p style="margin:4px 0 0;color:#94a3b8;font-size:15px;">사범님이 경기 시작을 눌러야 심판 휴대폰 점수가 반영됩니다.</p>
+              <p style="margin:4px 0 0;color:#94a3b8;font-size:15px;">위 라운드 타이머에서 시작을 누르면 심판 점수가 측정됩니다.</p>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
               ${visibleCount < 10 ? `<button type="button" id="addCourtBtn" style="padding:10px 15px;border-radius:12px;border:none;background:#38bdf8;color:#0f172a;font:16px Jua;cursor:pointer;">+ 경기장 추가 (${visibleCount+1}경기장)</button>` : ''}
@@ -970,10 +987,7 @@ function renderThursdayStudio(){
             <div style="flex:1;min-width:240px;">
               <div style="font-size:20px;font-weight:900;color:#fde047;">${state.refCourt}경기장 심판 QR (세로모드 전용)</div>
               <p style="margin:6px 0 12px;font-size:14px;color:#cbd5e1;">QR을 찍은 심판 휴대폰은 ${state.refCourt}경기장 전용 세로 점수판으로 바로 열립니다.</p>
-              <button type="button" id="toggleArenaActiveBtn" style="padding:11px 18px;border-radius:12px;border:none;background:${arena.active?'#ef4444':'#fde047'};color:${arena.active?'#fff':'#0f172a'};font:18px Jua;cursor:pointer;">
-                ${arena.active?`${state.refCourt}경기장 경기 중지`:`▶ ${state.refCourt}경기장 경기 시작`}
-              </button>
-              <button type="button" id="resetArenaScoreBtn" style="padding:11px 15px;border-radius:12px;border:1px solid #394566;background:#0d1220;color:#fff;font-size:16px;font-weight:800;margin-left:8px;cursor:pointer;">점수 초기화</button>
+              <button type="button" id="resetArenaScoreBtn" style="padding:11px 16px;border-radius:12px;border:1px solid #394566;background:#0d1220;color:#fff;font-size:16px;font-weight:800;cursor:pointer;">점수 초기화</button>
             </div>
           </div>
 
@@ -1018,7 +1032,12 @@ function renderThursdayStudio(){
     renderThursdayStudio();
   });
   r.querySelector('#toggleRoundTimerBtn')?.addEventListener('click', toggleRoundTimer);
-  r.querySelector('#resetRoundTimerBtn')?.addEventListener('click', () => { stopRoundTimer(); rt.left = rt.seconds; renderThursdayStudio(); });
+  r.querySelector('#resetRoundTimerBtn')?.addEventListener('click', () => {
+    stopRoundTimer();
+    rt.left = rt.seconds;
+    syncArenaActiveState(state.refCourt, false);
+    renderThursdayStudio();
+  });
 
   r.querySelectorAll('[data-del-combo]').forEach(b => b.onclick = () => {
     state.comboItems.splice(+b.dataset.delCombo, 1);
@@ -1049,14 +1068,6 @@ function renderThursdayStudio(){
     renderThursdayStudio();
   });
   r.querySelector('#refCourtSelect')?.addEventListener('change', e => { state.refCourt = +e.target.value; renderThursdayStudio(); });
-  r.querySelector('#toggleArenaActiveBtn')?.addEventListener('click', async () => {
-    const nextActive = !arena.active;
-    arena.active = nextActive;
-    renderThursdayStudio();
-    if(state.session){
-      await api(`/api/session/${state.session}/arena-sync`, { court: state.refCourt, active: nextActive }).catch(()=>{});
-    }
-  });
   r.querySelector('#resetArenaScoreBtn')?.addEventListener('click', async () => {
     arena.blueScore = 0;
     arena.redScore = 0;
@@ -1067,7 +1078,7 @@ function renderThursdayStudio(){
   });
 }
 
-/* ===== 휴대폰 참가 화면 ===== */
+/* ===== 휴대폰 참가 화면 (심판 버튼 터치 반응 개선) ===== */
 function drawJoin(){
   applyUnifiedAllScreensTheme();
   if(state.joinMode === 'referee'){
@@ -1141,29 +1152,30 @@ async function joinAndLock(){
 
 function drawRefereePad(){
   const court = state.joinCourt;
-  const arena = state.arenas[court] || makeEmptyArenas()[court];
+  if(!state.arenas[court]) state.arenas[court] = makeEmptyArenas()[court];
+  const arena = state.arenas[court];
   const scoreButtons = [1, 2, 3, 4, 6, -1, -2, -3];
 
   joinScreen.innerHTML = `
-    <div style="position:fixed;inset:0;z-index:99999;background:#0b0f1c;color:#fff;padding:12px;display:flex;flex-direction:column;gap:10px;overflow:hidden;">
+    <div style="position:fixed;inset:0;z-index:99999;background:#0b0f1c;color:#fff;padding:12px;display:flex;flex-direction:column;gap:10px;overflow:hidden;touch-action:manipulation;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:#121726;border:1px solid #2a334d;padding:10px 14px;border-radius:16px;">
         <b style="font-size:18px;color:#fde047;">${court}경기장 심판패드</b>
-        <button type="button" id="refFullBtn" style="padding:7px 12px;border-radius:10px;border:1px solid #394566;background:#182035;color:#fff;font-size:13px;font-weight:800;cursor:pointer;">전체화면</button>
+        <button type="button" id="refFullBtn" style="padding:7px 12px;border-radius:10px;border:1px solid #394566;background:#182035;color:#fff;font-size:13px;font-weight:800;cursor:pointer;touch-action:manipulation;">전체화면</button>
       </div>
 
       <div id="refStatusBanner" style="text-align:center;padding:8px;border-radius:12px;font-size:14px;font-weight:800;background:#182035;border:1px solid ${arena.active?'#38bdf8':'#2a334d'};color:${arena.active?'#38bdf8':'#fde047'};">
-        ${arena.active?'● 경기 진행 중 — 점수를 누르세요':'⏸ 사범님이 경기를 시작하면 입력됩니다'}
+        ${arena.active?'● 경기 진행 중 — 점수를 누르세요':'⏸ 사범님 타이머 시작 대기 중'}
       </div>
 
       <div style="flex:1;display:grid;grid-template-columns:1fr 1fr;gap:10px;min-height:0;">
         <div style="background:linear-gradient(180deg,#172554,#121726);border:2px solid #3b82f6;border-radius:20px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;">
           <div style="text-align:center;">
             <div style="font-size:16px;font-weight:800;color:#93c5fd;">청색</div>
-            <div style="font-size:52px;font-weight:900;line-height:1.05;color:#fff;">${arena.blueScore}</div>
+            <div id="refBlueScoreVal" style="font-size:52px;font-weight:900;line-height:1.05;color:#fff;">${arena.blueScore}</div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
             ${scoreButtons.map(pt=>`
-              <button type="button" data-side="blue" data-pt="${pt}" style="padding:12px 4px;border-radius:12px;border:none;background:${pt>0?'#2563eb':'#182035'};color:#fff;font-size:18px;font-weight:900;cursor:pointer;">
+              <button type="button" data-side="blue" data-pt="${pt}" style="padding:14px 4px;border-radius:12px;border:none;background:${pt>0?'#2563eb':'#182035'};color:#fff;font-size:19px;font-weight:900;cursor:pointer;touch-action:manipulation;">
                 ${pt>0?'+'+pt:pt}
               </button>
             `).join('')}
@@ -1173,11 +1185,11 @@ function drawRefereePad(){
         <div style="background:linear-gradient(180deg,#4c0519,#121726);border:2px solid #f43f5e;border-radius:20px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;">
           <div style="text-align:center;">
             <div style="font-size:16px;font-weight:800;color:#fda4af;">홍색</div>
-            <div style="font-size:52px;font-weight:900;line-height:1.05;color:#fff;">${arena.redScore}</div>
+            <div id="refRedScoreVal" style="font-size:52px;font-weight:900;line-height:1.05;color:#fff;">${arena.redScore}</div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
             ${scoreButtons.map(pt=>`
-              <button type="button" data-side="red" data-pt="${pt}" style="padding:12px 4px;border-radius:12px;border:none;background:${pt>0?'#e11d48':'#182035'};color:#fff;font-size:18px;font-weight:900;cursor:pointer;">
+              <button type="button" data-side="red" data-pt="${pt}" style="padding:14px 4px;border-radius:12px;border:none;background:${pt>0?'#e11d48':'#182035'};color:#fff;font-size:19px;font-weight:900;cursor:pointer;touch-action:manipulation;">
                 ${pt>0?'+'+pt:pt}
               </button>
             `).join('')}
@@ -1192,21 +1204,19 @@ function drawRefereePad(){
   });
 
   joinScreen.querySelectorAll('[data-side]').forEach(btn=>{
-    btn.onclick=async()=>{
-      if(!arena.active){
-        const b=$('#refStatusBanner');
-        if(b) b.textContent='⏸ 사범님이 아직 시작하지 않았어요!';
-        return;
-      }
-      const side=btn.dataset.side;
-      const delta=+btn.dataset.pt;
-      if(side==='blue') arena.blueScore=Math.max(0,arena.blueScore+delta);
-      else arena.redScore=Math.max(0,arena.redScore+delta);
-      drawRefereePad();
+    btn.addEventListener('click', async () => {
+      const side = btn.dataset.side;
+      const delta = Number(btn.dataset.pt || 0);
+      if(side === 'blue') arena.blueScore = Math.max(0, arena.blueScore + delta);
+      else arena.redScore = Math.max(0, arena.redScore + delta);
+      const bEl = joinScreen.querySelector('#refBlueScoreVal');
+      const rEl = joinScreen.querySelector('#refRedScoreVal');
+      if(bEl) bEl.textContent = String(arena.blueScore);
+      if(rEl) rEl.textContent = String(arena.redScore);
       if(state.joinCode){
-        await api(`/api/session/${state.joinCode}/arena-score`,{court,side,delta}).catch(()=>{});
+        await api(`/api/session/${state.joinCode}/arena-score`, { court, side, delta }).catch(()=>{});
       }
-    };
+    });
   });
 }
 
