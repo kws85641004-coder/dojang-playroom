@@ -185,14 +185,6 @@ function columnIndexToLetter(idx) {
   return str;
 }
 
-function inferMarkForLabel(rawLabel, sectionLabel) {
-  const m = String(rawLabel || '').match(/([1-9])시부|\(([가-힣a-zA-Z]*?)([1-9])\)/);
-  if (m) return m[1] || m[3];
-  const secMatch = String(sectionLabel || '').match(/([1-9])시부/);
-  if (secMatch) return secMatch[1];
-  return 'O';
-}
-
 function normalizeRecord(input) {
   const value = input && typeof input === 'object' ? input : {};
   const date = String(value.date || '').trim().slice(0, 30);
@@ -267,12 +259,12 @@ async function getAttendanceForDate(dateStr) {
     const rawName = String(grid[r]?.[1] || '').trim();
     if (!rawName || rawName === '성명' || /^\d+시부$/.test(rawName) || /^\d+$/.test(rawName)) continue;
     const cellVal = String(grid[r]?.[colIdx] || '').trim();
-    map[rawName] = Boolean(cellVal && cellVal !== '휴');
+    map[rawName] = cellVal;
   }
   return map;
 }
 
-async function upsertAttendance(dateStr, studentName, present) {
+async function upsertAttendance(dateStr, studentName, mark) {
   const metadata = await getSheetMetadata();
   const monthTab = pickMonthTab(metadata, dateStr);
   const dayNum = String(Number(String(dateStr || '').slice(8, 10)) || new Date().getDate());
@@ -284,25 +276,18 @@ async function upsertAttendance(dateStr, studentName, present) {
   }
   if (colIdx < 0) throw new Error(`${monthTab} 탭에서 ${dayNum}일 열을 찾을 수 없어요.`);
 
-  let currentSection = '';
   let rowIdx = -1;
-  let rawLabel = studentName;
   for (let r = 1; r < grid.length; r++) {
-    const aVal = String(grid[r]?.[0] || '').trim();
     const bVal = String(grid[r]?.[1] || '').trim();
-    if (/^[1-9]시부$/.test(aVal)) currentSection = aVal;
-    if (/^[1-9]시부$/.test(bVal)) currentSection = bVal;
     if (bVal === studentName) {
-      rowIdx = r + 3; // grid[0]이 3행이므로 r + 3
-      rawLabel = bVal;
+      rowIdx = r + 3;
       break;
     }
   }
   if (rowIdx < 0) throw new Error(`${monthTab} 탭에서 ${studentName} 이름을 찾을 수 없어요.`);
 
-  const mark = present ? inferMarkForLabel(rawLabel, currentSection) : '';
   const colLetter = columnIndexToLetter(colIdx);
-  await writeValues(`'${monthTab}'!${colLetter}${rowIdx}`, [[mark]]);
+  await writeValues(`'${monthTab}'!${colLetter}${rowIdx}`, [[String(mark || '')]]);
 }
 
 function hasGoogleCredentials() {
@@ -410,10 +395,10 @@ const server = http.createServer(async (req, res) => {
         const body = await readBody(req);
         const dateStr = String(body.date || '').trim();
         const studentName = String(body.studentName || '').trim().slice(0, 60);
-        const present = Boolean(body.present);
+        const mark = body.mark !== undefined ? String(body.mark).trim().slice(0, 10) : (body.present ? 'O' : '');
         if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !studentName) return json(res, 400, { error: '출석 정보를 확인해 주세요.' });
-        await upsertAttendance(dateStr, studentName, present);
-        return json(res, 200, { ok: true });
+        await upsertAttendance(dateStr, studentName, mark);
+        return json(res, 200, { ok: true, mark });
       }
 
       const match = url.pathname.match(/^\/api\/spec\/records\/([0-9a-f-]{36})$/i);
