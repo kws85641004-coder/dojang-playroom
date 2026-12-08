@@ -64,7 +64,7 @@
   function normalizeRec(item, idx = 0) {
     const parsed = parseEventAndDuration(item.event, item.duration);
     return {
-      id: item.id || `${item.rowNumber || 'local'}_${item.date || ''}_${item.name || ''}_${idx}`,
+      id: item.id || `${item.rowNumber \vert{}\vert{} 'local'}_${item.date || ''}_${item.name \vert{}\vert{} ''}_${idx}`,
       rowNumber: Number(item.rowNumber || 0) || 0,
       date: String(item.date || todayStr()).slice(0, 10),
       group: String(item.group || '').trim(),
@@ -80,20 +80,24 @@
   }
 
   function isJumpRecordsActive() {
-    const bodyText = document.body ? document.body.innerText : '';
-    const hasMondayStage = bodyText.includes('월요일') && bodyText.includes('줄넘기 기록실');
-    const hasHomeCards = bodyText.includes('화요일') && bodyText.includes('수요일') && bodyText.includes('목요일');
-    if (hasHomeCards && !hasMondayStage) return false;
+    const text = document.body ? document.body.innerText : '';
+    const isMondayView = text.includes('월요일') && text.includes('줄넘기 기록실');
+    if (!isMondayView) return false;
 
-    const activeEls = Array.from(document.querySelectorAll('[aria-selected="true"], .active, .selected, [data-active="true"]'));
-    const activeMatch = activeEls.some(el => {
-      const txt = (el.textContent || '').trim();
-      return txt.includes('줄넘기 기록실');
+    const candidates = Array.from(document.querySelectorAll('button, [role="tab"], [role="button"], .card, .program-card, .tab, a, div'));
+    return candidates.some(el => {
+      if (el.closest('#royJumpRecordsHost')) return false;
+      const t = (el.textContent || '').trim();
+      if (!t.includes('줄넘기 기록실')) return false;
+      const cls = String(el.className || '');
+      const aria = el.getAttribute('aria-selected') || el.getAttribute('aria-pressed') || '';
+      const style = window.getComputedStyle(el);
+      const isHighlighted =
+        aria === 'true' ||
+        /active|selected|current|on\b/i.test(cls) ||
+        (style.backgroundColor && style.backgroundColor !== 'rgba(0, 0, 0, 0)' && style.backgroundColor !== 'transparent' && !style.backgroundColor.includes('20, 18, 34'));
+      return isHighlighted;
     });
-    if (activeMatch) return true;
-
-    const headings = Array.from(document.querySelectorAll('h1, h2, h3, .stage-title, .tool-title'));
-    return headings.some(h => (h.textContent || '').includes('줄넘기 기록실'));
   }
 
   async function syncSheetData() {
@@ -165,8 +169,7 @@
         partner: rec.partner,
         memo: rec.memo
       },
-      `${rec.name} 기록(${rec.value}${rec.unit}) 저장 중...`,
-      `${rec.name} 기록이 '체력측정기록' 시트에 저장되었습니다.`
+      `${rec.name} 기록(${rec.value}${rec.unit}) 저장 중...`, `${rec.name} 기록이 '체력측정기록' 시트에 저장되었습니다.`
     );
   }
 
@@ -175,38 +178,143 @@
       alert('아직 시트 행 번호가 동기화되지 않았습니다. 우측 상단 [출석부 새로고침]을 한 번 누른 뒤 다시 시도해 주세요.');
       return;
     }
-    const nextValStr = prompt(`[${rec.name} · ${rec.event} (${rec.duration})]\n수정할 횟수를 입력해 주세요:`, String(rec.value));
-    if (nextValStr === null) return;
-    const nextVal = Number(nextValStr.trim());
-    if (Number.isNaN(nextVal) || nextVal < 0) {
-      alert('0 이상의 숫자만 입력해 주세요.');
-      return;
-    }
-    const nextMemo = prompt('메모 수정 (그대로 두려면 확인):', rec.memo || '');
-    const finalMemo = nextMemo === null ? rec.memo : nextMemo.trim();
+    const nextValStr = prompt(`[${rec.name} ·${rec.event} (${rec.duration})]\n수정할 횟수를 입력해 주세요:`, String(rec.value)); if (nextValStr === null) return; const nextVal = Number(nextValStr.trim()); if (Number.isNaN(nextVal) \vert{}\vert{} nextVal < 0) { alert('0 이상의 숫자만 입력해 주세요.'); return; } const nextMemo = prompt('메모 수정 (그대로 두려면 확인):', rec.memo \vert{}\vert{} ''); const finalMemo = nextMemo === null ? rec.memo : nextMemo.trim();  rec.value = nextVal; rec.memo = finalMemo; saveCache();  await sendSheetAction( { action: 'update', rowNumber: rec.rowNumber, date: rec.date, group: rec.group, name: rec.name, category: rec.category, event: `${rec.event} (${rec.duration})`, value: nextVal, unit: rec.unit, partner: rec.partner, memo: finalMemo }, `${rec.name} 기록 수정 중...`,
+      `${rec.name} 기록이 ${nextVal}${rec.unit}(으)로 수정되었습니다.` ); }  async function removeRecord(rec) { if (!rec.rowNumber) { alert('아직 시트 행 번호가 동기화되지 않았습니다. 우측 상단 [출석부 새로고침]을 한 번 누른 뒤 다시 시도해 주세요.'); return; } const ok = confirm(`[${rec.name} · ${rec.date} ·${rec.event} ${rec.value}${rec.unit}]\n이 기록을 스프레드시트에서 정말 삭제할까요?`);
+    if (!ok) return;
 
-    rec.value = nextVal;
-    rec.memo = finalMemo;
+    state.records = state.records.filter(r => r.id !== rec.id);
     saveCache();
 
     await sendSheetAction(
       {
-        action: 'update',
-        rowNumber: rec.rowNumber,
-        date: rec.date,
-        group: rec.group,
-        name: rec.name,
-        category: rec.category,
-        event: `${rec.event} (${rec.duration})`,
-        value: nextVal,
-        unit: rec.unit,
-        partner: rec.partner,
-        memo: finalMemo
+        action: 'delete',
+        rowNumber: rec.rowNumber
       },
-      `${rec.name} 기록 수정 중...`,
-      `${rec.name} 기록이 ${nextVal}${rec.unit}(으)로 수정되었습니다.`
+      `${rec.name} 기록 삭제 중...`, `${rec.name} 기록이 스프레드시트에서 삭제되었습니다.`
     );
   }
 
-  async function removeRecord(rec) {
-    if
+  function findMountContainer() {
+    let host = document.getElementById('royJumpRecordsHost');
+    if (!host) {
+      host = document.createElement('section');
+      host.id = 'royJumpRecordsHost';
+      host.style.marginTop = '20px';
+      const main = document.querySelector('main') || document.body;
+      main.appendChild(host);
+    }
+    return host;
+  }
+
+  function getGroups() {
+    const set = new Set();
+    state.students.forEach(s => s.group && set.add(s.group));
+    state.records.forEach(r => r.group && set.add(r.group));
+    return Array.from(set);
+  }
+
+  function getFilteredStudents() {
+    if (!state.selectedGroup) return state.students;
+    return state.students.filter(s => s.group === state.selectedGroup);
+  }
+
+  function getBestList() {
+    const filtered = state.records.filter(r => {
+      if (state.bestEvent && r.event !== state.bestEvent) return false;
+      if (state.bestDuration && r.duration !== state.bestDuration) return false;
+      if (state.bestScope === 'today' && r.date !== todayStr()) return false;
+      return true;
+    });
+
+    const map = new Map();
+    filtered.forEach(r => {
+      const key = `${r.name}__${r.group}`;
+      const prev = map.get(key);
+      if (!prev || r.value > prev.value) {
+        map.set(key, r);
+      }
+    });
+
+    return Array.from(map.values()).sort((a, b) => b.value - a.value);
+  }
+
+  function getGrowthList() {
+    const q = state.filterName.trim().toLowerCase();
+    return state.records
+      .filter(r => !q || r.name.toLowerCase().includes(q) || r.group.toLowerCase().includes(q))
+      .slice()
+      .reverse();
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function render() {
+    const host = findMountContainer();
+    if (!host) return;
+
+    if (!isJumpRecordsActive()) {
+      host.innerHTML = '';
+      host.style.display = 'none';
+      return;
+    }
+
+    host.style.display = '';
+
+    const groups = getGroups();
+    const students = getFilteredStudents();
+    const bestList = getBestList();
+    const growthList = getGrowthList();
+
+    host.innerHTML = `
+      <div id="jumpRecordsPanel" style="max-width:980px;margin:18px auto 48px;padding:20px;border-radius:18px;background:rgba(20,18,34,0.92);border:1px solid rgba(255,255,255,0.14);color:#f5f5fa;font-family:inherit;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;">
+          <div>
+            <div style="font-size:12px;letter-spacing:0.08em;color:#f3a683;font-weight:700;">JUMP ROPE LOG · GOOGLE SHEETS SYNC</div>
+            <h2 style="margin:4px 0 0;font-size:22px;">줄넘기 기록실</h2>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="font-size:12px;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,0.08);">${escapeHtml(state.statusText)}</span>
+            <button type="button" id="jumpSyncBtn" style="padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:#2b2845;color:#fff;cursor:pointer;font-weight:600;">
+              ${state.syncing ? '불러오는 중...' : '출석부 새로고침'}
+            </button>
+          </div>
+        </div>
+
+        <div style="padding:16px;border-radius:14px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);margin-bottom:16px;">
+          <h3 style="margin:0 0 12px;font-size:16px;">오늘의 도전 남기기</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:10px;">
+            <div>
+              <label style="display:block;font-size:12px;opacity:0.8;margin-bottom:4px;">부별 선택</label>
+              <select id="jumpGroupSel" style="width:100%;padding:9px;border-radius:10px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);">
+                <option value="">전체 부별</option>
+                ${groups.map(g => `<option value="${escapeHtml(g)}" ${state.selectedGroup === g ? 'selected' : ''}>${escapeHtml(g)}</option>`).join('')}
+              </select>
+            </div>
+
+            <div>
+              <label style="display:block;font-size:12px;opacity:0.8;margin-bottom:4px;">아이 이름 (출석부 선택 또는 직접 입력)</label>
+              <select id="jumpStudentSel" style="width:100%;padding:9px;border-radius:10px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);">
+                <option value="">출석부 명단에서 선택 (${students.length}명)</option>
+                ${students.map(s => `<option value="${escapeHtml(s.name)}" data-group="${escapeHtml(s.group)}" ${state.selectedStudent === s.name ? 'selected' : ''}>${escapeHtml(s.name)}${state.selectedGroup ? '' : ` (${escapeHtml(s.group)})`}</option>`).join('')}
+              </select>
+            </div>
+
+            <div>
+              <label style="display:block;font-size:12px;opacity:0.8;margin-bottom:4px;">직접 입력(선택)</label>
+              <input id="jumpNameDirect" type="text" value="${escapeHtml(state.selectedStudent)}" placeholder="예: 김단수" style="width:100%;padding:9px;border-radius:10px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);box-sizing:border-box;" />
+            </div>
+
+            <div>
+              <label style="display:block;font-size:12px;opacity:0.8;margin-bottom:4px;">측정일</label>
+              <input id="jumpDateInp" type="date" value="${todayStr()}" style="width:100%;padding:9px;border-radius:10px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);box-sizing:border-box;" />
+            </div>
+
+            <div>
+              <label style="display:block;font-size:12px;opacity:0.8;margin-bottom:4px;">줄넘기 종목</label>
+              <select id="jumpEventSel" style="width:100%;padding:9px;border-radius:10px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);">
