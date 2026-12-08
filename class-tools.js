@@ -76,18 +76,18 @@ function renderPinGate(el, title, subtitle, onUnlocked) {
   el.innerHTML = `
     <div class="tool-heading">
       <div>
-        <small>COACH AUTH</small>
+        <small style="color:#38bdf8;">COACH AUTH</small>
         <h2>${safeText(title)}</h2>
         <p>${safeText(subtitle)}</p>
       </div>
     </div>
-    <div class="quiz-card" style="max-width:480px;">
-      <div class="quiz-question" style="font-size:24px;">코치 비밀번호(PIN)를 입력해 주세요</div>
+    <div style="max-width:480px;margin:0 auto;padding:22px;border-radius:20px;background:#182035;border:1px solid #2a334d;text-align:center;">
+      <div style="font:24px Jua;color:#fff;">코치 비밀번호(PIN)를 입력해 주세요</div>
       <div style="display:flex;gap:10px;justify-content:center;margin:16px 0;">
-        <input id="coachPinInput" type="password" inputmode="numeric" placeholder="PIN 입력" style="width:200px;padding:12px;border-radius:12px;border:1px solid #64748b;background:#0f172a;color:#fff;text-align:center;font-size:22px;letter-spacing:4px;" />
-        <button class="tool-primary" id="coachPinSubmit" style="font-size:19px;">열기</button>
+        <input id="coachPinInput" type="password" inputmode="numeric" placeholder="PIN 입력" style="width:200px;padding:12px;border-radius:12px;border:1px solid #394566;background:#0d1220;color:#fff;text-align:center;font-size:22px;letter-spacing:4px;" />
+        <button id="coachPinSubmit" style="padding:12px 20px;border-radius:12px;border:none;background:#fde047;color:#0f172a;font:19px Jua;cursor:pointer;">열기</button>
       </div>
-      <div id="coachPinError" class="quiz-result" style="color:#fa7d81;"></div>
+      <div id="coachPinError" style="min-height:24px;color:#fb7185;font-weight:700;"></div>
     </div>
   `;
   const submit = async () => {
@@ -162,7 +162,7 @@ async function ensureAttendanceData(dateStr = classTools.attendance.date, force 
   classTools.attendance.loading = true;
   try {
     const [rosterRes, attRes] = await Promise.all([
-      specFetch('/api/spec/roster'),
+      specFetch(`/api/spec/roster?date=${encodeURIComponent(dateStr)}`),
       specFetch(`/api/spec/attendance?date=${encodeURIComponent(dateStr)}`)
     ]);
     const names = Array.isArray(rosterRes.names) ? rosterRes.names : [];
@@ -189,17 +189,20 @@ function renderClassTools() {
   if (!tabs.some(([id]) => id === classTools.tab)) classTools.tab = 'teams';
 
   r.innerHTML = `
-    <h1 class="activity-title" style="font-size:clamp(28px,3.6vw,42px);">도구함</h1>
-    <p class="activity-intro" style="font-size:17px;">수업에 필요한 출석·스펙·조 편성 도구를 한눈에 사용해요.</p>
-    <section class="dojo-tool-wrap">
-      <div class="tool-tabs" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;">
-        ${tabs.map(([id, icon, label]) => `
-          <button class="tool-tab ${classTools.tab === id ? 'selected' : ''}" data-tool-tab="${id}" style="padding:15px 14px;font-size:18px;">
-            <span style="font-size:22px;">${icon}</span>${label}
-          </button>
-        `).join('')}
+    <h1 class="activity-title" style="font-size:36px;">도구함</h1>
+    <p class="activity-intro" style="font-size:17px;color:#94a3b8;">수업에 필요한 출석·스펙·조 편성 도구를 한눈에 사용해요.</p>
+    <section style="background:#121726;border:1px solid #2a334d;border-radius:22px;padding:20px;">
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px;">
+        ${tabs.map(([id, icon, label]) => {
+          const active = classTools.tab === id;
+          return `
+            <button type="button" data-tool-tab="${id}" style="padding:15px 14px;border-radius:15px;border:1.5px solid ${active?'#fde047':'#2f3a59'};background:${active?'linear-gradient(135deg,#facc15,#f59e0b)':'#182035'};color:${active?'#0f172a':'#f8fafc'};font:20px Jua;cursor:pointer;">
+              <span>${icon}</span> ${label}
+            </button>
+          `;
+        }).join('')}
       </div>
-      <div id="toolContent" class="tool-content"></div>
+      <div id="toolContent"></div>
     </section>
   `;
 
@@ -225,34 +228,34 @@ function drawClassToolContent() {
         renderPinGate(el, '도장 출석 체크', '구글 시트 출석부를 불러오려면 코치 PIN을 입력해 주세요.', () => drawClassToolContent());
         return;
       }
-      el.innerHTML = `<div class="spec-loading" style="font-size:20px;">출석부를 불러오는 중이에요…</div>`;
+      el.innerHTML = `<div style="padding:28px;text-align:center;font-size:20px;color:#94a3b8;">출석부를 불러오는 중이에요…</div>`;
       ensureAttendanceData(s.attendance.date, true).then(() => {
         if (classTools.tab !== 'attendance') return;
         const names = s.attendance.names;
         const presentCount = names.filter(n => s.attendance.records[n]).length;
         el.innerHTML = `
-          <div class="tool-heading">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
             <div>
-              <small>ATTENDANCE CHECK</small>
-              <h2>도장 출석 체크</h2>
-              <p>이름을 눌러 오늘 출석을 바로 체크하세요. (시트에 자동 저장)</p>
+              <small style="color:#38bdf8;font-weight:800;">ATTENDANCE CHECK</small>
+              <h2 style="margin:2px 0;font:30px Jua;">도장 출석 체크</h2>
+              <p style="margin:0;color:#94a3b8;font-size:15px;">이름을 눌러 월별 출석부 시트에 바로 기록하세요.</p>
             </div>
-            <b class="tool-score" style="font-size:24px;">출석 ${presentCount}/${names.length}명</b>
+            <b style="padding:10px 16px;border-radius:14px;background:#182035;border:1px solid #fde047;color:#fde047;font:22px Jua;">출석 ${presentCount}/${names.length}명</b>
           </div>
-          <div class="att-toolbar">
-            <input type="date" id="attDateInput" class="att-date-input" value="${safeText(s.attendance.date)}" style="font-size:17px;padding:10px 14px;" />
-            <div class="tool-actions" style="margin:0">
-              <button class="tool-secondary" id="attRefreshBtn" style="font-size:17px;">새로고침</button>
-              <button class="tool-secondary" id="attLockBtn" style="font-size:17px;">잠금</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+            <input type="date" id="attDateInput" value="${safeText(s.attendance.date)}" style="font-size:17px;padding:10px 14px;" />
+            <div style="display:flex;gap:8px;">
+              <button type="button" id="attRefreshBtn" style="padding:10px 16px;border-radius:12px;border:1px solid #394566;background:#182035;color:#fff;font-size:16px;font-weight:800;cursor:pointer;">새로고침</button>
+              <button type="button" id="attLockBtn" style="padding:10px 16px;border-radius:12px;border:1px solid #394566;background:#182035;color:#fff;font-size:16px;font-weight:800;cursor:pointer;">잠금</button>
             </div>
           </div>
-          <div class="att-grid" style="grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:12px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:12px;">
             ${names.map(name => {
               const isPresent = Boolean(s.attendance.records[name]);
               return `
-                <button class="att-btn ${isPresent ? 'present' : ''}" data-att-name="${safeText(name)}" style="min-height:82px;padding:14px;">
-                  <span style="font-size:14px;">${isPresent ? '✅ 출석' : '○ 대기'}</span>
-                  <b style="font-size:21px;">${safeText(name)}</b>
+                <button type="button" data-att-name="${safeText(name)}" style="min-height:82px;padding:14px;border-radius:16px;border:1.5px solid ${isPresent?'#38bdf8':'#2f3a59'};background:${isPresent?'rgba(56,189,248,0.18)':'#182035'};color:#fff;cursor:pointer;display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;">
+                  <span style="font-size:14px;color:${isPresent?'#38bdf8':'#94a3b8'};font-weight:800;">${isPresent ? '✅ 출석' : '○ 대기'}</span>
+                  <b style="font:21px Jua;">${safeText(name)}</b>
                 </button>
               `;
             }).join('')}
@@ -269,11 +272,7 @@ function drawClassToolContent() {
             const name = btn.dataset.attName;
             const nextVal = !s.attendance.records[name];
             s.attendance.records[name] = nextVal;
-            btn.classList.toggle('present', nextVal);
-            btn.querySelector('span').textContent = nextVal ? '✅ 출석' : '○ 대기';
-            const cnt = names.filter(n => s.attendance.records[n]).length;
-            const scoreEl = el.querySelector('.tool-score');
-            if (scoreEl) scoreEl.textContent = `출석 ${cnt}/${names.length}명`;
+            drawClassToolContent();
             playGameSound?.('choose');
             try {
               await specFetch('/api/spec/attendance', {
@@ -282,13 +281,13 @@ function drawClassToolContent() {
               });
             } catch (err) {
               if (err.code === 401) drawClassToolContent();
-              else toast?.('시트 저장 중 오류가 발생했어요.');
+              else toast?.(err.message || '시트 저장 중 오류가 발생했어요.');
             }
           };
         });
       }).catch(err => {
         if (err.code === 401) drawClassToolContent();
-        else el.innerHTML = `<div class="spec-loading">출석부를 불러오지 못했어요. (${safeText(err.message)})</div>`;
+        else el.innerHTML = `<div style="padding:24px;text-align:center;color:#fb7185;">출석부를 불러오지 못했어요. (${safeText(err.message)})</div>`;
       });
       break;
     }
@@ -306,77 +305,58 @@ function drawClassToolContent() {
 
         const ed = s.spec.editing;
         const editorHtml = ed ? `
-          <div class="spec-editor-box" id="specEditorBox">
-            <b style="font-size:20px;">${safeText(ed.studentName)}</b>
-            <input id="specLabelInput" class="spec-inline-input" style="font-size:17px;padding:10px 14px;" placeholder="내용 (예: 1품, 피구, 키즈카페)" value="${safeText(ed.label)}" />
-            <input id="specDateInput" class="spec-inline-input" style="width:115px;font-size:17px;padding:10px 12px;" placeholder="날짜 (예: 26.12)" value="${safeText(ed.date)}" />
-            <button class="tool-primary" id="specSaveEntryBtn" style="font-size:18px;">저장</button>
-            ${ed.id ? `<button class="tool-secondary" id="specDeleteEntryBtn" style="font-size:18px;">삭제</button>` : ''}
-            <button class="tool-secondary" id="specCancelEntryBtn" style="font-size:18px;">취소</button>
+          <div style="margin-bottom:14px;padding:14px;border-radius:16px;background:#182035;border:1.5px solid #38bdf8;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <b style="font:20px Jua;color:#fde047;">${safeText(ed.studentName)}</b>
+            <input id="specLabelInput" style="font-size:17px;padding:10px 14px;" placeholder="내용 (예: 1품, 피구, 키즈카페)" value="${safeText(ed.label)}" />
+            <input id="specDateInput" style="width:115px;font-size:17px;padding:10px 12px;" placeholder="날짜 (예: 26.12)" value="${safeText(ed.date)}" />
+            <button type="button" id="specSaveEntryBtn" style="padding:10px 18px;border-radius:12px;border:none;background:#fde047;color:#0f172a;font:18px Jua;cursor:pointer;">저장</button>
+            ${ed.id ? `<button type="button" id="specDeleteEntryBtn" style="padding:10px 14px;border-radius:12px;border:1px solid #fb7185;background:#2a1724;color:#fda4af;font:17px Jua;cursor:pointer;">삭제</button>` : ''}
+            <button type="button" id="specCancelEntryBtn" style="padding:10px 14px;border-radius:12px;border:1px solid #394566;background:#121726;color:#fff;font:17px Jua;cursor:pointer;">취소</button>
           </div>
         ` : '';
 
         el.innerHTML = `
-          <div class="tool-heading">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
             <div>
-              <small>SPEC STICKER BOARD${s.spec.monthTab ? ` · ${safeText(s.spec.monthTab)} 명단` : ''}</small>
-              <h2>스펙쌓기</h2>
-              <p>이름 옆 + 칸을 눌러 내용과 날짜만 간단히 추가·수정하세요.</p>
+              <small style="color:#38bdf8;font-weight:800;">SPEC STICKER BOARD${s.spec.monthTab ? ` · ${safeText(s.spec.monthTab)} 명단` : ''}</small>
+              <h2 style="margin:2px 0;font:30px Jua;">스펙쌓기</h2>
+              <p style="margin:0;color:#94a3b8;font-size:15px;">이름 옆 + 칸을 눌러 내용과 날짜만 간단히 추가·수정하세요.</p>
             </div>
-            <b class="tool-score" style="font-size:24px;">${filtered.length}명</b>
+            <b style="padding:10px 16px;border-radius:14px;background:#182035;border:1px solid #fde047;color:#fde047;font:22px Jua;">${filtered.length}명</b>
           </div>
-          <div class="spec-board-toolbar">
-            <input id="specSearchInput" class="spec-search-input" style="font-size:17px;padding:10px 14px;" placeholder="이름 검색" value="${safeText(s.spec.filter)}" />
-            <div class="tool-actions" style="margin:0">
-              <button class="tool-secondary" id="specReloadBtn" style="font-size:17px;">새로고침</button>
-              <button class="tool-secondary" id="specLockBtn" style="font-size:17px;">잠금</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+            <input id="specSearchInput" style="font-size:17px;padding:10px 14px;" placeholder="이름 검색" value="${safeText(s.spec.filter)}" />
+            <div style="display:flex;gap:8px;">
+              <button type="button" id="specReloadBtn" style="padding:10px 16px;border-radius:12px;border:1px solid #394566;background:#182035;color:#fff;font-size:16px;font-weight:800;cursor:pointer;">새로고침</button>
+              <button type="button" id="specLockBtn" style="padding:10px 16px;border-radius:12px;border:1px solid #394566;background:#182035;color:#fff;font-size:16px;font-weight:800;cursor:pointer;">잠금</button>
             </div>
           </div>
           ${editorHtml}
-          <div class="spec-sticker-grid" style="gap:14px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;">
             ${filtered.map(st => `
-              <div class="spec-student-row" style="padding:14px 16px;">
-                <div class="spec-student-name" style="font-size:22px;min-width:86px;">${safeText(st.name)}</div>
-                <div class="spec-slots" style="gap:8px;">
+              <div style="display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:16px;background:#182035;border:1px solid #2a334d;">
+                <div style="font:22px Jua;color:#fff;min-width:86px;flex-shrink:0;">${safeText(st.name)}</div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1;">
                   ${st.entries.map((ent, idx) => `
-                    <button class="spec-badge" data-edit-student="${safeText(st.name)}" data-edit-index="${idx}" title="눌러서 수정" style="padding:7px 12px;">
+                    <button type="button" data-edit-student="${safeText(st.name)}" data-edit-index="${idx}" style="display:inline-flex;flex-direction:column;align-items:center;padding:6px 12px;border-radius:12px;background:#121726;border:1px solid #38bdf8;color:#fff;cursor:pointer;">
                       <b style="font-size:15px;">${safeText(ent.label)}</b>
-                      <small style="font-size:12px;">${safeText(ent.date || '')}</small>
+                      <small style="font-size:12px;color:#fde047;">${safeText(ent.date || '')}</small>
                     </button>
                   `).join('')}
-                  <button class="spec-add-slot" data-add-student="${safeText(st.name)}" title="내용 추가" style="width:42px;height:42px;font-size:24px;">+</button>
+                  <button type="button" data-add-student="${safeText(st.name)}" style="width:42px;height:42px;border-radius:50%;border:1.5px dashed #fde047;background:#121726;color:#fde047;font-size:24px;font-weight:900;cursor:pointer;">+</button>
                 </div>
               </div>
             `).join('')}
           </div>
         `;
 
-        $('#specSearchInput').oninput = (e) => {
-          s.spec.filter = e.target.value;
-          paintSpec();
-        };
-
-        $('#specReloadBtn').onclick = () => {
-          s.spec.loaded = false;
-          s.spec.editing = null;
-          drawClassToolContent();
-        };
-
-        $('#specLockBtn').onclick = () => {
-          setSpecToken('');
-          s.spec.loaded = false;
-          s.spec.editing = null;
-          drawClassToolContent();
-        };
+        $('#specSearchInput').oninput = (e) => { s.spec.filter = e.target.value; paintSpec(); };
+        $('#specReloadBtn').onclick = () => { s.spec.loaded = false; s.spec.editing = null; drawClassToolContent(); };
+        $('#specLockBtn').onclick = () => { setSpecToken(''); s.spec.loaded = false; s.spec.editing = null; drawClassToolContent(); };
 
         el.querySelectorAll('[data-add-student]').forEach(btn => {
           btn.onclick = () => {
-            s.spec.editing = {
-              studentName: btn.dataset.addStudent,
-              id: '',
-              label: '',
-              date: defaultShortDate()
-            };
+            s.spec.editing = { studentName: btn.dataset.addStudent, id: '', label: '', date: defaultShortDate() };
             paintSpec();
             setTimeout(() => $('#specLabelInput')?.focus(), 0);
           };
@@ -389,12 +369,7 @@ function drawClassToolContent() {
             const target = s.spec.students.find(x => x.name === name);
             const item = target?.entries[idx];
             if (!item) return;
-            s.spec.editing = {
-              studentName: name,
-              id: item.id,
-              label: item.label || '',
-              date: item.date || defaultShortDate()
-            };
+            s.spec.editing = { studentName: name, id: item.id, label: item.label || '', date: item.date || defaultShortDate() };
             paintSpec();
             setTimeout(() => $('#specLabelInput')?.focus(), 0);
           };
@@ -404,32 +379,15 @@ function drawClassToolContent() {
           const commitSave = async () => {
             const label = ($('#specLabelInput')?.value || '').trim();
             const date = ($('#specDateInput')?.value || '').trim() || defaultShortDate();
-            if (!label) {
-              toast?.('내용을 입력해 주세요.');
-              return;
-            }
-            const payload = {
-              studentName: ed.studentName,
-              date,
-              kind: '스펙',
-              title: label,
-              result: '',
-              memo: ''
-            };
+            if (!label) { toast?.('내용을 입력해 주세요.'); return; }
+            const payload = { studentName: ed.studentName, date, kind: '스펙', title: label, result: '', memo: '' };
             try {
               if (ed.id) {
-                await specFetch(`/api/spec/records/${encodeURIComponent(ed.id)}`, {
-                  method: 'PUT',
-                  body: JSON.stringify(payload)
-                });
+                await specFetch(`/api/spec/records/${encodeURIComponent(ed.id)}`, { method: 'PUT', body: JSON.stringify(payload) });
               } else {
-                await specFetch('/api/spec/records', {
-                  method: 'POST',
-                  body: JSON.stringify(payload)
-                });
+                await specFetch('/api/spec/records', { method: 'POST', body: JSON.stringify(payload) });
               }
-              s.spec.editing = null;
-              s.spec.loaded = false;
+              s.spec.editing = null; s.spec.loaded = false;
               playGameSound?.('choose');
               drawClassToolContent();
             } catch (err) {
@@ -445,31 +403,22 @@ function drawClassToolContent() {
             if (!ed.id) return;
             try {
               await specFetch(`/api/spec/records/${encodeURIComponent(ed.id)}`, { method: 'DELETE' });
-              s.spec.editing = null;
-              s.spec.loaded = false;
+              s.spec.editing = null; s.spec.loaded = false;
               drawClassToolContent();
             } catch (err) {
               if (err.code === 401) drawClassToolContent();
               else toast?.(err.message || '삭제 중 오류가 발생했어요.');
             }
           });
-          $('#specCancelEntryBtn').onclick = () => {
-            s.spec.editing = null;
-            paintSpec();
-          };
+          $('#specCancelEntryBtn').onclick = () => { s.spec.editing = null; paintSpec(); };
         }
       };
 
-      if (s.spec.loaded) {
-        paintSpec();
-        return;
-      }
-      el.innerHTML = `<div class="spec-loading" style="font-size:20px;">스펙 스티커판을 불러오는 중이에요…</div>`;
-      ensureSpecData(true).then(() => {
-        if (classTools.tab === 'spec') paintSpec();
-      }).catch(err => {
+      if (s.spec.loaded) { paintSpec(); return; }
+      el.innerHTML = `<div style="padding:28px;text-align:center;font-size:20px;color:#94a3b8;">스펙 스티커판을 불러오는 중이에요…</div>`;
+      ensureSpecData(true).then(() => { if (classTools.tab === 'spec') paintSpec(); }).catch(err => {
         if (err.code === 401) drawClassToolContent();
-        else el.innerHTML = `<div class="spec-loading">명단을 불러오지 못했어요. (${safeText(err.message)})</div>`;
+        else el.innerHTML = `<div style="padding:24px;text-align:center;color:#fb7185;">명단을 불러오지 못했어요. (${safeText(err.message)})</div>`;
       });
       break;
     }
@@ -477,14 +426,18 @@ function drawClassToolContent() {
     case 'teams':
     default: {
       el.innerHTML = `
-        <div class="tool-heading"><div><small>FAIR TEAM DRAW</small><h2>공평하게 조 나누기</h2><p>이름이나 별명을 한 줄에 하나씩 입력해 섞어보세요.</p></div></div>
-        <label class="tool-label" for="teamNames" style="font-size:17px;">참가자</label>
-        <textarea id="teamNames" class="tool-textarea" style="font-size:18px;min-height:150px;" placeholder="예: 태권용사\n별빛 발차기\n...">${Array.from({ length: 8 }, (_, i) => `친구 ${i + 1}`).join('\n')}</textarea>
-        <div class="team-options">
-          <label style="font-size:18px;">팀 수 <select id="teamCount" style="font-size:18px;padding:10px 16px;"><option>2</option><option>3</option><option>4</option></select></label>
-          <button class="tool-primary" id="splitTeams" style="font-size:19px;">섞어서 팀 나누기</button>
+        <div style="margin-bottom:14px;">
+          <small style="color:#38bdf8;font-weight:800;">FAIR TEAM DRAW</small>
+          <h2 style="margin:2px 0;font:30px Jua;">공평하게 조 나누기</h2>
+          <p style="margin:0;color:#94a3b8;font-size:15px;">이름이나 별명을 한 줄에 하나씩 입력해 섞어보세요.</p>
         </div>
-        <div id="teamResult" class="team-result"></div>
+        <label for="teamNames" style="display:block;font-size:17px;font-weight:800;margin-bottom:6px;">참가자</label>
+        <textarea id="teamNames" style="width:100%;min-height:150px;padding:14px;font-size:18px;box-sizing:border-box;">${Array.from({ length: 8 }, (_, i) => `친구 ${i + 1}`).join('\n')}</textarea>
+        <div style="display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap;margin:16px 0;">
+          <label style="font-size:18px;font-weight:800;">팀 수 <select id="teamCount" style="font-size:18px;padding:9px 14px;"><option>2</option><option>3</option><option>4</option></select></label>
+          <button type="button" id="splitTeams" style="padding:11px 22px;border-radius:13px;border:none;background:#fde047;color:#0f172a;font:19px Jua;cursor:pointer;">섞어서 팀 나누기</button>
+        </div>
+        <div id="teamResult" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;"></div>
       `;
       $('#splitTeams').onclick = () => {
         const names = $('#teamNames').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
@@ -497,7 +450,7 @@ function drawClassToolContent() {
         const groups = Array.from({ length: n }, () => []);
         names.forEach((x, i) => groups[i % n].push(x));
         $('#teamResult').innerHTML = groups.map((g, i) => `
-          <article class="team-result-card"><b style="font-size:24px;">팀 ${i + 1}</b><span style="font-size:19px;">${g.map(esc).join(' · ')}</span></article>
+          <article style="padding:16px;border-radius:16px;background:#182035;border:1px solid #2a334d;"><b style="display:block;font:24px Jua;color:#fde047;margin-bottom:6px;">팀 ${i + 1}</b><span style="font-size:19px;">${g.map(esc).join(' · ')}</span></article>
         `).join('');
         playGameSound?.('draw');
       };
@@ -518,7 +471,7 @@ function stopNoiseMeter() {
 window.addEventListener('beforeunload', () => { stopNoiseMeter(); });
 function stopClassToolSessions() { stopNoiseMeter(); }
 
-/* ===== 수요일 품새(품새 퀴즈 · 품새 배우기 · 듣고 맞추기) ===== */
+/* ===== 수요일 품새 (수·목·금 통일 UI) ===== */
 (function () {
   const STORAGE_KEY = 'dojang_poomsae_basics_v1';
   const DEFAULT_BASICS = [
@@ -593,24 +546,38 @@ function stopClassToolSessions() { stopNoiseMeter(); }
   }
   function pickListen() { st.listen = POOMSAE_BANK[Math.floor(Math.random() * POOMSAE_BANK.length)]; st.listenMsg = ''; }
 
-  function backButtonHtml() {
-    return `<button type="button" class="back-link" id="wedBackHomeBtn" style="font-size:18px;padding:10px 16px;margin-bottom:14px;">← 수업 홈으로</button>`;
-  }
-
   function mount(el) {
     if (!el) return;
     if (!st.mode) {
-      el.innerHTML = `${backButtonHtml()}<div style="padding:26px;border-radius:22px;background:#181c2c;border:1px solid #353d5c;color:#fff;"><h2 style="margin:0 0 8px;font:36px Jua;">수요일 품새</h2><p style="margin:0 0 22px;color:#cbd5e1;font-size:18px;">원하는 항목을 눌러 들어가세요.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;"><button type="button" data-pm="quiz" style="padding:28px 20px;border-radius:18px;border:1px solid #4f46e5;background:#222a44;color:#fff;font:28px Jua;cursor:pointer;">🧠 품새 퀴즈</button><button type="button" data-pm="learn" style="padding:28px 20px;border-radius:18px;border:1px solid #0ea5e9;background:#1c3148;color:#fff;font:28px Jua;cursor:pointer;">🥋 품새 배우기</button><button type="button" data-pm="listen" style="padding:28px 20px;border-radius:18px;border:1px solid #10b981;background:#1a3836;color:#fff;font:28px Jua;cursor:pointer;">👂 듣고 맞추기</button></div></div>`;
-      el.querySelector('#wedBackHomeBtn')?.addEventListener('click', () => { st.mode = null; if (typeof showView === 'function') showView('home'); });
+      el.innerHTML = `
+        <div style="padding:24px;border-radius:22px;background:#121726;border:1px solid #2a334d;color:#fff;">
+          <h2 style="margin:0 0 6px;font:32px Jua;">수요일 품새</h2>
+          <p style="margin:0 0 18px;color:#94a3b8;font-size:17px;">원하는 항목을 눌러 들어가세요.</p>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;">
+            <button type="button" data-pm="quiz" style="padding:26px 18px;border-radius:18px;border:1.5px solid #2f3a59;background:#182035;color:#fff;font:26px Jua;cursor:pointer;">🧠 품새 퀴즈</button>
+            <button type="button" data-pm="learn" style="padding:26px 18px;border-radius:18px;border:1.5px solid #2f3a59;background:#182035;color:#fff;font:26px Jua;cursor:pointer;">🥋 품새 배우기</button>
+            <button type="button" data-pm="listen" style="padding:26px 18px;border-radius:18px;border:1.5px solid #2f3a59;background:#182035;color:#fff;font:26px Jua;cursor:pointer;">👂 듣고 맞추기</button>
+          </div>
+        </div>
+      `;
       el.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => { st.mode = b.dataset.pm; st.ans = null; if (st.mode === 'quiz') pickQuiz(); if (st.mode === 'listen') pickListen(); mount(el); });
       return;
     }
-    const top = `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;"><button type="button" class="back-link" id="wedBackHomeBtn" style="font-size:17px;padding:9px 14px;">← 수업 홈으로</button><button type="button" id="pmBack" style="padding:9px 14px;border-radius:10px;border:1px solid #475569;background:#242c44;color:#fff;font-size:16px;font-weight:800;cursor:pointer;">← 품새 메뉴</button><button type="button" data-pm="quiz" style="padding:9px 14px;border-radius:10px;border:1px solid #475569;background:#1b2236;color:#fff;font-size:16px;font-weight:700;cursor:pointer;">품새 퀴즈</button><button type="button" data-pm="learn" style="padding:9px 14px;border-radius:10px;border:1px solid #475569;background:#1b2236;color:#fff;font-size:16px;font-weight:700;cursor:pointer;">품새 배우기</button><button type="button" data-pm="listen" style="padding:9px 14px;border-radius:10px;border:1px solid #475569;background:#1b2236;color:#fff;font-size:16px;font-weight:700;cursor:pointer;">듣고 맞추기</button></div>`;
+
+    const top = `
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+        <button type="button" id="pmBack" style="padding:9px 14px;border-radius:12px;border:1px solid #394566;background:#182035;color:#fde047;font-size:16px;font-weight:800;cursor:pointer;">← 품새 메뉴</button>
+        ${[['quiz','품새 퀴즈'],['learn','품새 배우기'],['listen','듣고 맞추기']].map(([m, label]) => `
+          <button type="button" data-pm="${m}" style="padding:9px 14px;border-radius:12px;border:1.5px solid ${st.mode===m?'#fde047':'#2f3a59'};background:${st.mode===m?'#38bdf8':'#182035'};color:${st.mode===m?'#0f172a':'#fff'};font-size:16px;font-weight:800;cursor:pointer;">${label}</button>
+        `).join('')}
+      </div>
+    `;
+
     if (st.mode === 'learn') {
       const cats = ['전체', '서기동작', '지르기 동작', '찌르기 동작', '치기 동작', '차기 동작', '막기 동작'];
       const items = st.cat === '전체' ? st.basics : st.basics.filter(x => x.category === st.cat);
       const ed = st.basics.find(x => x.id === st.editId) || null;
-      el.innerHTML = `<div style="padding:22px;border-radius:22px;background:#181c2c;border:1px solid #353d5c;color:#fff;">${top}<h2 style="margin:0 0 12px;font:32px Jua;">품새 배우기</h2><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">${cats.map(c => `<button type="button" data-c="${c}" style="padding:8px 14px;border-radius:999px;border:1px solid #475569;background:${st.cat===c?'#0284c7':'#22293e'};color:#fff;font-size:15px;font-weight:700;cursor:pointer;">${c}</button>`).join('')}</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-bottom:16px;">${items.map(x => `<div style="padding:14px;border-radius:14px;background:#22283d;border:1px solid #3c4666;"><div style="font-size:13px;color:#7dd3fc;font-weight:800;">${x.category}</div><div style="font:23px Jua;margin:4px 0;">${x.name}</div><div style="font-size:15px;color:#cbd5e1;margin-bottom:10px;">${x.tip}</div><button type="button" data-ed="${x.id}" style="padding:7px 11px;border-radius:8px;border:1px solid #64748b;background:#181e30;color:#fff;font-size:14px;cursor:pointer;">수정</button> <button type="button" data-rm="${x.id}" style="padding:7px 11px;border-radius:8px;border:1px solid #f87171;background:#3a1d28;color:#fca5a5;font-size:14px;cursor:pointer;">삭제</button></div>`).join('')}</div><div style="display:flex;gap:8px;flex-wrap:wrap;"><select id="bCat" style="padding:10px;border-radius:10px;background:#111626;color:#fff;border:1px solid #475569;font-size:15px;">${cats.slice(1).map(c => `<option ${(ed?.category||'서기동작')===c?'selected':''}>${c}</option>`).join('')}</select><input id="bName" placeholder="동작 이름" value="${ed?.name||''}" style="padding:10px;border-radius:10px;background:#111626;color:#fff;border:1px solid #475569;font-size:15px;"><input id="bTip" placeholder="설명" value="${ed?.tip||''}" style="padding:10px;border-radius:10px;background:#111626;color:#fff;border:1px solid #475569;font-size:15px;flex:1;"><button type="button" id="bSave" style="padding:10px 16px;border-radius:10px;border:none;background:#22c55e;color:#fff;font-size:16px;font-weight:800;cursor:pointer;">${ed?'수정 저장':'추가'}</button></div></div>`;
+      el.innerHTML = `<div style="padding:22px;border-radius:22px;background:#121726;border:1px solid #2a334d;color:#fff;">${top}<h2 style="margin:0 0 12px;font:32px Jua;">품새 배우기</h2><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">${cats.map(c => `<button type="button" data-c="${c}" style="padding:8px 14px;border-radius:999px;border:1px solid #394566;background:${st.cat===c?'#38bdf8':'#182035'};color:${st.cat===c?'#0f172a':'#fff'};font-size:15px;font-weight:800;cursor:pointer;">${c}</button>`).join('')}</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-bottom:16px;">${items.map(x => `<div style="padding:14px;border-radius:16px;background:#182035;border:1px solid #2a334d;"><div style="font-size:13px;color:#38bdf8;font-weight:800;">${x.category}</div><div style="font:23px Jua;margin:4px 0;">${x.name}</div><div style="font-size:15px;color:#cbd5e1;margin-bottom:10px;">${x.tip}</div><button type="button" data-ed="${x.id}" style="padding:7px 11px;border-radius:9px;border:1px solid #394566;background:#121726;color:#fff;font-size:14px;cursor:pointer;">수정</button> <button type="button" data-rm="${x.id}" style="padding:7px 11px;border-radius:9px;border:1px solid #f87171;background:#2a1724;color:#fca5a5;font-size:14px;cursor:pointer;">삭제</button></div>`).join('')}</div><div style="display:flex;gap:8px;flex-wrap:wrap;"><select id="bCat" style="padding:10px;font-size:15px;">${cats.slice(1).map(c => `<option ${(ed?.category||'서기동작')===c?'selected':''}>${c}</option>`).join('')}</select><input id="bName" placeholder="동작 이름" value="${ed?.name||''}" style="padding:10px;font-size:15px;"><input id="bTip" placeholder="설명" value="${ed?.tip||''}" style="padding:10px;font-size:15px;flex:1;"><button type="button" id="bSave" style="padding:10px 16px;border-radius:12px;border:none;background:#fde047;color:#0f172a;font:17px Jua;cursor:pointer;">${ed?'수정 저장':'추가'}</button></div></div>`;
       el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { st.cat = b.dataset.c; mount(el); });
       el.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { st.editId = b.dataset.ed; mount(el); });
       el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { st.basics = st.basics.filter(x => x.id !== b.dataset.rm); saveBasics(st.basics); mount(el); });
@@ -626,29 +593,19 @@ function stopClassToolSessions() { stopNoiseMeter(); }
       const opts = POOMSAE_BANK.map(x => x.poomsae).sort(() => Math.random() - 0.5).slice(0, 4);
       if (!opts.includes(st.listen.poomsae)) opts[0] = st.listen.poomsae;
       opts.sort(() => Math.random() - 0.5);
-      el.innerHTML = `<div style="padding:24px;border-radius:22px;background:#181c2c;border:1px solid #353d5c;color:#fff;text-align:center;">${top}<h2 style="margin:0 0 14px;font:32px Jua;">듣고 맞추기</h2><button type="button" id="sndPlay" style="padding:16px 28px;border-radius:15px;border:none;background:#10b981;color:#fff;font:24px Jua;cursor:pointer;">🔊 소리 듣기</button><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:580px;margin:18px auto;">${opts.map(n => `<button type="button" data-g="${n}" style="padding:16px;border-radius:13px;border:1px solid #475569;background:#222a40;color:#fff;font:22px Jua;cursor:pointer;">${n}</button>`).join('')}</div><div style="min-height:30px;font:22px Jua;color:#fde047;">${st.listenMsg}</div><button type="button" id="sndNext" style="margin-top:12px;padding:12px 20px;border-radius:12px;border:none;background:#6366f1;color:#fff;font:19px Jua;cursor:pointer;">다음 문제</button></div>`;
+      el.innerHTML = `<div style="padding:24px;border-radius:22px;background:#121726;border:1px solid #2a334d;color:#fff;text-align:center;">${top}<h2 style="margin:0 0 14px;font:32px Jua;">듣고 맞추기</h2><button type="button" id="sndPlay" style="padding:16px 28px;border-radius:15px;border:none;background:#38bdf8;color:#0f172a;font:24px Jua;cursor:pointer;">🔊 소리 듣기</button><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:580px;margin:18px auto;">${opts.map(n => `<button type="button" data-g="${n}" style="padding:16px;border-radius:14px;border:1.5px solid #2f3a59;background:#182035;color:#fff;font:22px Jua;cursor:pointer;">${n}</button>`).join('')}</div><div style="min-height:30px;font:22px Jua;color:#fde047;">${st.listenMsg}</div><button type="button" id="sndNext" style="margin-top:12px;padding:12px 20px;border-radius:12px;border:none;background:#fde047;color:#0f172a;font:19px Jua;cursor:pointer;">다음 문제</button></div>`;
       el.querySelector('#sndPlay').onclick = () => playTechniqueAudio(st.listen.soundType);
       el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { st.listenMsg = b.dataset.g === st.listen.poomsae ? `정답! (${st.listen.poomsae})` : `아쉬워요, 정답은 ${st.listen.poomsae}예요.`; mount(el); });
       el.querySelector('#sndNext').onclick = () => { pickListen(); mount(el); };
     } else {
       if (!st.quiz) pickQuiz();
-      el.innerHTML = `<div style="padding:24px;border-radius:22px;background:#181c2c;border:1px solid #353d5c;color:#fff;text-align:center;">${top}<h2 style="margin:0 0 14px;font:32px Jua;">품새 퀴즈</h2><div style="font:26px Jua;margin-bottom:16px;">${st.quiz.q}</div><div style="display:grid;gap:11px;max-width:620px;margin:0 auto;">${st.quiz.options.map((o, i) => `<button type="button" data-qo="${i}" style="padding:15px;border-radius:13px;border:1px solid #475569;background:#222a40;color:#fff;font-size:19px;font-weight:700;cursor:pointer;">${o}</button>`).join('')}</div><div style="min-height:30px;margin-top:14px;font:22px Jua;color:#85e6cb;">${st.ans === null ? '' : (st.ans === st.quiz.answerIndex ? '정답이에요!' : `정답은 '${st.quiz.options[st.quiz.answerIndex]}'예요.`)}</div><button type="button" id="qNext" style="margin-top:12px;padding:12px 20px;border-radius:12px;border:none;background:#4f46e5;color:#fff;font:19px Jua;cursor:pointer;">다음 퀴즈</button></div>`;
+      el.innerHTML = `<div style="padding:24px;border-radius:22px;background:#121726;border:1px solid #2a334d;color:#fff;text-align:center;">${top}<h2 style="margin:0 0 14px;font:32px Jua;">품새 퀴즈</h2><div style="font:26px Jua;margin-bottom:16px;">${st.quiz.q}</div><div style="display:grid;gap:11px;max-width:620px;margin:0 auto;">${st.quiz.options.map((o, i) => `<button type="button" data-qo="${i}" style="padding:15px;border-radius:14px;border:1.5px solid #2f3a59;background:#182035;color:#fff;font-size:19px;font-weight:700;cursor:pointer;">${o}</button>`).join('')}</div><div style="min-height:30px;margin-top:14px;font:22px Jua;color:#fde047;">${st.ans === null ? '' : (st.ans === st.quiz.answerIndex ? '정답이에요!' : `정답은 '${st.quiz.options[st.quiz.answerIndex]}'예요.`)}</div><button type="button" id="qNext" style="margin-top:12px;padding:12px 20px;border-radius:12px;border:none;background:#fde047;color:#0f172a;font:19px Jua;cursor:pointer;">다음 퀴즈</button></div>`;
       el.querySelectorAll('[data-qo]').forEach(b => b.onclick = () => { st.ans = +b.dataset.qo; mount(el); });
       el.querySelector('#qNext').onclick = () => { st.ans = null; pickQuiz(); mount(el); };
     }
-    el.querySelector('#wedBackHomeBtn')?.addEventListener('click', () => { st.mode = null; if (typeof showView === 'function') showView('home'); });
     el.querySelector('#pmBack')?.addEventListener('click', () => { st.mode = null; mount(el); });
     el.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => { st.mode = b.dataset.pm; st.ans = null; if (st.mode === 'quiz') pickQuiz(); if (st.mode === 'listen') pickListen(); mount(el); });
   }
 
   window.DojangPoomsaeStudio = { mount, resetMode: () => { st.mode = null; } };
-  const origRenderWeek = window.renderWeek;
-  if (typeof origRenderWeek === 'function') {
-    window.renderWeek = function () {
-      origRenderWeek.apply(this, arguments);
-      if (typeof chosenDay !== 'undefined' && chosenDay === '수요일') {
-        setTimeout(() => mount(document.querySelector('#activityRoot') || document.querySelector('#main')), 30);
-      }
-    };
-  }
 })();
