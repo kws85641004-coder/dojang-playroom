@@ -12,20 +12,25 @@ const classTools = {
   combo: [],
   comboAt: 0,
   noise: { stream: null, ctx: null, raf: 0 },
+  auth: {
+    token: sessionStorage.getItem('dojo-spec-session') || ''
+  },
   spec: {
     loaded: false,
     loading: false,
     error: '',
-    students: [],
+    monthTab: '',
+    students: [], // [{ name, entries: [{ id, label, date }] }]
     filter: '',
-    editing: null // { studentName, index, label, date }
+    editing: null // { studentName, id, label, date }
   },
   attendance: {
     loaded: false,
     loading: false,
     error: '',
     date: todayIsoDate(),
-    records: {} // { [name]: boolean }
+    names: [],
+    records: {}
   }
 };
 
@@ -61,14 +66,6 @@ function missionStorageKey() {
   return `dojo-missions-${todayIsoDate()}`;
 }
 
-function specStorageKey() {
-  return 'dojo-spec-sticker-v1';
-}
-
-function attendanceStorageKey(dateStr = classTools.attendance.date) {
-  return `dojo-attendance-${dateStr}`;
-}
-
 function safeText(v) {
   if (typeof esc === 'function') return esc(String(v ?? ''));
   return String(v ?? '')
@@ -78,163 +75,82 @@ function safeText(v) {
     .replace(/"/g, '&quot;');
 }
 
-function ensureToolGridStyles() {
-  if (document.getElementById('royCoachToolPatchStyle')) return;
-  const style = document.createElement('style');
-  style.id = 'royCoachToolPatchStyle';
-  style.textContent = `
-    .dojo-tool-wrap .tool-tabs {
-      display: grid !important;
-      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-      gap: 8px !important;
-      overflow-x: visible !important;
-      flex-wrap: wrap !important;
-    }
-    @media (max-width: 640px) {
-      .dojo-tool-wrap .tool-tabs {
-        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-      }
-    }
-    .spec-board-toolbar, .att-toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 12px;
-    }
-    .spec-search-input, .att-date-input, .spec-inline-input {
-      padding: 8px 10px;
-      border-radius: 10px;
-      border: 1px solid rgba(255,255,255,0.18);
-      background: rgba(15, 23, 42, 0.72);
-      color: #fff;
-      font-size: 14px;
-    }
-    .spec-sticker-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
-    }
-    @media (max-width: 820px) {
-      .spec-sticker-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-    .spec-student-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 12px;
-      border-radius: 14px;
-      background: rgba(30, 41, 59, 0.78);
-      border: 1px solid rgba(255,255,255,0.1);
-    }
-    .spec-student-name {
-      min-width: 72px;
-      font-weight: 700;
-      font-size: 15px;
-      flex-shrink: 0;
-    }
-    .spec-slots {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
-      flex: 1;
-    }
-    .spec-badge {
-      display: inline-flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 4px 9px;
-      border-radius: 10px;
-      background: rgba(99, 102, 241, 0.24);
-      border: 1px solid rgba(129, 140, 248, 0.5);
-      color: #fff;
-      cursor: pointer;
-      line-height: 1.15;
-      font-size: 12px;
-    }
-    .spec-badge b { font-size: 12px; }
-    .spec-badge small { font-size: 10px; opacity: 0.85; }
-    .spec-add-slot {
-      width: 34px;
-      height: 34px;
-      border-radius: 999px;
-      border: 1px dashed rgba(255,255,255,0.35);
-      background: rgba(255,255,255,0.05);
-      color: #fff;
-      font-size: 18px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .spec-editor-box {
-      margin-bottom: 12px;
-      padding: 12px;
-      border-radius: 14px;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid rgba(129, 140, 248, 0.55);
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
-    .att-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
-      gap: 8px;
-    }
-    .att-btn {
-      padding: 12px 10px;
-      border-radius: 12px;
-      border: 1px solid rgba(255,255,255,0.16);
-      background: rgba(30, 41, 59, 0.72);
-      color: #fff;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      align-items: center;
-      font-weight: 600;
-    }
-    .att-btn.present {
-      background: rgba(16, 185, 129, 0.25);
-      border-color: rgba(52, 211, 153, 0.75);
-    }
+function setSpecToken(token) {
+  classTools.auth.token = token || '';
+  if (token) sessionStorage.setItem('dojo-spec-session', token);
+  else sessionStorage.removeItem('dojo-spec-session');
+}
+
+async function specFetch(path, options = {}) {
+  const headers = {
+    ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(classTools.auth.token ? { 'x-spec-session': classTools.auth.token } : {}),
+    ...(options.headers || {})
+  };
+  const res = await fetch(path, { ...options, headers });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    setSpecToken('');
+    const err = new Error('unauthorized');
+    err.code = 401;
+    throw err;
+  }
+  if (!res.ok) {
+    throw new Error(data.error || `요청 실패 (${res.status})`);
+  }
+  return data;
+}
+
+function renderPinGate(el, title, subtitle, onUnlocked) {
+  el.innerHTML = `
+    <div class="tool-heading">
+      <div>
+        <small>COACH AUTH</small>
+        <h2>${safeText(title)}</h2>
+        <p>${safeText(subtitle)}</p>
+      </div>
+    </div>
+    <div class="quiz-card" style="max-width:440px;">
+      <div class="quiz-question" style="font-size:22px;">코치 비밀번호(PIN)를 입력해 주세요</div>
+      <div style="display:flex;gap:8px;justify-content:center;margin:14px 0;">
+        <input id="coachPinInput" type="password" inputmode="numeric" placeholder="PIN 입력" class="spec-inline-input" style="width:180px;text-align:center;font-size:20px;letter-spacing:4px;" />
+        <button class="tool-primary" id="coachPinSubmit">열기</button>
+      </div>
+      <div id="coachPinError" class="quiz-result" style="color:#fa7d81;"></div>
+    </div>
   `;
-  document.head.appendChild(style);
-}
-
-async function fetchRosterNames() {
-  if (typeof window.SpecRecords?.getRoster === 'function') {
-    const list = await window.SpecRecords.getRoster();
-    if (Array.isArray(list) && list.length) return list.map(x => String(x).trim()).filter(Boolean);
-  }
-  try {
-    const res = await fetch('/api/spec/roster');
-    if (res.ok) {
-      const data = await res.json();
-      const raw = Array.isArray(data) ? data : (data.students || data.roster || []);
-      const cleaned = raw.map(x => (typeof x === 'string' ? x : x?.name)).map(x => String(x || '').trim()).filter(Boolean);
-      if (cleaned.length) return cleaned;
+  const submit = async () => {
+    const pin = ($('#coachPinInput')?.value || '').trim();
+    const errEl = $('#coachPinError');
+    if (!pin) {
+      if (errEl) errEl.textContent = 'PIN을 입력해 주세요.';
+      return;
     }
-  } catch {}
-  return ['장건우', '이정후', '최유민', '김민준', '김태경', '송시훈', '황성빈', '임승후', '최수혁', '김의준', '조예찬', '신재유', '장예준', '정윤재', '이강', '유시후', '유시준'];
-}
-
-function loadLocalSpecMap() {
-  try {
-    return JSON.parse(localStorage.getItem(specStorageKey()) || '{}');
-  } catch {
-    return {};
-  }
-}
-
-function saveLocalSpecMap(map) {
-  localStorage.setItem(specStorageKey(), JSON.stringify(map));
+    try {
+      const res = await fetch('/api/spec/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.token) {
+        if (errEl) {
+          errEl.textContent = data.error === 'too_many_attempts'
+            ? '입력을 여러 번 틀렸어요. 잠시 후 다시 시도해 주세요.'
+            : '비밀번호가 맞지 않아요.';
+        }
+        return;
+      }
+      setSpecToken(data.token);
+      playGameSound?.('choose');
+      onUnlocked();
+    } catch {
+      if (errEl) errEl.textContent = '서버와 연결하지 못했어요.';
+    }
+  };
+  $('#coachPinSubmit').onclick = submit;
+  $('#coachPinInput').onkeydown = (e) => { if (e.key === 'Enter') submit(); };
+  setTimeout(() => $('#coachPinInput')?.focus(), 0);
 }
 
 async function ensureSpecData(force = false) {
@@ -243,122 +159,56 @@ async function ensureSpecData(force = false) {
   classTools.spec.loading = true;
   classTools.spec.error = '';
   try {
-    const roster = await fetchRosterNames();
-    const localMap = loadLocalSpecMap();
-    let remoteMap = {};
-
-    if (typeof window.SpecRecords?.loadBoard === 'function') {
-      remoteMap = (await window.SpecRecords.loadBoard()) || {};
-    } else {
-      try {
-        const res = await fetch('/api/spec/records');
-        if (res.ok) {
-          const data = await res.json();
-          const list = Array.isArray(data) ? data : (data.records || []);
-          for (const item of list) {
-            const name = String(item.name || item.student || '').trim();
-            const label = String(item.label || item.title || item.content || '').trim();
-            const date = String(item.date || '').trim();
-            if (!name || !label) continue;
-            if (!remoteMap[name]) remoteMap[name] = [];
-            remoteMap[name].push({ label, date });
-          }
-        }
-      } catch {}
-    }
-
-    const nameSet = new Set([
-      ...roster,
-      ...Object.keys(remoteMap),
-      ...Object.keys(localMap)
+    const [rosterRes, recRes] = await Promise.all([
+      specFetch('/api/spec/roster'),
+      specFetch('/api/spec/records')
     ]);
-
-    classTools.spec.students = Array.from(nameSet).map(name => {
-      const entries = (remoteMap[name] && remoteMap[name].length)
-        ? remoteMap[name]
-        : (localMap[name] || []);
-      return { name, entries };
+    const names = Array.isArray(rosterRes.names) ? rosterRes.names : [];
+    const records = Array.isArray(recRes.records) ? recRes.records : [];
+    const grouped = new Map();
+    names.forEach(n => grouped.set(n, []));
+    records.forEach(r => {
+      const name = String(r.studentName || '').trim();
+      if (!name) return;
+      if (!grouped.has(name)) grouped.set(name, []);
+      grouped.get(name).push({
+        id: r.id,
+        label: String(r.title || '').trim(),
+        date: String(r.date || '').trim()
+      });
     });
+    classTools.spec.monthTab = rosterRes.monthTab || '';
+    classTools.spec.students = Array.from(grouped.entries()).map(([name, entries]) => ({ name, entries }));
     classTools.spec.loaded = true;
-  } catch (err) {
-    classTools.spec.error = '명단을 불러오는 중 문제가 발생했어요.';
   } finally {
     classTools.spec.loading = false;
   }
 }
 
-async function persistSpecStudent(name, entries) {
-  const map = loadLocalSpecMap();
-  map[name] = entries;
-  saveLocalSpecMap(map);
-
-  if (typeof window.SpecRecords?.saveStudentEntries === 'function') {
-    await window.SpecRecords.saveStudentEntries(name, entries);
-  } else {
-    try {
-      await fetch('/api/spec/save', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, entries })
-      });
-    } catch {}
-  }
-}
-
-async function ensureAttendanceData(dateStr = classTools.attendance.date) {
+async function ensureAttendanceData(dateStr = classTools.attendance.date, force = false) {
   classTools.attendance.date = dateStr;
-  const roster = await fetchRosterNames();
-  const existing = new Set([
-    ...roster,
-    ...classTools.spec.students.map(s => s.name)
-  ]);
-
-  let saved = {};
+  if (classTools.attendance.loading && !force) return;
+  classTools.attendance.loading = true;
   try {
-    saved = JSON.parse(localStorage.getItem(attendanceStorageKey(dateStr)) || '{}');
-  } catch {}
-
-  if (typeof window.SpecRecords?.getAttendance === 'function') {
-    try {
-      const remoteAtt = await window.SpecRecords.getAttendance(dateStr);
-      if (remoteAtt && typeof remoteAtt === 'object') saved = { ...saved, ...remoteAtt };
-    } catch {}
+    const [rosterRes, attRes] = await Promise.all([
+      specFetch('/api/spec/roster'),
+      specFetch(`/api/spec/attendance?date=${encodeURIComponent(dateStr)}`)
+    ]);
+    const names = Array.isArray(rosterRes.names) ? rosterRes.names : [];
+    const attMap = attRes.attendance || {};
+    const records = {};
+    names.forEach(n => { records[n] = Boolean(attMap[n]); });
+    classTools.attendance.names = names;
+    classTools.attendance.records = records;
+    classTools.attendance.loaded = true;
+  } finally {
+    classTools.attendance.loading = false;
   }
-
-  const next = {};
-  existing.forEach(name => {
-    next[name] = Boolean(saved[name]);
-  });
-  classTools.attendance.records = next;
-  classTools.attendance.loaded = true;
-}
-
-async function toggleStudentAttendance(name) {
-  const dateStr = classTools.attendance.date;
-  const nextVal = !classTools.attendance.records[name];
-  classTools.attendance.records[name] = nextVal;
-  localStorage.setItem(attendanceStorageKey(dateStr), JSON.stringify(classTools.attendance.records));
-
-  if (typeof window.SpecRecords?.setAttendance === 'function') {
-    try {
-      await window.SpecRecords.setAttendance({ date: dateStr, name, present: nextVal });
-    } catch {}
-  } else {
-    try {
-      await fetch('/api/attendance/check', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date: dateStr, name, present: nextVal })
-      });
-    } catch {}
-  }
-  drawClassToolContent();
 }
 
 function renderClassTools() {
   const r = $('#activityRoot');
   if (!r) return;
-  ensureToolGridStyles();
 
   const tabs = [
     ['missions', '⭐', '오늘의 미션'],
@@ -406,24 +256,29 @@ function drawClassToolContent() {
 
   switch (s.tab) {
     case 'attendance': {
+      if (!s.auth.token) {
+        renderPinGate(el, '도장 출석 체크', '구글 시트 출석부를 불러오려면 코치 PIN을 입력해 주세요.', () => drawClassToolContent());
+        return;
+      }
       el.innerHTML = `<div class="spec-loading">출석부를 불러오는 중이에요…</div>`;
-      ensureAttendanceData(s.attendance.date).then(() => {
+      ensureAttendanceData(s.attendance.date, true).then(() => {
         if (classTools.tab !== 'attendance') return;
-        const names = Object.keys(s.attendance.records);
+        const names = s.attendance.names;
         const presentCount = names.filter(n => s.attendance.records[n]).length;
         el.innerHTML = `
           <div class="tool-heading">
             <div>
               <small>ATTENDANCE CHECK</small>
               <h2>도장 출석 체크</h2>
-              <p>이름을 눌러 오늘 출석을 바로 체크하세요.</p>
+              <p>이름을 눌러 오늘 출석을 바로 체크하세요. (시트에 자동 저장)</p>
             </div>
             <b class="tool-score">출석 ${presentCount}/${names.length}명</b>
           </div>
           <div class="att-toolbar">
             <input type="date" id="attDateInput" class="att-date-input" value="${safeText(s.attendance.date)}" />
             <div class="tool-actions" style="margin:0">
-              <button class="tool-secondary" id="attRefreshBtn">명단 새로고침</button>
+              <button class="tool-secondary" id="attRefreshBtn">새로고침</button>
+              <button class="tool-secondary" id="attLockBtn">잠금</button>
             </div>
           </div>
           <div class="att-grid">
@@ -438,29 +293,47 @@ function drawClassToolContent() {
             }).join('')}
           </div>
         `;
-        $('#attDateInput').onchange = async (e) => {
-          await ensureAttendanceData(e.target.value || todayIsoDate());
+        $('#attDateInput').onchange = (e) => {
+          s.attendance.date = e.target.value || todayIsoDate();
           drawClassToolContent();
         };
-        $('#attRefreshBtn').onclick = async () => {
-          s.spec.loaded = false;
-          await ensureAttendanceData(s.attendance.date);
-          drawClassToolContent();
-        };
+        $('#attRefreshBtn').onclick = () => drawClassToolContent();
+        $('#attLockBtn').onclick = () => { setSpecToken(''); drawClassToolContent(); };
         el.querySelectorAll('[data-att-name]').forEach(btn => {
-          btn.onclick = () => {
-            toggleStudentAttendance(btn.dataset.attName);
+          btn.onclick = async () => {
+            const name = btn.dataset.attName;
+            const nextVal = !s.attendance.records[name];
+            s.attendance.records[name] = nextVal;
+            btn.classList.toggle('present', nextVal);
+            btn.querySelector('span').textContent = nextVal ? '✅ 출석' : '○ 대기';
+            const cnt = names.filter(n => s.attendance.records[n]).length;
+            const scoreEl = el.querySelector('.tool-score');
+            if (scoreEl) scoreEl.textContent = `출석 ${cnt}/${names.length}명`;
             playGameSound?.('choose');
+            try {
+              await specFetch('/api/spec/attendance', {
+                method: 'POST',
+                body: JSON.stringify({ date: s.attendance.date, studentName: name, present: nextVal })
+              });
+            } catch (err) {
+              if (err.code === 401) drawClassToolContent();
+              else toast?.('시트 저장 중 오류가 발생했어요.');
+            }
           };
         });
+      }).catch(err => {
+        if (err.code === 401) drawClassToolContent();
+        else el.innerHTML = `<div class="spec-loading">출석부를 불러오지 못했어요. (${safeText(err.message)})</div>`;
       });
       break;
     }
 
     case 'spec': {
-      el.innerHTML = `<div class="spec-loading">스펙 스티커판을 불러오는 중이에요…</div>`;
-      ensureSpecData().then(() => {
-        if (classTools.tab !== 'spec') return;
+      if (!s.auth.token) {
+        renderPinGate(el, '스펙쌓기', '출석부 명단과 스펙 스티커판을 열려면 코치 PIN을 입력해 주세요.', () => drawClassToolContent());
+        return;
+      }
+      const paintSpec = () => {
         const q = s.spec.filter.trim().toLowerCase();
         const filtered = q
           ? s.spec.students.filter(st => st.name.toLowerCase().includes(q))
@@ -471,9 +344,9 @@ function drawClassToolContent() {
           <div class="spec-editor-box" id="specEditorBox">
             <b>${safeText(ed.studentName)}</b>
             <input id="specLabelInput" class="spec-inline-input" placeholder="내용 (예: 1품, 피구, 키즈카페)" value="${safeText(ed.label)}" />
-            <input id="specDateInput" class="spec-inline-input" style="width:96px" placeholder="날짜 (예: 26.12)" value="${safeText(ed.date)}" />
+            <input id="specDateInput" class="spec-inline-input" style="width:105px" placeholder="날짜 (예: 26.12)" value="${safeText(ed.date)}" />
             <button class="tool-primary" id="specSaveEntryBtn">저장</button>
-            ${ed.index >= 0 ? `<button class="tool-secondary" id="specDeleteEntryBtn">삭제</button>` : ''}
+            ${ed.id ? `<button class="tool-secondary" id="specDeleteEntryBtn">삭제</button>` : ''}
             <button class="tool-secondary" id="specCancelEntryBtn">취소</button>
           </div>
         ` : '';
@@ -481,7 +354,7 @@ function drawClassToolContent() {
         el.innerHTML = `
           <div class="tool-heading">
             <div>
-              <small>SPEC STICKER BOARD</small>
+              <small>SPEC STICKER BOARD${s.spec.monthTab ? ` · ${safeText(s.spec.monthTab)} 명단` : ''}</small>
               <h2>스펙쌓기</h2>
               <p>이름 옆 + 칸을 눌러 내용과 날짜만 간단히 추가·수정하세요.</p>
             </div>
@@ -489,7 +362,10 @@ function drawClassToolContent() {
           </div>
           <div class="spec-board-toolbar">
             <input id="specSearchInput" class="spec-search-input" placeholder="이름 검색" value="${safeText(s.spec.filter)}" />
-            <button class="tool-secondary" id="specReloadBtn">명단 새로고침</button>
+            <div class="tool-actions" style="margin:0">
+              <button class="tool-secondary" id="specReloadBtn">새로고침</button>
+              <button class="tool-secondary" id="specLockBtn">잠금</button>
+            </div>
           </div>
           ${editorHtml}
           <div class="spec-sticker-grid">
@@ -512,12 +388,19 @@ function drawClassToolContent() {
 
         $('#specSearchInput').oninput = (e) => {
           s.spec.filter = e.target.value;
+          paintSpec();
+        };
+
+        $('#specReloadBtn').onclick = () => {
+          s.spec.loaded = false;
+          s.spec.editing = null;
           drawClassToolContent();
         };
 
-        $('#specReloadBtn').onclick = async () => {
+        $('#specLockBtn').onclick = () => {
+          setSpecToken('');
+          s.spec.loaded = false;
           s.spec.editing = null;
-          await ensureSpecData(true);
           drawClassToolContent();
         };
 
@@ -525,11 +408,11 @@ function drawClassToolContent() {
           btn.onclick = () => {
             s.spec.editing = {
               studentName: btn.dataset.addStudent,
-              index: -1,
+              id: '',
               label: '',
               date: defaultShortDate()
             };
-            drawClassToolContent();
+            paintSpec();
             setTimeout(() => $('#specLabelInput')?.focus(), 0);
           };
         });
@@ -543,11 +426,11 @@ function drawClassToolContent() {
             if (!item) return;
             s.spec.editing = {
               studentName: name,
-              index: idx,
+              id: item.id,
               label: item.label || '',
               date: item.date || defaultShortDate()
             };
-            drawClassToolContent();
+            paintSpec();
             setTimeout(() => $('#specLabelInput')?.focus(), 0);
           };
         });
@@ -560,39 +443,68 @@ function drawClassToolContent() {
               toast?.('내용을 입력해 주세요.');
               return;
             }
-            const student = s.spec.students.find(x => x.name === ed.studentName);
-            if (!student) return;
-            if (ed.index >= 0 && student.entries[ed.index]) {
-              student.entries[ed.index] = { label, date };
-            } else {
-              student.entries.push({ label, date });
+            const payload = {
+              studentName: ed.studentName,
+              date,
+              kind: '스펙',
+              title: label,
+              result: '',
+              memo: ''
+            };
+            try {
+              if (ed.id) {
+                await specFetch(`/api/spec/records/${encodeURIComponent(ed.id)}`, {
+                  method: 'PUT',
+                  body: JSON.stringify(payload)
+                });
+              } else {
+                await specFetch('/api/spec/records', {
+                  method: 'POST',
+                  body: JSON.stringify(payload)
+                });
+              }
+              s.spec.editing = null;
+              s.spec.loaded = false;
+              playGameSound?.('choose');
+              drawClassToolContent();
+            } catch (err) {
+              if (err.code === 401) drawClassToolContent();
+              else toast?.(err.message || '저장 중 오류가 발생했어요.');
             }
-            s.spec.editing = null;
-            await persistSpecStudent(student.name, student.entries);
-            playGameSound?.('choose');
-            drawClassToolContent();
           };
 
           $('#specSaveEntryBtn').onclick = commitSave;
-          $('#specLabelInput').onkeydown = (e) => {
-            if (e.key === 'Enter') commitSave();
-          };
-          $('#specDateInput').onkeydown = (e) => {
-            if (e.key === 'Enter') commitSave();
-          };
+          $('#specLabelInput').onkeydown = (e) => { if (e.key === 'Enter') commitSave(); };
+          $('#specDateInput').onkeydown = (e) => { if (e.key === 'Enter') commitSave(); };
           $('#specDeleteEntryBtn')?.addEventListener('click', async () => {
-            const student = s.spec.students.find(x => x.name === ed.studentName);
-            if (!student || ed.index < 0) return;
-            student.entries.splice(ed.index, 1);
-            s.spec.editing = null;
-            await persistSpecStudent(student.name, student.entries);
-            drawClassToolContent();
+            if (!ed.id) return;
+            try {
+              await specFetch(`/api/spec/records/${encodeURIComponent(ed.id)}`, { method: 'DELETE' });
+              s.spec.editing = null;
+              s.spec.loaded = false;
+              drawClassToolContent();
+            } catch (err) {
+              if (err.code === 401) drawClassToolContent();
+              else toast?.(err.message || '삭제 중 오류가 발생했어요.');
+            }
           });
           $('#specCancelEntryBtn').onclick = () => {
             s.spec.editing = null;
-            drawClassToolContent();
+            paintSpec();
           };
         }
+      };
+
+      if (s.spec.loaded) {
+        paintSpec();
+        return;
+      }
+      el.innerHTML = `<div class="spec-loading">스펙 스티커판을 불러오는 중이에요…</div>`;
+      ensureSpecData(true).then(() => {
+        if (classTools.tab === 'spec') paintSpec();
+      }).catch(err => {
+        if (err.code === 401) drawClassToolContent();
+        else el.innerHTML = `<div class="spec-loading">명단을 불러오지 못했어요. (${safeText(err.message)})</div>`;
       });
       break;
     }
