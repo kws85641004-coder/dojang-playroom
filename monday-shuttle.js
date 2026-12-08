@@ -48,7 +48,13 @@
   }
 
   function fullRounds(completed) { return Math.floor(completed / 2); }
-  const helpers = Object.freeze({ levels:LEVELS, defaults:DEFAULTS, totalLegs, legAt, intervalMs, fullRounds, validateSettings, lateLimitMs:LATE_LIMIT_MS });
+  function countForMode(completed, mode) {
+    if (!Number.isInteger(completed) || completed < 0) return null;
+    if (mode === 'leg') return completed;
+    if (mode === 'round') return fullRounds(completed);
+    return null;
+  }
+  const helpers = Object.freeze({ levels:LEVELS, defaults:DEFAULTS, totalLegs, legAt, intervalMs, fullRounds, countForMode, validateSettings, lateLimitMs:LATE_LIMIT_MS });
   const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
   const speedText = value => Number(value.toFixed(2)).toString();
   // Round upwards so the visible clock never says 0.0 before its signal.
@@ -115,16 +121,16 @@
           <div class="ms-main">
             <div class="ms-stage" data-ms-stage>
               <div class="ms-stage-top"><span id="msStatus">시작 전</span><span id="msLevel"></span></div>
-              <div class="ms-round"><strong id="msRounds">0</strong><span>완료 왕복</span></div>
-              <div class="ms-leg-count"><b id="msLegs">0</b> 편도 구간 <span id="msDirection">첫 출발 전</span></div>
+              <div class="ms-round"><strong id="msRounds">0</strong><span id="msCountLabel">완료 왕복</span></div>
+              <div class="ms-direction" id="msDirection">첫 출발 전</div>
               <div class="ms-countdown"><span>다음 신호까지</span><strong id="msCountdown">9.0</strong><span>초</span></div>
               <div class="ms-progress" id="msProgress" role="progressbar" aria-label="현재 편도 구간 진행" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="msProgressFill"></span></div>
               <p class="ms-next" id="msNext"></p>
               <p class="ms-phase" id="msPhase" role="status" aria-live="polite">${esc(phaseText)}</p>
             </div>
             <div class="ms-actions"><button type="button" class="ms-primary" id="msToggle">준비하고 시작</button><button type="button" id="msReset">처음부터</button></div>
-            <p class="ms-count-note">신호 기준 진행 횟수, 실제 도착 자동 감지 아님</p>
-            <p class="ms-definition"><b>1편도 구간</b> = 한쪽 선에서 반대쪽 선까지 · <b>1왕복</b> = 편도 2구간<br>횟수는 이번 시작부터 계산해요. 홀수 구간 뒤에는 돌아오는 중이에요.</p>
+            <p class="ms-count-note">큰 숫자와 음성은 선택한 편도 또는 왕복 횟수만 안내해요. 실제 도착 자동 감지 아님</p>
+            <p class="ms-definition"><b>1편도 구간</b> = 한쪽 선에서 반대쪽 선까지 · <b>1왕복</b> = 편도 2구간<br>진행 단계는 편도 신호 기준이며, 큰 숫자와 음성은 선택한 방식으로만 세어요.</p>
           </div>
           <aside class="ms-sidebar" aria-label="셔틀런 설정과 속도">
             <div class="ms-speed-panel"><span class="ms-small-label" id="msReference"></span><dl><div><dt>기본 속도</dt><dd id="msBaseSpeed"></dd></div><div><dt>적용 속도</dt><dd id="msEffectiveSpeed"></dd></div></dl><p id="msInterval"></p></div>
@@ -133,7 +139,7 @@
               <label for="msDistance">편도 거리<select id="msDistance">${[10,15,20].map(n => `<option value="${n}" ${config.distance === n ? 'selected' : ''}>${n}m${n === 20 ? ' · 기본' : ''}</option>`).join('')}</select></label>
               <label for="msMultiplier">속도 배속 <span>0.50~1.50 · 0.05 단위</span><input id="msMultiplier" type="number" min="0.5" max="1.5" step="0.05" value="${config.multiplier.toFixed(2)}" inputmode="decimal"></label>
               <label for="msStartLevel">시작 단계<select id="msStartLevel">${LEVELS.map(row => `<option value="${row.level}" ${row.level === config.startLevel ? 'selected' : ''}>${row.level}단계 · ${row.speed.toFixed(1)}km/h</option>`).join('')}</select></label>
-              <label for="msVoice">음성 카운트<select id="msVoice"><option value="leg" ${config.voice === 'leg' ? 'selected' : ''}>편도 도착마다 · 하나, 둘, 셋</option><option value="round" ${config.voice === 'round' ? 'selected' : ''}>왕복 도착마다 · 돌아온 뒤</option></select></label>
+              <label for="msVoice">화면·음성 카운트<select id="msVoice"><option value="leg" ${config.voice === 'leg' ? 'selected' : ''}>편도 도착마다 · 하나, 둘, 셋</option><option value="round" ${config.voice === 'round' ? 'selected' : ''}>왕복 도착마다 · 돌아온 뒤</option></select></label>
               <p class="ms-apply-note">배속·음성은 진행 중 적용 가능해요. 배속을 바꾸면 남은 구간 비율을 유지해요.<br><b>거리·시작 단계를 바꾸면 횟수를 지우고 처음부터 적용해요.</b></p>
               <button type="submit" id="msApply">설정 적용·저장</button>
               <p class="ms-notice" id="msNotice" role="status" aria-live="polite">${esc(notice)}</p>
@@ -173,9 +179,9 @@
       q('[data-ms-stage]').dataset.state = status;
       q('#msStatus').textContent = ({ idle:'시작 전', preparing:'출발 준비', running:'신호에 맞춰 이동', paused:'일시정지', finished:'표 완료' })[status];
       q('#msLevel').textContent = status === 'finished' ? '21단계 완료' : `${shown.level}단계 · 다음 ${shown.index} / ${shown.legs}구간`;
-      q('#msRounds').textContent = fullRounds(completed);
-      q('#msLegs').textContent = completed;
-      q('#msDirection').textContent = status === 'finished' ? '전체 표 진행 완료' : completed === 0 ? '첫 출발 전' : completed % 2 ? '돌아오는 중' : '왕복 완료 · 다시 출발';
+      q('#msRounds').textContent = countForMode(completed, config.voice);
+      q('#msCountLabel').textContent = `완료 ${config.voice === 'leg' ? '편도' : '왕복'}`;
+      q('#msDirection').textContent = status === 'finished' ? '전체 표 진행 완료' : completed === 0 ? '첫 출발 전' : completed % 2 ? '다음 신호는 돌아오는 구간' : '왕복 도착 · 다음 출발';
       q('#msCountdown').textContent = secondsText(ms);
       q('#msProgress').setAttribute('aria-valuenow', String(Math.round(progress)));
       q('#msProgressFill').style.width = `${progress}%`;
@@ -184,7 +190,8 @@
       q('#msInterval').textContent = `${config.distance}m · ${config.multiplier.toFixed(2)}배 · 편도 ${(intervalMs(shown.speed, config.distance, config.multiplier) / 1000).toFixed(2)}초`;
       q('#msReference').textContent = config.distance === 20 && config.multiplier === 1 ? '기본표준형 · 참고용 / 공식 등급 아님' : '수업용 변형 · 공식 검사 아님';
       const next = LEVELS[shown.level];
-      q('#msNext').textContent = status === 'finished' ? `${completed}편도 구간 · ${fullRounds(completed)}왕복, 수고했어요. 충분히 쉬어요.` : next ? `이 단계 ${shown.legs - shown.index + 1}구간 뒤 → ${next.level}단계 · ${speedText(next.speed * config.multiplier)}km/h` : `마지막 단계 · ${shown.legs - shown.index + 1}구간 뒤 표 완료`;
+      const countUnit = config.voice === 'leg' ? '편도' : '왕복';
+      q('#msNext').textContent = status === 'finished' ? `${countForMode(completed, config.voice)}${countUnit} 완료 · 수고했어요. 충분히 쉬어요.` : next ? `이 단계 ${shown.legs - shown.index + 1}구간 뒤 → ${next.level}단계 · ${speedText(next.speed * config.multiplier)}km/h` : `마지막 단계 · ${shown.legs - shown.index + 1}구간 뒤 표 완료`;
       q('#msPhase').textContent = phaseText;
       q('#msToggle').textContent = ({ idle:'준비하고 시작', preparing:'준비 취소', running:'일시정지', paused:'계속하기', finished:'다시 시작' })[status];
     }
