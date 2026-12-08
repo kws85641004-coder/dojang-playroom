@@ -66,29 +66,16 @@ state.editingPowerId = state.dodgePowers[0]?.id || null;
 
 const main=document.querySelector('#main'), joinScreen=document.querySelector('#joinScreen');let returnView='home';
 
-/* ===== 스크롤 허용 + 하단 태스크바 여백 확보 (화요일 제외) ===== */
-function isTuesdayActive(){
-  const shell=document.querySelector('#app');
-  const stage=shell?.dataset?.stage;
-  if(state.view==='week'&&stage==='2') return true;
-  const activeTab=Array.from(document.querySelectorAll('button,[role="tab"],.tab,.day-tab')).find(el=>{
-    const t=(el.textContent||'').trim();
-    const cls=String(el.className||'');
-    const aria=el.getAttribute('aria-selected')||el.getAttribute('aria-pressed')||'';
-    return t==='화요일'&&(aria==='true'||/active|selected|current|is-active/i.test(cls));
-  });
-  return !!activeTab;
-}
-
+/* ===== 스크롤 허용 + 하단 태스크바 여백 확보 ===== */
 function applyScrollLayout(){
   if(!document.getElementById('s7plus-scroll-style')){
     const st=document.createElement('style');
     st.id='s7plus-scroll-style';
     st.textContent=`
-      body.scroll-ready:not(.tuesday-raw),
-      body.scroll-ready:not(.tuesday-raw) #app,
-      body.scroll-ready:not(.tuesday-raw) .app-shell,
-      body.scroll-ready:not(.tuesday-raw) #main {
+      body.scroll-ready,
+      body.scroll-ready #app,
+      body.scroll-ready .app-shell,
+      body.scroll-ready #main {
         height: auto !important;
         min-height: 100dvh !important;
         max-height: none !important;
@@ -97,12 +84,12 @@ function applyScrollLayout(){
         overscroll-behavior: auto !important;
         zoom: 1 !important;
       }
-      body.scroll-ready:not(.tuesday-raw) #main {
+      body.scroll-ready #main {
         padding-bottom: 84px !important;
       }
-      body.scroll-ready:not(.tuesday-raw) .activity-view,
-      body.scroll-ready:not(.tuesday-raw) #activityRoot,
-      body.scroll-ready:not(.tuesday-raw) .view-panel {
+      body.scroll-ready .activity-view,
+      body.scroll-ready #activityRoot,
+      body.scroll-ready .view-panel {
         height: auto !important;
         max-height: none !important;
         overflow: visible !important;
@@ -111,7 +98,36 @@ function applyScrollLayout(){
     document.head.appendChild(st);
   }
   document.body.classList.add('scroll-ready');
-  document.body.classList.toggle('tuesday-raw',isTuesdayActive());
+}
+
+/* ===== 월·화·수·목·금 요일 화면 배너 전체 삭제 ===== */
+function hideAllDayBanners(){
+  if(state.view!=='week') return;
+  const root=document.querySelector('#main');
+  if(!root) return;
+
+  const selectors=[
+    '.stage-banner', '.day-banner', '.stage-hero', '.day-hero',
+    '.program-banner', '.class-banner', '.stage-header', '.day-header'
+  ];
+  selectors.forEach(sel=>{
+    root.querySelectorAll(sel).forEach(el=>{ el.style.display='none'; });
+  });
+
+  const nodes=Array.from(root.querySelectorAll('*'));
+  for(const el of nodes){
+    if(el.children.length>0) continue;
+    const t=(el.textContent||'').trim();
+    if(/STAGE\s*0[1-5]/i.test(t) || /CLASS PROGRAM/i.test(t)){
+      let box=el;
+      while(box.parentElement && box.parentElement!==root){
+        const pTxt=(box.parentElement.textContent||'').trim();
+        if(pTxt.length>220) break;
+        box=box.parentElement;
+      }
+      box.style.display='none';
+    }
+  }
 }
 
 // Shared audio gate; the silent fallback matches the final bundled ready/start clips.
@@ -199,7 +215,7 @@ function showView(view){
   applyScrollLayout();
   window.scrollTo(0,0);
   if(view==='home'){returnView='home';renderHome();return}
-  if(view==='week'){renderWeek();applyScrollLayout();return}
+  if(view==='week'){renderWeek();hideAllDayBanners();applyScrollLayout();return}
   const fromDay=returnView==='week';
   main.innerHTML=`<div class="activity-view"><button class="back-link" data-back>← ${fromDay?chosenDay+' 수업':'수업 홈'}으로</button><div id="activityRoot"></div></div>`;
   main.querySelector('[data-back]').onclick=()=>{const destination=returnView;returnView='home';showView(destination)};
@@ -254,6 +270,7 @@ window.pauseClocksForNavigation=pauseClocksForNavigation;
 if(typeof MutationObserver!=='undefined')new MutationObserver(()=>{
   if((state.timer.running||state.timer.preparing)&&(state.view!=='timer'||!state.timer.node?.isConnected||$('#timerValue')!==state.timer.node))stopTimer();
   window.cleanupDodgeClock?.();window.cleanupDayClocks?.();window.cleanupClassClocks?.();
+  if(state.view==='week') hideAllDayBanners();
   applyScrollLayout();
 }).observe(main,{childList:true,subtree:true});
 window.addEventListener('beforeunload',()=>pauseClocksForNavigation());
