@@ -64,7 +64,7 @@
   function normalizeRec(item, idx = 0) {
     const parsed = parseEventAndDuration(item.event, item.duration);
     return {
-      id: item.id || `${item.rowNumber \vert{}\vert{} 'local'}_${item.date || ''}_${item.name \vert{}\vert{} ''}_${idx}`,
+      id: item.id || `${item.rowNumber || 'local'}_${item.date || ''}_${item.name || ''}_${idx}`,
       rowNumber: Number(item.rowNumber || 0) || 0,
       date: String(item.date || todayStr()).slice(0, 10),
       group: String(item.group || '').trim(),
@@ -169,7 +169,8 @@
         partner: rec.partner,
         memo: rec.memo
       },
-      `${rec.name} 기록(${rec.value}${rec.unit}) 저장 중...`, `${rec.name} 기록이 '체력측정기록' 시트에 저장되었습니다.`
+      `${rec.name} 기록(${rec.value}${rec.unit}) 저장 중...`,
+      `${rec.name} 기록이 '체력측정기록' 시트에 저장되었습니다.`
     );
   }
 
@@ -178,8 +179,45 @@
       alert('아직 시트 행 번호가 동기화되지 않았습니다. 우측 상단 [출석부 새로고침]을 한 번 누른 뒤 다시 시도해 주세요.');
       return;
     }
-    const nextValStr = prompt(`[${rec.name} ·${rec.event} (${rec.duration})]\n수정할 횟수를 입력해 주세요:`, String(rec.value)); if (nextValStr === null) return; const nextVal = Number(nextValStr.trim()); if (Number.isNaN(nextVal) \vert{}\vert{} nextVal < 0) { alert('0 이상의 숫자만 입력해 주세요.'); return; } const nextMemo = prompt('메모 수정 (그대로 두려면 확인):', rec.memo \vert{}\vert{} ''); const finalMemo = nextMemo === null ? rec.memo : nextMemo.trim();  rec.value = nextVal; rec.memo = finalMemo; saveCache();  await sendSheetAction( { action: 'update', rowNumber: rec.rowNumber, date: rec.date, group: rec.group, name: rec.name, category: rec.category, event: `${rec.event} (${rec.duration})`, value: nextVal, unit: rec.unit, partner: rec.partner, memo: finalMemo }, `${rec.name} 기록 수정 중...`,
-      `${rec.name} 기록이 ${nextVal}${rec.unit}(으)로 수정되었습니다.` ); }  async function removeRecord(rec) { if (!rec.rowNumber) { alert('아직 시트 행 번호가 동기화되지 않았습니다. 우측 상단 [출석부 새로고침]을 한 번 누른 뒤 다시 시도해 주세요.'); return; } const ok = confirm(`[${rec.name} · ${rec.date} ·${rec.event} ${rec.value}${rec.unit}]\n이 기록을 스프레드시트에서 정말 삭제할까요?`);
+    const nextValStr = prompt(`[${rec.name} · ${rec.event} (${rec.duration})]\n수정할 횟수를 입력해 주세요:`, String(rec.value));
+    if (nextValStr === null) return;
+    const nextVal = Number(nextValStr.trim());
+    if (Number.isNaN(nextVal) || nextVal < 0) {
+      alert('0 이상의 숫자만 입력해 주세요.');
+      return;
+    }
+    const nextMemo = prompt('메모 수정 (그대로 두려면 확인):', rec.memo || '');
+    const finalMemo = nextMemo === null ? rec.memo : nextMemo.trim();
+
+    rec.value = nextVal;
+    rec.memo = finalMemo;
+    saveCache();
+
+    await sendSheetAction(
+      {
+        action: 'update',
+        rowNumber: rec.rowNumber,
+        date: rec.date,
+        group: rec.group,
+        name: rec.name,
+        category: rec.category,
+        event: `${rec.event} (${rec.duration})`,
+        value: nextVal,
+        unit: rec.unit,
+        partner: rec.partner,
+        memo: finalMemo
+      },
+      `${rec.name} 기록 수정 중...`,
+      `${rec.name} 기록이 ${nextVal}${rec.unit}(으)로 수정되었습니다.`
+    );
+  }
+
+  async function removeRecord(rec) {
+    if (!rec.rowNumber) {
+      alert('아직 시트 행 번호가 동기화되지 않았습니다. 우측 상단 [출석부 새로고침]을 한 번 누른 뒤 다시 시도해 주세요.');
+      return;
+    }
+    const ok = confirm(`[${rec.name} · ${rec.date} · ${rec.event} ${rec.value}${rec.unit}]\n이 기록을 스프레드시트에서 정말 삭제할까요?`);
     if (!ok) return;
 
     state.records = state.records.filter(r => r.id !== rec.id);
@@ -190,7 +228,8 @@
         action: 'delete',
         rowNumber: rec.rowNumber
       },
-      `${rec.name} 기록 삭제 중...`, `${rec.name} 기록이 스프레드시트에서 삭제되었습니다.`
+      `${rec.name} 기록 삭제 중...`,
+      `${rec.name} 기록이 스프레드시트에서 삭제되었습니다.`
     );
   }
 
@@ -201,7 +240,18 @@
       host.id = 'royJumpRecordsHost';
       host.style.marginTop = '16px';
       host.style.padding = '0 16px';
-      document.body.appendChild(host);
+      host.style.position = 'relative';
+      host.style.zIndex = '20';
+    }
+
+    const appRoot =
+      document.querySelector('main') ||
+      document.querySelector('#app') ||
+      document.querySelector('.app-shell') ||
+      document.body;
+
+    if (host.parentElement !== appRoot) {
+      appRoot.appendChild(host);
     }
     return host;
   }
@@ -352,4 +402,189 @@
 
         <div style="padding:16px;border-radius:14px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);margin-bottom:16px;">
           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
-            <h3 style="margin:
+            <h3 style="margin:0;font-size:16px;">나의 최고, 우리의 자랑</h3>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <select id="bestEventSel" style="padding:6px 8px;border-radius:8px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);">
+                ${EVENTS.map(ev => `<option value="${ev}" ${state.bestEvent === ev ? 'selected' : ''}>${ev}</option>`).join('')}
+              </select>
+              <select id="bestDurationSel" style="padding:6px 8px;border-radius:8px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);">
+                ${DURATIONS.map(du => `<option value="${du}" ${state.bestDuration === du ? 'selected' : ''}>${du}</option>`).join('')}
+              </select>
+              <select id="bestScopeSel" style="padding:6px 8px;border-radius:8px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);">
+                <option value="all" ${state.bestScope === 'all' ? 'selected' : ''}>전체 기간</option>
+                <option value="today" ${state.bestScope === 'today' ? 'selected' : ''}>오늘 기록</option>
+              </select>
+            </div>
+          </div>
+
+          ${
+            bestList.length
+              ? bestList.slice(0, 10).map((item, idx) => `
+                  <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,0.04);margin-bottom:6px;">
+                    <div><strong>${idx + 1}위 · ${escapeHtml(item.name)}</strong> <span style="opacity:0.75;font-size:12px;">${escapeHtml(item.group)}</span></div>
+                    <div style="font-weight:700;color:#ffd166;">${item.value}${escapeHtml(item.unit)}</div>
+                  </div>
+                `).join('')
+              : `<div style="padding:14px;border-radius:10px;background:rgba(255,255,255,0.03);opacity:0.8;font-size:14px;">아직 이 조건의 기록이 없어요. 첫 도전의 주인공이 되어 보세요!</div>`
+          }
+        </div>
+
+        <div style="padding:16px;border-radius:14px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+            <h3 style="margin:0;font-size:16px;">한 번 한 번이 나의 성장 (총 ${growthList.length}건)</h3>
+            <input id="jumpFilterInp" type="text" value="${escapeHtml(state.filterName)}" placeholder="아이 이름 또는 부별 검색" style="padding:7px 10px;border-radius:8px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);" />
+          </div>
+
+          ${
+            growthList.length
+              ? growthList.slice(0, 30).map(rec => `
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.04);margin-bottom:6px;">
+                    <div>
+                      <strong>${escapeHtml(rec.name)}</strong>
+                      ${rec.group ? `<span style="opacity:0.75;font-size:12px;">(${escapeHtml(rec.group)})</span>` : ''}
+                      <div style="font-size:12px;opacity:0.8;">${escapeHtml(rec.date)} · ${escapeHtml(rec.event)} · ${escapeHtml(rec.duration)}${rec.partner ? ` · 파트너: ${escapeHtml(rec.partner)}` : ''}</div>
+                      ${rec.memo ? `<div style="font-size:12px;opacity:0.7;">메모: ${escapeHtml(rec.memo)}</div>` : ''}
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      <div style="font-size:16px;font-weight:800;color:#8be9fd;margin-right:4px;">${rec.value}${escapeHtml(rec.unit)}</div>
+                      <button type="button" data-edit-id="${escapeHtml(rec.id)}" style="padding:5px 9px;border-radius:7px;border:1px solid rgba(255,255,255,0.22);background:#2c2a44;color:#fff;font-size:12px;cursor:pointer;">수정</button>
+                      <button type="button" data-del-id="${escapeHtml(rec.id)}" style="padding:5px 9px;border-radius:7px;border:1px solid rgba(255,107,107,0.4);background:rgba(255,107,107,0.16);color:#ff8787;font-size:12px;cursor:pointer;">삭제</button>
+                    </div>
+                  </div>
+                `).join('')
+              : `<div style="padding:14px;border-radius:10px;background:rgba(255,255,255,0.03);opacity:0.8;font-size:14px;">표시할 기록이 없어요. 새 도전을 남겨 주세요!</div>`
+          }
+        </div>
+      </div>
+    `;
+
+    bindEvents();
+  }
+
+  function bindEvents() {
+    const syncBtn = document.getElementById('jumpSyncBtn');
+    if (syncBtn) syncBtn.onclick = () => syncSheetData();
+
+    const groupSel = document.getElementById('jumpGroupSel');
+    if (groupSel) {
+      groupSel.onchange = () => {
+        state.selectedGroup = groupSel.value;
+        state.selectedStudent = '';
+        render();
+      };
+    }
+
+    const studentSel = document.getElementById('jumpStudentSel');
+    if (studentSel) {
+      studentSel.onchange = () => {
+        state.selectedStudent = studentSel.value;
+        const opt = studentSel.options[studentSel.selectedIndex];
+        if (opt && opt.dataset.group && !state.selectedGroup) {
+          state.selectedGroup = opt.dataset.group;
+        }
+        render();
+      };
+    }
+
+    const nameDirect = document.getElementById('jumpNameDirect');
+    if (nameDirect) {
+      nameDirect.oninput = () => {
+        state.selectedStudent = nameDirect.value;
+      };
+    }
+
+    const eventSel = document.getElementById('jumpEventSel');
+    if (eventSel) eventSel.onchange = () => { state.selectedEvent = eventSel.value; };
+
+    const durationSel = document.getElementById('jumpDurationSel');
+    if (durationSel) durationSel.onchange = () => { state.selectedDuration = durationSel.value; };
+
+    const saveBtn = document.getElementById('jumpSaveBtn');
+    if (saveBtn) {
+      saveBtn.onclick = () => {
+        const directVal = (document.getElementById('jumpNameDirect')?.value || '').trim();
+        const selVal = (document.getElementById('jumpStudentSel')?.value || '').trim();
+        const nameVal = directVal || selVal;
+        const dateVal = document.getElementById('jumpDateInp')?.value || todayStr();
+        const evVal = document.getElementById('jumpEventSel')?.value || state.selectedEvent;
+        const duVal = document.getElementById('jumpDurationSel')?.value || state.selectedDuration;
+        const countVal = Number(document.getElementById('jumpCountInp')?.value || 0);
+        const partnerVal = (document.getElementById('jumpPartnerInp')?.value || '').trim();
+        const memoVal = (document.getElementById('jumpMemoInp')?.value || '').trim();
+
+        if (!nameVal) {
+          alert('아이 이름을 선택하거나 입력해 주세요.');
+          return;
+        }
+
+        const matched = state.students.find(s => s.name === nameVal);
+        const groupVal = matched ? matched.group : (state.selectedGroup || '');
+
+        pushRecordToSheet(normalizeRec({
+          date: dateVal,
+          group: groupVal,
+          name: nameVal,
+          category: '줄넘기',
+          event: evVal,
+          duration: duVal,
+          value: countVal,
+          unit: '회',
+          partner: partnerVal,
+          memo: memoVal
+        }));
+      };
+    }
+
+    const bestEv = document.getElementById('bestEventSel');
+    if (bestEv) bestEv.onchange = () => { state.bestEvent = bestEv.value; render(); };
+
+    const bestDu = document.getElementById('bestDurationSel');
+    if (bestDu) bestDu.onchange = () => { state.bestDuration = bestDu.value; render(); };
+
+    const bestSc = document.getElementById('bestScopeSel');
+    if (bestSc) bestSc.onchange = () => { state.bestScope = bestSc.value; render(); };
+
+    const filterInp = document.getElementById('jumpFilterInp');
+    if (filterInp) {
+      filterInp.oninput = () => {
+        state.filterName = filterInp.value;
+        render();
+      };
+    }
+
+    document.querySelectorAll('[data-edit-id]').forEach(btn => {
+      btn.onclick = () => {
+        const id = btn.getAttribute('data-edit-id');
+        const target = state.records.find(r => r.id === id);
+        if (target) editRecord(target);
+      };
+    });
+
+    document.querySelectorAll('[data-del-id]').forEach(btn => {
+      btn.onclick = () => {
+        const id = btn.getAttribute('data-del-id');
+        const target = state.records.find(r => r.id === id);
+        if (target) removeRecord(target);
+      };
+    });
+  }
+
+  const observer = new MutationObserver(() => {
+    render();
+  });
+
+  function init() {
+    loadCache();
+    render();
+    syncSheetData();
+    if (document.body) {
+      observer.observe(document.body, { childList: true, subtree: true });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
