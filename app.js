@@ -97,7 +97,7 @@ const state={
   dodgeTimerHandle: null,
   session:'',events:null,people:{},arenas:makeEmptyArenas(),
   joinCode:'',joinMode:'kick',joinCourt:1,joined:false,hits:0,best:0,lastPower:0,measured:false,lastHit:0,baseline:0,shakeWindow:[],name:'',scoresPosted:0,
-  kickCfg:{threshold:24,cooldown:650,powerScale:1.0,locked:false},
+  kickCfg:{threshold:18,cooldown:650,powerScale:1.0,locked:false},
   kickTargetId:'__ALL__',
   kickBoard:{teamCount:1,duration:30,left:30,running:false,handle:null,showQr:false,showRank:false,baseHits:{}},
   thursdayTab:'referee',
@@ -142,6 +142,16 @@ const main=document.querySelector('#main'), joinScreen=document.querySelector('#
 
 function isKickVisible(){
   return state.view==='kick' || (state.view==='week' && chosenDay==='목요일' && state.thursdayTab==='kick');
+}
+
+function syncKickStateToServer(){
+  if(!state.session) return;
+  api(`/api/session/${state.session}/kick-sync`, {
+    running: Boolean(state.kickBoard.running),
+    threshold: Number(state.kickCfg.threshold),
+    cooldown: Number(state.kickCfg.cooldown),
+    powerScale: Number(state.kickCfg.powerScale)
+  }).catch(()=>{});
 }
 
 function applyUnifiedAllScreensTheme(){
@@ -388,6 +398,13 @@ async function boot(){
   const chip=$('#sessionCode'); if(chip) chip.textContent=connectionLabel;
 }
 
+function updateJoinKickUiStatus(){
+  const el = $('#kickLockStatusText');
+  if(!el) return;
+  el.textContent = state.kickBoard.running ? '● 측정 중 · 화면 잠금됨' : '⏸ 사범님 시작 대기 중 (잠금됨)';
+  el.style.color = state.kickBoard.running ? '#38bdf8' : '#fde047';
+}
+
 function connectEventsForJoin(code){
   try{
     if(state.events) state.events.close();
@@ -398,6 +415,13 @@ function connectEventsForJoin(code){
         if(d.arenas){
           state.arenas=d.arenas;
           if(state.joinMode==='referee') drawRefereePad();
+        }
+        if(d.kickState){
+          state.kickBoard.running = Boolean(d.kickState.running);
+          if(typeof d.kickState.threshold === 'number') state.kickCfg.threshold = d.kickState.threshold;
+          if(typeof d.kickState.cooldown === 'number') state.kickCfg.cooldown = d.kickState.cooldown;
+          if(typeof d.kickState.powerScale === 'number') state.kickCfg.powerScale = d.kickState.powerScale;
+          updateJoinKickUiStatus();
         }
       }catch{}
     };
@@ -782,6 +806,7 @@ function stopKickBoardTimer(){
   clearInterval(state.kickBoard.handle);
   state.kickBoard.handle=null;
   state.kickBoard.running=false;
+  syncKickStateToServer();
 }
 function getRoundHits(p){
   const base=state.kickBoard.baseHits[p.id]||0;
@@ -801,6 +826,7 @@ function startKickBoardTimer(){
     snapshotKickBase();
   }
   kb.running=true;
+  syncKickStateToServer();
   const endAt=Date.now()+kb.left*1000;
   drawKick();
   kb.handle=setInterval(()=>{
@@ -932,7 +958,7 @@ function drawKick(){
         </div>
         <div>
           <div style="display:flex;justify-content:space-between;"><span>감도(높을수록 둔함)</span><b>${cfg.threshold}</b></div>
-          <input id="coachRngThreshold" type="range" min="16" max="65" step="1" value="${cfg.threshold}" style="width:100%;accent-color:#38bdf8;">
+          <input id="coachRngThreshold" type="range" min="8" max="65" step="1" value="${cfg.threshold}" style="width:100%;accent-color:#38bdf8;">
         </div>
         <div>
           <div style="display:flex;justify-content:space-between;"><span>파워 배율</span><b>${cfg.powerScale.toFixed(1)}x</b></div>
@@ -940,7 +966,7 @@ function drawKick(){
         </div>
         <div>
           <div style="display:flex;justify-content:space-between;"><span>노카운트</span><b>${(cfg.cooldown/1000).toFixed(2)}초</b></div>
-          <input id="coachRngCooldown" type="range" min="250" max="1600" step="50" value="${cfg.cooldown}" style="width:100%;accent-color:#38bdf8;">
+          <input id="coachRngCooldown" type="range" min="200" max="1600" step="50" value="${cfg.cooldown}" style="width:100%;accent-color:#38bdf8;">
         </div>
       </div>
 
@@ -961,12 +987,12 @@ function drawKick(){
   $('#hideQrBtn')?.addEventListener('click',()=>{kb.showQr=false;drawKick();});
   $('#closeRankBtn')?.addEventListener('click',()=>{kb.showRank=false;drawKick();});
   $('#kickTargetSel').onchange=e=>{state.kickTargetId=e.target.value;};
-  $('#coachRngThreshold').oninput=e=>{cfg.threshold=+e.target.value;drawKick();};
-  $('#coachRngPower').oninput=e=>{cfg.powerScale=+e.target.value;drawKick();};
-  $('#coachRngCooldown').oninput=e=>{cfg.cooldown=+e.target.value;drawKick();};
+  $('#coachRngThreshold').oninput=e=>{cfg.threshold=+e.target.value;drawKick();syncKickStateToServer();};
+  $('#coachRngPower').oninput=e=>{cfg.powerScale=+e.target.value;drawKick();syncKickStateToServer();};
+  $('#coachRngCooldown').oninput=e=>{cfg.cooldown=+e.target.value;drawKick();syncKickStateToServer();};
 }
 
-/* ===== 목요일 겨루기 스튜디오 (실시간 심판 전광판 · 발차기 콤보 · 타격 챌린지 3탭) ===== */
+/* ===== 목요일 겨루기 스튜디오 ===== */
 function stopRoundTimer(){
   clearInterval(state.roundTimer.handle);
   state.roundTimer.handle=null;
@@ -1238,7 +1264,7 @@ function drawJoin(){
 
     <div id="kickLockOverlay" style="display:${cfg.locked?'flex':'none'};position:fixed;inset:0;z-index:99999;background:#0b0f1c;color:#fff;flex-direction:column;justify-content:space-between;align-items:center;padding:34px 20px;touch-action:none;user-select:none;">
       <div style="text-align:center;">
-        <div style="font-size:14px;color:${state.kickBoard.running?'#38bdf8':'#fde047'};font-weight:800;">
+        <div id="kickLockStatusText" style="font-size:14px;color:${state.kickBoard.running?'#38bdf8':'#fde047'};font-weight:800;">
           ${state.kickBoard.running?'● 측정 중 · 화면 잠금됨':'⏸ 사범님 시작 대기 중 (잠금됨)'}
         </div>
         <div style="font-size:28px;font-weight:900;margin-top:6px;">${esc(state.name||'도전자')}</div>
@@ -1278,6 +1304,12 @@ async function joinAndLock(){
     state.personId=x.person.id;
     state.joined=true;
     state.kickCfg.locked=true;
+    if(x.kickState){
+      state.kickBoard.running = Boolean(x.kickState.running);
+      if(typeof x.kickState.threshold === 'number') state.kickCfg.threshold = x.kickState.threshold;
+      if(typeof x.kickState.cooldown === 'number') state.kickCfg.cooldown = x.kickState.cooldown;
+      if(typeof x.kickState.powerScale === 'number') state.kickCfg.powerScale = x.kickState.powerScale;
+    }
     if('DeviceMotionEvent' in window && typeof DeviceMotionEvent.requestPermission==='function'){
       await DeviceMotionEvent.requestPermission().catch(()=>{});
     }
