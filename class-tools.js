@@ -1,14 +1,5 @@
 const classTools = {
-  tab: 'missions',
-  shuttle: { on: false, left: 20, period: 20, count: 0, handle: null },
-  balance: {
-    on: false,
-    start: 0,
-    elapsed: 0,
-    completed: false,
-    timer: null,
-    best: +localStorage.getItem('dojo-balance-best') || 0
-  },
+  tab: 'teams',
   combo: [],
   comboAt: 0,
   noise: { stream: null, ctx: null, raf: 0 },
@@ -20,9 +11,9 @@ const classTools = {
     loading: false,
     error: '',
     monthTab: '',
-    students: [], // [{ name, entries: [{ id, label, date }] }]
+    students: [],
     filter: '',
-    editing: null // { studentName, id, label, date }
+    editing: null
   },
   attendance: {
     loaded: false,
@@ -34,22 +25,6 @@ const classTools = {
   }
 };
 
-const missionDefaults = [
-  '준비 자세 10초 유지',
-  '앞차기 좌우 5회씩',
-  '친구에게 예의 바르게 인사하기',
-  '태극 품새 동작 5개 복습',
-  '한 발 균형 10초 도전',
-  '안전 약속 한 가지 말하기'
-];
-
-const sparQuiz = [
-  ['겨루기를 시작하기 전에 가장 먼저 할 일은?', ['보호구와 공간을 확인하기', '바로 달려들기', '친구를 밀어보기'], 0],
-  ['사범님이 “그만”이라고 하면?', ['즉시 멈추고 사범님을 보기', '계속 움직이기', '친구와 부딪쳐 보기'], 0],
-  ['겨루기 연습은 어떻게 해야 할까요?', ['보호구를 착용하고 감독 아래 안전하게', '아무 보호구 없이 세게', '상대를 잡아당기며'], 0],
-  ['친구가 불편하거나 아프다고 하면?', ['멈추고 사범님께 알리기', '더 세게 하기', '모른 척하기'], 0]
-];
-
 function todayIsoDate() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -60,10 +35,6 @@ function defaultShortDate() {
   const yy = String(d.getFullYear()).slice(-2);
   const mm = String(d.getMonth() + 1).padStart(2, '0');
   return `${yy}.${mm}`;
-}
-
-function missionStorageKey() {
-  return `dojo-missions-${todayIsoDate()}`;
 }
 
 function safeText(v) {
@@ -211,21 +182,17 @@ function renderClassTools() {
   if (!r) return;
 
   const tabs = [
-    ['missions', '⭐', '오늘의 미션'],
-    ['poomsae', '🥋', '품새 퀴즈'],
     ['teams', '🎲', '조 편성'],
-    ['shuttle', '🏃', '셔틀런'],
-    ['combo', '🦶', '발차기 콤보'],
-    ['balance', '⚖️', '균형 챌린지'],
     ['attendance', '📋', '출석 체크'],
     ['spec', '🏅', '스펙쌓기']
   ];
+  if (!tabs.some(([id]) => id === classTools.tab)) classTools.tab = 'teams';
 
   r.innerHTML = `
-    <h1 class="activity-title">코치 도구함</h1>
-    <p class="activity-intro">오늘 수업을 더 재미있고 안전하게 만드는 도구예요.</p>
+    <h1 class="activity-title">도구함</h1>
+    <p class="activity-intro">수업에 필요한 출석·스펙·조 편성 도구를 한눈에 사용해요.</p>
     <section class="dojo-tool-wrap">
-      <div class="tool-tabs">
+      <div class="tool-tabs" style="grid-template-columns:repeat(3,minmax(0,1fr));">
         ${tabs.map(([id, icon, label]) => `
           <button class="tool-tab ${classTools.tab === id ? 'selected' : ''}" data-tool-tab="${id}">
             <span>${icon}</span>${label}
@@ -239,8 +206,6 @@ function renderClassTools() {
   r.querySelectorAll('[data-tool-tab]').forEach(b => {
     b.onclick = () => {
       if (classTools.tab === 'noise' && b.dataset.toolTab !== 'noise') stopNoiseMeter();
-      if (classTools.tab === 'shuttle' && b.dataset.toolTab !== 'shuttle') stopShuttle();
-      if (classTools.tab === 'balance' && b.dataset.toolTab !== 'balance') stopBalance();
       classTools.tab = b.dataset.toolTab;
       renderClassTools();
     };
@@ -509,78 +474,8 @@ function drawClassToolContent() {
       break;
     }
 
-    case 'missions': {
-      let done = [];
-      try { done = JSON.parse(localStorage.getItem(missionStorageKey()) || '[]'); } catch {}
-      el.innerHTML = `
-        <div class="tool-heading">
-          <div><small>MISSION BOARD</small><h2>오늘의 미션</h2><p>한 가지씩 완수하고 도전 별을 모아요.</p></div>
-          <b class="tool-score">⭐ ${done.length}/${missionDefaults.length}</b>
-        </div>
-        <div class="mission-list">
-          ${missionDefaults.map((m, i) => `
-            <button class="mission-item ${done.includes(i) ? 'done' : ''}" data-mission="${i}">
-              <span>${done.includes(i) ? '✓' : '○'}</span><b>${m}</b><small>${done.includes(i) ? '완료' : '눌러서 완료'}</small>
-            </button>
-          `).join('')}
-        </div>
-        <div class="tool-actions"><button class="tool-primary" id="missionReset">오늘 미션 초기화</button></div>
-      `;
-      el.querySelectorAll('[data-mission]').forEach(b => {
-        b.onclick = () => {
-          let a = [];
-          try { a = JSON.parse(localStorage.getItem(missionStorageKey()) || '[]'); } catch {}
-          const i = +b.dataset.mission;
-          a = a.includes(i) ? a.filter(x => x !== i) : [...a, i];
-          localStorage.setItem(missionStorageKey(), JSON.stringify(a));
-          renderClassTools();
-          if (a.includes(i)) playGameSound?.('choose');
-        };
-      });
-      $('#missionReset').onclick = () => {
-        localStorage.removeItem(missionStorageKey());
-        renderClassTools();
-      };
-      break;
-    }
-
-    case 'poomsae': {
-      el.innerHTML = `
-        <div class="tool-heading"><div><small>POOMSAE QUIZ</small><h2>태극 1장 순서 퀴즈</h2><p>동작 순서를 떠올리고 정답을 골라요.</p></div></div>
-        <div class="quiz-card">
-          <div class="quiz-question" id="poomQuestion">시작 버튼을 눌러 문제를 뽑아보세요.</div>
-          <div class="quiz-options" id="poomOptions"></div>
-          <div id="poomResult" class="quiz-result"></div>
-          <button class="tool-primary" id="poomNext">문제 뽑기</button>
-        </div>
-      `;
-      $('#poomNext').onclick = () => {
-        const i = Math.floor(Math.random() * ilJang.length), correct = ilJang[i], opts = [correct];
-        while (opts.length < 3) {
-          const v = ilJang[Math.floor(Math.random() * ilJang.length)];
-          if (!opts.includes(v)) opts.push(v);
-        }
-        opts.sort(() => Math.random() - 0.5);
-        $('#poomQuestion').textContent = `태극 1장 ${i + 1}번 동작은?`;
-        $('#poomResult').textContent = '';
-        $('#poomOptions').innerHTML = opts.map(o => `<button class="quiz-option" data-correct="${o === correct}">${o}</button>`).join('');
-        document.querySelectorAll('.quiz-option').forEach(b => {
-          b.onclick = () => {
-            if (b.dataset.correct === 'true') {
-              b.classList.add('right');
-              $('#poomResult').textContent = '정답이에요! 멋져요.';
-              playGameSound?.('choose');
-            } else {
-              b.classList.add('wrong');
-              $('#poomResult').textContent = '한 번 더 생각해봐요.';
-            }
-          };
-        });
-      };
-      break;
-    }
-
-    case 'teams': {
+    case 'teams':
+    default: {
       el.innerHTML = `
         <div class="tool-heading"><div><small>FAIR TEAM DRAW</small><h2>공평하게 조 나누기</h2><p>이름이나 별명을 한 줄에 하나씩 입력해 섞어보세요.</p></div></div>
         <label class="tool-label" for="teamNames">참가자</label>
@@ -608,160 +503,7 @@ function drawClassToolContent() {
       };
       break;
     }
-
-    case 'shuttle': {
-      el.innerHTML = `
-        <div class="tool-heading"><div><small>SHUTTLE RUN</small><h2>왕복 달리기 신호</h2><p>왕복 구간 길이에 맞춰 신호 간격을 정하세요.</p></div></div>
-        <div class="shuttle-screen">
-          <span>왕복 횟수</span><strong id="shuttleCount">${s.shuttle.count}</strong>
-          <div class="shuttle-clock" id="shuttleClock">${String(Math.floor(s.shuttle.left / 60)).padStart(2, '0')}:${String(s.shuttle.left % 60).padStart(2, '0')}</div>
-          <div class="shuttle-presets">${[10, 15, 20, 30].map(v => `<button data-shuttle-period="${v}" class="${s.shuttle.period === v ? 'selected' : ''}">${v}초</button>`).join('')}</div>
-          <div class="tool-actions">
-            <button class="tool-primary" id="shuttleToggle">${s.shuttle.on ? '일시정지' : '시작'}</button>
-            <button class="tool-secondary" id="shuttleReset">처음부터</button>
-          </div>
-        </div>
-        <p class="tool-disclaimer">사범님 신호와 안전한 이동 공간을 먼저 확인하고 시작하세요.</p>
-      `;
-      wireShuttle();
-      break;
-    }
-
-    case 'combo': {
-      el.innerHTML = `
-        <div class="tool-heading"><div><small>KICK COMBO</small><h2>발차기 콤보 따라 하기</h2><p>무리하지 않고 사범님 시범을 보고 천천히 따라 해요.</p></div></div>
-        <div class="combo-screen">
-          <div class="combo-sequence">${s.combo.length ? s.combo.map((x, i) => `<span class="combo-step ${i < s.comboAt ? 'complete' : ''} ${i === s.comboAt ? 'current' : ''}"><small>${i + 1}</small><b>${x}</b></span>`).join('<i>→</i>') : '콤보를 뽑아 시작해요!'}</div>
-          <div class="tool-actions">
-            <button class="tool-primary" id="comboDraw">새 콤보 뽑기</button>
-            ${s.combo.length ? `<button class="tool-secondary" id="comboNext">${s.comboAt >= s.combo.length ? '다시 하기' : '다음 동작'}</button>` : ''}
-          </div>
-        </div>
-      `;
-      $('#comboDraw').onclick = () => {
-        const moves = ['앞차기', '돌려차기', '옆차기', '내려차기', '뒤차기'];
-        s.combo = Array.from({ length: 3 }, () => moves[Math.floor(Math.random() * moves.length)]);
-        s.comboAt = 0;
-        renderClassTools();
-        sayGame?.(`준비. ${s.combo.join(', ')}`);
-        playGameSound?.('draw');
-      };
-      $('#comboNext')?.addEventListener('click', () => {
-        if (s.comboAt >= s.combo.length) s.comboAt = 0;
-        else s.comboAt++;
-        renderClassTools();
-        if (s.comboAt === s.combo.length) {
-          sayGame?.('콤보 완료! 잘했어요.');
-          playGameSound?.('choose');
-        } else {
-          sayGame?.(s.combo[s.comboAt]);
-        }
-      });
-      break;
-    }
-
-    case 'balance': {
-      el.innerHTML = `
-        <div class="tool-heading"><div><small>BALANCE CHALLENGE</small><h2>나만의 균형 챌린지</h2><p>안전한 바닥에서 한 발로 서서 자세를 유지해요.</p></div><b class="tool-score">최고 ${s.balance.best.toFixed(1)}초</b></div>
-        <div class="balance-screen">
-          <div class="balance-clock" id="balanceClock">0.0</div><span>초</span>
-          <div class="balance-meter"><i id="balanceMeter"></i></div>
-          <div class="tool-actions">
-            <button class="tool-primary" id="balanceToggle">${s.balance.on ? '멈추기' : '도전 시작'}</button>
-            <button class="tool-secondary" id="balanceReset">기록 초기화</button>
-          </div>
-        </div>
-        <p class="tool-disclaimer">휘청이거나 불편하면 즉시 두 발로 서서 멈추세요. 친구와 부딪치지 않는 간격을 둡니다.</p>
-      `;
-      wireBalance();
-      break;
-    }
   }
-}
-
-function stopShuttle(quiet = false) {
-  const s = classTools.shuttle;
-  if (s.on && s.deadline) { s.remainingMs = Math.max(0, s.deadline - Date.now()); s.left = Math.ceil(s.remainingMs / 1000); }
-  cancelClockPreparation(s);
-  clearInterval(s.handle); s.handle = null; s.on = false; s.deadline = 0;
-  paintClockButton($('#shuttleToggle'), s, s.hasStarted ? '계속하기' : '시작');
-  if (!quiet) window.clockAudio?.stop();
-}
-
-function stopBalance(completed = false, quiet = false) {
-  const b = classTools.balance, active = b.on;
-  if (active) b.elapsed = Math.max(0, (performance.now() - b.start) / 1000);
-  cancelClockPreparation(b);
-  clearInterval(b.timer); b.timer = null; b.on = false; if (completed && active) b.completed = true;
-  if (b.elapsed > b.best) { b.best = b.elapsed; localStorage.setItem('dojo-balance-best', String(b.best)); }
-  paintClockButton($('#balanceToggle'), b, b.hasStarted && !b.completed ? '계속 측정' : '도전 시작', '멈추기');
-  if (!quiet) { if (completed && active) window.clockAudio?.end('균형 측정 완료!'); else window.clockAudio?.stop(); }
-}
-
-window.cleanupClassClocks = () => {
-  if ((classTools.shuttle.on || classTools.shuttle.preparing) && (state.view !== 'toolbox' || classTools.tab !== 'shuttle' || !classTools.shuttle.node?.isConnected || $('#shuttleClock') !== classTools.shuttle.node)) stopShuttle();
-  if ((classTools.balance.on || classTools.balance.preparing) && (state.view !== 'toolbox' || classTools.tab !== 'balance' || !classTools.balance.node?.isConnected || $('#balanceClock') !== classTools.balance.node || !$('#balanceMeter'))) stopBalance();
-};
-
-function wireShuttle() {
-  const s = classTools.shuttle, clock = $('#shuttleClock'), count = $('#shuttleCount'), button = $('#shuttleToggle');
-  if (s.on || s.preparing) stopShuttle(); s.node = clock;
-  const paint = () => paintClockButton(button, s, s.hasStarted ? '계속하기' : '시작'); paint();
-  document.querySelectorAll('[data-shuttle-period]').forEach(b => {
-    b.onclick = () => { stopShuttle(); s.hasStarted = false; s.period = +b.dataset.shuttlePeriod; s.left = s.period; renderClassTools(); };
-  });
-  button.onclick = () => {
-    if (s.on || s.preparing) { stopShuttle(); renderClassTools(); return; }
-    if (s.left <= 0) { s.left = s.period; s.hasStarted = false; }
-    beginClockMeasurement(s, s.left, {
-      isCurrent: () => state.view === 'toolbox' && classTools.tab === 'shuttle' && clock.isConnected && $('#shuttleClock') === clock && $('#shuttleCount') === count && $('#shuttleToggle') === button,
-      paint,
-      onStart: () => {
-        clearInterval(s.handle); s.on = true; s.deadline = Date.now() + (s.remainingMs ?? s.left * 1000);
-        s.handle = setInterval(() => {
-          if (state.view !== 'toolbox' || classTools.tab !== 'shuttle' || !clock.isConnected || $('#shuttleClock') !== clock || $('#shuttleCount') !== count) { stopShuttle(); return; }
-          const left = Math.max(0, Math.ceil((s.deadline - Date.now()) / 1000));
-          if (left === s.left) return;
-          s.left = left; window.clockAudio?.tick(left);
-          if (left <= 0) { s.count++; s.left = s.period; s.deadline = Date.now() + s.period * 1000; window.clockAudio?.cycle(s.period); }
-          clock.textContent = fmt(s.left); count.textContent = String(s.count);
-        }, 100);
-      }
-    });
-  };
-  $('#shuttleReset').onclick = () => { stopShuttle(); s.hasStarted = false; s.count = 0; s.left = s.period; renderClassTools(); };
-}
-
-function wireBalance() {
-  const b = classTools.balance, clock = $('#balanceClock'), meter = $('#balanceMeter'), button = $('#balanceToggle');
-  if (b.on || b.preparing) stopBalance(); b.node = clock;
-  const paint = () => {
-    clock.textContent = b.elapsed.toFixed(1);
-    meter.style.width = `${Math.min(b.elapsed / 30 * 100, 100)}%`;
-    paintClockButton(button, b, b.hasStarted && !b.completed ? '계속 측정' : '도전 시작', '멈추기');
-  };
-  paint();
-  button.onclick = () => {
-    if (b.on || b.preparing) { stopBalance(b.on); renderClassTools(); return; }
-    if (b.completed) { b.elapsed = 0; b.completed = false; b.hasStarted = false; }
-    beginClockMeasurement(b, null, {
-      isCurrent: () => state.view === 'toolbox' && classTools.tab === 'balance' && clock.isConnected && $('#balanceClock') === clock && $('#balanceMeter') === meter && $('#balanceToggle') === button,
-      paint,
-      onStart: () => {
-        clearInterval(b.timer); b.on = true; b.start = performance.now() - b.elapsed * 1000;
-        b.timer = setInterval(() => {
-          if (state.view !== 'toolbox' || classTools.tab !== 'balance' || !clock.isConnected || $('#balanceClock') !== clock || $('#balanceMeter') !== meter) { stopBalance(); return; }
-          b.elapsed = Math.max(0, (performance.now() - b.start) / 1000);
-          clock.textContent = b.elapsed.toFixed(1);
-          meter.style.width = `${Math.min(b.elapsed / 30 * 100, 100)}%`;
-        }, 100);
-      }
-    });
-  };
-  $('#balanceReset').onclick = () => {
-    stopBalance(); b.hasStarted = false; b.elapsed = 0; b.completed = false; b.best = 0;
-    localStorage.removeItem('dojo-balance-best'); renderClassTools();
-  };
 }
 
 function stopNoiseMeter() {
@@ -773,5 +515,5 @@ function stopNoiseMeter() {
   classTools.noise.raf = 0;
 }
 
-window.addEventListener('beforeunload', () => { stopShuttle(); stopBalance(); stopNoiseMeter(); });
-function stopClassToolSessions() { stopShuttle(); stopBalance(); stopNoiseMeter(); }
+window.addEventListener('beforeunload', () => { stopNoiseMeter(); });
+function stopClassToolSessions() { stopNoiseMeter(); }
