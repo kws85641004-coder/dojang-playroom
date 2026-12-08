@@ -62,7 +62,6 @@ function loadDodgePowers(){
 
   const defaults = DEFAULT_DODGE_POWERS.map(normalizeDodgePower);
   try{
-    // 새 능력 목록을 먼저 기록합니다. 쓰기가 실패하면 기존 저장은 그대로 둡니다.
     localStorage.setItem(POWER_STORAGE_KEY, JSON.stringify(defaults));
   }catch(_){ return defaults; }
   archiveAndClearLegacyDodgeKeys();
@@ -77,12 +76,11 @@ function archiveAndClearLegacyDodgeKeys(){
     });
     const keys = Object.keys(legacy);
     if(keys.length && localStorage.getItem(LEGACY_BACKUP_KEY) === null){
-      // 옛 능력은 새 앱에서 쓰지 않되, 이전 편집 내용은 복구 가능한 형태로 보존합니다.
       localStorage.setItem(LEGACY_BACKUP_KEY, JSON.stringify(legacy));
     }
     if(keys.length && localStorage.getItem(LEGACY_BACKUP_KEY) === null) return;
     LEGACY_DODGE_STORAGE_KEYS.forEach(key => localStorage.removeItem(key));
-  }catch(_){ /* 백업에 실패하면 원본 키를 지우지 않습니다. */ }
+  }catch(_){}
 }
 function saveDodgePowers(list){
   try{ localStorage.setItem(POWER_STORAGE_KEY, JSON.stringify(list)); }catch(_){}
@@ -144,7 +142,6 @@ function applyScrollLayout(){
   document.body.classList.toggle('classroom-fit', !!fit && location.pathname !== '/join');
 }
 
-// Shared audio gate; the silent fallback matches the final bundled ready/start clips.
 window.prepareClassClock=function(initialSecs,{onPhase=()=>{},onStart=()=>{}}={}){
   let active=true,timeout=null,nativeCancel=null;
   const phase=value=>{if(active)onPhase(value)};
@@ -284,7 +281,6 @@ function toggleTimer(){
 function bell(message='시간 종료!'){window.clockAudio?.end(message)}
 function pauseClocksForNavigation(quiet=false){stopTimer(true);stopKickBoardTimer();window.pauseDodgeClock?.(true);window.pauseDayClocks?.(true);window.MondayLab?.close();if(typeof stopClassToolSessions==='function')stopClassToolSessions();if(!quiet)window.clockAudio?.stop()}
 window.pauseClocksForNavigation=pauseClocksForNavigation;
-// Detached clocks must not keep queued announcements alive outside normal navigation.
 if(typeof MutationObserver!=='undefined')new MutationObserver(()=>{
   if((state.timer.running||state.timer.preparing)&&(state.view!=='timer'||!state.timer.node?.isConnected||$('#timerValue')!==state.timer.node))stopTimer();
   window.cleanupDodgeClock?.();window.cleanupDayClocks?.();window.cleanupClassClocks?.();
