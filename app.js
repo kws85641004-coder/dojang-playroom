@@ -9,7 +9,7 @@ const state={
 };
 const main=document.querySelector('#main'), joinScreen=document.querySelector('#joinScreen');let returnView='home';
 
-/* ===== 갤럭시 탭 S7+ 가로 화면 전체 맞춤 + 하단 태스크바 여유 공간 ===== */
+/* ===== 갤럭시 탭 S7+ 화면 비율 맞춤 + 하단 태스크바 여유 ===== */
 function injectS7PlusLayout(){
   if(document.getElementById('s7plus-fit-style')) return;
   const st=document.createElement('style');
@@ -27,35 +27,38 @@ function injectS7PlusLayout(){
         display: flex !important;
         flex-direction: column !important;
         overflow: hidden !important;
-        padding-bottom: 68px !important;
+        padding-bottom: 64px !important;
         box-sizing: border-box !important;
       }
       header, .topbar, .app-header {
         flex-shrink: 0 !important;
-        padding-top: 8px !important;
-        padding-bottom: 8px !important;
+        padding-top: 6px !important;
+        padding-bottom: 6px !important;
       }
       #main {
         flex: 1 1 auto !important;
         min-height: 0 !important;
         overflow-y: auto !important;
         overflow-x: hidden !important;
-        padding-top: 6px !important;
-        padding-bottom: 12px !important;
+        padding-top: 4px !important;
+        padding-bottom: 10px !important;
         box-sizing: border-box !important;
       }
-      /* 홈 화면·요일 화면 여백 압축 */
-      .hero, .home-hero, .stage-banner, .day-banner {
-        padding-top: 12px !important;
-        padding-bottom: 12px !important;
-        margin-bottom: 10px !important;
+      /* 홈·요일·도구 화면 비율 축소 (발차기 챌린지는 자체 풀스크린) */
+      #app[data-screen="home"] #main,
+      #app[data-screen="week"] #main,
+      #app[data-screen="timer"] #main,
+      #app[data-screen="dodge"] #main,
+      #app[data-screen="toolbox"] #main,
+      #app[data-screen="drill"] #main {
+        zoom: 0.84;
       }
       .activity-view {
         height: 100% !important;
         display: flex !important;
         flex-direction: column !important;
-        padding-top: 4px !important;
-        padding-bottom: 4px !important;
+        padding-top: 2px !important;
+        padding-bottom: 2px !important;
         box-sizing: border-box !important;
       }
       .activity-view .back-link {
@@ -63,12 +66,12 @@ function injectS7PlusLayout(){
         margin-bottom: 6px !important;
       }
       .activity-title {
-        font-size: 24px !important;
+        font-size: 22px !important;
         margin: 0 0 4px !important;
       }
       .activity-intro {
         font-size: 13px !important;
-        margin: 0 0 10px !important;
+        margin: 0 0 8px !important;
       }
       #activityRoot {
         flex: 1 1 auto !important;
@@ -79,22 +82,33 @@ function injectS7PlusLayout(){
       .view-panel {
         flex: 1 1 auto !important;
         min-height: 0 !important;
-        padding: 14px 18px !important;
+        padding: 12px 16px !important;
         overflow-y: auto !important;
-      }
-      .timer-value {
-        font-size: clamp(64px, 11vh, 110px) !important;
-        line-height: 1.05 !important;
-      }
-      .scoreboard {
-        gap: 12px !important;
-      }
-      .team-card {
-        padding: 12px !important;
       }
     }
   `;
   document.head.appendChild(st);
+}
+
+/* ===== 월~금 요일 설명 배너(STAGE 01~05 · CLASS PROGRAM) 자동 숨김 ===== */
+function hideDayBanners(){
+  if(state.view!=='week') return;
+  const root=document.querySelector('#main');
+  if(!root) return;
+  const nodes=Array.from(root.querySelectorAll('*'));
+  for(const el of nodes){
+    if(el.children.length>0) continue;
+    const t=(el.textContent||'').trim();
+    if(/STAGE\s*0[1-5]\s*·\s*CLASS PROGRAM/i.test(t)){
+      let box=el;
+      while(box.parentElement && box.parentElement!==root){
+        const pTxt=(box.parentElement.textContent||'').trim();
+        if(pTxt.length>180) break;
+        box=box.parentElement;
+      }
+      box.style.display='none';
+    }
+  }
 }
 
 // Shared audio gate; the silent fallback matches the final bundled ready/start clips.
@@ -182,7 +196,7 @@ function showView(view){
   if(main) main.scrollTop=0;
   window.scrollTo(0,0);
   if(view==='home'){returnView='home';renderHome();return}
-  if(view==='week'){renderWeek();return}
+  if(view==='week'){renderWeek();hideDayBanners();return}
   const fromDay=returnView==='week';
   main.innerHTML=`<div class="activity-view"><button class="back-link" data-back>← ${fromDay?chosenDay+' 수업':'수업 홈'}으로</button><div id="activityRoot"></div></div>`;
   main.querySelector('[data-back]').onclick=()=>{const destination=returnView;returnView='home';showView(destination)};
@@ -237,6 +251,7 @@ window.pauseClocksForNavigation=pauseClocksForNavigation;
 if(typeof MutationObserver!=='undefined')new MutationObserver(()=>{
   if((state.timer.running||state.timer.preparing)&&(state.view!=='timer'||!state.timer.node?.isConnected||$('#timerValue')!==state.timer.node))stopTimer();
   window.cleanupDodgeClock?.();window.cleanupDayClocks?.();window.cleanupClassClocks?.();
+  if(state.view==='week') hideDayBanners();
 }).observe(main,{childList:true,subtree:true});
 window.addEventListener('beforeunload',()=>pauseClocksForNavigation());
 function drawDrill(){window.MondayStudio.mount($('#activityRoot'))}
