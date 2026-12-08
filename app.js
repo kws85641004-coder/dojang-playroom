@@ -9,90 +9,87 @@ const state={
 };
 const main=document.querySelector('#main'), joinScreen=document.querySelector('#joinScreen');let returnView='home';
 
-/* ===== 갤럭시 탭 S7+ 화면 비율 맞춤 + 하단 태스크바 여유 ===== */
-function injectS7PlusLayout(){
-  if(document.getElementById('s7plus-fit-style')) return;
-  const st=document.createElement('style');
-  st.id='s7plus-fit-style';
-  st.textContent=`
-    @media (min-width: 900px) {
-      html, body {
-        height: 100dvh !important;
-        overflow: hidden !important;
-        overscroll-behavior: none !important;
-      }
-      #app, .app-shell {
-        height: 100dvh !important;
-        max-height: 100dvh !important;
-        display: flex !important;
-        flex-direction: column !important;
-        overflow: hidden !important;
-        padding-bottom: 64px !important;
-        box-sizing: border-box !important;
-      }
-      header, .topbar, .app-header {
-        flex-shrink: 0 !important;
-        padding-top: 6px !important;
-        padding-bottom: 6px !important;
-      }
-      #main {
-        flex: 1 1 auto !important;
-        min-height: 0 !important;
-        overflow-y: auto !important;
-        overflow-x: hidden !important;
-        padding-top: 4px !important;
-        padding-bottom: 10px !important;
-        box-sizing: border-box !important;
-      }
-      /* 홈·요일·도구 화면 비율 축소 (발차기 챌린지는 자체 풀스크린) */
-      #app[data-screen="home"] #main,
-      #app[data-screen="week"] #main,
-      #app[data-screen="timer"] #main,
-      #app[data-screen="dodge"] #main,
-      #app[data-screen="toolbox"] #main,
-      #app[data-screen="drill"] #main {
-        zoom: 0.84;
-      }
-      .activity-view {
-        height: 100% !important;
-        display: flex !important;
-        flex-direction: column !important;
-        padding-top: 2px !important;
-        padding-bottom: 2px !important;
-        box-sizing: border-box !important;
-      }
-      .activity-view .back-link {
-        flex-shrink: 0 !important;
-        margin-bottom: 6px !important;
-      }
-      .activity-title {
-        font-size: 22px !important;
-        margin: 0 0 4px !important;
-      }
-      .activity-intro {
-        font-size: 13px !important;
-        margin: 0 0 8px !important;
-      }
-      #activityRoot {
-        flex: 1 1 auto !important;
-        min-height: 0 !important;
-        display: flex !important;
-        flex-direction: column !important;
-      }
-      .view-panel {
-        flex: 1 1 auto !important;
-        min-height: 0 !important;
-        padding: 12px 16px !important;
-        overflow-y: auto !important;
-      }
-    }
-  `;
-  document.head.appendChild(st);
+/* ===== 갤럭시 탭 S7+ 화면 비율 맞춤 (화요일 제외 · 하단 독 여유) ===== */
+function isTuesdayActive(){
+  const shell=document.querySelector('#app');
+  const stage=shell?.dataset?.stage;
+  if(state.view==='week'&&stage==='2') return true;
+  const activeTab=Array.from(document.querySelectorAll('button,[role="tab"],.tab,.day-tab')).find(el=>{
+    const t=(el.textContent||'').trim();
+    const cls=String(el.className||'');
+    const aria=el.getAttribute('aria-selected')||el.getAttribute('aria-pressed')||'';
+    return t==='화요일'&&(aria==='true'||/active|selected|current|is-active/i.test(cls));
+  });
+  return !!activeTab;
 }
 
-/* ===== 월~금 요일 설명 배너(STAGE 01~05 · CLASS PROGRAM) 자동 숨김 ===== */
+function applyS7PlusFit(){
+  if(!document.getElementById('s7plus-fit-style')){
+    const st=document.createElement('style');
+    st.id='s7plus-fit-style';
+    st.textContent=`
+      @media (min-width: 900px) {
+        body.s7plus-fit:not(.tuesday-raw) {
+          height: 100dvh !important;
+          overflow: hidden !important;
+          overscroll-behavior: none !important;
+        }
+        body.s7plus-fit:not(.tuesday-raw) #app,
+        body.s7plus-fit:not(.tuesday-raw) .app-shell {
+          height: 100dvh !important;
+          max-height: 100dvh !important;
+          display: flex !important;
+          flex-direction: column !important;
+          overflow: hidden !important;
+          padding-bottom: 72px !important;
+          box-sizing: border-box !important;
+        }
+        body.s7plus-fit:not(.tuesday-raw) header,
+        body.s7plus-fit:not(.tuesday-raw) .topbar,
+        body.s7plus-fit:not(.tuesday-raw) .app-header {
+          flex-shrink: 0 !important;
+          padding-top: 6px !important;
+          padding-bottom: 6px !important;
+        }
+        body.s7plus-fit:not(.tuesday-raw) #main {
+          flex: 1 1 auto !important;
+          min-height: 0 !important;
+          overflow-y: auto !important;
+          overflow-x: hidden !important;
+          padding-top: 4px !important;
+          padding-bottom: 18px !important;
+          box-sizing: border-box !important;
+          zoom: 0.78;
+        }
+        body.s7plus-fit:not(.tuesday-raw) .activity-view {
+          padding-top: 2px !important;
+          padding-bottom: 14px !important;
+        }
+        body.s7plus-fit:not(.tuesday-raw) .activity-view .back-link {
+          margin-bottom: 6px !important;
+        }
+        body.s7plus-fit:not(.tuesday-raw) .activity-title {
+          font-size: 22px !important;
+          margin: 0 0 4px !important;
+        }
+        body.s7plus-fit:not(.tuesday-raw) .activity-intro {
+          font-size: 13px !important;
+          margin: 0 0 8px !important;
+        }
+        body.s7plus-fit:not(.tuesday-raw) .view-panel {
+          padding: 12px 16px !important;
+        }
+      }
+    `;
+    document.head.appendChild(st);
+  }
+  document.body.classList.add('s7plus-fit');
+  document.body.classList.toggle('tuesday-raw',isTuesdayActive());
+}
+
+/* ===== 월·수·목·금 요일 설명 배너(STAGE 01~05 · CLASS PROGRAM) 숨김 ===== */
 function hideDayBanners(){
-  if(state.view!=='week') return;
+  if(state.view!=='week'||isTuesdayActive()) return;
   const root=document.querySelector('#main');
   if(!root) return;
   const nodes=Array.from(root.querySelectorAll('*'));
@@ -101,7 +98,7 @@ function hideDayBanners(){
     const t=(el.textContent||'').trim();
     if(/STAGE\s*0[1-5]\s*·\s*CLASS PROGRAM/i.test(t)){
       let box=el;
-      while(box.parentElement && box.parentElement!==root){
+      while(box.parentElement&&box.parentElement!==root){
         const pTxt=(box.parentElement.textContent||'').trim();
         if(pTxt.length>180) break;
         box=box.parentElement;
@@ -159,7 +156,7 @@ async function boot(){
     joinScreen.classList.remove('hidden'); document.querySelector('.app-shell').classList.add('hidden');
     state.joinCode=(new URLSearchParams(location.search).get('code')||'').toUpperCase(); drawJoin(); return;
   }
-  injectS7PlusLayout();
+  applyS7PlusFit();
   bind(); decorateHome();
   try {
     const x=await api('/api/session',{}); state.session=x.code; connectionLabel=x.code; connectEvents();
@@ -193,10 +190,11 @@ function showView(view){
   }
   state.view=view; const shell=document.querySelector('#app');shell.dataset.screen=view;
   if(view==='week'||returnView==='week')shell.dataset.stage=String(stageDays.indexOf(chosenDay)+1);else delete shell.dataset.stage;
+  applyS7PlusFit();
   if(main) main.scrollTop=0;
   window.scrollTo(0,0);
   if(view==='home'){returnView='home';renderHome();return}
-  if(view==='week'){renderWeek();hideDayBanners();return}
+  if(view==='week'){renderWeek();hideDayBanners();applyS7PlusFit();return}
   const fromDay=returnView==='week';
   main.innerHTML=`<div class="activity-view"><button class="back-link" data-back>← ${fromDay?chosenDay+' 수업':'수업 홈'}으로</button><div id="activityRoot"></div></div>`;
   main.querySelector('[data-back]').onclick=()=>{const destination=returnView;returnView='home';showView(destination)};
@@ -252,12 +250,13 @@ if(typeof MutationObserver!=='undefined')new MutationObserver(()=>{
   if((state.timer.running||state.timer.preparing)&&(state.view!=='timer'||!state.timer.node?.isConnected||$('#timerValue')!==state.timer.node))stopTimer();
   window.cleanupDodgeClock?.();window.cleanupDayClocks?.();window.cleanupClassClocks?.();
   if(state.view==='week') hideDayBanners();
+  applyS7PlusFit();
 }).observe(main,{childList:true,subtree:true});
 window.addEventListener('beforeunload',()=>pauseClocksForNavigation());
 function drawDrill(){window.MondayStudio.mount($('#activityRoot'))}
 function drawDodge(){const r=$('#activityRoot'),p=powers[state.power%powers.length];r.innerHTML=`<h1 class="activity-title">피구 한판</h1><p class="activity-intro">우리 팀 친구들과 점수를 모으고 특별한 능력도 뽑아봐요.</p><div class="view-panel"><div class="scoreboard">${['파랑 팀','초록 팀'].map((t,i)=>`<div class="team-card"><div class="team-name">${t}</div><div class="team-score" id="score${i}">${state.scores[i]}</div><div class="score-actions"><button data-score="${i}" data-delta="-1" aria-label="점수 빼기">−</button><button class="add" data-score="${i}" data-delta="1" aria-label="점수 더하기">+</button></div><div class="team-caption">힘을 모아봐요!</div></div>`).join('')}</div><button class="score-reset" id="resetScore">점수 처음으로</button><div class="powerup"><div class="powerup-icon">${p[0]}</div><div><h3>${p[1]}</h3><p>${p[2]}</p></div><button class="power-button" id="newPower">능력 뽑기 ✦</button></div><p class="helper-note">사범님이 정한 안전 규칙을 먼저 확인하고 놀이를 시작해요.</p></div>`;r.querySelectorAll('[data-score]').forEach(b=>b.onclick=()=>{const i=+b.dataset.score;state.scores[i]=Math.max(0,state.scores[i]+ +b.dataset.delta);$('#score'+i).textContent=state.scores[i]});$('#resetScore').onclick=()=>{state.scores=[0,0];drawDodge()};$('#newPower').onclick=()=>{let n;do{n=Math.floor(Math.random()*powers.length)}while(n===state.power&&powers.length>1);state.power=n;drawDodge()}}
 
-/* ===== 발차기 챌린지 (갤럭시 탭 S7+ 하단 여유 포함 한 화면 고정) ===== */
+/* ===== 발차기 챌린지 (갤럭시 탭 S7+ 하단 독 여유 포함 한 화면 맞춤) ===== */
 function stopKickBoardTimer(){
   clearInterval(state.kickBoard.handle);
   state.kickBoard.handle=null;
@@ -306,9 +305,9 @@ function drawKick(){
   const cols=teamCount<=2?2:teamCount<=4?2:teamCount<=6?3:teamCount<=12?4:5;
   const rows=Math.ceil(teamCount/cols);
   const compact=rows>=4;
-  const numSize=rows===1?'clamp(48px,7vw,84px)':rows===2?'clamp(38px,5vw,62px)':rows===3?'clamp(30px,3.8vw,46px)':'clamp(22px,2.8vw,34px)';
-  const nameSize=compact?'13px':'17px';
-  const padCard=compact?'6px 9px':'10px 14px';
+  const numSize=rows===1?'clamp(42px,6vw,74px)':rows===2?'clamp(34px,4.5vw,56px)':rows===3?'clamp(26px,3.4vw,42px)':'clamp(20px,2.5vw,30px)';
+  const nameSize=compact?'12px':'16px';
+  const padCard=compact?'5px 8px':'8px 12px';
 
   const cardsHtml=Array.from({length:teamCount},(_,i)=>{
     const p=joinedList[i];
@@ -327,13 +326,13 @@ function drawKick(){
         </div>
         <div style="text-align:center;line-height:1;">
           <span style="font-size:${numSize};font-weight:900;color:${p?'#fde047':'rgba(255,255,255,0.18)'};letter-spacing:-1px;">${hits}</span>
-          <span style="font-size:${compact?'12px':'16px'};font-weight:700;color:#cbd5e1;margin-left:2px;">회</span>
+          <span style="font-size:${compact?'11px':'15px'};font-weight:700;color:#cbd5e1;margin-left:2px;">회</span>
         </div>
         <div>
           <div style="display:flex;justify-content:space-between;font-size:${compact?'10px':'12px'};font-weight:700;color:#93c5fd;margin-bottom:2px;">
             <span>파워</span><span>${power}점</span>
           </div>
-          <div style="height:${compact?'5px':'8px'};border-radius:999px;background:rgba(255,255,255,0.1);overflow:hidden;">
+          <div style="height:${compact?'5px':'7px'};border-radius:999px;background:rgba(255,255,255,0.1);overflow:hidden;">
             <div style="height:100%;width:${pPct}%;background:linear-gradient(90deg,#38bdf8,#f472b6,#facc15);transition:width 0.15s;"></div>
           </div>
         </div>
@@ -343,8 +342,8 @@ function drawKick(){
 
   const ranked=[...joinedList].sort((a,b)=>getRoundHits(b)-getRoundHits(a)||(b.best||0)-(a.best||0));
   const rankModalHtml=kb.showRank?`
-    <div style="position:fixed;inset:0;z-index:9999;background:rgba(10,8,20,0.88);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px 16px 72px;">
-      <div style="width:100%;max-width:760px;max-height:80dvh;overflow:auto;background:#18152b;border:2px solid rgba(250,204,21,0.5);border-radius:22px;padding:20px;color:#fff;">
+    <div style="position:fixed;inset:0;z-index:9999;background:rgba(10,8,20,0.88);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px 16px 76px;">
+      <div style="width:100%;max-width:760px;max-height:78dvh;overflow:auto;background:#18152b;border:2px solid rgba(250,204,21,0.5);border-radius:22px;padding:20px;color:#fff;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
           <h2 style="margin:0;font-size:24px;color:#fde047;">🏆 최종 순위 발표</h2>
           <button id="closeRankBtn" style="padding:8px 16px;border-radius:10px;border:none;background:#334155;color:#fff;font-weight:700;font-size:14px;cursor:pointer;">닫기</button>
@@ -366,7 +365,7 @@ function drawKick(){
   `:'';
 
   const qrModalHtml=kb.showQr?`
-    <div style="position:fixed;inset:0;z-index:9998;background:rgba(10,8,20,0.82);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:16px 16px 72px;">
+    <div style="position:fixed;inset:0;z-index:9998;background:rgba(10,8,20,0.82);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:16px 16px 76px;">
       <div style="background:#18162c;border:2px solid rgba(250,204,21,0.45);border-radius:20px;padding:22px;text-align:center;color:#fff;max-width:340px;width:100%;">
         <div style="font-size:19px;font-weight:900;margin-bottom:10px;">휴대폰 QR 참여</div>
         <img alt="QR" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(baseUrl)}" style="width:175px;height:175px;border-radius:12px;background:#fff;padding:8px;">
@@ -377,10 +376,10 @@ function drawKick(){
   `:'';
 
   r.innerHTML=`
-    <div style="flex:1;min-height:0;height:100%;display:flex;flex-direction:column;gap:8px;overflow:hidden;">
-      <div style="flex-shrink:0;display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;border-radius:12px;background:rgba(20,18,36,0.94);border:1px solid rgba(255,255,255,0.14);overflow:hidden;">
+    <div style="height:calc(100dvh - 185px);display:flex;flex-direction:column;gap:8px;overflow:hidden;">
+      <div style="flex-shrink:0;display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px;border-radius:12px;background:rgba(20,18,36,0.94);border:1px solid rgba(255,255,255,0.14);overflow:hidden;">
         <div style="display:flex;align-items:center;gap:7px;">
-          <div style="font-size:28px;font-weight:900;color:${kb.left<=5&&kb.running?'#fb7185':'#fde047'};min-width:88px;text-align:center;background:rgba(0,0,0,0.4);padding:3px 8px;border-radius:9px;">
+          <div style="font-size:26px;font-weight:900;color:${kb.left<=5&&kb.running?'#fb7185':'#fde047'};min-width:84px;text-align:center;background:rgba(0,0,0,0.4);padding:3px 8px;border-radius:9px;">
             ${fmt(kb.left)}
           </div>
           ${[10,20,30,60].map(sec=>`<button data-ksec="${sec}" style="padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:${kb.duration===sec?'#7c3aed':'#262342'};color:#fff;font-weight:700;font-size:13px;cursor:pointer;">${sec}초</button>`).join('')}
