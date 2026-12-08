@@ -13,7 +13,8 @@ const classTools = {
     monthTab: '',
     students: [],
     filter: '',
-    editing: null
+    editing: null,
+    rankLimit: 10
   },
   attendance: {
     loaded: false,
@@ -21,9 +22,22 @@ const classTools = {
     error: '',
     date: todayIsoDate(),
     names: [],
-    records: {}
+    records: {},
+    selectedMark: '2'
+  },
+  teams: {
+    sourceFilter: '',
+    text: Array.from({ length: 8 }, (_, i) => `친구 ${i + 1}`).join('\n')
   }
 };
+
+const ATT_MODES = [
+  { mark: '2', label: '2시부', color: '#38bdf8', bg: 'rgba(56,189,248,0.2)' },
+  { mark: '3', label: '3시부', color: '#60a5fa', bg: 'rgba(96,165,250,0.2)' },
+  { mark: '4', label: '4시부', color: '#a78bfa', bg: 'rgba(167,139,250,0.2)' },
+  { mark: '5', label: '5시부', color: '#34d399', bg: 'rgba(52,211,153,0.2)' },
+  { mark: '휴', label: '휴원', color: '#fb7185', bg: 'rgba(251,113,133,0.2)' }
+];
 
 function todayIsoDate() {
   const d = new Date();
@@ -157,8 +171,10 @@ async function ensureSpecData(force = false) {
 }
 
 async function ensureAttendanceData(dateStr = classTools.attendance.date, force = false) {
+  const dateChanged = classTools.attendance.date !== dateStr;
   classTools.attendance.date = dateStr;
   if (classTools.attendance.loading && !force) return;
+  if (classTools.attendance.loaded && !dateChanged && !force) return;
   classTools.attendance.loading = true;
   try {
     const [rosterRes, attRes] = await Promise.all([
@@ -168,13 +184,30 @@ async function ensureAttendanceData(dateStr = classTools.attendance.date, force 
     const names = Array.isArray(rosterRes.names) ? rosterRes.names : [];
     const attMap = attRes.attendance || {};
     const records = {};
-    names.forEach(n => { records[n] = Boolean(attMap[n]); });
+    names.forEach(n => { records[n] = String(attMap[n] ?? '').trim(); });
     classTools.attendance.names = names;
     classTools.attendance.records = records;
     classTools.attendance.loaded = true;
   } finally {
     classTools.attendance.loading = false;
   }
+}
+
+function getAttendanceVisual(mark) {
+  const m = String(mark || '').trim();
+  const found = ATT_MODES.find(x => x.mark === m);
+  if (found) {
+    return {
+      text: found.mark === '휴' ? '⏸ 휴원' : `✅ ${found.label}`,
+      border: found.color,
+      bg: found.bg,
+      labelColor: found.color
+    };
+  }
+  if (m) {
+    return { text: `✅ ${m}`, border: '#38bdf8', bg: 'rgba(56,189,248,0.18)', labelColor: '#38bdf8' };
+  }
+  return { text: '○ 대기', border: '#2f3a59', bg: '#182035', labelColor: '#94a3b8' };
 }
 
 function renderClassTools() {
@@ -228,63 +261,134 @@ function drawClassToolContent() {
         renderPinGate(el, '도장 출석 체크', '구글 시트 출석부를 불러오려면 코치 PIN을 입력해 주세요.', () => drawClassToolContent());
         return;
       }
-      el.innerHTML = `<div style="padding:28px;text-align:center;font-size:19px;color:#94a3b8;">출석부를 불러오는 중이에요…</div>`;
-      ensureAttendanceData(s.attendance.date, true).then(() => {
-        if (classTools.tab !== 'attendance') return;
+
+      const paintAttendance = () => {
         const names = s.attendance.names;
-        const presentCount = names.filter(n => s.attendance.records[n]).length;
+        const presentCount = names.filter(n => {
+          const v = String(s.attendance.records[n] || '').trim();
+          return Boolean(v && v !== '휴');
+        }).length;
+
         el.innerHTML = `
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
             <div>
               <small style="color:#38bdf8;font-weight:800;">ATTENDANCE CHECK</small>
               <h2 style="margin:2px 0;font-size:28px;">도장 출석 체크</h2>
-              <p style="margin:0;color:#94a3b8;font-size:15px;">이름을 눌러 월별 출석부 시트에 바로 기록하세요.</p>
+              <p style="margin:0;color:#94a3b8;font-size:15px;">위에서 타임을 고른 뒤 학생 이름을 누르면 시트에 바로 기록됩니다.</p>
             </div>
-            <b style="padding:10px 16px;border-radius:14px;background:#182035;border:1px solid #38bdf8;color:#38bdf8;font-size:20px;">출석 ${presentCount}/${names.length}명</b>
+            <b id="attCountBadge" style="padding:10px 16px;border-radius:14px;background:#182035;border:1px solid #38bdf8;color:#38bdf8;font-size:20px;">출석 ${presentCount}/${names.length}명</b>
           </div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
-            <input type="date" id="attDateInput" value="${safeText(s.attendance.date)}" style="font-size:16px;padding:10px 14px;" />
-            <div style="display:flex;gap:8px;">
-              <button type="button" id="attRefreshBtn" style="padding:10px 16px;border-radius:12px;border:1px solid #394566;background:#182035;color:#fff;font-size:15px;font-weight:800;cursor:pointer;">새로고침</button>
-              <button type="button" id="attLockBtn" style="padding:10px 16px;border-radius:12px;border:1px solid #394566;background:#182035;color:#fff;font-size:15px;font-weight:800;cursor:pointer;">잠금</button>
+
+          <!-- 타임 선택 바 (2시부 · 3시부 · 4시부 · 5시부 · 휴원) -->
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding:12px;border-radius:16px;background:#182035;border:1px solid #2a334d;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <span style="font-size:14px;font-weight:800;color:#94a3b8;margin-right:4px;">기록할 타임:</span>
+              ${ATT_MODES.map(m => {
+                const active = s.attendance.selectedMark === m.mark;
+                return `
+                  <button type="button" data-att-mode="${safeText(m.mark)}" style="padding:9px 15px;border-radius:12px;border:2px solid ${active ? m.color : '#394566'};background:${active ? m.color : '#0d1220'};color:${active ? '#0f172a' : '#f8fafc'};font-size:16px;font-weight:800;cursor:pointer;">
+                    ${safeText(m.label)}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <input type="date" id="attDateInput" value="${safeText(s.attendance.date)}" style="font-size:15px;padding:8px 12px;" />
+              <button type="button" id="attRefreshBtn" style="padding:9px 14px;border-radius:12px;border:1px solid #394566;background:#0d1220;color:#fff;font-size:14px;font-weight:800;cursor:pointer;">새로고침</button>
+              <button type="button" id="attLockBtn" style="padding:9px 14px;border-radius:12px;border:1px solid #394566;background:#0d1220;color:#fff;font-size:14px;font-weight:800;cursor:pointer;">잠금</button>
             </div>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:12px;">
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:10px;">
             ${names.map(name => {
-              const isPresent = Boolean(s.attendance.records[name]);
+              const mark = String(s.attendance.records[name] || '').trim();
+              const vis = getAttendanceVisual(mark);
               return `
-                <button type="button" data-att-name="${safeText(name)}" style="min-height:82px;padding:14px;border-radius:16px;border:1.5px solid ${isPresent?'#38bdf8':'#2f3a59'};background:${isPresent?'rgba(56,189,248,0.18)':'#182035'};color:#fff;cursor:pointer;display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;">
-                  <span style="font-size:13px;color:${isPresent?'#38bdf8':'#94a3b8'};font-weight:800;">${isPresent ? '✅ 출석' : '○ 대기'}</span>
-                  <b style="font-size:19px;">${safeText(name)}</b>
+                <button type="button" data-att-name="${safeText(name)}" style="min-height:78px;padding:12px;border-radius:15px;border:1.5px solid ${vis.border};background:${vis.bg};color:#fff;cursor:pointer;display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;transition:border-color 0.12s,background 0.12s;">
+                  <span class="att-status-text" style="font-size:13px;color:${vis.labelColor};font-weight:800;">${vis.text}</span>
+                  <b style="font-size:18px;">${safeText(name)}</b>
                 </button>
               `;
             }).join('')}
           </div>
         `;
+
+        el.querySelectorAll('[data-att-mode]').forEach(btn => {
+          btn.onclick = () => {
+            s.attendance.selectedMark = btn.dataset.attMode;
+            paintAttendance();
+          };
+        });
+
         $('#attDateInput').onchange = (e) => {
           s.attendance.date = e.target.value || todayIsoDate();
+          s.attendance.loaded = false;
           drawClassToolContent();
         };
-        $('#attRefreshBtn').onclick = () => drawClassToolContent();
-        $('#attLockBtn').onclick = () => { setSpecToken(''); drawClassToolContent(); };
+        $('#attRefreshBtn').onclick = () => {
+          s.attendance.loaded = false;
+          drawClassToolContent();
+        };
+        $('#attLockBtn').onclick = () => {
+          setSpecToken('');
+          s.attendance.loaded = false;
+          drawClassToolContent();
+        };
+
         el.querySelectorAll('[data-att-name]').forEach(btn => {
           btn.onclick = async () => {
             const name = btn.dataset.attName;
-            const nextVal = !s.attendance.records[name];
-            s.attendance.records[name] = nextVal;
-            drawClassToolContent();
+            const prevMark = String(s.attendance.records[name] || '').trim();
+            const nextMark = prevMark === s.attendance.selectedMark ? '' : s.attendance.selectedMark;
+
+            // 1) 화면 색상과 문구를 즉시 반영 (버벅거림 제거)
+            s.attendance.records[name] = nextMark;
+            const vis = getAttendanceVisual(nextMark);
+            btn.style.borderColor = vis.border;
+            btn.style.background = vis.bg;
+            const stEl = btn.querySelector('.att-status-text');
+            if (stEl) {
+              stEl.textContent = vis.text;
+              stEl.style.color = vis.labelColor;
+            }
+            const cnt = names.filter(n => {
+              const v = String(s.attendance.records[n] || '').trim();
+              return Boolean(v && v !== '휴');
+            }).length;
+            const badge = $('#attCountBadge');
+            if (badge) badge.textContent = `출석 ${cnt}/${names.length}명`;
             playGameSound?.('choose');
+
+            // 2) 백그라운드로 구글 시트에 저장
             try {
               await specFetch('/api/spec/attendance', {
                 method: 'POST',
-                body: JSON.stringify({ date: s.attendance.date, studentName: name, present: nextVal })
+                body: JSON.stringify({ date: s.attendance.date, studentName: name, mark: nextMark })
               });
             } catch (err) {
+              // 저장 실패 시에만 이전 상태로 복구
+              s.attendance.records[name] = prevMark;
+              const prevVis = getAttendanceVisual(prevMark);
+              btn.style.borderColor = prevVis.border;
+              btn.style.background = prevVis.bg;
+              if (stEl) {
+                stEl.textContent = prevVis.text;
+                stEl.style.color = prevVis.labelColor;
+              }
               if (err.code === 401) drawClassToolContent();
               else toast?.(err.message || '시트 저장 중 오류가 발생했어요.');
             }
           };
         });
+      };
+
+      if (s.attendance.loaded) {
+        paintAttendance();
+        return;
+      }
+      el.innerHTML = `<div style="padding:28px;text-align:center;font-size:19px;color:#94a3b8;">출석부를 불러오는 중이에요…</div>`;
+      ensureAttendanceData(s.attendance.date, true).then(() => {
+        if (classTools.tab === 'attendance') paintAttendance();
       }).catch(err => {
         if (err.code === 401) drawClassToolContent();
         else el.innerHTML = `<div style="padding:24px;text-align:center;color:#fb7185;">출석부를 불러오지 못했어요. (${safeText(err.message)})</div>`;
@@ -303,6 +407,12 @@ function drawClassToolContent() {
           ? s.spec.students.filter(st => st.name.toLowerCase().includes(q))
           : s.spec.students;
 
+        const rankLimit = Math.max(1, Math.min(50, Number(s.spec.rankLimit) || 10));
+        const ranked = [...s.spec.students]
+          .filter(st => st.entries.length > 0)
+          .sort((a, b) => b.entries.length - a.entries.length || a.name.localeCompare(b.name, 'ko'))
+          .slice(0, rankLimit);
+
         const ed = s.spec.editing;
         const editorHtml = ed ? `
           <div style="margin-bottom:14px;padding:14px;border-radius:16px;background:#182035;border:1.5px solid #38bdf8;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
@@ -316,7 +426,7 @@ function drawClassToolContent() {
         ` : '';
 
         el.innerHTML = `
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
             <div>
               <small style="color:#38bdf8;font-weight:800;">SPEC STICKER BOARD${s.spec.monthTab ? ` · ${safeText(s.spec.monthTab)} 명단` : ''}</small>
               <h2 style="margin:2px 0;font-size:28px;">스펙쌓기</h2>
@@ -324,6 +434,32 @@ function drawClassToolContent() {
             </div>
             <b style="padding:10px 16px;border-radius:14px;background:#182035;border:1px solid #38bdf8;color:#38bdf8;font-size:20px;">${filtered.length}명</b>
           </div>
+
+          <!-- 상단 스펙 순위표 (순위 개수 조절 가능) -->
+          <div style="margin-bottom:16px;padding:16px;border-radius:18px;background:#182035;border:1.5px solid #2f3a59;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+              <div style="font-size:19px;font-weight:800;color:#fde047;">🏆 스펙 순위 (상위 ${rankLimit}등)</div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <label style="font-size:14px;color:#cbd5e1;font-weight:700;">표시 순위:</label>
+                <input id="specRankLimitInput" type="number" min="1" max="50" value="${rankLimit}" style="width:72px;padding:6px 8px;text-align:center;font-size:15px;" />
+                <span style="font-size:14px;color:#94a3b8;">등까지</span>
+              </div>
+            </div>
+            ${ranked.length ? `
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;">
+                ${ranked.map((st, idx) => `
+                  <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:12px;background:#0d1220;border:1px solid ${idx < 3 ? '#fde047' : '#2a334d'};">
+                    <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                      <b style="color:${idx < 3 ? '#fde047' : '#38bdf8'};font-size:16px;">${idx + 1}등</b>
+                      <span style="font-size:15px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${safeText(st.name)}</span>
+                    </div>
+                    <b style="color:#7dd3fc;font-size:15px;flex-shrink:0;">${st.entries.length}개</b>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `<div style="color:#94a3b8;font-size:14px;">아직 등록된 스펙 기록이 없어요.</div>`}
+          </div>
+
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
             <input id="specSearchInput" style="font-size:16px;padding:10px 14px;" placeholder="이름 검색" value="${safeText(s.spec.filter)}" />
             <div style="display:flex;gap:8px;">
@@ -350,6 +486,10 @@ function drawClassToolContent() {
           </div>
         `;
 
+        $('#specRankLimitInput').onchange = (e) => {
+          s.spec.rankLimit = Math.max(1, Math.min(50, Number(e.target.value) || 10));
+          paintSpec();
+        };
         $('#specSearchInput').oninput = (e) => { s.spec.filter = e.target.value; paintSpec(); };
         $('#specReloadBtn').onclick = () => { s.spec.loaded = false; s.spec.editing = null; drawClassToolContent(); };
         $('#specLockBtn').onclick = () => { setSpecToken(''); s.spec.loaded = false; s.spec.editing = null; drawClassToolContent(); };
@@ -429,16 +569,62 @@ function drawClassToolContent() {
         <div style="margin-bottom:14px;">
           <small style="color:#38bdf8;font-weight:800;">FAIR TEAM DRAW</small>
           <h2 style="margin:2px 0;font-size:28px;">공평하게 조 나누기</h2>
-          <p style="margin:0;color:#94a3b8;font-size:15px;">이름이나 별명을 한 줄에 하나씩 입력해 섞어보세요.</p>
+          <p style="margin:0;color:#94a3b8;font-size:15px;">오늘 출석한 인원을 타임별로 바로 불러와 조를 나눌 수 있어요.</p>
         </div>
-        <label for="teamNames" style="display:block;font-size:16px;font-weight:800;margin-bottom:6px;">참가자</label>
-        <textarea id="teamNames" style="width:100%;min-height:150px;padding:14px;font-size:17px;box-sizing:border-box;">${Array.from({ length: 8 }, (_, i) => `친구 ${i + 1}`).join('\n')}</textarea>
+
+        <!-- 출석부 연동 불러오기 바 -->
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;padding:12px;border-radius:16px;background:#182035;border:1px solid #2a334d;">
+          <span style="font-size:14px;font-weight:800;color:#38bdf8;">오늘 출석부 불러오기:</span>
+          ${[['ALL', '전체 출석'], ['2', '2시부'], ['3', '3시부'], ['4', '4시부'], ['5', '5시부']].map(([key, label]) => `
+            <button type="button" data-load-att="${key}" style="padding:8px 14px;border-radius:11px;border:1.5px solid ${s.teams.sourceFilter===key?'#38bdf8':'#394566'};background:${s.teams.sourceFilter===key?'#38bdf8':'#0d1220'};color:${s.teams.sourceFilter===key?'#0f172a':'#fff'};font-size:15px;font-weight:800;cursor:pointer;">
+              ${label}
+            </button>
+          `).join('')}
+        </div>
+
+        <label for="teamNames" style="display:block;font-size:16px;font-weight:800;margin-bottom:6px;">참가자 명단</label>
+        <textarea id="teamNames" style="width:100%;min-height:150px;padding:14px;font-size:17px;box-sizing:border-box;">${safeText(s.teams.text)}</textarea>
         <div style="display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap;margin:16px 0;">
           <label style="font-size:17px;font-weight:800;">팀 수 <select id="teamCount" style="font-size:17px;padding:9px 14px;"><option>2</option><option>3</option><option>4</option></select></label>
           <button type="button" id="splitTeams" style="padding:11px 22px;border-radius:13px;border:none;background:#fde047;color:#0f172a;font-size:17px;font-weight:800;cursor:pointer;">섞어서 팀 나누기</button>
         </div>
         <div id="teamResult" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;"></div>
       `;
+
+      $('#teamNames').oninput = (e) => { s.teams.text = e.target.value; };
+
+      el.querySelectorAll('[data-load-att]').forEach(btn => {
+        btn.onclick = async () => {
+          const filterKey = btn.dataset.loadAtt;
+          if (!s.auth.token) {
+            renderPinGate(el, '출석부 명단 불러오기', '오늘 출석한 인원을 불러오려면 코치 PIN을 입력해 주세요.', () => {
+              s.teams.sourceFilter = filterKey;
+              drawClassToolContent();
+              setTimeout(() => el.querySelector(`[data-load-att="${filterKey}"]`)?.click(), 50);
+            });
+            return;
+          }
+          try {
+            toast?.('오늘 출석 명단을 불러오는 중이에요…');
+            await ensureAttendanceData(todayIsoDate(), true);
+            const matched = s.attendance.names.filter(name => {
+              const mark = String(s.attendance.records[name] || '').trim();
+              if (!mark || mark === '휴') return false;
+              if (filterKey === 'ALL') return true;
+              return mark === filterKey;
+            });
+            s.teams.sourceFilter = filterKey;
+            s.teams.text = matched.join('\n');
+            drawClassToolContent();
+            if (!matched.length) toast?.('해당 타임에 출석 체크된 인원이 아직 없어요.');
+            else toast?.(`${matched.length}명을 불러왔어요.`);
+          } catch (err) {
+            if (err.code === 401) drawClassToolContent();
+            else toast?.(err.message || '출석부를 불러오지 못했어요.');
+          }
+        };
+      });
+
       $('#splitTeams').onclick = () => {
         const names = $('#teamNames').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
         if (names.length < 2) { toast('두 명 이상 입력해 주세요.'); return; }
@@ -450,7 +636,7 @@ function drawClassToolContent() {
         const groups = Array.from({ length: n }, () => []);
         names.forEach((x, i) => groups[i % n].push(x));
         $('#teamResult').innerHTML = groups.map((g, i) => `
-          <article style="padding:16px;border-radius:16px;background:#182035;border:1px solid #2a334d;"><b style="display:block;font-size:21px;color:#fde047;margin-bottom:6px;">팀 ${i + 1}</b><span style="font-size:17px;">${g.map(esc).join(' · ')}</span></article>
+          <article style="padding:16px;border-radius:16px;background:#182035;border:1px solid #2a334d;"><b style="display:block;font-size:21px;color:#fde047;margin-bottom:6px;">팀 ${i + 1} (${g.length}명)</b><span style="font-size:17px;">${g.map(esc).join(' · ')}</span></article>
         `).join('');
         playGameSound?.('draw');
       };
@@ -602,8 +788,8 @@ function stopClassToolSessions() { stopNoiseMeter(); }
   }
 
   const st = {
-    mode: null,       // null | 'quiz' | 'learn' | 'listen'
-    learnSub: null,   // null | 'basics' | 'poomsae'
+    mode: null,
+    learnSub: null,
     selectedPoomsaeIdx: 0,
     basics: loadBasics(),
     cat: '전체',
