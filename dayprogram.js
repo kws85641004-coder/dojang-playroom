@@ -107,6 +107,7 @@ function renderWeek(){
   main.innerHTML=`<div class="activity-view weekday-room"><button class="back-link" id="weekBack">← 수업 홈으로</button><nav class="weekday-tabs" aria-label="요일 바꾸기">${stageDays.map((d,i)=>`<button class="weekday-tab ${d===chosenDay?'selected':''}" data-stage="${i+1}" data-day="${d}" aria-pressed="${d===chosenDay}">${d}</button>`).join('')}</nav><div id="weekdayBody"></div></div>`;
   document.querySelector('#weekBack').onclick=()=>showView('home');
   document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{
+    window.playGameSound?.('tap');
     if(chosenDay===b.dataset.day)return;
     if(typeof pauseDayClocks==='function')pauseDayClocks();
     chosenDay=b.dataset.day;if(chosenDay==='목요일')thursdaySection='menu';renderWeek();

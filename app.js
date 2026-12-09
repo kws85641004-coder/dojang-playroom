@@ -464,6 +464,7 @@ function bind(){
     const el=event.target.closest('[data-open-day],[data-go]'); if(!el) return;
     event.preventDefault();
     if(el.dataset.openDay){
+      window.playGameSound?.('tap');
       if(!stageDays.includes(el.dataset.openDay)) return;
       chosenDay=el.dataset.openDay;
       if(chosenDay==='목요일'){ thursdaySection='menu'; state.thursdayTab='referee'; }
@@ -533,6 +534,7 @@ function wireDaySwitcher(rootEl){
   });
   rootEl.querySelectorAll('[data-switch-day]').forEach(btn => {
     btn.onclick = () => {
+      window.playGameSound?.('tap');
       const targetDay = btn.dataset.switchDay;
       chosenDay = targetDay;
       if(targetDay==='목요일'){ thursdaySection='menu'; state.thursdayTab='referee'; }

@@ -163,8 +163,9 @@
   window.playGameSound = (kind = 'tap') => {
     // Explicit effects from a real button's own handler replace its generic tap.
     if (clickContext) {
-      if (clickContext.played) return;
       clickContext.played = true;
+      clickContext.effect = kind;
+      return;
     }
     playSound(kind);
   };
@@ -751,7 +752,7 @@
       return;
     }
     if (!enabled) return;
-    const context = { played: true, spoken: false };
+    const context = { played: false, spoken: false, effect: null };
     clickContext = context;
     const isDraw = button.matches('#drawThree, #spinBtn, #rollBtn, #newGame, #newPower, [data-minigame]');
     const isChoose = button.matches('[data-pack-choice]') || button.matches('.ability-choice');
@@ -761,14 +762,13 @@
     // Unlock/resume audio synchronously in the trusted gesture. Navigation handlers
     // may stop clocks (and silence the shared context) before this event finishes.
     try { audio(); } catch (_) {}
-    const defer = window.queueMicrotask || (fn => Promise.resolve().then(fn));
-    defer(() => {
+    setTimeout(() => {
       if (clickContext === context) clickContext = null;
       // Play after bubbling handlers have completed their timer/audio cleanup.
-      playSound(effect);
+      playSound(context.played ? context.effect : effect);
       // Do not cancel a coach's live countdown/preparation for a card caption.
       if (text && !context.spoken && !clock.running) window.sayGame(text);
-    });
+    }, 0);
   }, true);
 
   window.addEventListener('storage', event => {
