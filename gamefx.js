@@ -763,7 +763,7 @@
     const defer = window.queueMicrotask || (fn => Promise.resolve().then(fn));
     defer(() => {
       if (clickContext === context) clickContext = null;
-      if (!context.played && !quietGame) playSound(effect);
+      if (!context.played) playSound(effect);
       // Do not cancel a coach's live countdown/preparation for a card caption.
       if (text && !context.spoken && !clock.running) window.sayGame(text);
     });
