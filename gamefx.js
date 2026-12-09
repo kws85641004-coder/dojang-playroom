@@ -758,11 +758,14 @@
     const effect = button.id === 'drawThree' ? 'packDeal' : isChoose ? 'packLock' : isDraw ? 'draw' : 'tap';
     const text = quietGame ? null : button.id === 'drawThree' ? '세 가지 능력 중 하나를 고르세요.'
       : isChoose ? '능력을 선택했어요.' : null;
-    // Start the sound inside the trusted click handler for mobile audio policies.
-    playSound(effect);
+    // Unlock/resume audio synchronously in the trusted gesture. Navigation handlers
+    // may stop clocks (and silence the shared context) before this event finishes.
+    try { audio(); } catch (_) {}
     const defer = window.queueMicrotask || (fn => Promise.resolve().then(fn));
     defer(() => {
       if (clickContext === context) clickContext = null;
+      // Play after bubbling handlers have completed their timer/audio cleanup.
+      playSound(effect);
       // Do not cancel a coach's live countdown/preparation for a card caption.
       if (text && !context.spoken && !clock.running) window.sayGame(text);
     });
