@@ -1,0 +1,436 @@
+import { FaceLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/vision_bundle.mjs';
+
+const $ = selector => document.querySelector(selector);
+const camera = $('#camera');
+const statusTitle = $('#statusTitle');
+const statusText = $('#statusText');
+const connectPanel = $('#connectPanel');
+const mainPanel = $('#mainPanel');
+const enrollPanel = $('#enrollPanel');
+const templatesStore = 'templates';
+const DB_NAME = 'dojang-face-kiosk';
+const DB_VERSION = 1;
+const MODEL_URL = '/models/mobilefacenet.onnx';
+const FACE_TASK_URL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm';
+const kioskTokenKey = 'dojo-face-kiosk-session';
+const MATCH_THRESHOLD = 0.76;
+const MATCH_MARGIN = 0.10;
+const EMBEDDING_COUNT = 5;
+let stream = null;
+let detector = null;
+let session = null;
+let db = null;
+let templates = [];
+let loopId = 0;
+let isProcessing = false;
+let matchPending = '';
+let lastMatchAt = 0;
+let enrollAllowedUntil = 0;
+let activeTab = 'main';
+let faceEncryptionKey = null;
+
+function showMessage(message, duration = 3500) {
+  const el = $('#globalMessage');
+  el.textContent = message;
+  el.classList.add('show');
+  window.clearTimeout(showMessage.timer);
+  showMessage.timer = window.setTimeout(() => el.classList.remove('show'), duration);
+}
+
+function setStatus(title, text) {
+  statusTitle.textContent = title;
+  statusText.textContent = text;
+}
+
+async function openDatabase() {
+  if (db) return db;
+  db = await new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const value = request.result;
+      if (!value.objectStoreNames.contains(templatesStore)) value.createObjectStore(templatesStore, { keyPath: 'studentName' });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('기기 저장소를 열지 못했어요.'));
+  });
+  return db;
+}
+
+async function getAllTemplates() {
+  const database = await openDatabase();
+  const records = await new Promise((resolve, reject) => {
+    const request = database.transaction(templatesStore, 'readonly').objectStore(templatesStore).getAll();
+    request.onsuccess = () => resolve(request.result || []);
+    request.onerror = () => reject(request.error);
+  });
+  if (!faceEncryptionKey) return [];
+  const result = [];
+  for (const record of records) {
+    try {
+      const bytes = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: Uint8Array.from(record.iv) }, faceEncryptionKey, Uint8Array.from(record.ciphertext));
+      result.push({ studentName: record.studentName, vector: Array.from(new Float32Array(bytes)) });
+    } catch (error) { console.warn('Skipping an unreadable encrypted template:', error); }
+  }
+  return result;
+}
+
+async function putTemplate(studentName, vector) {
+  if (!faceEncryptionKey) throw new Error('PIN으로 키오스크를 먼저 열어 주세요.');
+  const database = await openDatabase();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, faceEncryptionKey, Float32Array.from(vector).buffer));
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(templatesStore, 'readwrite');
+    transaction.objectStore(templatesStore).put({ studentName, iv: Array.from(iv), ciphertext: Array.from(ciphertext), updatedAt: new Date().toISOString(), model: 'MobileFaceNet-128' });
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error);
+  });
+}
+
+async function deleteTemplate(studentName) {
+  const database = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(templatesStore, 'readwrite');
+    transaction.objectStore(templatesStore).delete(studentName);
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error);
+  });
+}
+
+async function unlockTemplateEncryption(pin) {
+  const saltKey = `${DB_NAME}-salt`;
+  const stored = localStorage.getItem(saltKey);
+  const salt = stored ? Uint8Array.from(atob(stored), char => char.charCodeAt(0)) : crypto.getRandomValues(new Uint8Array(16));
+  if (!stored) localStorage.setItem(saltKey, btoa(String.fromCharCode(...salt)));
+  const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveKey']);
+  faceEncryptionKey = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 180000, hash: 'SHA-256' }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
+async function loadModels() {
+  if (detector && session) return;
+  setStatus('인식 기능을 준비하고 있어요', '처음 한 번은 태블릿에 모델을 내려받습니다. 잠시 기다려 주세요.');
+  const ort = window.ort;
+  if (!ort?.InferenceSession) throw new Error('ONNX Runtime을 불러오지 못했어요. 네트워크 연결을 확인해 주세요.');
+  ort.env.wasm.numThreads = 1;
+  ort.env.wasm.proxy = false;
+  const [visionFiles, faceSession] = await Promise.all([
+    FilesetResolver.forVisionTasks(WASM_URL),
+    ort.InferenceSession.create(MODEL_URL, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' })
+  ]);
+  detector = await FaceLandmarker.createFromOptions(visionFiles, {
+    baseOptions: { modelAssetPath: FACE_TASK_URL, delegate: 'CPU' },
+    runningMode: 'VIDEO', numFaces: 1,
+    minFaceDetectionConfidence: 0.65,
+    minFacePresenceConfidence: 0.65,
+    minTrackingConfidence: 0.65,
+    outputFaceBlendshapes: false,
+    outputFacialTransformationMatrixes: false
+  });
+  session = faceSession;
+}
+
+function averagePoints(landmarks, indices, width, height) {
+  const points = indices.map(index => landmarks[index]).filter(Boolean);
+  if (!points.length) throw new Error('얼굴 위치를 확인할 수 없어요.');
+  return points.reduce((sum, point) => ({ x: sum.x + point.x * width / points.length, y: sum.y + point.y * height / points.length }), { x: 0, y: 0 });
+}
+
+function alignFace(landmarks) {
+  if (landmarks.length < 292) throw new Error('얼굴을 다시 맞춰 주세요.');
+  const w = camera.videoWidth;
+  const h = camera.videoHeight;
+  const src = [
+    averagePoints(landmarks, [33, 133, 159, 145], w, h),
+    averagePoints(landmarks, [362, 263, 386, 374], w, h),
+    { x: landmarks[1].x * w, y: landmarks[1].y * h },
+    { x: landmarks[61].x * w, y: landmarks[61].y * h },
+    { x: landmarks[291].x * w, y: landmarks[291].y * h }
+  ];
+  const target = [{ x: 38.3, y: 51.7 }, { x: 73.5, y: 51.5 }, { x: 56, y: 71.7 }, { x: 41.5, y: 92.4 }, { x: 70.7, y: 92.2 }];
+  const sourceCenter = src.reduce((sum, p) => ({ x: sum.x + p.x / src.length, y: sum.y + p.y / src.length }), { x: 0, y: 0 });
+  const targetCenter = target.reduce((sum, p) => ({ x: sum.x + p.x / target.length, y: sum.y + p.y / target.length }), { x: 0, y: 0 });
+  let real = 0, imag = 0, denom = 0;
+  for (let i = 0; i < src.length; i++) {
+    const x = src[i].x - sourceCenter.x, y = src[i].y - sourceCenter.y;
+    const u = target[i].x - targetCenter.x, v = target[i].y - targetCenter.y;
+    real += x * u + y * v;
+    imag += x * v - y * u;
+    denom += x * x + y * y;
+  }
+  if (denom < 1) throw new Error('얼굴을 더 가까이 보여 주세요.');
+  real /= denom;
+  imag /= denom;
+  const tx = targetCenter.x - real * sourceCenter.x + imag * sourceCenter.y;
+  const ty = targetCenter.y - imag * sourceCenter.x - real * sourceCenter.y;
+  const canvas = document.createElement('canvas');
+  canvas.width = 112;
+  canvas.height = 112;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  context.setTransform(real, imag, -imag, real, tx, ty);
+  context.drawImage(camera, 0, 0, w, h);
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  return canvas;
+}
+
+function normalizeVector(values) {
+  let norm = 0;
+  for (const value of values) norm += value * value;
+  norm = Math.sqrt(norm) || 1;
+  return Float32Array.from(values, value => value / norm);
+}
+
+async function embeddingFrom(landmarks) {
+  const canvas = alignFace(landmarks);
+  const pixels = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, 112, 112).data;
+  const tensorData = new Float32Array(3 * 112 * 112);
+  for (let y = 0; y < 112; y++) {
+    for (let x = 0; x < 112; x++) {
+      const source = (y * 112 + x) * 4;
+      const dest = y * 112 + x;
+      tensorData[dest] = pixels[source] / 127.5 - 1;
+      tensorData[112 * 112 + dest] = pixels[source + 1] / 127.5 - 1;
+      tensorData[2 * 112 * 112 + dest] = pixels[source + 2] / 127.5 - 1;
+    }
+  }
+  const ort = window.ort;
+  if (session.inputNames.length !== 2 || session.outputNames.length !== 1) throw new Error('얼굴 인식 모델 입력 구조를 확인할 수 없어요.');
+  const input = new ort.Tensor('float32', tensorData, [1, 3, 112, 112]);
+  const output = await session.run({ [session.inputNames[0]]: input, [session.inputNames[1]]: input });
+  const embeddings = output[session.outputNames[0]];
+  if (embeddings.data.length < 128) throw new Error('얼굴 특징값을 만들 수 없어요.');
+  return normalizeVector(embeddings.data.slice(0, 128));
+}
+
+function cosine(a, b) {
+  let value = 0;
+  for (let i = 0; i < Math.min(a.length, b.length); i++) value += a[i] * b[i];
+  return value;
+}
+
+function averagedEmbedding(vectors) {
+  const output = new Float32Array(vectors[0].length);
+  for (const vector of vectors) for (let i = 0; i < output.length; i++) output[i] += vector[i] / vectors.length;
+  return normalizeVector(output);
+}
+
+function setMatch(name) {
+  matchPending = name;
+  $('#matchName').textContent = `${name} 맞나요?`;
+  $('#matchConfirm').hidden = false;
+  setStatus('얼굴을 확인해 주세요', '이름이 맞으면 아래 버튼을 눌러 출석 대기 명단에 올려요.');
+}
+
+async function scanFrame() {
+  if (!stream || !detector || !session || camera.readyState < 2 || isProcessing) return;
+  if (activeTab !== 'main' || matchPending || Date.now() - lastMatchAt < 8000) return;
+  isProcessing = true;
+  try {
+    const result = detector.detectForVideo(camera, performance.now());
+    const landmarks = result.faceLandmarks?.[0];
+    if (!landmarks || templates.length === 0) return;
+    const vector = await embeddingFrom(landmarks);
+    const scored = templates.map(item => ({ name: item.studentName, score: cosine(vector, item.vector) })).sort((a, b) => b.score - a.score);
+    const top = scored[0];
+    const gap = top ? top.score - (scored[1]?.score ?? -1) : 0;
+    if (top && top.score >= MATCH_THRESHOLD && gap >= MATCH_MARGIN) setMatch(top.name);
+  } catch (error) {
+    console.warn('Face scan frame skipped:', error);
+  } finally {
+    isProcessing = false;
+  }
+}
+
+async function startCamera() {
+  if (stream) return;
+  try {
+    await loadModels();
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 800 } }, audio: false });
+    camera.srcObject = stream;
+    await camera.play();
+    $('#cameraPlaceholder').hidden = true;
+    $('#cameraBtn').textContent = '카메라 종료';
+    templates = (await getAllTemplates()).map(item => ({ ...item, vector: normalizeVector(item.vector) }));
+    setStatus('준비됐어요', templates.length ? '화면을 보고 카메라 앞에 서 주세요.' : '등록된 얼굴이 아직 없어요. 사범님이 얼굴을 먼저 등록해 주세요.');
+    const scan = async () => { await scanFrame(); loopId = requestAnimationFrame(scan); };
+    loopId = requestAnimationFrame(scan);
+  } catch (error) {
+    stream?.getTracks().forEach(track => track.stop());
+    stream = null;
+    $('#cameraPlaceholder').hidden = false;
+    setStatus('카메라를 시작하지 못했어요', error.message || '카메라 권한과 네트워크를 확인해 주세요.');
+  }
+}
+
+function stopCamera() {
+  cancelAnimationFrame(loopId);
+  stream?.getTracks().forEach(track => track.stop());
+  stream = null;
+  camera.srcObject = null;
+  $('#cameraPlaceholder').hidden = false;
+  $('#cameraBtn').textContent = '카메라 시작';
+}
+
+async function fetchJson(path, options = {}) {
+  const token = sessionStorage.getItem(kioskTokenKey) || '';
+  const response = await fetch(path, {
+    ...options,
+    headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), 'x-spec-session': token, ...(options.headers || {}) }
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `요청 실패 (${response.status})`);
+  return data;
+}
+
+async function connectWithPin(pin, target = 'kiosk') {
+  const response = await fetch('/api/spec/auth', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pin, scope: 'face-kiosk' })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.token) throw new Error(response.status === 429 ? 'PIN 입력이 여러 번 틀렸어요. 잠시 후 다시 시도해 주세요.' : 'PIN을 확인해 주세요.');
+  await unlockTemplateEncryption(pin);
+  sessionStorage.setItem(kioskTokenKey, data.token);
+  if (target === 'kiosk') await enterKiosk();
+  return data.token;
+}
+
+async function enterKiosk() {
+  const roster = await fetchJson(`/api/face/roster?date=${encodeURIComponent(todayIsoDate())}`);
+  connectPanel.hidden = true;
+  mainPanel.hidden = false;
+  $('#lockBtn').hidden = false;
+  $('#studentSelect').innerHTML = '<option value="">학생을 선택해 주세요</option>' + (roster.names || []).map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+}
+
+function todayIsoDate() {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+}
+
+async function handleConfirm() {
+  const name = matchPending;
+  if (!name) return;
+  $('#confirmMatchBtn').disabled = true;
+  try {
+    const result = await fetchJson('/api/face/arrival', { method: 'POST', body: JSON.stringify({ studentName: name }) });
+    lastMatchAt = Date.now();
+    $('#matchConfirm').hidden = true;
+    matchPending = '';
+    if (result.duplicate) {
+      setStatus(result.status === 'assigned' ? '오늘 출석이 이미 지정됐어요' : '이미 대기 명단에 있어요', `${name} · 중복 등록하지 않았어요.`);
+    } else setStatus('출석 대기 등록 완료', `${name} · 사범님이 타임을 정하면 출석부에 기록돼요.`);
+  } catch (error) {
+    setStatus('대기 명단에 올리지 못했어요', error.message || '연결 상태를 확인해 주세요.');
+  } finally {
+    $('#confirmMatchBtn').disabled = false;
+  }
+}
+
+function openEnrollPanel() {
+  activeTab = 'enroll';
+  enrollAllowedUntil = 0;
+  mainPanel.hidden = false;
+  enrollPanel.hidden = false;
+  $('#enrollTools').hidden = true;
+  $('#enrollPinInput').value = '';
+  $('#enrollMessage').textContent = '얼굴 등록을 시작하려면 사범님 PIN을 확인해 주세요.';
+}
+
+function closeEnrollPanel() {
+  activeTab = 'main';
+  enrollPanel.hidden = true;
+  mainPanel.hidden = false;
+  $('#enrollPinInput').value = '';
+  enrollAllowedUntil = 0;
+}
+
+async function captureEnrollment() {
+  const name = $('#studentSelect').value;
+  if (!name) return showMessage('먼저 학생을 선택해 주세요.');
+  if (!stream) return showMessage('먼저 카메라를 시작해 주세요.');
+  if (Date.now() > enrollAllowedUntil) return showMessage('PIN 확인이 만료됐어요. 다시 확인해 주세요.');
+  const button = $('#captureEnrollBtn');
+  button.disabled = true;
+  const samples = [];
+  try {
+    setStatus('얼굴 등록 중', '화면 중앙을 보고 잠시 움직이지 말아 주세요.');
+    for (let i = 0; i < EMBEDDING_COUNT; i++) {
+      await new Promise(resolve => setTimeout(resolve, 700));
+      const result = detector.detectForVideo(camera, performance.now());
+      const landmarks = result.faceLandmarks?.[0];
+      if (!landmarks) throw new Error('얼굴이 잘 보이지 않아요. 조명과 거리를 확인하고 다시 해 주세요.');
+      samples.push(await embeddingFrom(landmarks));
+    }
+    await putTemplate(name, averagedEmbedding(samples));
+    templates = (await getAllTemplates()).map(item => ({ ...item, vector: normalizeVector(item.vector) }));
+    setStatus('얼굴 등록 완료', `${name}의 얼굴 특징값을 이 태블릿에 저장했어요.`);
+    $('#enrollMessage').textContent = `${name} 등록이 완료됐어요. 다음 학생을 등록하거나 닫기를 눌러 주세요.`;
+  } catch (error) {
+    $('#enrollMessage').textContent = error.message || '등록 중 문제가 생겼어요.';
+  } finally {
+    button.disabled = false;
+  }
+}
+
+$('#connectForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  $('#connectMessage').textContent = '';
+  try {
+    await connectWithPin($('#pinInput').value.trim());
+  } catch (error) { $('#connectMessage').textContent = error.message; }
+});
+$('#cameraBtn').addEventListener('click', () => stream ? stopCamera() : startCamera());
+$('#enrollBtn').addEventListener('click', openEnrollPanel);
+$('#closeEnrollBtn').addEventListener('click', closeEnrollPanel);
+$('#enrollGateForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  try {
+    await connectWithPin($('#enrollPinInput').value.trim(), 'enroll');
+    enrollAllowedUntil = Date.now() + 120000;
+    $('#enrollTools').hidden = false;
+    $('#enrollMessage').textContent = '2분 동안 등록·삭제를 할 수 있어요. 완료 후 창을 닫아 주세요.';
+  } catch (error) { $('#enrollMessage').textContent = error.message; }
+});
+$('#captureEnrollBtn').addEventListener('click', captureEnrollment);
+$('#deleteFaceBtn').addEventListener('click', async () => {
+  const name = $('#studentSelect').value;
+  if (!name) return showMessage('먼저 학생을 선택해 주세요.');
+  if (Date.now() > enrollAllowedUntil) return showMessage('PIN 확인이 만료됐어요. 다시 확인해 주세요.');
+  if (!window.confirm(`${name}의 이 태블릿 얼굴 특징값을 삭제할까요?`)) return;
+  await deleteTemplate(name);
+  templates = (await getAllTemplates()).map(item => ({ ...item, vector: normalizeVector(item.vector) }));
+  $('#enrollMessage').textContent = `${name}의 저장값을 삭제했어요.`;
+});
+$('#confirmMatchBtn').addEventListener('click', handleConfirm);
+$('#rejectMatchBtn').addEventListener('click', () => {
+  $('#matchConfirm').hidden = true;
+  matchPending = '';
+  lastMatchAt = Date.now();
+  setStatus('다시 인식할게요', '카메라 앞에 서 주세요.');
+});
+$('#lockBtn').addEventListener('click', () => {
+  stopCamera();
+  sessionStorage.removeItem(kioskTokenKey);
+  faceEncryptionKey = null;
+  templates = [];
+  connectPanel.hidden = false;
+  mainPanel.hidden = true;
+  enrollPanel.hidden = true;
+  $('#pinInput').value = '';
+  $('#connectMessage').textContent = '키오스크가 잠겼어요.';
+});
+
+(async function init() {
+  $('#lockBtn').hidden = true;
+  sessionStorage.removeItem(kioskTokenKey);
+  if (!navigator.mediaDevices?.getUserMedia) {
+    $('#connectMessage').textContent = '이 브라우저에서 카메라를 사용할 수 없어요. 최신 Android Chrome과 HTTPS를 확인해 주세요.';
+    return;
+  }
+})();

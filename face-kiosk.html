@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c1424">
+  <meta name="robots" content="noindex,nofollow">
+  <title>얼굴 출석 키오스크 — 도장 플레이룸</title>
+  <link rel="stylesheet" href="/face-kiosk.css">
+</head>
+<body>
+  <main class="kiosk-shell">
+    <header class="kiosk-header">
+      <div><small>DOJANG PLAYROOM · ATTENDANCE</small><h1>얼굴 출석</h1></div>
+      <button id="lockBtn" class="quiet-btn" type="button">키오스크 잠금</button>
+    </header>
+
+    <section id="connectPanel" class="panel gate-panel">
+      <div class="gate-mark" aria-hidden="true">출석</div>
+      <h2>키오스크 연결</h2>
+      <p>사범님 PIN을 입력해 명단을 안전하게 불러옵니다.</p>
+      <form id="connectForm" class="pin-form">
+        <input id="pinInput" type="password" inputmode="numeric" autocomplete="current-password" placeholder="사범님 PIN" required>
+        <button class="primary-btn" type="submit">연결</button>
+      </form>
+      <div id="connectMessage" class="message" role="status" aria-live="polite"></div>
+    </section>
+
+    <section id="mainPanel" class="panel kiosk-panel" hidden>
+      <div class="kiosk-grid">
+        <div class="camera-card">
+          <div class="camera-frame">
+            <video id="camera" autoplay playsinline muted></video>
+            <div id="cameraPlaceholder" class="camera-placeholder"><span>카메라를 켜면<br>얼굴을 인식해요</span></div>
+            <div class="face-guide" aria-hidden="true"></div>
+          </div>
+          <div class="camera-actions">
+            <button id="cameraBtn" class="primary-btn" type="button">카메라 시작</button>
+            <button id="enrollBtn" class="secondary-btn" type="button">얼굴 등록·수정</button>
+          </div>
+        </div>
+        <div class="result-card">
+          <div class="status-label">출석 안내</div>
+          <h2 id="statusTitle">준비됐어요</h2>
+          <p id="statusText">화면을 보고 카메라 앞에 서 주세요.</p>
+          <div id="matchConfirm" class="match-confirm" hidden>
+            <b id="matchName"></b>
+            <div class="confirm-actions">
+              <button id="confirmMatchBtn" class="primary-btn" type="button">네, 맞아요</button>
+              <button id="rejectMatchBtn" class="secondary-btn" type="button">아니에요</button>
+            </div>
+          </div>
+          <div class="privacy-note">얼굴 사진은 저장하거나 서버에 보내지 않습니다. 이 태블릿에 얼굴 특징값만 보관합니다.</div>
+          <div class="kiosk-footer"><a href="/">도장 플레이룸으로</a></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="enrollPanel" class="panel enroll-panel" hidden>
+      <div class="enroll-heading"><div><small>STAFF ONLY</small><h2>얼굴 등록·수정</h2><p>등록은 사범님 PIN 확인이 필요합니다. 아이 한 명씩 화면을 보고 등록해 주세요.</p></div><button id="closeEnrollBtn" class="quiet-btn" type="button">닫기</button></div>
+      <form id="enrollGateForm" class="pin-form">
+        <input id="enrollPinInput" type="password" inputmode="numeric" autocomplete="current-password" placeholder="사범님 PIN 확인" required>
+        <button class="primary-btn" type="submit">등록 모드 열기</button>
+      </form>
+      <div id="enrollMessage" class="message" role="status" aria-live="polite"></div>
+      <div id="enrollTools" hidden>
+        <label class="student-label" for="studentSelect">학생 선택</label>
+        <div class="enroll-controls">
+          <select id="studentSelect"><option value="">학생을 선택해 주세요</option></select>
+          <button id="captureEnrollBtn" class="primary-btn" type="button">얼굴 등록 시작</button>
+          <button id="deleteFaceBtn" class="danger-btn" type="button">저장된 얼굴 삭제</button>
+        </div>
+        <p class="small-note">얼굴 특징값만 이 태블릿에 저장됩니다. 학생을 바꾸거나 태블릿을 초기화하면 다시 등록해야 합니다.</p>
+      </div>
+    </section>
+    <div id="globalMessage" class="global-message" role="status" aria-live="polite"></div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js" crossorigin="anonymous"></script>
+  <script type="module" src="/face-kiosk.js"></script>
+</body>
+</html>

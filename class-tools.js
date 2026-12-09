@@ -26,6 +26,13 @@ const classTools = {
     records: {},
     selectedMark: '2'
   },
+  faceQueue: {
+    loaded: false,
+    loading: false,
+    error: '',
+    entries: [],
+    selectedIds: new Set()
+  },
   teams: {
     sourceFilter: '',
     text: Array.from({ length: 8 }, (_, i) => `친구 ${i + 1}`).join('\n')
@@ -202,6 +209,25 @@ async function ensureAttendanceData(dateStr = classTools.attendance.date, force 
   }
 }
 
+async function ensureFaceQueueData(force = false) {
+  const s = classTools;
+  if (s.faceQueue.loading || (s.faceQueue.loaded && !force)) return;
+  s.faceQueue.loading = true;
+  s.faceQueue.error = '';
+  try {
+    const result = await specFetch(`/api/spec/face-queue?date=${encodeURIComponent(s.attendance.date)}`);
+    s.faceQueue.entries = Array.isArray(result.entries) ? result.entries : [];
+    const validIds = new Set(s.faceQueue.entries.filter(entry => entry.status === 'waiting').map(entry => entry.id));
+    s.faceQueue.selectedIds = new Set([...s.faceQueue.selectedIds].filter(id => validIds.has(id)));
+    s.faceQueue.loaded = true;
+  } catch (error) {
+    s.faceQueue.error = error.message || '얼굴 출석 대기 명단을 불러오지 못했어요.';
+    throw error;
+  } finally {
+    s.faceQueue.loading = false;
+  }
+}
+
 function getAttendanceVisual(mark) {
   const m = String(mark || '').trim();
   const found = ATT_MODES.find(x => x.mark === m);
@@ -226,6 +252,7 @@ function renderClassTools() {
   const tabs = [
     ['teams', '🎲', '조 편성'],
     ['attendance', '📋', '출석 체크'],
+    ['facequeue', '🙂', '얼굴 출석 대기'],
     ['spec', '🏅', '스펙쌓기']
   ];
   if (!tabs.some(([id]) => id === classTools.tab)) classTools.tab = 'teams';
@@ -234,7 +261,7 @@ function renderClassTools() {
     <h1 class="activity-title" style="font-size:34px;">도구함</h1>
     <p class="activity-intro" style="font-size:16px;color:#94a3b8;">수업에 필요한 출석·스펙·조 편성 도구를 한눈에 사용해요.</p>
     <section style="background:#121726;border:1px solid #2a334d;border-radius:22px;padding:20px;">
-      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px;">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px;">
         ${tabs.map(([id, icon, label]) => {
           const active = classTools.tab === id;
           return `
@@ -403,6 +430,70 @@ function drawClassToolContent() {
       }).catch(err => {
         if (err.code === 401) drawClassToolContent();
         else el.innerHTML = `<div style="padding:24px;text-align:center;color:#fb7185;">출석부를 불러오지 못했어요. (${safeText(err.message)})</div>`;
+      });
+      break;
+    }
+
+    case 'facequeue': {
+      if (!s.auth.token) {
+        renderPinGate(el, '얼굴 출석 대기 명단', '사범님 PIN으로 인증한 뒤 대기 학생을 타임별로 배정해 주세요.', () => drawClassToolContent());
+        return;
+      }
+      const paintQueue = () => {
+        const waiting = s.faceQueue.entries.filter(entry => entry.status === 'waiting');
+        const assigned = s.faceQueue.entries.filter(entry => entry.status === 'assigned');
+        const selected = s.faceQueue.selectedIds;
+        el.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+            <div><small style="color:#38bdf8;font-weight:800;">FACE ATTENDANCE QUEUE</small><h2 style="margin:2px 0;font-size:28px;">얼굴 출석 대기 명단</h2><p style="margin:0;color:#94a3b8;font-size:15px;">아이들이 인식되어 대기 중이에요. 선택한 인원만 타임을 지정합니다.</p></div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><input type="date" id="faceQueueDate" value="${safeText(s.attendance.date)}" style="font-size:15px;padding:8px 12px;"><button type="button" id="faceQueueRefresh" style="padding:9px 14px;border-radius:12px;border:1px solid #394566;background:#0d1220;color:#fff;font-size:14px;font-weight:800;cursor:pointer;">새로고침</button><a href="/face-kiosk" target="_blank" rel="noopener" style="padding:10px 14px;border-radius:12px;background:#182035;border:1px solid #394566;color:#fff;font-weight:800;text-decoration:none;">입구 키오스크 열기</a></div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px;margin-bottom:14px;border-radius:16px;background:#182035;border:1px solid #2a334d;">
+            <button type="button" id="faceSelectAll" style="padding:10px 14px;border-radius:12px;border:1px solid #394566;background:#0d1220;color:#fff;font-weight:800;">${waiting.length && waiting.every(entry => selected.has(entry.id)) ? '선택 해제' : '대기자 전체 선택'}</button>
+            <label for="faceQueueMark" style="color:#cbd5e1;font-weight:800;">선택한 학생 타임:</label>
+            <select id="faceQueueMark" style="font-size:16px;padding:10px 14px;border-radius:12px;background:#0d1220;color:#fff;border:1px solid #394566;">${ATT_MODES.filter(mode => ['2','3','4','5'].includes(mode.mark)).map(mode => `<option value="${mode.mark}">${safeText(mode.label)}</option>`).join('')}</select>
+            <button type="button" id="faceAssignBtn" ${selected.size ? '' : 'disabled'} style="padding:11px 18px;border-radius:12px;border:0;background:${selected.size ? '#4ade80' : '#394566'};color:${selected.size ? '#092016' : '#94a3b8'};font-size:16px;font-weight:900;cursor:${selected.size ? 'pointer' : 'not-allowed'};">${selected.size}명 타임 배정·출석 기록</button>
+            <button type="button" id="faceQueueLock" style="margin-left:auto;padding:9px 14px;border-radius:12px;border:1px solid #394566;background:#0d1220;color:#fff;font-size:14px;font-weight:800;cursor:pointer;">잠금</button>
+          </div>
+          ${s.faceQueue.error ? `<div style="color:#fb7185;padding:10px 0;">${safeText(s.faceQueue.error)}</div>` : ''}
+          <h3 style="margin:16px 0 10px;">대기 중 · ${waiting.length}명</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;">
+            ${waiting.map(entry => `<label style="display:flex;align-items:center;gap:12px;min-height:76px;padding:14px;border-radius:15px;border:1.5px solid ${selected.has(entry.id) ? '#4ade80' : '#394566'};background:${selected.has(entry.id) ? 'rgba(74,222,128,.12)' : '#182035'};cursor:pointer;"><input type="checkbox" data-face-queue-id="${safeText(entry.id)}" ${selected.has(entry.id) ? 'checked' : ''} style="width:22px;height:22px;accent-color:#4ade80;"><span><b style="display:block;font-size:18px;">${safeText(entry.studentName)}</b><small style="color:#94a3b8;">도착 ${safeText(String(entry.arrivedAt || '').slice(11,16))}</small></span></label>`).join('') || '<div style="color:#94a3b8;padding:16px;">현재 대기 중인 학생이 없어요.</div>'}
+          </div>
+          ${assigned.length ? `<h3 style="margin:22px 0 10px;">오늘 배정 완료 · ${assigned.length}명</h3><div style="display:flex;gap:8px;flex-wrap:wrap;">${assigned.map(entry => `<span style="padding:9px 12px;border-radius:12px;background:#182035;border:1px solid #394566;color:#cbd5e1;">${safeText(entry.studentName)} · ${safeText(ATT_MODES.find(mode => mode.mark === entry.mark)?.label || entry.mark)}</span>`).join('')}</div>` : ''}
+          <p style="margin-top:18px;color:#94a3b8;font-size:14px;">타임을 지정하지 않은 친구는 계속 대기 상태로 남습니다. 나중에 선택해 배정할 수 있어요.</p>
+        `;
+        el.querySelectorAll('[data-face-queue-id]').forEach(input => input.onchange = () => {
+          if (input.checked) selected.add(input.dataset.faceQueueId); else selected.delete(input.dataset.faceQueueId);
+          paintQueue();
+        });
+        $('#faceQueueDate').onchange = event => { s.attendance.date = event.target.value || todayIsoDate(); s.faceQueue.loaded = false; s.faceQueue.selectedIds.clear(); drawClassToolContent(); };
+        $('#faceQueueRefresh').onclick = async () => { s.faceQueue.loaded = false; try { await ensureFaceQueueData(true); paintQueue(); } catch (error) { s.faceQueue.error = error.message; paintQueue(); } };
+        $('#faceSelectAll').onclick = () => { if (waiting.length && waiting.every(entry => selected.has(entry.id))) selected.clear(); else waiting.forEach(entry => selected.add(entry.id)); paintQueue(); };
+        $('#faceQueueLock').onclick = () => { setSpecToken(''); s.faceQueue.loaded = false; drawClassToolContent(); };
+        $('#faceAssignBtn').onclick = async () => {
+          const button = $('#faceAssignBtn');
+          const chosenMark = $('#faceQueueMark').value;
+          button.disabled = true;
+          try {
+            const result = await specFetch('/api/spec/face-queue/assign', { method: 'POST', body: JSON.stringify({ date: s.attendance.date, ids: [...selected], mark: chosenMark }) });
+            selected.clear();
+            s.faceQueue.loaded = false;
+            s.attendance.loaded = false;
+            await Promise.all([ensureFaceQueueData(true), ensureAttendanceData(s.attendance.date, true)]);
+            toast?.(`${result.assigned.length}명을 ${ATT_MODES.find(mode => mode.mark === chosenMark)?.label || '타임'}으로 배정했어요.`);
+            paintQueue();
+          } catch (error) {
+            if (error.code === 401) drawClassToolContent();
+            else { s.faceQueue.error = error.message; toast?.(error.message || '타임 배정에 실패했어요.'); paintQueue(); }
+          }
+        };
+      };
+      if (s.faceQueue.loaded) { paintQueue(); return; }
+      el.innerHTML = '<div style="padding:28px;text-align:center;font-size:19px;color:#94a3b8;">얼굴 출석 대기 명단을 불러오는 중이에요…</div>';
+      ensureFaceQueueData(true).then(() => { if (classTools.tab === 'facequeue') paintQueue(); }).catch(error => {
+        if (error.code === 401) drawClassToolContent();
+        else { s.faceQueue.error = error.message; paintQueue(); }
       });
       break;
     }

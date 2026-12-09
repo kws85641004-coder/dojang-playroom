@@ -10,7 +10,11 @@ const specAuthSessions = new Map();
 const specLoginFailures = new Map();
 const SPEC_TAB = '스펙쌓기';
 const SPEC_HEADERS = ['ID', '날짜', '이름', '구분', '행사·심사명', '결과/급수', '메모', '수정일'];
-const SHEETS_API = 'https://sheets.googleapis.com/v4/spreadsheets';
+const FACE_QUEUE_TAB = '얼굴출석대기';
+const FACE_QUEUE_HEADERS = ['ID', '날짜', '이름', '도착시각', '상태', '타임', '수정일'];
+const SHEETS_API = process.env.NODE_ENV === 'test' && process.env.SHEETS_API_URL
+  ? String(process.env.SHEETS_API_URL).replace(/\/$/, '')
+  : 'https://sheets.googleapis.com/v4/spreadsheets';
 let cachedAccessToken = '';
 let cachedAccessTokenUntil = 0;
 
@@ -20,6 +24,10 @@ const types = {
 };
 
 const publicFiles = new Set(['/index.html', '/mark.svg', '/stage-icons.svg']);
+publicFiles.add('/face-kiosk.html');
+publicFiles.add('/face-kiosk.js');
+publicFiles.add('/face-kiosk.css');
+publicFiles.add('/models/mobilefacenet.onnx');
 for (const match of fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/(?:href|src)="(\/[^"#?]+)(?:#[^"]*)?"/g)) {
   publicFiles.add(match[1]);
 }
@@ -189,6 +197,115 @@ async function ensureSpecTab(metadata) {
   return target?.properties?.sheetId ?? sheets.find(sheet => sheet.properties?.title === SPEC_TAB)?.properties?.sheetId;
 }
 
+async function ensureFaceQueueTab(metadata) {
+  const sheets = metadata.sheets || [];
+  let target = sheets.find(sheet => sheet.properties?.title === FACE_QUEUE_TAB);
+  if (!target) {
+    const result = await sheetsRequest(`${spreadsheetEndpoint()}:batchUpdate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requests: [{ addSheet: { properties: { title: FACE_QUEUE_TAB } } }] })
+    });
+    target = result.replies?.[0]?.addSheet;
+  }
+  const existing = await readValues(`${FACE_QUEUE_TAB}!A1:G1`);
+  if (!existing.length || !existing[0]?.some(Boolean)) await writeValues(`${FACE_QUEUE_TAB}!A1:G1`, [FACE_QUEUE_HEADERS]);
+  return target?.properties?.sheetId ?? sheets.find(sheet => sheet.properties?.title === FACE_QUEUE_TAB)?.properties?.sheetId;
+}
+
+async function listFaceQueue(dateStr) {
+  const metadata = await getSheetMetadata();
+  await ensureFaceQueueTab(metadata);
+  const values = await readValues(`${FACE_QUEUE_TAB}!A2:G`);
+  return values.map((row, index) => ({
+    id: String(row[0] || ''), date: String(row[1] || ''), studentName: String(row[2] || ''),
+    arrivedAt: String(row[3] || ''), status: String(row[4] || 'waiting'), mark: String(row[5] || ''), rowIndex: index + 2
+  })).filter(entry => entry.id && entry.date === dateStr);
+}
+
+function koreanTimestamp() {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+  }).format(new Date()).replace(' ', 'T') + '+09:00';
+}
+
+async function addFaceArrival(studentName) {
+  const date = koreanTimestamp().slice(0, 10);
+  const name = String(studentName || '').trim().slice(0, 60);
+  if (!name) throw new Error('학생 이름을 확인해 주세요.');
+  const roster = await loadRoster(date);
+  if (!roster.names.includes(name)) throw new Error('명단에서 학생 이름을 찾을 수 없어요.');
+  const queue = await listFaceQueue(date);
+  const previous = queue.find(entry => entry.studentName === name);
+  if (previous) return { ok: true, id: previous.id, duplicate: true, status: previous.status, studentName: name, arrivedAt: previous.arrivedAt };
+  const existingMark = String((await getAttendanceForDate(date))[name] || '').trim();
+  const alreadyAssigned = ['2', '3', '4', '5'].includes(existingMark);
+
+  const metadata = await getSheetMetadata();
+  await ensureFaceQueueTab(metadata);
+  const id = crypto.randomUUID();
+  const arrivedAt = koreanTimestamp();
+  const range = encodeURIComponent(`${FACE_QUEUE_TAB}!A:G`);
+  await sheetsRequest(`${spreadsheetEndpoint()}/values/${range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ majorDimension: 'ROWS', values: [[id, date, name, arrivedAt, alreadyAssigned ? 'assigned' : 'waiting', alreadyAssigned ? existingMark : '', arrivedAt]] })
+  });
+  return { ok: true, id, duplicate: alreadyAssigned, status: alreadyAssigned ? 'assigned' : 'waiting', mark: alreadyAssigned ? existingMark : '', studentName: name, arrivedAt };
+}
+
+async function assignFaceQueue(dateStr, ids, mark) {
+  if (!['2', '3', '4', '5'].includes(String(mark))) throw new Error('타임을 선택해 주세요.');
+  const uniqueIds = [...new Set((Array.isArray(ids) ? ids : []).map(id => String(id)).filter(id => /^[0-9a-f-]{36}$/i.test(id)))].slice(0, 100);
+  if (!uniqueIds.length) throw new Error('배정할 학생을 선택해 주세요.');
+  const queue = await listFaceQueue(dateStr);
+  const selected = queue.filter(entry => uniqueIds.includes(entry.id) && entry.status === 'waiting');
+  if (selected.length !== uniqueIds.length) throw new Error('선택한 대기 항목이 변경됐어요. 새로고침 후 다시 선택해 주세요.');
+  const metadata = await getSheetMetadata();
+  const monthTab = pickMonthTab(metadata, dateStr);
+  const monthSheet = (metadata.sheets || []).find(sheet => sheet.properties?.title === monthTab);
+  const queueSheetId = await ensureFaceQueueTab(metadata);
+  if (!Number.isInteger(queueSheetId) || !Number.isInteger(monthSheet?.properties?.sheetId)) throw new Error('출석부 시트 정보를 확인해 주세요.');
+  const dayNum = String(Number(dateStr.slice(8, 10)));
+  const grid = await readValues(`'${monthTab}'!A3:AZ`);
+  const headerRow = grid[0] || [];
+  let attendanceCol = -1;
+  for (let c = 2; c < headerRow.length; c++) {
+    if (String(headerRow[c] || '').trim() === dayNum) { attendanceCol = c; break; }
+  }
+  if (attendanceCol < 0) throw new Error(`${monthTab} 탭에서 ${dayNum}일 열을 찾을 수 없어요.`);
+  const attendanceRows = new Map();
+  const currentAttendance = {};
+  for (let r = 1; r < grid.length; r++) {
+    const name = String(grid[r]?.[1] || '').trim();
+    if (!name) continue;
+    attendanceRows.set(name, r + 2);
+    currentAttendance[name] = String(grid[r]?.[attendanceCol] || '').trim();
+  }
+  const conflicts = selected.filter(entry => currentAttendance[entry.studentName] && currentAttendance[entry.studentName] !== mark);
+  if (conflicts.length) throw new Error(`이미 다른 타임으로 기록된 학생이 있어요: ${conflicts.map(entry => entry.studentName).join(', ')}`);
+  const requests = [];
+  for (const entry of selected) {
+    const rowIndex = attendanceRows.get(entry.studentName);
+    if (!Number.isInteger(rowIndex)) throw new Error(`${monthTab} 탭에서 ${entry.studentName} 이름을 찾을 수 없어요.`);
+    const timestamp = koreanTimestamp();
+    requests.push({ updateCells: {
+      range: { sheetId: monthSheet.properties.sheetId, startRowIndex: rowIndex, endRowIndex: rowIndex + 1, startColumnIndex: attendanceCol, endColumnIndex: attendanceCol + 1 },
+      rows: [{ values: [{ userEnteredValue: { stringValue: String(mark) } }] }],
+      fields: 'userEnteredValue'
+    } });
+    requests.push({ updateCells: {
+      range: { sheetId: queueSheetId, startRowIndex: entry.rowIndex - 1, endRowIndex: entry.rowIndex, startColumnIndex: 4, endColumnIndex: 7 },
+      rows: [{ values: [{ userEnteredValue: { stringValue: 'assigned' } }, { userEnteredValue: { stringValue: String(mark) } }, { userEnteredValue: { stringValue: timestamp } }] }],
+      fields: 'userEnteredValue'
+    } });
+  }
+  await sheetsRequest(`${spreadsheetEndpoint()}:batchUpdate`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ requests })
+  });
+  return { ok: true, assigned: selected.map(entry => ({ id: entry.id, studentName: entry.studentName, mark })) };
+}
+
 function columnIndexToLetter(idx) {
   let num = idx + 1;
   let str = '';
@@ -314,13 +431,14 @@ function isSpecConfigured() {
   return Boolean(String(process.env.SPEC_ADMIN_PIN || '').trim() && getSpreadsheetId() && hasGoogleCredentials());
 }
 
-function authorizeSpec(req) {
+function authorizeSpec(req, requiredScope = 'coach') {
   const token = String(req.headers['x-spec-session'] || '');
   const entry = specAuthSessions.get(token);
   if (!entry || entry.expiresAt < Date.now()) {
     if (token) specAuthSessions.delete(token);
     return false;
   }
+  if (entry.scope !== requiredScope) return false;
   entry.expiresAt = Date.now() + 6 * 60 * 60 * 1000;
   return true;
 }
@@ -337,7 +455,7 @@ function hasCapability(req, header, expected) {
 
 function apiError(res, error) {
   console.error('[spec-records]', error?.message || error);
-  if (error?.message?.startsWith('날짜') || error?.message?.startsWith('아이 ') || error?.message?.startsWith('내용') || error?.message?.includes('찾을 수 없')) {
+  if (error?.message?.startsWith('날짜') || error?.message?.startsWith('아이 ') || error?.message?.startsWith('학생') || error?.message?.startsWith('타임') || error?.message?.startsWith('배정') || error?.message?.includes('찾을 수 없') || error?.message?.startsWith('이미 ')) {
     return json(res, 400, { error: error.message });
   }
   return json(res, 502, { error: 'Google Sheets 연결을 확인해 주세요. Render의 시트 설정과 권한을 확인해야 합니다.' });
@@ -371,8 +489,24 @@ const server = http.createServer(async (req, res) => {
       }
       specLoginFailures.delete(ip);
       const token = crypto.randomBytes(32).toString('base64url');
-      specAuthSessions.set(token, { expiresAt: Date.now() + 6 * 60 * 60 * 1000 });
-      return json(res, 200, { token });
+      const scope = body.scope === 'face-kiosk' ? 'face-kiosk' : 'coach';
+      specAuthSessions.set(token, { scope, expiresAt: Date.now() + 6 * 60 * 60 * 1000 });
+      return json(res, 200, { token, scope });
+    }
+
+    if (url.pathname.startsWith('/api/face/')) {
+      if (!authorizeSpec(req, 'face-kiosk')) return json(res, 401, { error: 'unauthorized' });
+      if (req.method === 'GET' && url.pathname === '/api/face/roster') {
+        const dateStr = String(url.searchParams.get('date') || '').trim();
+        if (dateStr && !isValidDateString(dateStr)) return json(res, 400, { error: '날짜 형식을 확인해 주세요.' });
+        return json(res, 200, await loadRoster(dateStr));
+      }
+      if (req.method === 'POST' && url.pathname === '/api/face/arrival') {
+        const body = await readBody(req);
+        const result = await addFaceArrival(body.studentName);
+        return json(res, result.duplicate ? 200 : 201, result);
+      }
+      return json(res, 404, { error: 'not_found' });
     }
 
     if (url.pathname.startsWith('/api/spec/') && url.pathname !== '/api/spec/status' && url.pathname !== '/api/spec/auth') {
@@ -420,6 +554,19 @@ const server = http.createServer(async (req, res) => {
         if (!isValidDateString(dateStr) || !studentName) return json(res, 400, { error: '출석 정보를 확인해 주세요.' });
         await upsertAttendance(dateStr, studentName, mark);
         return json(res, 200, { ok: true, mark });
+      }
+
+      if (req.method === 'GET' && url.pathname === '/api/spec/face-queue') {
+        const dateStr = String(url.searchParams.get('date') || '').trim();
+        if (!isValidDateString(dateStr)) return json(res, 400, { error: '날짜 형식을 확인해 주세요.' });
+        return json(res, 200, { date: dateStr, entries: await listFaceQueue(dateStr) });
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/spec/face-queue/assign') {
+        const body = await readBody(req);
+        const dateStr = String(body.date || '').trim();
+        if (!isValidDateString(dateStr)) return json(res, 400, { error: '날짜 형식을 확인해 주세요.' });
+        return json(res, 200, await assignFaceQueue(dateStr, body.ids, body.mark));
       }
 
       const match = url.pathname.match(/^\/api\/spec\/records\/([0-9a-f-]{36})$/i);
@@ -563,7 +710,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET') {
-      let file = decodeURIComponent(url.pathname === '/join' ? '/index.html' : url.pathname);
+      let file = decodeURIComponent(url.pathname === '/join' ? '/index.html' : url.pathname === '/face-kiosk' ? '/face-kiosk.html' : url.pathname);
       if (file === '/') file = '/index.html';
       if (!publicFiles.has(file)) return json(res, 404, { error: 'not_found' });
       const resolved = path.resolve(root, `.${file}`);
@@ -577,7 +724,7 @@ const server = http.createServer(async (req, res) => {
     }
     return json(res, 404, { error: 'not_found' });
   } catch (error) {
-    if (url.pathname.startsWith('/api/spec/')) return apiError(res, error);
+    if (url.pathname.startsWith('/api/spec/') || url.pathname.startsWith('/api/face/')) return apiError(res, error);
     if (!res.headersSent) return json(res, 400, { error: 'bad_request' });
     return res.end();
   }
