@@ -56,7 +56,7 @@ function createInitialArenas() {
 }
 
 function createInitialKickState() {
-  return { running: false, threshold: 18, cooldown: 650, powerScale: 1.0 };
+  return { running: false, threshold: 18, cooldown: 450, powerScale: 1.0, teamCount: 1, roundId: 0 };
 }
 
 function json(res, status, data) {
@@ -70,17 +70,45 @@ function json(res, status, data) {
 
 function emit(session, data) {
   const line = `data: ${JSON.stringify(data)}\n\n`;
-  for (const client of session.clients) client.write(line);
+  for (const client of session.clients) {
+    if (client.destroyed || client.writableEnded) { session.clients.delete(client); continue; }
+    try { client.write(line); } catch { session.clients.delete(client); }
+  }
 }
 
-function readBody(req) {
+function sessionSnapshot(session, type = 'snapshot') {
+  return { type, people: session.people, arenas: session.arenas, kickState: session.kickState };
+}
+
+function removeParticipant(session, id) {
+  delete session.people[id];
+  session.participantTokens.delete(id);
+  session.participantSeen.delete(id);
+}
+
+// A lost browser cannot keep occupying a slot forever. SSE alone is not proof
+// that the phone is alive: proxies can keep a dead socket open.
+const participantLeaseMs = process.env.NODE_ENV === 'test'
+  ? Math.max(500, Number(process.env.PARTICIPANT_LEASE_MS) || 60000) : 60000;
+const leaseSweep = setInterval(() => {
+  for (const session of sessions.values()) {
+    let changed = false;
+    for (const [id, seen] of session.participantSeen) {
+      if (Date.now() - seen > participantLeaseMs) { removeParticipant(session, id); changed = true; }
+    }
+    if (changed) emit(session, sessionSnapshot(session));
+  }
+}, Math.min(5000, participantLeaseMs));
+leaseSweep.unref();
+
+function readBody(req, maxBytes = 16384) {
   return new Promise((resolve, reject) => {
     let data = '';
     let settled = false;
     req.on('data', chunk => {
       if (settled) return;
       data += chunk;
-      if (Buffer.byteLength(data) > 16384) {
+      if (Buffer.byteLength(data) > maxBytes) {
         settled = true;
         reject(new Error('body too large'));
       }
@@ -349,6 +377,33 @@ async function listRecords() {
   return values.map((row, index) => rowToRecord(row, index + 2)).filter(Boolean);
 }
 
+// Serialize batch writes so simultaneous retries cannot append the same rows twice.
+let specBatchTail = Promise.resolve();
+function saveRecordBatch(records, batchId) {
+  const work = specBatchTail.then(async () => {
+    const existing = await listRecords();
+    const byId = new Map(existing.map(record => [record.id, record]));
+    const updatedAt = new Date().toISOString();
+    const requested = new Map();
+    for (const value of records) {
+      const digest = crypto.createHash('sha256').update(`spec:${batchId}:${JSON.stringify(value)}`).digest('hex');
+      const id = `${digest.slice(0,8)}-${digest.slice(8,12)}-4${digest.slice(13,16)}-8${digest.slice(17,20)}-${digest.slice(20,32)}`;
+      requested.set(id, { id, ...value, updatedAt });
+    }
+    const missing = [...requested.values()].filter(record => !byId.has(record.id));
+    if (missing.length) {
+      const values = missing.map(v => [v.id, v.date, v.studentName, v.kind, v.title, v.result, v.memo, v.updatedAt]);
+      const range = encodeURIComponent(`${SPEC_TAB}!A:H`);
+      await sheetsRequest(`${spreadsheetEndpoint()}/values/${range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
+        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({majorDimension:'ROWS', values})
+      });
+    }
+    return { records:[...requested.values()].map(v => byId.get(v.id) || v), created:missing.length, existing:requested.size-missing.length };
+  });
+  specBatchTail = work.catch(() => {});
+  return work;
+}
+
 function pickMonthTab(metadata, dateStr) {
   const titles = (metadata.sheets || []).map(sheet => String(sheet.properties?.title || ''));
   const monthTabs = titles.filter(title => /^(?:[1-9]|1[0-2])월$/.test(title));
@@ -524,6 +579,17 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { records });
       }
 
+      if (req.method === 'POST' && url.pathname === '/api/spec/records/batch') {
+        const body = await readBody(req, 512 * 1024);
+        if (!Array.isArray(body.records) || !body.records.length || body.records.length > 500 || !/^[a-zA-Z0-9_-]{8,120}$/.test(String(body.batchId || ''))) {
+          return json(res, 400, {error:'일괄 등록 정보와 등록 번호를 확인해 주세요.'});
+        }
+        let records;
+        try { records = body.records.map(normalizeRecord); }
+        catch (error) { return json(res, 400, {error:error.message}); }
+        return json(res, 200, await saveRecordBatch(records, body.batchId));
+      }
+
       if (req.method === 'POST' && url.pathname === '/api/spec/records') {
         const body = await readBody(req);
         const value = normalizeRecord(body);
@@ -593,35 +659,73 @@ const server = http.createServer(async (req, res) => {
       return json(res, 404, { error: 'not_found' });
     }
 
-    const match = url.pathname.match(/^\/api\/session\/([A-Z0-9]+)\/(events|join|kick|kick-sync|kick-reset|arena-sync|arena-score)$/i);
+    const match = url.pathname.match(/^\/api\/session\/([A-Z0-9]+)\/(events|join|leave|heartbeat|participants-reset|kick|kick-sync|kick-reset|arena-sync|arena-score|referee-connect)$/i);
     if (match) {
       const code = match[1].toUpperCase();
       const action = match[2].toLowerCase();
       const session = getSession(code);
       if (!session) return json(res, 404, { error: 'session_not_found' });
       if (req.method === 'GET' && action === 'events') {
-        res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', 'Connection': 'keep-alive' });
-        res.write(`data: ${JSON.stringify({ type: 'snapshot', people: session.people, arenas: session.arenas, kickState: session.kickState })}\n\n`);
+        res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', 'Connection': 'keep-alive', 'X-Accel-Buffering': 'no' });
+        res.flushHeaders();
+        res.write(`retry: 2000\ndata: ${JSON.stringify(sessionSnapshot(session))}\n\n`);
         session.clients.add(res);
-        const ping = setInterval(() => res.write(': ping\n\n'), 20000);
-        req.on('close', () => { clearInterval(ping); session.clients.delete(res); });
+        const ping = setInterval(() => {
+          if (!res.destroyed) res.write(`event: heartbeat\ndata: ${Date.now()}\n\n`);
+        }, 10000);
+        res.on('close', () => { clearInterval(ping); session.clients.delete(res); });
         return;
       }
       if (req.method === 'POST' && action === 'join') {
         const data = await readBody(req);
         const id = String(data.id || crypto.randomUUID()).slice(0, 50);
-        const name = String(data.name || '도전자').replace(/[<>]/g, '').trim().slice(0, 12) || '도전자';
+        if (!/^[A-Za-z0-9_-]{1,50}$/.test(id)) return json(res, 400, { error: 'invalid_participant_id' });
         const existing = session.people[id];
         const existingToken = session.participantTokens.get(id);
-        if (existing && !hasCapability(req, 'x-participant-token', existingToken)) {
+        if ((existing || req.headers['x-participant-token']) && !hasCapability(req, 'x-participant-token', existingToken)) {
           return json(res, 403, { error: 'participant_reconnect_forbidden' });
         }
+        const requestedTeam = data.team == null ? null : Number(data.team);
+        if (requestedTeam !== null && (!Number.isInteger(requestedTeam) || requestedTeam < 1 || requestedTeam > session.kickState.teamCount)) {
+          return json(res, 400, { error: 'invalid_team' });
+        }
+        const occupied = new Set(Object.values(session.people).map(person => person.team));
+        const team = existing?.team || requestedTeam || Array.from({ length: session.kickState.teamCount }, (_, i) => i + 1).find(slot => !occupied.has(slot));
+        if (!existing && (!team || occupied.has(team))) return json(res, 409, { error: team ? 'team_occupied' : 'teams_full' });
         const participantToken = existingToken || crypto.randomBytes(24).toString('base64url');
-        const person = existing ? { ...existing, name } : { id, name, hits: 0, best: 0 };
+        const person = existing || { id, team, name: `${team}팀`, hits: 0, best: 0, power: 0 };
         session.participantTokens.set(id, participantToken);
+        session.participantSeen.set(id, Date.now());
         session.people[id] = person;
-        emit(session, { type: 'snapshot', people: session.people, arenas: session.arenas, kickState: session.kickState });
+        emit(session, sessionSnapshot(session));
         return json(res, 200, { person, participantToken, kickState: session.kickState });
+      }
+      if (req.method === 'POST' && (action === 'leave' || action === 'heartbeat')) {
+        const data = await readBody(req);
+        const id = String(data.id || '');
+        const expected = session.participantTokens.get(id);
+        // Beacon cannot set headers. Its body capability is accepted only for
+        // revoking that same participant, never for scoring or coach actions.
+        const authorized = hasCapability(req, 'x-participant-token', expected)
+          || (action === 'leave' && expected && safeEqual(data.participantToken || '', expected));
+        if (!authorized) return json(res, 403, { error: 'participant_token_required' });
+        if (action === 'leave') {
+          removeParticipant(session, id);
+          emit(session, sessionSnapshot(session));
+          return json(res, 200, { ok: true });
+        }
+        session.participantSeen.set(id, Date.now());
+        return json(res, 200, { person: session.people[id], kickState: session.kickState });
+      }
+      if (req.method === 'POST' && action === 'participants-reset') {
+        if (!hasCapability(req, 'x-coach-token', session.coachToken)) return json(res, 403, { error: 'coach_token_required' });
+        session.people = {};
+        session.participantTokens.clear();
+        session.participantSeen.clear();
+        session.kickState.running = false;
+        session.kickState.roundId += 1;
+        emit(session, sessionSnapshot(session, 'participants-reset'));
+        return json(res, 200, sessionSnapshot(session, 'participants-reset'));
       }
       if (req.method === 'POST' && action === 'kick') {
         const data = await readBody(req);
@@ -629,30 +733,51 @@ const server = http.createServer(async (req, res) => {
         const person = session.people[id];
         if (!person) return json(res, 404, { error: 'participant_not_found' });
         if (!hasCapability(req, 'x-participant-token', session.participantTokens.get(id))) return json(res, 403, { error: 'participant_token_required' });
-        person.hits = Math.max(0, Math.min(9999, Number(data.hits) || 0));
-        person.best = Math.max(person.best, Math.min(99, Number(data.best) || 0));
+        session.participantSeen.set(id, Date.now());
+        if ((data.roundId !== undefined || session.kickState.roundId > 0) && data.roundId !== session.kickState.roundId) {
+          return json(res, 409, { error: 'round_changed', person, kickState: session.kickState });
+        }
+        const hits = Math.max(0, Math.min(9999, Math.floor(Number(data.hits) || 0)));
+        const power = Math.max(0, Math.min(500, Math.round(Number(data.power ?? data.best) || 0)));
+        if (hits >= person.hits) person.power = power;
+        person.hits = Math.max(person.hits, hits);
+        person.best = Math.max(person.best, Math.max(0, Math.min(500, Math.round(Number(data.best) || 0))), power);
         emit(session, { type: 'kick', person });
-        return json(res, 200, { ok: true });
+        return json(res, 200, { ok: true, person, kickState: session.kickState });
       }
       if (req.method === 'POST' && action === 'kick-sync') {
         if (!hasCapability(req, 'x-coach-token', session.coachToken)) return json(res, 403, { error: 'coach_token_required' });
         const data = await readBody(req);
         if (typeof data.running === 'boolean') session.kickState.running = data.running;
-        if (typeof data.threshold === 'number') session.kickState.threshold = Math.max(5, Math.min(80, data.threshold));
-        if (typeof data.cooldown === 'number') session.kickState.cooldown = Math.max(150, Math.min(2000, data.cooldown));
-        if (typeof data.powerScale === 'number') session.kickState.powerScale = Math.max(0.2, Math.min(3.0, data.powerScale));
+        if (Number.isFinite(data.threshold)) session.kickState.threshold = Math.max(1, Math.min(150, data.threshold));
+        if (Number.isFinite(data.cooldown)) session.kickState.cooldown = Math.max(100, Math.min(2000, data.cooldown));
+        if (Number.isFinite(data.powerScale)) session.kickState.powerScale = Math.max(0.01, Math.min(3.0, data.powerScale));
+        if (Number.isFinite(data.teamCount)) {
+          const highestOccupied = Math.max(1, ...Object.values(session.people).map(person => person.team));
+          session.kickState.teamCount = Math.max(highestOccupied, Math.max(1, Math.min(10, Math.floor(data.teamCount))));
+        }
         emit(session, { type: 'kick-sync', kickState: session.kickState });
         return json(res, 200, { kickState: session.kickState });
       }
       if (req.method === 'POST' && action === 'kick-reset') {
         if (!hasCapability(req, 'x-coach-token', session.coachToken)) return json(res, 403, { error: 'coach_token_required' });
         session.kickState.running = false;
+        session.kickState.roundId += 1;
         for (const person of Object.values(session.people)) {
           person.hits = 0;
           person.best = 0;
+          person.power = 0;
         }
         emit(session, { type: 'kick-reset', people: session.people, kickState: session.kickState });
         return json(res, 200, { ok: true, people: session.people, kickState: session.kickState });
+      }
+      if (req.method === 'POST' && action === 'referee-connect') {
+        const data = await readBody(req);
+        const court = Number(data.court);
+        if (!Number.isInteger(court) || court < 1 || court > 10 || !hasCapability(req, 'x-referee-token', session.refereeTokens[court])) {
+          return json(res, 403, { error: 'referee_token_required' });
+        }
+        return json(res, 200, { arenas: session.arenas });
       }
       if (req.method === 'POST' && action === 'arena-sync') {
         if (!hasCapability(req, 'x-coach-token', session.coachToken)) return json(res, 403, { error: 'coach_token_required' });
@@ -697,7 +822,7 @@ const server = http.createServer(async (req, res) => {
       const code = crypto.randomBytes(6).toString('hex').toUpperCase();
       const coachToken = crypto.randomBytes(32).toString('base64url');
       const refereeTokens = Object.fromEntries(Array.from({ length: 10 }, (_, index) => [index + 1, crypto.randomBytes(24).toString('base64url')]));
-      const session = { code, coachToken, refereeTokens, participantTokens: new Map(), people: {}, arenas: createInitialArenas(), kickState: createInitialKickState(), clients: new Set(), created: Date.now() };
+      const session = { code, coachToken, refereeTokens, participantTokens: new Map(), participantSeen: new Map(), people: {}, arenas: createInitialArenas(), kickState: createInitialKickState(), clients: new Set(), created: Date.now() };
       sessions.set(code, session);
       setTimeout(() => {
         const value = sessions.get(code);

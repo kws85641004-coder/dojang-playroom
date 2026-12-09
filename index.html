@@ -7,39 +7,36 @@
   <meta name="description" content="우리 도장의 요일별 수련과 게임, 수업 타이머를 한 곳에서 시작해요.">
   <title>도장 플레이룸 — 태권도 수업 스튜디오</title>
   <link rel="icon" href="/mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css?v=20261209-room3">
-  <link rel="stylesheet" href="/week.css?v=20261209-room3">
-  <link rel="stylesheet" href="/class-tools.css?v=20261209-room3">
-  <link rel="stylesheet" href="/spec-records.css?v=20261209-room3">
-  <link rel="stylesheet" href="/monday-studio.css?v=20261209-room3">
-  <link rel="stylesheet" href="/monday-wheel.css?v=20261209-room3">
-  <link rel="stylesheet" href="/monday-dice.css?v=20261209-room3">
-  <link rel="stylesheet" href="/dodge-pack.css?v=20261209-room3">
-  <link rel="stylesheet" href="/dodge-editor.css?v=20261209-room3">
-  <link rel="stylesheet" href="/monday-interval.css?v=20261209-room3">
-  <link rel="stylesheet" href="/monday-records.css?v=20261209-room3">
-  <link rel="stylesheet" href="/monday-shuttle.css?v=20261209-room3">
-  <link rel="stylesheet" href="/monday-games.css?v=20261209-room3">
-  <link rel="stylesheet" href="/toolbox-tools.css?v=20261209-room3">
-  <link rel="stylesheet" href="/phone-room.css?v=20261209-room3">
-  <link rel="stylesheet" href="/playroom.css?v=20261209-room3">
+  <link rel="stylesheet" href="/styles.css?v=20261209-room4">
+  <link rel="stylesheet" href="/week.css?v=20261209-room4">
+  <link rel="stylesheet" href="/class-tools.css?v=20261209-room4">
+  <link rel="stylesheet" href="/spec-records.css?v=20261209-room4">
+  <link rel="stylesheet" href="/monday-studio.css?v=20261209-room4">
+  <link rel="stylesheet" href="/monday-wheel.css?v=20261209-room4">
+  <link rel="stylesheet" href="/monday-dice.css?v=20261209-room4">
+  <link rel="stylesheet" href="/dodge-pack.css?v=20261209-room4">
+  <link rel="stylesheet" href="/dodge-editor.css?v=20261209-room4">
+  <link rel="stylesheet" href="/monday-interval.css?v=20261209-room4">
+  <link rel="stylesheet" href="/monday-records.css?v=20261209-room4">
+  <link rel="stylesheet" href="/monday-shuttle.css?v=20261209-room4">
+  <link rel="stylesheet" href="/monday-games.css?v=20261209-room4">
+  <link rel="stylesheet" href="/toolbox-tools.css?v=20261209-room4">
+  <link rel="stylesheet" href="/phone-room.css?v=20261209-room4">
+  <link rel="stylesheet" href="/playroom.css?v=20261209-room4">
 </head>
 <body>
   <div id="app" class="app-shell" data-screen="home">
     <header class="topbar"><div class="bar-inner">
       <a class="arcade-brand" href="/" data-go="home" aria-label="도장 플레이룸 홈"><span class="brand-pad"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#arcade"></use></svg></span><span>도장 플레이룸<small>수업을 여는 공간</small></span></a>
-      <nav class="global-nav" aria-label="공통 메뉴"><button type="button" data-room="equipment">장비실</button><button type="button" data-room="classroom">수업 프로그램</button><button type="button" data-room="operations">출석·기록</button></nav>
       <div class="bar-actions"><button type="button" class="chrome-btn" id="soundToggle" aria-label="소리 끄기" aria-pressed="true" title="소리 끄기"><svg class="glyph sound-on" aria-hidden="true"><use href="/stage-icons.svg#speaker"></use></svg><svg class="glyph sound-off" aria-hidden="true"><use href="/stage-icons.svg#mute"></use></svg><span class="audio-on">소리 켜짐</span><span class="audio-off">소리 꺼짐</span></button><button type="button" class="chrome-btn settings-open-btn" id="settingsOpenBtn" aria-label="설정 열기" aria-expanded="false" aria-controls="settingsOverlay" title="설정" data-suppress-game-speech><span aria-hidden="true">⚙</span><span>설정</span></button><button type="button" class="chrome-btn" id="fullscreenBtn" aria-label="전체 화면" aria-pressed="false" title="전체 화면"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#expand"></use></svg><span>전체 화면</span></button></div>
     </div></header>
     <div class="workspace"><main id="main" class="main-content"><div class="room-home">
- <section class="equipment-room" aria-labelledby="equipmentTitle">
-  <div class="equipment-intro"><span class="room-eyebrow">수업에 바로 쓰는 도구 모음</span><h1 id="equipmentTitle">장비실</h1><p>도구는 바로 꺼내고, 수업은 폴더에서 골라요. <br>오늘의 수련에 필요한 것만 한눈에.</p></div>
-  <div class="equipment-figures" aria-hidden="true"><span class="equipment-figure figure-watch"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#watch"></use></svg></span><span class="equipment-figure figure-ball"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#ball"></use></svg></span><span class="equipment-figure figure-helm"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#helm"></use></svg></span></div>
-  <span class="room-badge">바로 쓰는 수업 도구</span>
-  <nav class="equipment-shortcuts" aria-label="장비실 도구"><button type="button" data-equipment="timer" style="--folder-accent:#f7be30"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#timer"></use></svg><span>타이머</span></button><button type="button" data-equipment="interval" style="--folder-accent:#ed3949"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#star"></use></svg><span>인터벌</span></button><button type="button" data-equipment="stopwatch" style="--folder-accent:#4285ff"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#watch"></use></svg><span>스톱워치</span></button><button type="button" data-equipment="dice" style="--folder-accent:#2cbe7c"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#grid"></use></svg><span>주사위</span></button><button type="button" data-equipment="random" style="--folder-accent:#a871ed"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#tools"></use></svg><span>추첨·조 편성</span></button><button type="button" data-equipment="games" style="--folder-accent:#f7f5ed"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#arcade"></use></svg><span>왕중왕전</span></button></nav>
-  <button type="button" class="equipment-open" data-room="equipment"><span>장비 전체 보기</span><i aria-hidden="true">→</i></button>
- </section>
- <section class="folder-section" aria-label="프로그램 폴더"><div class="folder-grid"><button type="button" class="folder-card" data-room="classroom" style="--folder-accent:#a871ed"><span class="folder-card-head"><span class="folder-icon"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#gi"></use></svg></span><span class="folder-eyebrow">월요일부터 금요일까지</span></span><strong>수업 프로그램</strong><span class="folder-description">체력 · 도구 · 품새 · 겨루기 · 레크리에이션</span><span class="folder-footer"><span>폴더 열기</span><i aria-hidden="true">→</i></span></button><button type="button" class="folder-card" data-room="operations" style="--folder-accent:#ff9158"><span class="folder-card-head"><span class="folder-icon"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#tools"></use></svg></span><span class="folder-eyebrow">우리 도장의 하루를 기록해요</span></span><strong>출석·기록</strong><span class="folder-description">출석 체크 · 얼굴 출석 대기 · 스펙쌓기 · 줄넘기</span><span class="folder-footer"><span>폴더 열기</span><i aria-hidden="true">→</i></span></button><button type="button" class="folder-card" data-room="training" style="--folder-accent:#2cbe7c"><span class="folder-card-head"><span class="folder-icon"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#shoe"></use></svg></span><span class="folder-eyebrow">움직임에 재미를 더해요</span></span><strong>운동·체력</strong><span class="folder-description">인터벌 · 셔틀런 · 운동 룰렛 · 운동 주사위</span><span class="folder-footer"><span>폴더 열기</span><i aria-hidden="true">→</i></span></button><button type="button" class="folder-card" data-room="poomsae" style="--folder-accent:#55c9e8"><span class="folder-card-head"><span class="folder-icon"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#gi"></use></svg></span><span class="folder-eyebrow">보고 듣고 몸으로 익혀요</span></span><strong>품새 수련</strong><span class="folder-description">품새 퀴즈 · 품새 배우기 · 듣고 맞추기</span><span class="folder-footer"><span>폴더 열기</span><i aria-hidden="true">→</i></span></button><button type="button" class="folder-card" data-room="sparring" style="--folder-accent:#4285ff"><span class="folder-card-head"><span class="folder-icon"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#helm"></use></svg></span><span class="folder-eyebrow">우리 도장의 뜨거운 한 판</span></span><strong>겨루기 대회</strong><span class="folder-description">실시간 전광판 · 발차기 콤보 · 타격 챌린지</span><span class="folder-footer"><span>폴더 열기</span><i aria-hidden="true">→</i></span></button><button type="button" class="folder-card" data-room="dodge" style="--folder-accent:#ee8cb4"><span class="folder-card-head"><span class="folder-icon"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#ball"></use></svg></span><span class="folder-eyebrow">매 판 새로운 능력으로</span></span><strong>능력 피구</strong><span class="folder-description">능력 카드 선택 · 경기 타이머 · 능력 편집</span><span class="folder-footer"><span>폴더 열기</span><i aria-hidden="true">→</i></span></button></div></section>
+ <header class="room-home-heading"><span class="room-eyebrow">DOJANG PLAYROOM</span><h1>오늘의 수업을 열어요</h1><p>필요한 폴더를 골라 시작해요.</p></header>
+ <section class="folder-section" aria-label="플레이룸 폴더"><div class="folder-grid">
+  <button type="button" class="folder-card" data-room="equipment" style="--folder-accent:#55c9e8"><span class="folder-card-head"><span class="folder-icon"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#watch"></use></svg></span><span class="folder-eyebrow">바로 꺼내 쓰는 수업 도구</span></span><strong>장비실</strong><span class="folder-description">타이머 · 스톱워치 · 주사위<br>추첨·조 편성 · 반응 신호 · 폭탄 · 운명의 판</span><span class="folder-footer"><span>폴더 열기</span><i aria-hidden="true">→</i></span></button>
+  <button type="button" class="folder-card" data-room="classroom" style="--folder-accent:#a871ed"><span class="folder-card-head"><span class="folder-icon"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#gi"></use></svg></span><span class="folder-eyebrow">월요일부터 금요일까지</span></span><strong>수업 프로그램</strong><span class="folder-description">체력 · 도구 · 품새<br>겨루기 · 능력 피구</span><span class="folder-footer"><span>폴더 열기</span><i aria-hidden="true">→</i></span></button>
+  <button type="button" class="folder-card" data-room="operations" style="--folder-accent:#ff9158"><span class="folder-card-head"><span class="folder-icon"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#tools"></use></svg></span><span class="folder-eyebrow">우리 도장의 하루와 성장</span></span><strong>출석 기록</strong><span class="folder-description">출석 체크 · 얼굴출석 대기<br>스펙쌓기 · 줄넘기 기록실 · 입구 키오스크</span><span class="folder-footer"><span>폴더 열기</span><i aria-hidden="true">→</i></span></button>
+ </div></section>
  <footer class="room-foot"><span>도장 플레이룸</span><span>휴대폰 연결 코드 <b id="sessionCode">연결 중</b></span></footer>
 </div></main></div>
     <div id="roomOverlay" class="room-overlay" hidden></div>
@@ -73,22 +70,22 @@
   </div>
   <div id="joinScreen" class="join-screen hidden"></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="/qrcode.js?v=20261209-room3" defer></script>
-  <script src="/monday-wheel.js?v=20261209-room3" defer></script>
-  <script src="/monday-dice.js?v=20261209-room3" defer></script>
-  <script src="/monday-interval.js?v=20261209-room3" defer></script>
-  <script src="/monday-records.js?v=20261209-room3" defer></script>
-  <script src="/monday-shuttle.js?v=20261209-room3" defer></script>
-  <script src="/monday-games.js?v=20261209-room3" defer></script>
-  <script src="/tool-stopwatch.js?v=20261209-room3" defer></script>
-  <script src="/monday-lab.js?v=20261209-room3" defer></script>
-  <script src="/app.js?v=20261209-room3" defer></script>
-  <script src="/dodge-deck.js?v=20261209-room3" defer></script>
-  <script src="/dodge-editor.js?v=20261209-room3" defer></script>
-  <script src="/dodge-card-face.js?v=20261209-room3" defer></script>
-  <script src="/dayprogram.js?v=20261209-room3" defer></script>
-  <script src="/gamefx.js?v=20261209-room3" defer></script>
-  <script src="/spec-records.js?v=20261209-room3" defer></script>
-  <script src="/class-tools.js?v=20261209-room3" defer></script>
+  <script src="/qrcode.js?v=20261209-room4" defer></script>
+  <script src="/monday-wheel.js?v=20261209-room4" defer></script>
+  <script src="/monday-dice.js?v=20261209-room4" defer></script>
+  <script src="/monday-interval.js?v=20261209-room4" defer></script>
+  <script src="/monday-records.js?v=20261209-room4" defer></script>
+  <script src="/monday-shuttle.js?v=20261209-room4" defer></script>
+  <script src="/monday-games.js?v=20261209-room4" defer></script>
+  <script src="/tool-stopwatch.js?v=20261209-room4" defer></script>
+  <script src="/monday-lab.js?v=20261209-room4" defer></script>
+  <script src="/app.js?v=20261209-room4" defer></script>
+  <script src="/dodge-deck.js?v=20261209-room4" defer></script>
+  <script src="/dodge-editor.js?v=20261209-room4" defer></script>
+  <script src="/dodge-card-face.js?v=20261209-room4" defer></script>
+  <script src="/dayprogram.js?v=20261209-room4" defer></script>
+  <script src="/gamefx.js?v=20261209-room4" defer></script>
+  <script src="/spec-records.js?v=20261209-room4" defer></script>
+  <script src="/class-tools.js?v=20261209-room4" defer></script>
 </body>
 </html>

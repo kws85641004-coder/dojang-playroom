@@ -202,31 +202,19 @@ function renderClassTools() {
   const r = $('#activityRoot');
   if (!r) return;
   window.SpecRecords?.close?.();
-  const tabs = [
-    ['teams', '추첨·조 편성'],
-    ['attendance', '출석 체크'],
-    ['facequeue', '얼굴 출석 대기'],
-    ['spec', '스펙쌓기']
-  ];
-  if (!tabs.some(([id]) => id === classTools.tab)) classTools.tab = 'teams';
-  // All entry points share this shell and the same teams renderer. utility is
-  // retained as navigation metadata only; it never selects a second template.
+  const equipment = classTools.tab === 'teams';
+  if (!['teams', 'attendance', 'facequeue', 'spec'].includes(classTools.tab)) classTools.tab = 'attendance';
+  // The teams implementation is shared, but it never appears in operations.
+  // Week lessons keep their day navigation in the outer app shell.
+  const navigation = state.navigationContext === 'classroom' ? '' : equipment
+    ? window.referenceToolNavHtml?.('random') || ''
+    : window.operationsNavHtml?.(classTools.tab) || '';
   r.innerHTML = `
-    ${window.referenceToolNavHtml?.(classTools.tab === 'teams' ? 'random' : '') || ''}
-    <nav class="class-management-nav" aria-label="수업 관리" ${classTools.tab === 'teams' ? 'hidden' : ''}>
-      <strong>관리</strong>
-      ${tabs.map(([id, label]) => `<button type="button" data-tool-tab="${id}" aria-pressed="${classTools.tab === id}">${label}</button>`).join('')}
-    </nav>
+    ${navigation}
     <section id="toolContent" class="class-tool-content"></section>
   `;
   window.bindReferenceToolNav?.(r);
-  r.querySelectorAll('[data-tool-tab]').forEach(b => {
-    b.onclick = () => {
-      classTools.tab = b.dataset.toolTab;
-      classTools.utility = classTools.tab === 'teams' ? 'random' : null;
-      renderClassTools();
-    };
-  });
+  window.bindOperationsNav?.(r);
   drawClassToolContent();
 }
 

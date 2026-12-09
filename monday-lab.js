@@ -6,8 +6,7 @@
     ['interval','인터벌','운동 · 휴식 시간 설정'],
     ['shuttle','셔틀런','단계별 가속 · 왕복 카운트'],
     ['exercise','운동 룰렛','달리기 · 근력 · 유연성 뽑기'],
-    ['records','줄넘기 기록실','이름별 기록 · 순위'],
-    ['games','왕중왕전','반응 신호 · 폭탄 게임 · 운명의 판']
+    ['games','줄넘기 왕중왕전','팀 줄넘기 · 라운드 · 최종 순위']
   ];
   const strengthDefaults=[
     '스쿼트 5회','벽 밀기 5회','뒤꿈치 들기 10회','무릎 올리기 10회',
@@ -63,8 +62,7 @@
       clear();tab=next;
       host.querySelectorAll('[data-ml-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mlTab===tab)));
       let api;
-      if(tab==='records')api=window.MondayRecords.mount(slot);
-      else if(tab==='games')api=window.MondayGames.mount(slot,options.games||{});
+      if(tab==='games')api=window.MondayGames.mount(slot,{...(options.games||{}),mode:'rope'});
       else if(tab==='shuttle')api=window.MondayShuttle.mount(slot);
       else if(tab==='exercise')api=mountExerciseRoulette(slot);
       else api=window.MondayInterval.mount(slot);

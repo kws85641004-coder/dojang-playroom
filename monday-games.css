@@ -18,7 +18,7 @@
 #app .mg-root *, #app .mg-root *::before, #app .mg-root *::after { box-sizing: border-box; }
 #app .mg-nav {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 9px;
   margin: 0 0 14px;
 }
@@ -113,7 +113,41 @@
   overflow-wrap: anywhere;
   word-break: keep-all;
 }
-#app .mg-bracket-title { color: #a9aebb; white-space: nowrap; }
+#app .mg-root[data-mode="rope"] { --mg-accent: #f3f2e9; }
+#app .mg-root[data-mode="rope"] .mg-panel { grid-template-columns: minmax(0, 64fr) minmax(0, 36fr); }
+#app .mg-rope-content { display: flex; flex-direction: column; align-items: center; gap: 23px; width: 100%; min-width: 0; }
+#app .mg-rope-status { margin: 0; font-size: clamp(16px, 1.5vw, 22px); font-weight: 750; color: var(--mg-muted); }
+#app .mg-rope-move { font-size: clamp(45px, 12cqw, 112px); line-height: 1.12; text-wrap: balance; }
+#app .mg-rope-move.is-idle { color: #989fac; white-space: nowrap; font-size: clamp(44px, 21cqw, 175px); }
+#app .mg-rope-clock, #app .mg-roster-time, #app .mg-rope-change {
+  font-family: var(--class-clock-font, var(--timer-font, var(--title, sans-serif)));
+  font-weight: var(--class-clock-weight, 800);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+#app .mg-metric .mg-rope-clock { font-size: clamp(28px, 5cqw, 54px); letter-spacing: -.035em; white-space: nowrap; }
+#app .mg-rope-caption { max-width: 100%; margin: 0; color: #c5c9d1; font-size: clamp(17px, 1.65vw, 25px); font-weight: 750; overflow-wrap: anywhere; }
+#app .mg-rope-next { margin: 0; color: var(--mg-muted); font-size: clamp(15px, 1.2vw, 18px); }
+#app .mg-rope-next:empty { display: none; }
+#app .mg-rope-change { margin: 0 0 11px; color: #aeb4bf; text-align: right; font-size: 15px; }
+#app .mg-root .mg-rope-meter { height: 9px; background: #303442; overflow: hidden; }
+#app .mg-rope-fill { display: block; width: 100%; height: 100%; background: var(--mg-accent); border-radius: inherit; }
+#app .mg-display[data-state="preparing"] .mg-rope-move { color: #f7be30; }
+#app .mg-display[data-state="paused"] .mg-rope-move { color: #a2a9b7; }
+#app .mg-display[data-state="finished"] .mg-rope-move { color: #f7d578; font-size: clamp(39px, 14cqw, 120px); }
+#app .mg-root .mg-single-input { min-height: 46px; max-height: none; height: auto; resize: none; }
+#app .mg-roster { min-width: 0; padding: 13px; border: 1px solid #303744; border-radius: 11px; background: #10141c; }
+#app .mg-roster h3 { margin: 0 0 10px; color: #d9dde5; font-size: 15px; font-weight: 800; }
+#app .mg-roster-list { display: grid; gap: 7px; max-height: 210px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; margin: 0 0 8px; padding: 0; list-style: none; }
+#app .mg-roster-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 8px 9px; border: 1px solid #2a303c; border-radius: 8px; background: #1a202b; }
+#app .mg-roster-info { display: grid; gap: 3px; min-width: 0; flex: 1; }
+#app .mg-roster-name { font-size: 16px; font-weight: 800; overflow-wrap: anywhere; }
+#app .mg-roster-time { color: #aab2c1; font-size: 14px; }
+#app .mg-roster-rank { color: #f7d578; font-size: 20px; white-space: nowrap; }
+#app .mg-root .mg-rope-out { flex: 0 0 92px; min-height: 44px; padding: 7px; font-size: 14px; white-space: nowrap; background: #303644; }
+#app .mg-roster-item.is-out .mg-roster-name { color: #b6bdca; }
+#app .mg-root .mg-rope-finish { min-height: 46px; color: #f7d578; border-color: #65593b; }
+#app .mg-settings :disabled { opacity: .5; cursor: not-allowed; }
 #app .mg-display-footer { margin-top: auto; padding-top: 12px; }
 #app .mg-stage-rule { height: 8px; border-radius: 4px; background: var(--mg-accent); }
 #app .mg-stage-note { margin: 17px 0 0; color: var(--mg-muted); font-size: clamp(14px, 1.25vw, 18px); text-align: center; line-height: 1.6; overflow-wrap: anywhere; }
@@ -189,21 +223,9 @@
 #app .mg-hint { margin: 0; font-size: 13px; line-height: 1.65; color: var(--mg-muted); overflow-wrap: anywhere; }
 #app .mg-controls > .mg-hint { text-align: center; padding-inline: 5px; }
 #app .mg-warning { margin: 0; padding: 11px 14px; border: 1px solid #774357; border-radius: 8px; color: #ffc1d4; background: #2f1e28; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
-#app .mg-stage-matches { display: block; padding: 15px 0 24px; text-align: left; }
-#app .mg-round-title { margin: 0 0 15px; color: #dddfe5; font-size: 18px; letter-spacing: -.02em; }
-#app .mg-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-#app .mg-card { min-width: 0; border: 1px solid #383e4c; border-radius: 12px; background: #202530; padding: 15px; }
-#app .mg-card-label { display: block; margin-bottom: 12px; font-size: 13px; color: #a9afbd; font-weight: 750; }
-#app .mg-match-choices { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
-#app .mg-player { width: 100%; min-height: 54px; border-color: #454b58; background: #2b303b; font-size: clamp(18px, 1.8vw, 26px); }
-#app .mg-vs { text-align: center; font-size: 11px; font-weight: 850; color: #7f899a; }
-#app .mg-card.is-decided { border-color: #576357; background: #1e2827; }
-#app .mg-card h3 { margin: 6px 0; color: var(--mg-ink); font-size: 24px; line-height: 1.3; overflow-wrap: anywhere; }
-#app .mg-card-status { margin: 0; color: #b3c6bb; font-size: 12px; line-height: 1.5; }
-#app .mg-champion, #app .mg-signal-box, #app .mg-bomb-status, #app .mg-fate-result { display: flex; flex-direction: column; align-items: center; gap: 22px; width: 100%; min-width: 0; }
+#app .mg-signal-box, #app .mg-bomb-status, #app .mg-fate-result { display: flex; flex-direction: column; align-items: center; gap: 22px; width: 100%; min-width: 0; }
 #app .mg-result-label { color: var(--mg-muted); font-size: clamp(16px, 1.55vw, 23px); font-weight: 700; }
 #app .mg-result-caption { color: var(--mg-accent); font-size: clamp(19px, 2vw, 30px); font-weight: 850; }
-#app .mg-winner-name { font-size: clamp(42px, 17cqw, 140px); line-height: 1.1; letter-spacing: -.055em; overflow-wrap: anywhere; }
 #app .mg-name { font-size: clamp(44px, 20cqw, 170px); }
 #app .mg-signal-box .mg-giant { font-size: clamp(43px, 18cqw, 160px); }
 #app .mg-display[data-state="go"] .mg-giant, #app .mg-display[data-state="go"] .mg-metric b { color: #50e392; }
@@ -239,10 +261,11 @@
   #app .mg-stage-note { margin-top: 12px; font-size: 14px; }
 }
 @media (max-width: 760px) {
-  #app .mg-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #app .mg-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   #app .mg-tab { min-height: 68px; padding: 10px 13px 15px; }
   #app .mg-tab::after { inset-inline: 13px; }
   #app .mg-panel { grid-template-columns: minmax(0, 1fr); gap: 26px; padding: 18px; min-height: 0; }
+  #app .mg-root[data-mode="rope"] .mg-panel { grid-template-columns: minmax(0, 1fr); }
   #app .mg-display { min-height: 330px; }
   #app .mg-stage { padding-block: 26px; }
   #app .mg-controls { gap: 14px; }
@@ -260,11 +283,10 @@
   #app .mg-metric span { font-size: 12px; }
   #app .mg-metric b { font-size: 24px; }
   #app .mg-giant { font-size: clamp(38px, 22cqw, 80px); }
-  #app .mg-bracket-title { letter-spacing: -.065em; }
-  #app .mg-cards { grid-template-columns: minmax(0, 1fr); }
-  #app .mg-match-choices { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; }
-  #app .mg-player { font-size: 18px; padding-inline: 8px; }
-  #app .mg-card h3 { font-size: 22px; }
+  #app .mg-tab { padding-inline: 8px; }
+  #app .mg-tab b { font-size: 15px; }
+  #app .mg-tab small { font-size: 10px; }
+  #app .mg-rope-move { font-size: clamp(38px, 17cqw, 72px); }
   #app .mg-control-row { grid-template-columns: minmax(0, 2.5fr) minmax(0, 1fr); }
   #app .mg-control-row .mg-secondary { font-size: 16px; padding-inline: 8px; }
   #app .mg-primary { font-size: 18px; }

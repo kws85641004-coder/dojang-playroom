@@ -12,9 +12,9 @@
 #app .ts-root *, #app .ts-root *::before, #app .ts-root *::after { box-sizing: border-box; }
 #app .ts-heading h2 { margin: 0; color: var(--ts-muted) ; font-size: 18px; line-height: 1.4; letter-spacing: .02em; }
 #app .ts-layout { display: grid; grid-template-columns: minmax(0, 62fr) minmax(0, 38fr); gap: clamp(20px, 2.4vw, 38px); flex: 1; min-height: 0; align-items: center; }
-#app .ts-display { min-width: 0; position: relative; }
-#app .ts-clock { display: flex; align-items: center; justify-content: center; width: 100%; height: clamp(220px, 41vh, 420px); margin: 0; overflow: hidden; }
-#app .ts-root .ts-digits { display: inline-block; flex: none; font-family: Impact, "Arial Narrow", "Liberation Sans Narrow", sans-serif; font-size: clamp(70px, 18vw, 350px); font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1 ; letter-spacing: -.035em ; white-space: nowrap; color: var(--ts-ink) ; transform: scaleX(.72); transform-origin: center; }
+#app .ts-display { min-width: 0; position: relative; container-type: inline-size; }
+#app .ts-clock { display: flex; align-items: center; justify-content: center; width: 100%; height: clamp(220px, 41vh, 420px); margin: 0; overflow: visible; }
+#app .ts-root .ts-digits { display: inline-block; flex: none; font-family: var(--class-clock-font, var(--title)); font-size: var(--class-clock-size, clamp(70px, 18vw, 290px)); font-weight: var(--class-clock-weight, 950); font-variant-numeric: tabular-nums; line-height: 1.04; letter-spacing: -.065em; white-space: nowrap; color: var(--ts-ink); transform: none; transform-origin: center; }
 #app .ts-phase { position: absolute; top: 100%; width: 100%; margin: 4px 0 0; color: var(--ts-muted); text-align: center; font-size: 15px; }
 #app .ts-panel { min-width: 0; padding-block: 22px; }
 #app .ts-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 15px; }

@@ -49,8 +49,8 @@ test('session capabilities, reconnect persistence, date validation, and static a
   assert.match(html, /도장|DOJANG/i);
   const localAssets = [...html.matchAll(/(?:href|src)="(\/[^"#?]+)(?:[?#][^"]*)?"/g)].map(match => match[1]);
   for (const asset of new Set(localAssets)) assert.equal((await fetch(`${baseUrl}${asset}`)).status, 200, `local asset should be served: ${asset}`);
-  assert.equal((await fetch(`${baseUrl}/playroom.css?v=20261209-room3`)).status, 200);
-  assert.equal((await fetch(`${baseUrl}/app.js?v=20261209-room3`)).status, 200);
+  assert.equal((await fetch(`${baseUrl}/playroom.css?v=20261209-room4`)).status, 200);
+  assert.equal((await fetch(`${baseUrl}/app.js?v=20261209-room4`)).status, 200);
   assert.match(html, /data-room="classroom"/);
   assert.match(html, /추첨·조 편성/);
   for (const removed of ['monday-activities.js', 'monday-studio.js', 'dodgeplus.js', 'dodge-pack.js', 'reference-theme.css', 'classroom-reference.css']) {
@@ -253,4 +253,235 @@ test('face kiosk arrivals are deduplicated and coach batch assignment updates at
   assert.equal(listed.entries[0].mark, '3');
   assert.equal(listed.entries[1].status, 'assigned');
   assert.equal(listed.entries[1].mark, '3');
+});
+
+
+test('kick slots, 500-point cap, authenticated recovery/leave, score reset and participant invalidation', async t => {
+  const port = await freePort();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const child = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
+    cwd: path.join(__dirname, '..'), env: { ...process.env, PORT: String(port), NODE_ENV: 'test' }, stdio: 'ignore'
+  });
+  t.after(() => { if (child.exitCode === null) child.kill('SIGTERM'); });
+  await waitForHealth(baseUrl, child);
+  const created = await fetch(`${baseUrl}/api/session`, { method: 'POST', body: '{}' });
+  const session = await created.json();
+  const prefix = `${baseUrl}/api/session/${session.code}`;
+  const post = (action, body = {}, token = '', scope = 'Participant') => fetch(`${prefix}/${action}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { [`X-${scope}-Token`]: token } : {}) }, body: JSON.stringify(body)
+  });
+  const coach = (action, body = {}) => post(action, body, session.coachToken, 'Coach');
+  assert.equal((await post('participants-reset')).status, 403);
+  const configured = await coach('kick-sync', { teamCount: 4, threshold: 1, cooldown: 100, powerScale: 0.01, running: true });
+  const cfg = (await configured.json()).kickState;
+  assert.equal(cfg.threshold, 1);
+  assert.equal(cfg.powerScale, 0.01);
+  assert.equal(cfg.cooldown, 100);
+  assert.equal(cfg.teamCount, 4);
+  assert.equal((await post('join', { id: '__proto__' })).status, 403, 'reserved object keys must not create participants');
+  assert.equal((await post('join', { id: 'out-of-range', team: 11 })).status, 400);
+
+  const a = await (await post('join', { id: 'slot-a', name: 'ignored-name' })).json();
+  const b = await (await post('join', { id: 'slot-b' })).json();
+  const d = await (await post('join', { id: 'slot-d', team: 4 })).json();
+  const c = await (await post('join', { id: 'slot-c' })).json();
+  assert.deepEqual([a.person.team, b.person.team, c.person.team, d.person.team], [1, 2, 3, 4]);
+  assert.equal(a.person.name, '1팀', 'names come from the team slot, not participant input');
+  assert.equal((await post('join', { id: 'full' })).status, 409);
+  assert.equal((await post('join', { id: 'occupied', team: 2 })).status, 409);
+  assert.equal((await post('join', { id: 'slot-a' })).status, 403);
+  assert.equal((await post('kick', { id: 'slot-a', hits: 9, best: 400 }, b.participantToken)).status, 403);
+  assert.equal((await post('heartbeat', { id: 'slot-a' }, b.participantToken)).status, 403);
+  assert.equal((await post('leave', { id: 'slot-a' }, b.participantToken)).status, 403);
+  assert.equal((await post('leave', { id: 'slot-a', participantToken: 'wrong' })).status, 403);
+
+  const score = await post('kick', { id: 'slot-a', hits: 12, best: 900, power: 800, roundId: cfg.roundId }, a.participantToken);
+  const scored = (await score.json()).person;
+  assert.equal(scored.best, 500);
+  assert.equal(scored.power, 500);
+  await post('kick', { id: 'slot-a', hits: 5, best: 30, power: 20, roundId: cfg.roundId }, a.participantToken);
+  const recovered = await (await post('join', { id: 'slot-a', team: 3 }, a.participantToken)).json();
+  assert.equal(recovered.person.hits, 12, 'older retries cannot lower the hit count');
+  assert.equal(recovered.person.best, 500);
+  assert.equal(recovered.person.team, 1, 'reconnect cannot move to a different team');
+  assert.equal(recovered.participantToken, a.participantToken);
+  const heartbeat = await post('heartbeat', { id: 'slot-a' }, a.participantToken);
+  assert.equal(heartbeat.status, 200);
+
+  const streamController = new AbortController();
+  t.after(() => streamController.abort());
+  const stream = await fetch(`${prefix}/events`, { signal: streamController.signal });
+  assert.equal(stream.headers.get('content-type'), 'text/event-stream');
+  assert.equal(stream.headers.get('x-accel-buffering'), 'no');
+  const reader = stream.body.getReader();
+  let buffer = '';
+  const nextEvent = async () => {
+    for (;;) {
+      const end = buffer.indexOf('\n\n');
+      if (end >= 0) {
+        const block = buffer.slice(0, end); buffer = buffer.slice(end + 2);
+        const data = block.match(/^data: (.*)$/m);
+        if (data && !block.startsWith('event: heartbeat')) return JSON.parse(data[1]);
+      } else {
+        const chunk = await reader.read();
+        if (chunk.done) throw new Error('SSE closed unexpectedly');
+        buffer += Buffer.from(chunk.value).toString();
+      }
+    }
+  };
+  const snapshot = await nextEvent();
+  assert.equal(snapshot.people['slot-a'].hits, 12, 'new SSE connections receive the current scores');
+  assert.equal(Object.keys(snapshot.people).length, 4);
+  assert.ok(!JSON.stringify(snapshot).includes(a.participantToken), 'SSE never exposes participant capabilities');
+  assert.ok(!JSON.stringify(snapshot).includes(session.coachToken), 'SSE never exposes coach capabilities');
+
+  const shrunk = await (await coach('kick-sync', { teamCount: 1 })).json();
+  assert.equal(shrunk.kickState.teamCount, 4, 'occupied high-numbered slots cannot be hidden');
+  const leave = await post('leave', { id: 'slot-b', participantToken: b.participantToken });
+  assert.equal(leave.status, 200, 'beacon body capability can revoke only its own participant');
+  const replacement = await (await post('join', { id: 'replacement' })).json();
+  assert.equal(replacement.person.team, 2, 'new arrival fills the smallest hole');
+  assert.equal((await post('join', { id: 'slot-b' }, b.participantToken)).status, 403, 'a revoked token cannot recreate its participant');
+  assert.equal((await post('heartbeat', { id: 'slot-b' }, b.participantToken)).status, 403);
+
+  const reset = await (await coach('kick-reset')).json();
+  assert.equal(Object.keys(reset.people).length, 4, 'round reset preserves all participants');
+  assert.equal(reset.people['slot-a'].team, 1);
+  assert.equal(reset.people['slot-d'].team, 4);
+  assert.equal(reset.people['slot-a'].hits, 0);
+  assert.equal(reset.people['slot-a'].best, 0);
+  assert.equal(reset.people['slot-a'].power, 0);
+  assert.equal(reset.kickState.running, false);
+  assert.equal(reset.kickState.roundId, cfg.roundId + 1);
+  assert.equal((await post('kick', { id: 'slot-a', hits: 12, best: 500, roundId: cfg.roundId }, a.participantToken)).status, 409, 'old in-flight scores cannot resurrect a previous round');
+  assert.equal((await post('kick', { id: 'slot-a', hits: 12, best: 500 }, a.participantToken)).status, 409, 'unversioned old clients cannot undo a reset');
+  const afterReset = await (await post('join', { id: 'slot-a' }, a.participantToken)).json();
+  assert.equal(afterReset.participantToken, a.participantToken);
+  assert.equal(afterReset.person.hits, 0);
+  await coach('kick-sync', { running: true });
+  assert.equal((await post('kick', { id: 'slot-a', hits: 2, best: 310, power: 180, roundId: reset.kickState.roundId }, a.participantToken)).status, 200);
+  await coach('kick-sync', { running: false });
+  assert.equal((await post('kick', { id: 'slot-a', hits: 3, best: 310, power: 150, roundId: reset.kickState.roundId }, a.participantToken)).status, 200, 'same-round offline delivery is retained after the clock stops');
+
+  const cleared = await coach('participants-reset');
+  assert.equal(cleared.status, 200);
+  assert.deepEqual((await cleared.json()).people, {});
+  let notice;
+  do { notice = await nextEvent(); } while (notice.type !== 'participants-reset');
+  assert.deepEqual(notice.people, {}, 'connected phones receive an explicit participant-reset notice');
+  assert.equal((await post('heartbeat', { id: 'slot-a' }, a.participantToken)).status, 403);
+  assert.equal((await post('leave', { id: 'slot-a' }, a.participantToken)).status, 403);
+  assert.equal((await post('kick', { id: 'slot-a', hits: 99 }, a.participantToken)).status, 404);
+  assert.equal((await post('join', { id: 'slot-a' }, a.participantToken)).status, 403);
+  const fresh = await (await post('join', { id: 'fresh' })).json();
+  assert.equal(fresh.person.team, 1);
+  assert.notEqual(fresh.participantToken, a.participantToken);
+  assert.equal((await post('referee-connect', { court: 1 }, session.refereeTokens[2], 'Referee')).status, 403);
+  assert.equal((await post('referee-connect', { court: 1 }, session.refereeTokens[1], 'Referee')).status, 200);
+});
+
+test('abandoned phone lease frees its slot without an unload event', async t => {
+  const port = await freePort();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const child = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
+    cwd: path.join(__dirname, '..'), env: { ...process.env, PORT: String(port), NODE_ENV: 'test', PARTICIPANT_LEASE_MS: '500' }, stdio: 'ignore'
+  });
+  t.after(() => { if (child.exitCode === null) child.kill('SIGTERM'); });
+  await waitForHealth(baseUrl, child);
+  const session = await (await fetch(`${baseUrl}/api/session`, { method: 'POST', body: '{}' })).json();
+  const prefix = `${baseUrl}/api/session/${session.code}`;
+  const join = (id, token) => fetch(`${prefix}/join`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { 'X-Participant-Token': token } : {}) }, body: JSON.stringify({ id }) });
+  const old = await (await join('lost-phone')).json();
+  await new Promise(resolve => setTimeout(resolve, 1300));
+  assert.equal((await join('lost-phone', old.participantToken)).status, 403);
+  const newcomer = await (await join('new-phone')).json();
+  assert.equal(newcomer.person.team, 1);
+});
+
+
+test('motion peaks count once, use the actual peak, re-arm for fast kicks and remove resting gravity', () => {
+  const fs = require('node:fs');
+  const vm = require('node:vm');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const motionCode = source.slice(source.indexOf('function onMotion(e){'), source.lastIndexOf('boot();'));
+  let now = 1000;
+  const timers = new Map();
+  let timerId = 0;
+  const state = {
+    kickBoard: { running: true }, kickCfg: { threshold: 18, cooldown: 100, powerScale: 1 },
+    joined: true, measured: true, roundId: 1, lastHit: 0, hits: 0, best: 0, joinMode: 'solo'
+  };
+  const context = vm.createContext({
+    state, Date: { now: () => now }, document: { visibilityState: 'visible' },
+    window: { removeEventListener() {} }, paintPhoneScores() {}, flushPendingScore() {},
+    setTimeout: fn => { timers.set(++timerId, fn); return timerId; }, clearTimeout: id => timers.delete(id)
+  });
+  vm.runInContext(motionCode, context);
+  const sample = magnitude => context.recordPeak(magnitude);
+  sample(20); sample(90); sample(5);
+  assert.equal(state.hits, 1);
+  assert.equal(state.lastPower, 172, 'power uses the peak, not the threshold crossing');
+  sample(80); sample(5);
+  assert.equal(state.hits, 1, 'a second crossing inside the debounce window is ignored');
+  now += 150;
+  sample(70); sample(3);
+  assert.equal(state.hits, 2, 'a distinct kick can count once the configured cooldown has elapsed');
+  now += 150;
+  sample(1000);
+  for (const fn of [...timers.values()]) fn();
+  assert.equal(state.hits, 3);
+  assert.equal(state.best, 500);
+  now += 1000;
+  sample(900); sample(1000);
+  assert.equal(state.hits, 3, 'sustained vibration cannot repeat without returning below the release threshold');
+  sample(0); now += 150; state.kickCfg.powerScale = 0.01;
+  sample(100); sample(0);
+  assert.equal(state.lastPower, 2, 'small power multipliers remain usable');
+  const beforeRest = state.hits;
+  context.resetMotionPeak();
+  for (let i = 0; i < 100; i++) {
+    now += 16;
+    context.onMotion({ acceleration: null, accelerationIncludingGravity: { x: 0, y: 0, z: 9.81 }, interval: 16 });
+  }
+  assert.equal(state.hits, beforeRest, 'a stationary phone with only gravity data must not count');
+  state.kickBoard.running = false;
+  sample(1000); sample(0);
+  assert.equal(state.hits, beforeRest, 'paused rounds do not count');
+});
+
+
+test('phone wake lock re-acquires after visibility return, releases on leave, and explains unsupported browsers', async () => {
+  const fs = require('node:fs');
+  const vm = require('node:vm');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const wakeCode = source.slice(source.indexOf('const screenWake='), source.indexOf('function paintPhoneScores(){'));
+  let requests = 0;
+  let releases = 0;
+  const label = { textContent: '' };
+  const state = { joined: true, phoneEnded: false, joinMode: 'kick' };
+  const document = { visibilityState: 'visible', querySelectorAll: () => [label] };
+  const navigator = { wakeLock: { request: async kind => {
+    assert.equal(kind, 'screen'); requests++;
+    return { release: async () => { releases++; }, addEventListener() {} };
+  } } };
+  const context = vm.createContext({ state, document, navigator, location: { pathname: '/join' } });
+  vm.runInContext(wakeCode, context);
+  await context.refreshScreenWakeLock();
+  assert.equal(requests, 1);
+  assert.equal(label.textContent, '화면 켜짐 유지 중');
+  await context.refreshScreenWakeLock();
+  assert.equal(requests, 1, 'an active lock is not requested twice');
+  document.visibilityState = 'hidden';
+  await context.refreshScreenWakeLock();
+  assert.equal(releases, 1);
+  document.visibilityState = 'visible';
+  await context.refreshScreenWakeLock();
+  assert.equal(requests, 2, 'returning to a visible screen acquires a fresh lock');
+  state.phoneEnded = true;
+  await context.refreshScreenWakeLock();
+  assert.equal(releases, 2);
+  state.phoneEnded = false;
+  navigator.wakeLock = undefined;
+  await context.refreshScreenWakeLock();
+  assert.match(label.textContent, /미지원.*자동 잠금/);
 });
