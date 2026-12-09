@@ -49,8 +49,8 @@ test('session capabilities, reconnect persistence, date validation, and static a
   assert.match(html, /도장|DOJANG/i);
   const localAssets = [...html.matchAll(/(?:href|src)="(\/[^"#?]+)(?:[?#][^"]*)?"/g)].map(match => match[1]);
   for (const asset of new Set(localAssets)) assert.equal((await fetch(`${baseUrl}${asset}`)).status, 200, `local asset should be served: ${asset}`);
-  assert.equal((await fetch(`${baseUrl}/playroom.css?v=20261209-room4`)).status, 200);
-  assert.equal((await fetch(`${baseUrl}/app.js?v=20261209-room4`)).status, 200);
+  assert.equal((await fetch(`${baseUrl}/playroom.css?v=20261209-room5`)).status, 200);
+  assert.equal((await fetch(`${baseUrl}/app.js?v=20261209-room5`)).status, 200);
   assert.match(html, /data-room="classroom"/);
   assert.match(html, /추첨·조 편성/);
   for (const removed of ['monday-activities.js', 'monday-studio.js', 'dodgeplus.js', 'dodge-pack.js', 'reference-theme.css', 'classroom-reference.css']) {

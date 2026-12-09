@@ -74,4 +74,6 @@ body{background:#11111d radial-gradient(#ffffff14 .7px,transparent .9px);backgro
  #app .round-console .round-clock{grid-column:1;grid-row:1/4;width:100%;margin:0;font-size:clamp(1rem,18cqw,220px)}
  #app .round-console .round-controls{grid-column:2;grid-row:2}
  #app .round-console .round-custom{grid-column:2;grid-row:3;margin:0}
+ #app .arena-toolbar>div:first-child{display:flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap}
+ #app .arena-toolbar [data-wake-status]{font-size:13px;color:#a3b0c6}
 }
