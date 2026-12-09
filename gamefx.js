@@ -544,7 +544,6 @@
       reset(null);
       clock.duration = null;
       clock.spokenElapsed = Math.floor(Math.max(0, Number(initialElapsedSeconds) || 0) / 10) * 10;
-      if (enabled) window.sayGame?.('시작');
     },
     elapsed(secondsElapsed) {
       if (!clock.running || !enabled) return;
