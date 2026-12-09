@@ -665,8 +665,8 @@ function stopNoiseMeter() {
   classTools.noise.raf = 0;
 }
 
-window.addEventListener('beforeunload', () => { stopNoiseMeter(); });
-function stopClassToolSessions() { stopNoiseMeter(); }
+window.addEventListener('beforeunload', () => { stopNoiseMeter(); window.DojangPoomsaeStudio?.stopSpeaking?.(); });
+function stopClassToolSessions() { stopNoiseMeter(); window.DojangPoomsaeStudio?.stopSpeaking?.(); }
 
 /* ===== 수요일 품새 (기본동작/품새 분리 + 태극 1~8장 전체 번호 + 번호 퀴즈 + 순차 음성 듣고 맞추기) ===== */
 (function () {
@@ -783,7 +783,10 @@ function stopClassToolSessions() { stopNoiseMeter(); }
   }
   function saveBasics(list) { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); }
 
+  let listenSpeechTimer = null;
   function stopSpeaking() {
+    clearTimeout(listenSpeechTimer);
+    listenSpeechTimer = null;
     try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch {}
   }
 
@@ -793,7 +796,11 @@ function stopClassToolSessions() { stopNoiseMeter(); }
     const sampleMoves = poomsaeObj.moves.slice(0, 8);
     const script = sampleMoves.map((m, i) => `${i + 1}번, ${m}`).join('. ');
     if (typeof window.sayGame === 'function') {
-      window.sayGame(script);
+      window.sayGame('준비');
+      listenSpeechTimer = setTimeout(() => {
+        listenSpeechTimer = null;
+        if (typeof window.sayGame === 'function') window.sayGame(script);
+      }, 3000);
       return;
     }
     const u = new SpeechSynthesisUtterance(script);
@@ -1041,5 +1048,5 @@ function stopClassToolSessions() { stopNoiseMeter(); }
     });
   }
 
-  window.DojangPoomsaeStudio = { mount, resetMode: () => { stopSpeaking(); st.mode = null; st.learnSub = null; } };
+  window.DojangPoomsaeStudio = { mount, stopSpeaking, resetMode: () => { stopSpeaking(); st.mode = null; st.learnSub = null; } };
 })();

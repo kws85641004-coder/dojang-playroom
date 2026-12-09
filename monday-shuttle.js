@@ -276,21 +276,7 @@
       schedule();
     }
 
-    function toggle() {
-      if (!live()) { close(); return; }
-      if (status === 'running') { pause(); return; }
-      if (status === 'preparing') { pause('준비를 취소했어요. 준비하고 시작을 누르면 다시 출발해요.'); return; }
-      if (status === 'finished') reset();
-      if (status === 'paused') {
-        audioOwned = true;
-        root.clockAudio?.resume(null);
-        run();
-        return;
-      }
-      // Do not call pauseClocksForNavigation/stopClassToolSessions here: they may close this mount.
-      if (typeof root.stopTimer === 'function') root.stopTimer(true);
-      root.pauseDodgeClock?.(true);
-      root.pauseDayClocks?.(true);
+    function prepareAndRun({gapMs = 1000, resetRemaining = false} = {}) {
       status = 'preparing';
       audioOwned = true;
       const current = ++token;
@@ -307,17 +293,36 @@
         if (!live()) { close(); return; }
         if (current !== token || status !== 'preparing') return;
         cancelPreparation = null;
-        remaining = duration();
+        if (resetRemaining) remaining = duration();
         run();
       };
       if (typeof root.clockAudio?.prepare === 'function') {
-        const cancel = root.clockAudio.prepare(null, { onPhase, onStart });
-        // Also tolerate a synchronous onStart implementation in an embedding shell.
+        const cancel = root.clockAudio.prepare(null, { onPhase, onStart, gapMs });
         if (status === 'preparing' && current === token) cancelPreparation = cancel;
       } else {
-        const wait = root.setTimeout(onStart, 3030);
+        onPhase('ready');
+        const wait = root.setTimeout(() => {
+          onPhase('gap');
+          root.setTimeout(() => { onPhase('start'); root.setTimeout(onStart, 1010); }, gapMs);
+        }, 1020);
         cancelPreparation = () => root.clearTimeout(wait);
       }
+    }
+
+    function toggle() {
+      if (!live()) { close(); return; }
+      if (status === 'running') { pause(); return; }
+      if (status === 'preparing') { pause('준비를 취소했어요. 준비하고 시작을 누르면 다시 출발해요.'); return; }
+      if (status === 'finished') reset();
+      if (status === 'paused') {
+        prepareAndRun({gapMs:1000});
+        return;
+      }
+      // Do not call pauseClocksForNavigation/stopClassToolSessions here: they may close this mount.
+      if (typeof root.stopTimer === 'function') root.stopTimer(true);
+      root.pauseDodgeClock?.(true);
+      root.pauseDayClocks?.(true);
+      prepareAndRun({gapMs:1000,resetRemaining:true});
     }
 
     function reset() {

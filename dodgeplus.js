@@ -18,7 +18,7 @@ function saveDodgeSettings() {
   try { localStorage.setItem(DODGE_SETTINGS_KEY, JSON.stringify(dodgeSettings)); } catch (_) {}
 }
 function dodgeSound(kind) { if (dodgeSettings.sound) window.playGameSound?.(kind); }
-const dodgeTimer = { duration: dodgeSettings.duration, left: dodgeSettings.duration, running: false, handle: null, deadline: 0 };
+const dodgeTimer = { duration: dodgeSettings.duration, left: dodgeSettings.duration, running: false, preparing: false, cancelPreparation: null, handle: null, deadline: 0 };
 let dodgeOuts = [0, 0];
 let dodgeStage = 'setup';
 let dodgeSession = null;
@@ -37,6 +37,10 @@ function pauseDodgeClock(quiet = false) {
   if (dodgeTimer.running && dodgeTimer.deadline) {
     dodgeTimer.left = Math.max(0, Math.ceil((dodgeTimer.deadline - Date.now()) / 1000));
   }
+  const active = dodgeTimer.running || dodgeTimer.preparing;
+  dodgeTimer.cancelPreparation?.();
+  dodgeTimer.cancelPreparation = null;
+  dodgeTimer.preparing = false;
   clearInterval(dodgeTimer.handle);
   dodgeTimer.handle = null;
   dodgeTimer.running = false;
@@ -45,11 +49,11 @@ function pauseDodgeClock(quiet = false) {
   if (node) node.textContent = fmt(dodgeTimer.left);
   const button = document.querySelector('#dodgeStart');
   if (button) button.textContent = dodgeTimer.left === 0 ? '다시 시작' : dodgeTimer.left < dodgeTimer.duration ? '계속하기' : '경기 시작';
-  if (!quiet) dodgeSound('tap');
+  if (active && !quiet) window.clockAudio?.stop?.();
 }
 window.pauseDodgeClock = pauseDodgeClock;
 window.cleanupDodgeClock = () => {
-  if (dodgeTimer.running && (state.view !== 'dodge' || !document.querySelector('#dodgeClock')?.isConnected)) pauseDodgeClock(true);
+  if ((dodgeTimer.running || dodgeTimer.preparing) && (state.view !== 'dodge' || !document.querySelector('#dodgeClock')?.isConnected)) pauseDodgeClock(true);
 };
 
 function setDodgeStage(stage) {
@@ -109,7 +113,7 @@ function updateDodgeTimer() {
   const clock = document.querySelector('#dodgeClock');
   if (clock) clock.textContent = fmt(dodgeTimer.left);
   const button = document.querySelector('#dodgeStart');
-  if (button) button.textContent = dodgeTimer.running ? '일시정지' : dodgeTimer.left < dodgeTimer.duration ? '계속하기' : '경기 시작';
+  if (button) button.textContent = dodgeTimer.preparing ? '준비 취소' : dodgeTimer.running ? '일시정지' : dodgeTimer.left < dodgeTimer.duration ? '계속하기' : '경기 시작';
 }
 function wireDodgeClock(root) {
   const node = root.querySelector('#dodgeClock');
@@ -119,26 +123,34 @@ function wireDodgeClock(root) {
   if (!node || !start) return;
   node.textContent = fmt(dodgeTimer.left);
   start.onclick = () => {
-    if (dodgeTimer.running) { pauseDodgeClock(); return; }
+    if (dodgeTimer.running || dodgeTimer.preparing) { pauseDodgeClock(); return; }
     if (dodgeTimer.left <= 0) dodgeTimer.left = dodgeTimer.duration;
-    dodgeTimer.running = true;
-    dodgeTimer.deadline = Date.now() + dodgeTimer.left * 1000;
-    window.clockAudio?.start?.(dodgeTimer.left);
+    dodgeTimer.preparing = true;
     updateDodgeTimer();
-    clearInterval(dodgeTimer.handle);
-    dodgeTimer.handle = setInterval(() => {
+    const onStart = () => {
       if (state.view !== 'dodge' || !node.isConnected) { pauseDodgeClock(true); return; }
-      const next = Math.max(0, Math.ceil((dodgeTimer.deadline - Date.now()) / 1000));
-      if (next === dodgeTimer.left) return;
-      dodgeTimer.left = next;
-      node.textContent = fmt(next);
-      if (next <= 0) {
-        pauseDodgeClock(true);
-        window.clockAudio?.end?.('경기 시간 종료!');
-        if (feedback) feedback.textContent = '시간이 끝났어요. 아웃 수를 확인하고 라운드를 마무리해 주세요.';
-        toast('경기 시간 종료');
-      }
-    }, 120);
+      dodgeTimer.preparing = false; dodgeTimer.cancelPreparation = null;
+      dodgeTimer.running = true;
+      dodgeTimer.deadline = Date.now() + dodgeTimer.left * 1000;
+      updateDodgeTimer();
+      clearInterval(dodgeTimer.handle);
+      dodgeTimer.handle = setInterval(() => {
+        if (state.view !== 'dodge' || !node.isConnected) { pauseDodgeClock(true); return; }
+        const next = Math.max(0, Math.ceil((dodgeTimer.deadline - Date.now()) / 1000));
+        if (next === dodgeTimer.left) return;
+        dodgeTimer.left = next;
+        node.textContent = fmt(next);
+        if (next <= 0) {
+          pauseDodgeClock(true);
+          window.clockAudio?.end?.('경기 시간 종료!');
+          if (feedback) feedback.textContent = '시간이 끝났어요. 아웃 수를 확인하고 라운드를 마무리해 주세요.';
+          toast('경기 시간 종료');
+        }
+      }, 120);
+    };
+    const cancel = window.prepareClassClock?.(dodgeTimer.left, { onStart });
+    if (dodgeTimer.preparing) dodgeTimer.cancelPreparation = cancel;
+    else onStart();
   };
   root.querySelectorAll('[data-match-time]').forEach(button => button.onclick = () => {
     pauseDodgeClock(true);

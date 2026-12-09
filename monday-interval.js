@@ -132,7 +132,7 @@
       q('#miExerciseLabel').textContent = phase === 'rest' ? '방금 한 운동 · 지금은 쉬어요' : '지금 할 운동';
       q('#miNext').textContent = finished ? '오늘의 운동을 모두 마쳤어요.' : round < config.rounds - 1 ? `다음 운동 · ${exercise(round + 1)}` : phase === 'rest' ? '마지막 휴식 · 이번 휴식을 마치면 모두 완료해요.' : config.rest ? '다음 · 마지막 휴식 후 모두 완료해요.' : '이번 운동을 마치면 모두 완료해요.';
       q('#miPreparation').textContent = preparing ? preparationPhase === 'ready' ? '준비… 안내가 끝나면 카운트다운해요.' : preparationPhase === 'gap' ? `${preparationCount}초 후 시작 안내` : '시작! 안내가 끝나면 운동 시간을 측정해요.'
-        : status === 'paused' ? '남은 시간 그대로, 준비 안내 없이 이어서 시작해요.' : finished ? '모두 수고했어요!' : `준비 안내 → ${config.prep}초 카운트다운 → 시작 안내 후 측정해요.`;
+        : status === 'paused' ? '남은 시간 그대로, 준비 안내 후 이어서 시작해요.' : finished ? '모두 수고했어요!' : `준비 안내 → ${config.prep}초 카운트다운 → 시작 안내 후 측정해요.`;
       q('#miRound').textContent = `${round + 1} / ${config.rounds} 세트`;
       q('#miRoundNumber').textContent = `${finished ? config.rounds : round + 1}`;
       const total = (config.work + config.rest) * config.rounds * 1000;
@@ -180,16 +180,8 @@
       timers.push(setTimeout(onStart, 1020 + gapMs + 1010));
       return () => { timers.forEach(clearTimeout); clearInterval(gapHandle); };
     }
-    function toggle() {
-      if (status === 'running' || status === 'preparing') { stop(); update(); return; }
-      readDraft();
-      if (dirty) { setNotice('변경한 설정을 먼저 적용·저장해 주세요.'); return; }
-      if (status === 'finished') { round = 0; phase = 'work'; remaining = config.work * 1000; status = 'idle'; }
-      if (status === 'paused') { window.clockAudio?.resume?.(Math.ceil(remaining / 1000)); run(); return; }
-      // Do not call pauseClocksForNavigation: it would close this tool's own MondayLab host.
-      if (typeof stopTimer === 'function') stopTimer(true);
-      window.pauseDodgeClock?.(true); window.pauseDayClocks?.(true); window.stopClassToolSessions?.();
-      status = 'preparing'; preparationPhase = 'ready'; preparationCount = config.prep;
+    function prepareAndRun(gapMs) {
+      status = 'preparing'; preparationPhase = 'ready'; preparationCount = Math.ceil(gapMs / 1000);
       const current = ++token;
       update();
       const valid = () => live() && status === 'preparing' && current === token;
@@ -201,15 +193,25 @@
       const onPhase = value => { if (valid()) { preparationPhase = value; update(); } };
       const onGapTick = seconds => { if (valid()) { preparationCount = Math.max(1, Math.ceil(seconds)); update(); } };
       preparationWatch = setInterval(() => { if (!live()) stop(); }, 100);
-      const callbacks = {onPhase, onStart, gapMs:config.prep * 1000, onGapTick};
+      const callbacks = {onPhase, onStart, gapMs, onGapTick};
       try {
-        const cancel = window.clockAudio?.prepare ? window.clockAudio.prepare(config.work, callbacks) : fallbackPrepare(callbacks);
+        const cancel = window.clockAudio?.prepare ? window.clockAudio.prepare(Math.ceil(remaining / 1000), callbacks) : fallbackPrepare(callbacks);
         if (valid()) cancelPreparation = typeof cancel === 'function' ? cancel : fallbackPrepare(callbacks);
         else if (typeof cancel === 'function') cancel();
       } catch {
-        // An unavailable audio implementation must not skip preparation or start work early.
         if (valid()) cancelPreparation = fallbackPrepare(callbacks);
       }
+    }
+    function toggle() {
+      if (status === 'running' || status === 'preparing') { stop(); update(); return; }
+      readDraft();
+      if (dirty) { setNotice('변경한 설정을 먼저 적용·저장해 주세요.'); return; }
+      if (status === 'finished') { round = 0; phase = 'work'; remaining = config.work * 1000; status = 'idle'; }
+      if (status === 'paused') { prepareAndRun(1000); return; }
+      // Do not call pauseClocksForNavigation: it would close this tool's own MondayLab host.
+      if (typeof stopTimer === 'function') stopTimer(true);
+      window.pauseDodgeClock?.(true); window.pauseDayClocks?.(true); window.stopClassToolSessions?.();
+      prepareAndRun(config.prep * 1000);
     }
     function reset() {
       stop(); status = 'idle'; phase = 'work'; round = 0; remaining = config.work * 1000; update();

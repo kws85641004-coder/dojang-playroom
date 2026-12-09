@@ -99,7 +99,7 @@ const state={
   joinCode:'',joinMode:'kick',joinCourt:1,joined:false,hits:0,best:0,lastPower:0,measured:false,lastHit:0,baseline:0,shakeWindow:[],name:'',scoresPosted:0,
   kickCfg:{threshold:18,cooldown:650,powerScale:1.0,locked:false},
   kickTargetId:'__ALL__',
-  kickBoard:{teamCount:1,duration:30,left:30,running:false,handle:null,showQr:false,showRank:false,baseHits:{}},
+  kickBoard:{teamCount:1,duration:30,left:30,running:false,preparing:false,handle:null,deadline:0,showQr:false,showRank:false,baseHits:{}},
   showCourtQrs:true,
   thursdayTab:'referee',
   roundTimer:{seconds:90,left:90,running:false,handle:null},
@@ -353,8 +353,7 @@ function paintClockButton(button,clock,idle,running='일시정지'){
 function beginClockMeasurement(clock,initialSecs,{isCurrent,paint,onStart}){
   cancelClockPreparation(clock);
   if(!isCurrent())return;
-  if(clock.hasStarted){window.clockAudio?.resume?.(initialSecs);onStart();paint();return}
-  clock.remainingMs=null;
+  if(!clock.hasStarted)clock.remainingMs=null;
   const token=clock.preparationToken;clock.preparing=true;clock.phase='준비…';paint();
   const current=()=>token===clock.preparationToken&&clock.preparing;
   const valid=()=>{if(!current())return false;if(isCurrent())return true;cancelClockPreparation(clock);window.clockAudio?.stop?.();return false};
@@ -841,9 +840,12 @@ function renderRoyFridayDodge(){
 
 /* ===== 타격(발차기) 챌린지 ===== */
 function stopKickBoardTimer(){
-  clearInterval(state.kickBoard.handle);
-  state.kickBoard.handle=null;
-  state.kickBoard.running=false;
+  const kb=state.kickBoard,active=kb.running||kb.preparing;
+  if(kb.running&&kb.deadline)kb.left=Math.max(0,Math.ceil((kb.deadline-Date.now())/1000));
+  clearInterval(kb.handle);kb.handle=null;
+  cancelClockPreparation(kb);
+  kb.running=false;kb.deadline=0;
+  if(active)window.clockAudio?.stop?.();
   syncKickStateToServer();
 }
 function getRoundHits(p){
@@ -857,30 +859,29 @@ function snapshotKickBase(){
 }
 function startKickBoardTimer(){
   const kb=state.kickBoard;
-  if(kb.running){stopKickBoardTimer();drawKick();return;}
+  if(kb.running||kb.preparing){stopKickBoardTimer();drawKick();return;}
   if(kb.left<=0||kb.left===kb.duration){
     kb.left=kb.duration;
     kb.showRank=false;
     snapshotKickBase();
   }
-  kb.running=true;
-  window.clockAudio?.start?.(kb.left);
-  syncKickStateToServer();
-  const endAt=Date.now()+kb.left*1000;
-  drawKick();
-  kb.handle=setInterval(()=>{
-    const left=Math.max(0,Math.ceil((endAt-Date.now())/1000));
-    if(left!==kb.left){
-      kb.left=left;
-      window.clockAudio?.tick?.(left);
-      if(left<=0){
-        stopKickBoardTimer();
-        kb.showRank=true;
-        bell('타격 챌린지 종료!');
-      }
-      if(isKickVisible()) drawKick();
+  beginClockMeasurement(kb,kb.left,{
+    isCurrent:()=>isKickVisible(),
+    paint:()=>{if(isKickVisible())drawKick()},
+    onStart:()=>{
+      kb.running=true;syncKickStateToServer();
+      const endAt=kb.deadline=Date.now()+kb.left*1000;
+      kb.handle=setInterval(()=>{
+        const left=Math.max(0,Math.ceil((endAt-Date.now())/1000));
+        if(left!==kb.left){
+          kb.left=left;
+          window.clockAudio?.tick?.(left);
+          if(left<=0){stopKickBoardTimer();kb.hasStarted=false;kb.showRank=true;bell('타격 챌린지 종료!')}
+          if(isKickVisible())drawKick();
+        }
+      },120);
     }
-  },120);
+  });
 }
 
 function drawKick(){
@@ -968,8 +969,8 @@ function drawKick(){
             ${kb.running?'카운트 진행 중':'시작 대기'}
           </span>
           ${[10,20,30,60].map(sec=>`<button data-ksec="${sec}" style="padding:8px 12px;border-radius:10px;border:1px solid #394566;background:${kb.duration===sec?'#38bdf8':'#182035'};color:${kb.duration===sec?'#0f172a':'#fff'};font-weight:800;cursor:pointer;">${sec}초</button>`).join('')}
-          <button id="kickStartBtn" style="padding:10px 18px;border-radius:12px;border:none;background:${kb.running?'#ef4444':'#fde047'};color:${kb.running?'#fff':'#0f172a'};font-size:17px;font-weight:800;cursor:pointer;">
-            ${kb.running?'일시정지':'▶ 시작'}
+          <button id="kickStartBtn" style="padding:10px 18px;border-radius:12px;border:none;background:${kb.running||kb.preparing?'#ef4444':'#fde047'};color:${kb.running||kb.preparing?'#fff':'#0f172a'};font-size:17px;font-weight:800;cursor:pointer;">
+            ${kb.preparing?`${kb.phase||'준비…'} · 취소`:kb.running?'일시정지':kb.hasStarted?'계속하기':'▶ 시작'}
           </button>
           <button id="kickResetBtn" style="padding:9px 13px;border-radius:10px;border:1px solid #394566;background:#182035;color:#fff;font-weight:700;cursor:pointer;">초기화</button>
           <button id="kickRankBtn" style="padding:9px 13px;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-size:15px;font-weight:800;cursor:pointer;">🏆 순위</button>
@@ -1014,10 +1015,11 @@ function drawKick(){
     ${rankModalHtml}
   `;
 
-  r.querySelectorAll('[data-ksec]').forEach(b=>b.onclick=()=>{stopKickBoardTimer();kb.duration=+b.dataset.ksec;kb.left=kb.duration;kb.showRank=false;drawKick();});
+  r.querySelectorAll('[data-ksec]').forEach(b=>b.onclick=()=>{stopKickBoardTimer();kb.hasStarted=false;kb.duration=+b.dataset.ksec;kb.left=kb.duration;kb.showRank=false;drawKick();});
   $('#kickStartBtn').onclick=startKickBoardTimer;
   $('#kickResetBtn').onclick=async()=>{
     stopKickBoardTimer();
+    kb.hasStarted=false;
     kb.left=kb.duration;
     kb.showRank=false;
     kb.baseHits={};
@@ -1043,9 +1045,11 @@ function drawKick(){
 
 /* ===== 목요일 겨루기 스튜디오 ===== */
 function stopRoundTimer(){
-  clearInterval(state.roundTimer.handle);
-  state.roundTimer.handle=null;
-  state.roundTimer.running=false;
+  const rt=state.roundTimer,active=rt.running||rt.preparing;
+  if(rt.running&&rt.deadline)rt.left=Math.max(0,Math.ceil((rt.deadline-Date.now())/1000));
+  clearInterval(rt.handle);rt.handle=null;rt.deadline=0;
+  cancelClockPreparation(rt);rt.running=false;
+  if(active)window.clockAudio?.stop?.();
 }
 function syncAllVisibleArenas(active){
   const count = Math.max(1, Math.min(10, state.visibleCourtsCount));
@@ -1059,31 +1063,30 @@ function syncAllVisibleArenas(active){
 }
 function toggleRoundTimer(){
   const rt=state.roundTimer;
-  if(rt.running){
+  if(rt.running||rt.preparing){
     stopRoundTimer();
     syncAllVisibleArenas(false);
     renderThursdayStudio();
     return;
   }
   if(rt.left<=0) rt.left=Math.max(1,rt.seconds);
-  rt.running=true;
-  window.clockAudio?.start?.(rt.left);
-  syncAllVisibleArenas(true);
-  const endAt=Date.now()+rt.left*1000;
-  renderThursdayStudio();
-  rt.handle=setInterval(()=>{
-    const left=Math.max(0,Math.ceil((endAt-Date.now())/1000));
-    if(left!==rt.left){
-      rt.left=left;
-      window.clockAudio?.tick?.(left);
-      if(left<=0){
-        stopRoundTimer();
-        syncAllVisibleArenas(false);
-        bell('라운드 종료!');
-      }
-      if(state.view==='week' && chosenDay==='목요일' && state.thursdayTab==='referee') renderThursdayStudio();
+  beginClockMeasurement(rt,rt.left,{
+    isCurrent:()=>state.view==='week'&&chosenDay==='목요일'&&state.thursdayTab==='referee'&&!!document.querySelector('#toggleRoundTimerBtn'),
+    paint:()=>paintClockButton(document.querySelector('#toggleRoundTimerBtn'),rt,rt.hasStarted?'계속하기':'시작','정지'),
+    onStart:()=>{
+      rt.running=true;syncAllVisibleArenas(true);
+      const endAt=rt.deadline=Date.now()+rt.left*1000;
+      renderThursdayStudio();
+      rt.handle=setInterval(()=>{
+        const left=Math.max(0,Math.ceil((endAt-Date.now())/1000));
+        if(left!==rt.left){
+          rt.left=left;window.clockAudio?.tick?.(left);
+          if(left<=0){stopRoundTimer();rt.hasStarted=false;syncAllVisibleArenas(false);bell('라운드 종료!')}
+          if(state.view==='week'&&chosenDay==='목요일'&&state.thursdayTab==='referee')renderThursdayStudio();
+        }
+      },150);
     }
-  },150);
+  });
 }
 
 function renderThursdayStudio(){
@@ -1150,7 +1153,7 @@ function renderThursdayStudio(){
                 <button type="button" id="applyRoundSecBtn" style="padding:11px 18px;border-radius:12px;border:none;background:#38bdf8;color:#0f172a;font-size:17px;font-weight:800;cursor:pointer;">적용</button>
               </div>
               <div style="display:flex;justify-content:center;gap:12px;">
-                <button type="button" id="toggleRoundTimerBtn" style="padding:15px 40px;border-radius:14px;border:none;background:${rt.running?'#ef4444':'#fde047'};color:${rt.running?'#fff':'#0f172a'};font-size:24px;font-weight:900;cursor:pointer;">${rt.running?'정지':'시작'}</button>
+                <button type="button" id="toggleRoundTimerBtn" style="padding:15px 40px;border-radius:14px;border:none;background:${rt.running||rt.preparing?'#ef4444':'#fde047'};color:${rt.running||rt.preparing?'#fff':'#0f172a'};font-size:24px;font-weight:900;cursor:pointer;">${rt.preparing?`${rt.phase||'준비…'} · 취소`:rt.running?'정지':rt.hasStarted?'계속하기':'시작'}</button>
                 <button type="button" id="resetRoundTimerBtn" style="padding:15px 24px;border-radius:14px;border:1.5px solid #394566;background:#0d1220;color:#fff;font-size:20px;font-weight:800;cursor:pointer;">초기화</button>
               </div>
             </div>
@@ -1243,12 +1246,14 @@ function renderThursdayStudio(){
     stopRoundTimer();
     rt.seconds = val;
     rt.left = val;
+    rt.hasStarted=false;
     renderThursdayStudio();
   });
   r.querySelector('#toggleRoundTimerBtn')?.addEventListener('click', toggleRoundTimer);
   r.querySelector('#resetRoundTimerBtn')?.addEventListener('click', () => {
     stopRoundTimer();
     rt.left = rt.seconds;
+    rt.hasStarted=false;
     syncAllVisibleArenas(false);
     renderThursdayStudio();
   });

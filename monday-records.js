@@ -366,16 +366,11 @@
               </div>
 
               <div>
-                <label style="display:block;font-size:12px;opacity:0.8;margin-bottom:4px;">아이 이름 (출석부 선택 또는 직접 입력)</label>
+                <label style="display:block;font-size:12px;opacity:0.8;margin-bottom:4px;">아이 이름</label>
                 <select id="jumpStudentSel" style="width:100%;padding:9px;border-radius:10px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);">
                   <option value="">출석부 명단에서 선택 (${students.length}명)</option>
-                  ${students.map(s => `<option value="${escapeHtml(s.name)}" data-group="${escapeHtml(s.group)}" ${state.selectedStudent === s.name ? 'selected' : ''}>${escapeHtml(s.name)}${state.selectedGroup ? '' : ` (${escapeHtml(s.group)})`}</option>`).join('')}
+                  ${students.map(s => `<option value="${escapeHtml(s.name)}" data-group="${escapeHtml(s.group)}" ${state.selectedStudent === s.name ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
                 </select>
-              </div>
-
-              <div>
-                <label style="display:block;font-size:12px;opacity:0.8;margin-bottom:4px;">직접 입력(선택)</label>
-                <input id="jumpNameDirect" type="text" value="${escapeHtml(state.selectedStudent)}" placeholder="예: 김단수" style="width:100%;padding:9px;border-radius:10px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);box-sizing:border-box;" />
               </div>
 
               <div>
@@ -477,13 +472,6 @@
       };
     }
 
-    const nameDirect = document.getElementById('jumpNameDirect');
-    if (nameDirect) {
-      nameDirect.oninput = () => {
-        state.selectedStudent = nameDirect.value;
-      };
-    }
-
     const eventSel = document.getElementById('jumpEventSel');
     if (eventSel) eventSel.onchange = () => { state.selectedEvent = eventSel.value; };
 
@@ -493,16 +481,15 @@
     const saveBtn = document.getElementById('jumpSaveBtn');
     if (saveBtn) {
       saveBtn.onclick = () => {
-        const directVal = (document.getElementById('jumpNameDirect')?.value || '').trim();
         const selVal = (document.getElementById('jumpStudentSel')?.value || '').trim();
-        const nameVal = directVal || selVal;
+        const nameVal = selVal;
         const dateVal = document.getElementById('jumpDateInp')?.value || todayStr();
         const evVal = document.getElementById('jumpEventSel')?.value || state.selectedEvent;
         const duVal = document.getElementById('jumpDurationSel')?.value || state.selectedDuration;
         const countVal = Number(document.getElementById('jumpCountInp')?.value || 0);
 
         if (!nameVal) {
-          alert('아이 이름을 선택하거나 입력해 주세요.');
+          alert('출석부에서 아이 이름을 선택해 주세요.');
           return;
         }
 

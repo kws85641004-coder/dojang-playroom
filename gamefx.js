@@ -112,7 +112,7 @@
     return node;
   }
 
-  function tone(freq = 620, duration = 0.075, wave = 'sine', delay = 0, peak = 0.075) {
+  function tone(freq = 760, duration = 0.11, wave = 'triangle', delay = 0, peak = 0.28) {
     if (!enabled) return;
     try {
       const c = audio();
@@ -552,7 +552,7 @@
       const milestone = Math.floor(n / 10) * 10;
       if (milestone >= 10 && milestone > clock.spokenElapsed) {
         clock.spokenElapsed = milestone;
-        window.sayGame?.(`${milestone}초 지났습니다.`);
+        window.sayGame?.(`${milestone}초`);
       }
     },
     tick(remainingSecs) {
@@ -565,7 +565,7 @@
       const milestone = Math.floor(elapsed / 10) * 10;
       if (milestone >= 10 && milestone > clock.spokenElapsed) {
         clock.spokenElapsed = milestone;
-        window.sayGame?.(`${milestone}초 지났습니다.`);
+        window.sayGame?.(`${milestone}초`);
       }
     },
     end(message = '시간 종료!') {
@@ -751,19 +751,18 @@
       return;
     }
     if (!enabled) return;
-    try { audio(); } catch (_) {}
-    const context = { played: false, spoken: false };
+    const context = { played: true, spoken: false };
     clickContext = context;
     const isDraw = button.matches('#drawThree, #spinBtn, #rollBtn, #newGame, #newPower, [data-minigame]');
     const isChoose = button.matches('[data-pack-choice]') || button.matches('.ability-choice');
     const effect = button.id === 'drawThree' ? 'packDeal' : isChoose ? 'packLock' : isDraw ? 'draw' : 'tap';
     const text = quietGame ? null : button.id === 'drawThree' ? '세 가지 능력 중 하나를 고르세요.'
       : isChoose ? '능력을 선택했어요.' : null;
-    // After the button handler, avoid doubling an explicit playGameSound call.
+    // Start the sound inside the trusted click handler for mobile audio policies.
+    playSound(effect);
     const defer = window.queueMicrotask || (fn => Promise.resolve().then(fn));
     defer(() => {
       if (clickContext === context) clickContext = null;
-      if (!context.played) playSound(effect);
       // Do not cancel a coach's live countdown/preparation for a card caption.
       if (text && !context.spoken && !clock.running) window.sayGame(text);
     });
