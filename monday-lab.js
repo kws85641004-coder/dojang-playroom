@@ -49,9 +49,13 @@
     return ()=>{if(disposed)return;disposed=true;active?.();active=null;slot.replaceChildren()};
   }
   function close(){const fn=activeClose;activeClose=null;fn?.();}
-  function mount(host){
+  function mount(host,options={}){
+    if(!host||typeof host.querySelector!=='function')throw new TypeError('월요일 수업을 표시할 영역이 필요해요.');
+    if(typeof options==='string')options={initialTab:options};
+    options=options||{};
     close();let disposed=false,tab=null,cleanup=null;
-    host.innerHTML=`<nav class="ml-nav ml-tools" role="group" aria-label="월요일 운동 측정 도구">${tools.map(([id,title,sub],i)=>`<button type="button" data-ml-tab="${id}" aria-pressed="false"><span class="ml-tool-no">0${i+1}</span><b>${title}</b><small>${sub}</small></button>`).join('')}</nav><div class="ml-content" id="mondayLabContent"></div>`;
+    host.classList.add('ml-lab');
+    host.innerHTML=`<nav class="ml-nav ml-tools" role="group" aria-label="월요일 운동 측정 도구">${tools.map(([id,title,sub])=>`<button type="button" data-ml-tab="${id}" aria-pressed="false" title="${sub}"><b>${title}</b></button>`).join('')}</nav><div class="ml-content" id="mondayLabContent"></div>`;
     const slot=host.querySelector('.ml-content');
     function clear(){const stop=cleanup;cleanup=null;stop?.();slot.replaceChildren();}
     function show(next){
@@ -60,15 +64,15 @@
       host.querySelectorAll('[data-ml-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mlTab===tab)));
       let api;
       if(tab==='records')api=window.MondayRecords.mount(slot);
-      else if(tab==='games')api=window.MondayGames.mount(slot);
+      else if(tab==='games')api=window.MondayGames.mount(slot,options.games||{});
       else if(tab==='shuttle')api=window.MondayShuttle.mount(slot);
       else if(tab==='exercise')api=mountExerciseRoulette(slot);
       else api=window.MondayInterval.mount(slot);
       cleanup=typeof api==='function'?api:()=>api?.close();
     }
     host.querySelectorAll('[data-ml-tab]').forEach(b=>b.onclick=()=>show(b.dataset.mlTab));
-    const dispose=()=>{if(disposed)return;disposed=true;clear();host.replaceChildren();if(activeClose===dispose)activeClose=null;};
-    activeClose=dispose;show('interval');return dispose;
+    const dispose=()=>{if(disposed)return;disposed=true;clear();host.replaceChildren();host.classList.remove('ml-lab');if(activeClose===dispose)activeClose=null;};
+    activeClose=dispose;show(tools.some(([id])=>id===options.initialTab)?options.initialTab:'interval');return dispose;
   }
   window.MondayLab=Object.freeze({mount,close});
 })();

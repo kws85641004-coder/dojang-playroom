@@ -156,42 +156,7 @@ function syncKickStateToServer(){
   }).catch(()=>{});
 }
 
-function applyUnifiedAllScreensTheme(){
-  // Component styles own their colors. Legacy force-blue rules hid reference designs.
-  document.getElementById('dojangUnifiedMasterStyle')?.remove();
-}
-
-function purgeOldDayBanners(rootEl){
-  if(!rootEl || state.view!=='week') return;
-  const dayNames = new Set(['월요일','화요일','수요일','목요일','금요일']);
-
-  rootEl.querySelectorAll('.back-link').forEach(b => {
-    if(!b.closest('#royUnifiedDayBanner')) b.remove();
-  });
-
-  rootEl.querySelectorAll('h1, h2, .day-title, .week-title').forEach(h => {
-    if(h.closest('#royUnifiedDayBanner')) return;
-    if(dayNames.has((h.textContent || '').trim())) h.remove();
-  });
-
-  rootEl.querySelectorAll('div, nav, section, ul').forEach(box => {
-    if(box.id === 'royUnifiedDayBanner' || box.closest('#royUnifiedDayBanner')) return;
-    if(box.contains(rootEl.querySelector('#royUnifiedDayBanner'))) return;
-    const btns = Array.from(box.children).filter(ch => ch.tagName === 'BUTTON');
-    const matched = btns.filter(ch => dayNames.has((ch.textContent || '').trim()));
-    if(matched.length >= 3 && matched.length === btns.length){
-      box.remove();
-    }
-  });
-}
-
-function schedulePurgeOldDayBanners(){
-  purgeOldDayBanners(main);
-  [0, 40, 120, 280, 500].forEach(ms => setTimeout(() => purgeOldDayBanners(main), ms));
-}
-
 function applyScrollLayout(){
-  applyUnifiedAllScreensTheme();
   const fit = window.matchMedia?.('(orientation: landscape) and (min-width: 900px) and (min-height: 600px)').matches;
   document.body.classList.toggle('classroom-fit', !!fit && location.pathname !== '/join');
 }
@@ -258,7 +223,6 @@ const stageDays = ['월요일','화요일','수요일','목요일','금요일'];
 const todayDay = stageDays[new Date().getDay()-1] || '';
 
 async function boot(){
-  applyUnifiedAllScreensTheme();
   if(location.pathname==='/join'){
     joinScreen.classList.remove('hidden'); document.querySelector('.app-shell').classList.add('hidden');
     const params = new URLSearchParams(location.search);
@@ -327,6 +291,8 @@ function connectEventsForJoin(code){
 
 function bind(){
   document.querySelector('#app').addEventListener('click',event=>{
+    const room=event.target.closest('[data-room]');if(room){event.preventDefault();openRoom(room.dataset.room);return;}
+    const equipment=event.target.closest('[data-equipment]');if(equipment){event.preventDefault();closeRoom();window.openToolboxUtility(equipment.dataset.equipment);return;}
     const el=event.target.closest('[data-open-day],[data-go]'); if(!el) return;
     event.preventDefault();
     if(el.dataset.openDay){
@@ -372,30 +338,13 @@ function connectEvents(){
 }
 
 function dayHeaderShell(activeDay, subtitle){
-  return `
-    <div id="royUnifiedDayBanner" class="reference-day-banner" data-day="${esc(activeDay)}">
-      <div class="reference-day-heading">
-        <button type="button" id="topBackHomeBtn">← 수업 홈으로</button>
-        <h1>${esc(activeDay)}</h1>
-        ${subtitle ? `<p>${esc(subtitle)}</p>` : ''}
-      </div>
-      <div class="reference-day-tabs">
-        ${stageDays.map(d => {
-          const active = d === activeDay;
-          return `
-            <button type="button" data-switch-day="${d}" aria-pressed="${active}">
-              ${d}
-            </button>
-          `;
-        }).join('')}
-      </div>
-    </div>
-  `;
+  const names={'월요일':'체력 수업','화요일':'도구 수업','수요일':'품새 수련','목요일':'겨루기 대회','금요일':'능력 피구'};
+  return `<header id="royUnifiedDayBanner" class="reference-day-banner" data-day="${esc(activeDay)}"><div class="reference-day-heading"><button type="button" id="topBackHomeBtn" aria-label="수업 프로그램 선택">← 프로그램</button><h1>${esc(names[activeDay]||activeDay)}</h1><p>${subtitle?esc(subtitle):''}</p></div><nav class="reference-day-tabs" aria-label="요일별 수업">${stageDays.map(d=>`<button type="button" data-switch-day="${d}" aria-pressed="${d===activeDay}">${d}</button>`).join('')}</nav></header>`;
 }
 
 function wireDaySwitcher(rootEl){
   rootEl.querySelectorAll('#topBackHomeBtn').forEach(btn => {
-    btn.onclick = () => showView('home');
+    btn.onclick = () => openRoom('classroom');
   });
   rootEl.querySelectorAll('[data-switch-day]').forEach(btn => {
     btn.onclick = () => {
@@ -411,11 +360,12 @@ function wireDaySwitcher(rootEl){
 }
 
 function showView(view){
-  if(!['home','week','timer','stopwatch','toolbox','drill','dodge','kick'].includes(view)) view='home';
-  if(state.view==='drill') window.MondayStudio?.close?.();
+  closeRoom();
+  if(state.instrumentCleanup){state.instrumentCleanup();state.instrumentCleanup=null;}
+  if(!['home','week','timer','stopwatch','toolbox','drill','dodge','kick','instrument'].includes(view)) view='home';
+  if(state.view==='drill') window.MondayDice?.close?.();
   if(state.view==='stopwatch') window.ToolStopwatch?.close?.();
   if(state.view==='week')window.MondayLab?.close?.();
-  if(state.view==='dodge'&&typeof leaveDodgeScreen==='function')leaveDodgeScreen();
   if(isKickVisible()) stopKickBoardTimer();
   stopRoundTimer();
   stopDodgeTimer();
@@ -427,63 +377,61 @@ function showView(view){
   if(view==='week'||returnView==='week')shell.dataset.stage=String(stageDays.indexOf(chosenDay)+1);else delete shell.dataset.stage;
   applyScrollLayout();
   window.scrollTo(0,0);
+  main.scrollTop=0;
+  main.scrollLeft=0;
   if(view==='home'){returnView='home';renderHome();return}
   if(view==='week'){
     if(chosenDay==='목요일'){
       renderThursdayStudio();
-      schedulePurgeOldDayBanners();
       applyScrollLayout();
       return;
     }
     if(chosenDay==='금요일'){
       if(!state.draftChoiceIds.length) rollThreeChoices();
-      main.innerHTML=`<div style="width:100%;max-width:1240px;margin:0 auto;padding:18px;box-sizing:border-box;">${dayHeaderShell('금요일','한 판 능력 선택과 대형 타이머')}<div id="activityRoot"></div></div>`;
+      main.innerHTML=`<div class="program-view">${dayHeaderShell('금요일','한 판 능력 선택과 대형 타이머')}<div id="activityRoot"></div></div>`;
       wireDaySwitcher(main);
       renderRoyFridayDodge();
-      schedulePurgeOldDayBanners();
       applyScrollLayout();
       return;
     }
     if(chosenDay==='수요일'){
-      main.innerHTML=`<div style="width:100%;max-width:1240px;margin:0 auto;padding:18px;box-sizing:border-box;">${dayHeaderShell('수요일','품새 퀴즈 · 품새 배우기 · 듣고 맞추기')}<div id="activityRoot"></div></div>`;
+      main.innerHTML=`<div class="program-view">${dayHeaderShell('수요일','품새 퀴즈 · 품새 배우기 · 듣고 맞추기')}<div id="activityRoot"></div></div>`;
       wireDaySwitcher(main);
       window.DojangPoomsaeStudio?.mount(main.querySelector('#activityRoot'));
-      schedulePurgeOldDayBanners();
       applyScrollLayout();
       return;
     }
     if(typeof renderWeek==='function'){
       renderWeek();
-      purgeOldDayBanners(main);
       const wrap = document.createElement('div');
       wrap.id = 'royUnifiedBannerWrap';
-      wrap.style.cssText = 'width:100%;max-width:1240px;margin:0 auto;padding:18px 18px 0;box-sizing:border-box;';
+      wrap.className = 'program-header-wrap';
       wrap.innerHTML = dayHeaderShell(chosenDay, '오늘의 수련 활동');
       main.prepend(wrap);
       wireDaySwitcher(main);
-      schedulePurgeOldDayBanners();
     }
     applyScrollLayout();
     return;
   }
   const fromDay=returnView==='week';
   const backLabel = returnView==='toolbox' ? '도구함' : fromDay ? chosenDay+' 수업' : '수업 홈';
-  const utility=['timer','stopwatch','drill'].includes(view);
-  main.innerHTML=`<div class="activity-view${utility?' utility-view':''}"><div class="utility-topline"><button class="back-link" data-back>← ${backLabel}으로</button>${utility?referenceToolNavHtml(view==='drill'?'dice':view):''}</div><div id="activityRoot"></div></div>`;
+  const utility=['timer','stopwatch','drill','instrument'].includes(view);
+  main.innerHTML=`<div class="activity-view${utility?' utility-view':''}"><div class="utility-topline"><button class="back-link" data-back>← ${backLabel}으로</button>${utility?referenceToolNavHtml(view==='drill'?'dice':view==='instrument'?state.instrument:view):''}</div><div id="activityRoot"></div></div>`;
   main.querySelector('[data-back]').onclick=()=>{const destination=returnView;returnView='home';showView(destination)};
   bindReferenceToolNav(main);
   if(view==='dodge'){renderRoyFridayDodge();return;}
   if(view==='stopwatch'){window.ToolStopwatch?.mount($('#activityRoot'));return;}
+  if(view==='instrument'){const api=state.instrument==='games'?window.MondayGames:window.MondayInterval;const result=api?.mount($('#activityRoot'));state.instrumentCleanup=typeof result==='function'?result:()=>result?.close?.();return;}
   if(view==='toolbox')classTools.utility=null;
   ({timer:drawTimer,drill:drawDrill,kick:drawKick,toolbox:renderClassTools})[view]();
 }
 
 function decorateHome(){
   const current=main.querySelector(`[data-open-day="${todayDay}"]`);
-  if(current){current.classList.add('is-today');current.querySelector('.stage-state').textContent='오늘';}
+  if(current){current.classList.add('is-today');}
   const code=$('#sessionCode');if(code)code.textContent=connectionLabel;
 }
-function renderHome(){main.innerHTML=homeMarkup;decorateHome();applyUnifiedAllScreensTheme();}
+function renderHome(){main.innerHTML=homeMarkup;decorateHome();}
 
 function drawTimer(){
   const r=$('#activityRoot');if(!r)return;
@@ -528,10 +476,7 @@ window.pauseClocksForNavigation=pauseClocksForNavigation;
 
 if(typeof MutationObserver!=='undefined')new MutationObserver(()=>{
   if((state.timer.running||state.timer.preparing)&&(state.view!=='timer'||!state.timer.node?.isConnected||$('#timerValue')!==state.timer.node))stopTimer();
-  window.cleanupDodgeClock?.();window.cleanupDayClocks?.();window.cleanupClassClocks?.();
-  if(state.view==='week' && (chosenDay==='월요일' || chosenDay==='화요일')){
-    purgeOldDayBanners(main);
-  }
+  window.cleanupDayClocks?.();window.cleanupClassClocks?.();
   applyScrollLayout();
 }).observe(main,{childList:true,subtree:true});
 
@@ -539,17 +484,105 @@ window.addEventListener('beforeunload',()=>pauseClocksForNavigation());
 window.addEventListener('resize',applyScrollLayout,{passive:true});
 window.addEventListener('orientationchange',applyScrollLayout,{passive:true});
 document.addEventListener('fullscreenchange',applyScrollLayout);
-function drawDrill(){const mode=state.drillMode;state.drillMode='wheel';window.MondayStudio.mount($('#activityRoot'),mode)}
-function referenceToolNavHtml(current){return `<nav class="reference-tool-nav" aria-label="도구함"><strong>도구함</strong>${[['timer','타이머'],['stopwatch','스톱워치'],['dice','주사위'],['random','랜덤 추첨']].map(([id,title])=>`<button type="button" data-reference-tool="${id}" aria-pressed="${id===current}">${title}</button>`).join('')}</nav>`;}
+function drawDrill(){
+  const result=window.MondayDice.mount($('#activityRoot'));
+  state.instrumentCleanup=typeof result==='function'?result:()=>result?.close?.();
+}
+function referenceToolNavHtml(current){
+  return `<nav class="reference-tool-nav" aria-label="장비실"><strong>장비실</strong>${[['timer','타이머'],['interval','인터벌'],['stopwatch','스톱워치'],['dice','주사위'],['random','추첨·조 편성'],['games','왕중왕전']].map(([id,title])=>`<button type="button" data-reference-tool="${id}" aria-pressed="${id===current}">${title}</button>`).join('')}</nav>`;
+}
 function bindReferenceToolNav(host){host.querySelectorAll('[data-reference-tool]').forEach(button=>button.onclick=()=>window.openToolboxUtility(button.dataset.referenceTool));}
 window.referenceToolNavHtml=referenceToolNavHtml;
 window.bindReferenceToolNav=bindReferenceToolNav;
-window.openToolboxUtility = (kind) => {
-  returnView = 'toolbox';
-  if (kind === 'dice') { state.drillMode = 'dice'; showView('drill'); }
-  else if (kind === 'timer' || kind === 'stopwatch') showView(kind);
+window.openToolboxUtility=(kind)=>{
+  returnView='home';
+  if(kind==='dice')showView('drill');
+  else if(kind==='timer'||kind==='stopwatch')showView(kind);
+  else if(kind==='interval'||kind==='games'){state.instrument=kind;showView('instrument');}
   else if(kind==='random'){showView('toolbox');classTools.utility='random';classTools.tab='teams';renderClassTools();}
 };
+window.openClassroomDay=(day)=>{
+  if(!stageDays.includes(day))return;
+  chosenDay=day;returnView='home';
+  if(day==='목요일')state.thursdayTab='referee';
+  if(day==='수요일')window.DojangPoomsaeStudio?.resetMode?.();
+  if(day==='금요일'){state.dodgeEditorOpen=false;state.dodgePlaying=false;rollThreeChoices();}
+  showView('week');
+};
+window.openClassTool=(tab)=>{
+  showView('toolbox');classTools.utility=tab==='teams'?'random':null;classTools.tab=tab;renderClassTools();
+};
+window.openMondayProgram=(tab)=>{
+  window.openClassroomDay('월요일');
+  main.querySelector(`[data-ml-tab="${tab}"]`)?.click();
+};
+
+/* One folder launcher. Every card opens an existing implementation. */
+const roomCatalog={
+ equipment:{title:'장비실',subtitle:'필요한 도구를 꺼내 바로 시작해요.',cards:[
+  ['타이머','시간을 정하고 수업에 집중해요.','timer','#f7be30','tool:timer'],
+  ['인터벌','운동과 휴식을 번갈아 진행해요.','star','#ed3949','tool:interval'],
+  ['스톱워치','시간과 도착 순서를 기록해요.','watch','#4285ff','tool:stopwatch'],
+  ['주사위','숫자와 운동을 재미있게 뽑아요.','grid','#2cbe7c','tool:dice'],
+  ['추첨·조 편성','한 명 뽑기와 팀 나누기를 한곳에서.','tools','#a871ed','tool:random'],
+  ['왕중왕전','토너먼트 · 반응 신호 · 폭탄 · 운명의 판.','arcade','#f7f5ed','tool:games']]},
+ classroom:{title:'수업 프로그램',subtitle:'오늘의 요일을 고르면 수업이 열려요.',cards:[
+  ['월요일','인터벌 · 셔틀런 · 운동 룰렛 · 왕중왕전','shoe','#a871ed','day:월요일'],
+  ['화요일','장비실 도구로 만드는 즐거운 수업','watch','#f7be30','day:화요일'],
+  ['수요일','기본 동작 · 품새 배우기 · 듣고 맞추기','gi','#55c9e8','day:수요일'],
+  ['목요일','실시간 전광판 · 콤보 · 타격 챌린지','helm','#ff9158','day:목요일'],
+  ['금요일','능력 카드 선택과 한 판 피구','ball','#ee8cb4','day:금요일']]},
+ operations:{title:'출석·기록',subtitle:'같은 명단으로 출석과 성장을 함께 관리해요.',cards:[
+  ['출석 체크','출석부를 불러오고 수업 타임별로 체크해요.','tools','#ff9158','class:attendance'],
+  ['얼굴 출석 대기','입구에서 도착한 친구들을 수업부에 배정해요.','grid','#55c9e8','class:facequeue'],
+  ['스펙쌓기','아이들의 체력과 성장 기록을 모아요.','star','#f7be30','class:spec'],
+  ['줄넘기 기록실','측정 · 개인 최고 · 검색과 순위를 한곳에서.','shoe','#2cbe7c','monday:records'],
+  ['입구 키오스크','입구 기기에서 얼굴 등록과 출석을 시작해요.','gi','#a871ed','url:/face-kiosk']]},
+ training:{title:'운동·체력',subtitle:'활동을 골라 아이들과 바로 움직여요.',cards:[
+  ['인터벌','운동과 휴식 시간을 설정해요.','timer','#ed3949','tool:interval'],
+  ['셔틀런','거리와 단계에 맞춰 왕복 달리기를 해요.','shoe','#4285ff','monday:shuttle'],
+  ['운동 룰렛','달리기 · 근력 · 유연성을 뽑아요.','star','#2cbe7c','monday:exercise'],
+  ['운동 주사위','같은 주사위의 운동 모드를 사용해요.','grid','#f7be30','tool:dice'],
+  ['줄넘기 기록실','운동의 결과를 기록하고 함께 살펴봐요.','tools','#a871ed','monday:records']]},
+ poomsae:{title:'품새 수련',subtitle:'큰 글자로 보고, 정확한 박자로 듣고 배워요.',cards:[
+  ['품새 수련실','퀴즈 · 품새 배우기 · 기본 동작 · 듣고 맞추기','gi','#55c9e8','day:수요일']]},
+ sparring:{title:'겨루기 대회',subtitle:'화면은 크게, 경기 진행은 간단하게.',cards:[
+  ['실시간 심판 전광판','경기장별 점수 · 라운드 시간 · 심판 QR','helm','#4285ff','thursday:referee'],
+  ['발차기 콤보','배운 발차기 동작을 조합해 수련해요.','shoe','#f7be30','thursday:combo'],
+  ['타격 챌린지','휴대폰을 연결하고 횟수·파워를 측정해요.','star','#ed3949','thursday:kick']]},
+ dodge:{title:'능력 피구',subtitle:'이번 판의 능력을 골라 새로운 경기를 만들어요.',cards:[
+  ['능력 피구 경기실','3장 중 능력 선택 · 경기 시간 · 능력 편집','ball','#ee8cb4','day:금요일']]}
+};
+let roomReturnFocus=null;
+function closeRoom(){
+ const overlay=document.getElementById('roomOverlay');if(!overlay||overlay.hidden)return;
+ overlay.hidden=true;overlay.replaceChildren();document.body.classList.remove('room-is-open');roomReturnFocus?.focus?.();roomReturnFocus=null;
+}
+function openRoom(id){
+ const room=roomCatalog[id],overlay=document.getElementById('roomOverlay');if(!room||!overlay)return;
+ roomReturnFocus=document.activeElement;
+ overlay.innerHTML=`<div class="room-backdrop" data-room-close></div><section class="room-dialog" role="dialog" aria-modal="true" aria-labelledby="roomDialogTitle" tabindex="-1"><header class="room-dialog-heading"><div><span class="room-eyebrow">도장 플레이룸</span><h2 id="roomDialogTitle">${esc(room.title)}</h2><p>${esc(room.subtitle)}</p></div><button type="button" class="room-close" data-room-close aria-label="폴더 닫기">닫기 ×</button></header><div class="room-choice-grid">${room.cards.map(([title,desc,icon,color,action])=>`<button type="button" class="folder-card room-choice" data-room-action="${esc(action)}" style="--folder-accent:${color}"><span class="folder-card-head"><span class="folder-icon"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#${icon}"></use></svg></span><span class="folder-open-dot" aria-hidden="true">→</span></span><strong>${esc(title)}</strong><span class="folder-description">${esc(desc)}</span><span class="folder-footer"><span>열기</span><i aria-hidden="true">→</i></span></button>`).join('')}</div></section>`;
+ overlay.hidden=false;document.body.classList.add('room-is-open');overlay.querySelector('.room-dialog').focus();
+ overlay.querySelectorAll('[data-room-close]').forEach(b=>b.onclick=closeRoom);
+ overlay.querySelectorAll('[data-room-action]').forEach(b=>b.onclick=()=>{
+  const value=b.dataset.roomAction,index=value.indexOf(':'),kind=value.slice(0,index),target=value.slice(index+1);closeRoom();
+  if(kind==='tool')window.openToolboxUtility(target);
+  else if(kind==='day')window.openClassroomDay(target);
+  else if(kind==='class')window.openClassTool(target);
+  else if(kind==='monday')window.openMondayProgram(target);
+  else if(kind==='thursday'){window.openClassroomDay('목요일');state.thursdayTab=target;renderThursdayStudio();}
+  else if(kind==='url')location.href=target;
+ });
+}
+document.addEventListener('keydown',event=>{
+ const overlay=document.getElementById('roomOverlay');if(!overlay||overlay.hidden)return;
+ if(event.key==='Escape'){event.preventDefault();closeRoom();}
+ if(event.key==='Tab'){
+  const buttons=[...overlay.querySelectorAll('button')],first=buttons[0],last=buttons[buttons.length-1];
+  if(event.shiftKey&&(document.activeElement===first||document.activeElement===overlay.querySelector('.room-dialog'))){event.preventDefault();last?.focus();}
+  else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
+ }
+});
 
 /* ===== 금요일 능력 피구 ===== */
 function stopDodgeTimer(){
@@ -593,59 +626,14 @@ function getActiveDodgePower(){
 }
 
 function renderRoyFridayDodgeEditor(r){
-  const activeEdit=state.dodgePowers.find(p=>p.id===state.editingPowerId)||state.dodgePowers[0];
-  if(activeEdit)state.editingPowerId=activeEdit.id;
-  r.innerHTML=`
-    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px;">
-      <div><div style="font-size:13px;color:#38bdf8;font-weight:800;">능력 피구</div><h2 style="margin:2px 0 0;font-size:28px;color:#fff;">능력 편집기</h2></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" id="resetDefaultPowersBtn" style="padding:10px 15px;border-radius:12px;border:1px solid #394566;background:#182035;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">기본 능력 되돌리기</button>
-        <button type="button" id="backToDodgeReadyBtn" style="padding:10px 18px;border-radius:12px;border:none;background:#38bdf8;color:#0f172a;font-size:16px;font-weight:800;cursor:pointer;">돌아가기</button>
-      </div>
-    </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start;">
-      <div style="background:#121726;border:1px solid #2a334d;border-radius:20px;padding:16px;color:#fff;">
-        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
-          ${state.dodgePowers.map(p=>{
-            const tm=TIER_META[p.tier]||TIER_META.fun;
-            const selected=activeEdit&&activeEdit.id===p.id;
-            return `<div data-select-power="${esc(p.id)}" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-radius:14px;background:${selected?'rgba(56,189,248,0.16)':'#182035'};border:1.5px solid ${selected?'#38bdf8':'#2a334d'};cursor:pointer;">
-              <div style="display:flex;align-items:center;gap:10px;">
-                <input type="checkbox" data-toggle-power="${esc(p.id)}" ${p.enabled!==false?'checked':''} style="width:18px;height:18px;accent-color:#38bdf8;">
-                <span style="font-size:14px;font-weight:800;color:${tm.color};">${tm.badge.split(' ')[0]}</span>
-                <strong style="font-size:16px;">${esc(p.name)}</strong>
-              </div>
-            </div>`;
-          }).join('')}
-        </div>
-        <button type="button" id="addNewPowerBtn" style="width:100%;padding:13px;border-radius:14px;border:1px dashed #38bdf8;background:#182035;color:#7dd3fc;font-size:16px;font-weight:800;cursor:pointer;">+ 새 능력 추가</button>
-      </div>
-      ${activeEdit?`
-        <div style="background:#121726;border:1px solid #2a334d;border-radius:20px;padding:20px;color:#fff;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-            <h3 style="margin:0;font-size:22px;">능력 수정</h3>
-            <button type="button" id="deletePowerBtn" style="padding:7px 13px;border-radius:9px;border:1px solid rgba(248,113,113,0.45);background:rgba(248,113,113,0.15);color:#fca5a5;font-weight:700;cursor:pointer;">삭제</button>
-          </div>
-          <div style="margin-bottom:12px;">
-            <label style="display:block;font-size:14px;color:#cbd5e1;margin-bottom:6px;">이름</label>
-            <input id="editPowerName" type="text" value="${esc(activeEdit.name)}" style="width:100%;padding:11px 13px;border-radius:12px;background:#0d1220;color:#fff;border:1px solid #394566;font-size:16px;box-sizing:border-box;">
-          </div>
-          <div style="margin-bottom:14px;">
-            <label style="display:block;font-size:14px;color:#cbd5e1;margin-bottom:6px;">설명</label>
-            <input id="editPowerDesc" type="text" value="${esc(activeEdit.desc)}" style="width:100%;padding:11px 13px;border-radius:12px;background:#0d1220;color:#fff;border:1px solid #394566;font-size:15px;box-sizing:border-box;">
-          </div>
-          <button type="button" id="savePowerDetailBtn" style="width:100%;padding:12px;border-radius:12px;border:none;background:#38bdf8;color:#0f172a;font-size:17px;font-weight:800;cursor:pointer;">변경 내용 저장</button>
-        </div>
-      `:''}
-    </div>
-  `;
-  r.querySelectorAll('[data-select-power]').forEach(el=>el.onclick=e=>{if(e.target.matches('[data-toggle-power]'))return;state.editingPowerId=el.dataset.selectPower;renderRoyFridayDodge();});
-  r.querySelectorAll('[data-toggle-power]').forEach(chk=>chk.onchange=()=>{const t=state.dodgePowers.find(p=>p.id===chk.dataset.togglePower);if(t){t.enabled=chk.checked;saveDodgePowers(state.dodgePowers);renderRoyFridayDodge();}});
-  $('#savePowerDetailBtn')?.addEventListener('click',()=>{if(!activeEdit)return;const n=($('#editPowerName')?.value||'').trim();const d=($('#editPowerDesc')?.value||'').trim();if(!n){toast('능력 이름을 입력해 주세요.');return;}activeEdit.name=n;activeEdit.desc=d;saveDodgePowers(state.dodgePowers);toast('저장했어요.');renderRoyFridayDodge();});
-  $('#addNewPowerBtn')?.addEventListener('click',()=>{const id='p_'+Date.now();state.dodgePowers.push({id,name:'새 능력',desc:'능력 설명',tier:'fun',scope:'team',duration:'즉발',enabled:true});state.editingPowerId=id;state.currentPowerId=id;saveDodgePowers(state.dodgePowers);renderRoyFridayDodge();});
-  $('#deletePowerBtn')?.addEventListener('click',()=>{if(!activeEdit||state.dodgePowers.length<=1)return;state.dodgePowers=state.dodgePowers.filter(p=>p.id!==activeEdit.id);state.editingPowerId=state.dodgePowers[0]?.id||null;state.currentPowerId=state.dodgePowers[0]?.id||null;saveDodgePowers(state.dodgePowers);renderRoyFridayDodge();});
-  $('#resetDefaultPowersBtn')?.addEventListener('click',()=>{state.dodgePowers=DEFAULT_DODGE_POWERS.map(x=>({...x}));state.currentPowerId=state.dodgePowers[0]?.id||null;state.editingPowerId=state.dodgePowers[0]?.id||null;saveDodgePowers(state.dodgePowers);rollThreeChoices();renderRoyFridayDodge();});
-  $('#backToDodgeReadyBtn')?.addEventListener('click',()=>{state.dodgeEditorOpen=false;renderRoyFridayDodge();});
+  r.innerHTML='<div id="powerEditorMount"></div>';
+  const finish=()=>{state.dodgeEditorOpen=false;state.draftChoiceIds=[];renderRoyFridayDodge();};
+  window.DodgeEditor.mount(r.querySelector('#powerEditorMount'),{
+    cards:window.DodgePowerStore.list(),
+    onSave:cards=>{window.DodgePowerStore.save(cards);toast('능력 목록을 저장했어요.');finish();},
+    onReset:()=>{window.DodgePowerStore.reset();toast('기본 능력으로 되돌렸어요.');finish();},
+    onCancel:finish
+  });
 }
 
 function renderRoyFridayDodge(){
@@ -660,60 +648,14 @@ function renderRoyFridayDodge(){
     .filter(Boolean);
 
   if(state.dodgePlaying){
-    r.innerHTML=`
-      <div style="padding:28px;border-radius:22px;background:radial-gradient(circle at top,rgba(56,189,248,0.18),#121726 70%);border:1.5px solid #38bdf8;color:#fff;text-align:center;">
-        <div style="font-size:16px;font-weight:800;color:#38bdf8;">한 판 동안 양팀 모두 적용 중</div>
-        <div style="font-size:clamp(108px,22vw,196px);font-weight:900;line-height:1;color:#fde047;margin:12px 0 22px;font-variant-numeric:tabular-nums;">
-          ${fmt(state.dodgeTimerLeft)}
-        </div>
-        <div style="padding:18px 22px;border-radius:18px;background:#182035;border:1.5px solid ${tm.border};max-width:760px;margin:0 auto 22px;">
-          <div style="font-size:28px;font-weight:800;color:${tm.color};margin-bottom:6px;">${tm.badge.split(' ')[0]} ${esc(p.name)}</div>
-          <div style="font-size:20px;color:#f1f5f9;">${esc(p.desc)}</div>
-        </div>
-        <button type="button" id="dodgeStopMatchBtn" style="padding:13px 24px;border-radius:14px;border:none;background:#ef4444;color:#fff;font-size:18px;font-weight:800;cursor:pointer;">경기 종료 / 능력 다시 고르기</button>
-      </div>
-    `;
+    r.innerHTML=`<section class="dodge-match"><header><span>한 판 능력 · 양팀 공통</span><h2>능력 피구</h2></header><div class="dodge-match-clock" role="timer">${fmt(state.dodgeTimerLeft)}</div><article class="dodge-active-power" style="--power:${tm.border}"><h3>${esc(p.name)}</h3><p>${esc(p.desc)}</p></article><button type="button" id="dodgeStopMatchBtn">경기 종료 · 능력 다시 고르기</button></section>`;
     $('#dodgeStopMatchBtn').onclick=()=>{stopDodgeTimer();state.dodgePlaying=false;renderRoyFridayDodge();};
     return;
   }
-
-  r.innerHTML=`
-    <div class="roy-friday-dodge dp-lab">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
-        <div>
-          <h2 class="roy-power-heading">능력 피구</h2>
-          <p class="roy-power-intro">3가지 능력 중 하나를 고르면 이번 한 판 동안 양팀 모두에게 적용됩니다.</p>
-        </div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <button type="button" id="rerollThreeBtn" style="padding:10px 15px;border-radius:12px;border:1px solid #394566;background:#182035;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">3가지 다시 뽑기</button>
-          <label style="font-size:15px;font-weight:700;color:#fde047;">경기 시간(초):</label>
-          <input id="dodgeSecInput" type="number" min="5" max="999" value="${state.dodgeTimerSec}" style="width:86px;padding:9px;border-radius:12px;border:1px solid #394566;background:#0d1220;color:#fff;font-size:18px;font-weight:800;text-align:center;" />
-          <button type="button" id="dodgeStartBtn" style="padding:11px 22px;border-radius:12px;border:none;background:#38bdf8;color:#0f172a;font-size:18px;font-weight:800;cursor:pointer;">▶ 피구 시작</button>
-          <button type="button" id="openPowerEditorBtn" style="padding:10px 15px;border-radius:12px;border:1px solid #38bdf8;background:#182035;color:#7dd3fc;font-size:15px;font-weight:700;cursor:pointer;">⚙ 능력 편집기</button>
-        </div>
-      </div>
-
-      <div class="dp-hand">
-        ${threeCards.map(item => {
-          const meta = TIER_META[item.tier] || TIER_META.fun;
-          const isChosen = item.id === p.id;
-          return `
-            <button type="button" class="dp-card dp-power-${esc(item.tier||'fun')}" data-pick-draft="${esc(item.id)}" aria-pressed="${isChosen}">
-              <span class="dp-card-cap"><span class="dp-tier-badge">${meta.badge}</span><span class="dp-card-number">${isChosen?'✓ 선택됨':'능력 카드'}</span></span>
-              <span class="dp-card-art" aria-hidden="true"><span class="dp-art-orbit"></span><svg class="glyph"><use href="/stage-icons.svg#${item.tier==='strategy'?'helm':item.tier==='flip'?'arcade':'ball'}"></use></svg><i>✦</i><i>✧</i></span>
-              <strong class="dp-card-title">${esc(item.name)}</strong>
-              <span class="dp-card-description">${esc(item.desc)}</span>
-              <span class="dp-card-action">${isChosen?'✓ 이번 판의 능력':'이 능력 선택하기 →'}</span>
-            </button>
-          `;
-        }).join('')}
-      </div>
-
-      <div style="padding:14px 18px;border-radius:14px;background:#182035;border:1px solid #2a334d;color:#e2e8f0;font-size:16px;">
-        선택된 한 판 능력(양팀 공통): <b style="color:#fde047;font-size:20px;">${esc(p.name)}</b> — ${esc(p.desc)}
-      </div>
-    </div>
-  `;
+  r.innerHTML=`<section class="roy-friday-dodge dp-lab"><header class="dodge-ready-heading"><div><h2 class="roy-power-heading">능력 피구</h2><p class="roy-power-intro">카드 하나를 골라요. 이번 한 판은 양팀 모두 같은 능력!</p></div><button type="button" id="openPowerEditorBtn">능력 편집</button></header>
+    <div class="dodge-ready-controls"><button type="button" id="rerollThreeBtn">3가지 다시 뽑기</button><label for="dodgeSecInput">경기 시간 <span><input id="dodgeSecInput" type="number" min="5" max="999" value="${state.dodgeTimerSec}"> 초</span></label><button type="button" id="dodgeStartBtn">피구 시작 →</button></div>
+    <div class="dp-hand">${threeCards.map((item,i)=>window.DodgeCardFace.powerCard(item,i,{selected:item.id===p.id,choiceAttribute:'data-pick-draft',choiceValue:item.id,scopeLabel:'양팀 공통',number:item.id===p.id?'✓ 선택됨':'능력 카드'})).join('')}</div>
+    <p class="dodge-chosen-caption">이번 판의 능력 <b>${esc(p.name)}</b><span>${esc(p.desc)}</span></p></section>`;
 
   $('#rerollThreeBtn').onclick=()=>{rollThreeChoices();renderRoyFridayDodge();};
   $('#dodgeSecInput').onchange=e=>{state.dodgeTimerSec=Math.max(5,Math.min(999,Number(e.target.value)||90));};
@@ -779,127 +721,15 @@ function drawKick(){
   const teamCount=Math.max(1,Math.min(20,kb.teamCount));
   const joinedList=Object.values(state.people).slice(0,teamCount);
 
-  const scale = teamCount === 1 ? { cols: 1, minH: '420px', namePx: 40, countPx: 148, unitPx: 38, barH: 24, pad: 32 }
-    : teamCount <= 4 ? { cols: 2, minH: '260px', namePx: 28, countPx: 92, unitPx: 26, barH: 18, pad: 22 }
-    : teamCount <= 8 ? { cols: 4, minH: '190px', namePx: 19, countPx: 58, unitPx: 18, barH: 13, pad: 16 }
-    : { cols: 5, minH: '145px', namePx: 15, countPx: 42, unitPx: 14, barH: 9, pad: 12 };
-
-  const cardsHtml=Array.from({length:teamCount},(_,i)=>{
-    const p=joinedList[i];
-    const hits=p?getRoundHits(p):0;
-    const power=p?(p.best||0):0;
-    const pPct=Math.min(100,Math.max(0,power));
-    return `
-      <div style="background:#182035;border:2px solid ${p?'#38bdf8':'#2a334d'};border-radius:20px;padding:${scale.pad}px;display:flex;flex-direction:column;justify-content:space-between;min-height:${scale.minH};">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <span style="font-size:${scale.namePx}px;font-weight:800;color:${p?'#fff':'#64748b'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-            ${p?esc(p.name||`${i+1}팀`):`${i+1}팀 대기`}
-          </span>
-          <span style="font-size:13px;padding:4px 10px;border-radius:999px;background:#121726;color:${p?'#38bdf8':'#94a3b8'};font-weight:800;">
-            ${p?'연결됨':'대기'}
-          </span>
-        </div>
-        <div style="text-align:center;margin:10px 0;">
-          <span style="font-size:${scale.countPx}px;font-weight:900;line-height:1;color:${p?'#fde047':'#334155'};">${hits}</span>
-          <span style="font-size:${scale.unitPx}px;font-weight:800;color:#cbd5e1;margin-left:6px;">회</span>
-        </div>
-        <div>
-          <div style="display:flex;justify-content:space-between;font-size:${Math.max(14,scale.namePx-8)}px;font-weight:800;color:#38bdf8;margin-bottom:6px;">
-            <span>파워</span><span>${power}점</span>
-          </div>
-          <div style="height:${scale.barH}px;border-radius:999px;background:#0d1220;overflow:hidden;">
-            <div style="height:100%;width:${pPct}%;background:linear-gradient(90deg,#38bdf8,#fde047);transition:width 0.15s;"></div>
-          </div>
-        </div>
-      </div>
-    `;
-  }).join('');
-
+  const cols=teamCount===1?1:teamCount<=4?2:teamCount<=8?4:5;
+  const cardsHtml=Array.from({length:teamCount},(_,i)=>{const person=joinedList[i];const hits=person?getRoundHits(person):0;const power=person?(person.best||0):0;return `<article class="kick-team ${person?'connected':''}"><header><h3>${person?esc(person.name||`${i+1}팀`):`${i+1}팀 대기`}</h3><span>${person?'연결됨':'대기'}</span></header><div class="kick-hits"><strong>${hits}</strong><span>회</span></div><div class="kick-power"><span>파워</span><b>${power}점</b></div><div class="kick-power-bar"><i style="width:${Math.min(100,Math.max(0,power))}%"></i></div></article>`;}).join('');
   const ranked=[...joinedList].sort((a,b)=>getRoundHits(b)-getRoundHits(a)||(b.best||0)-(a.best||0));
-  const rankModalHtml=kb.showRank?`
-    <div style="position:fixed;inset:0;z-index:9999;background:rgba(9,13,26,0.9);display:flex;align-items:center;justify-content:center;padding:16px;">
-      <div style="width:100%;max-width:760px;max-height:80dvh;overflow:auto;background:#121726;border:2px solid #fde047;border-radius:22px;padding:20px;color:#fff;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-          <h2 style="margin:0;font-size:24px;color:#fde047;">🏆 최종 순위 발표</h2>
-          <button id="closeRankBtn" style="padding:8px 16px;border-radius:10px;border:none;background:#182035;color:#fff;font-weight:700;cursor:pointer;">닫기</button>
-        </div>
-        ${ranked.map((p,idx)=>`
-          <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:14px;margin-bottom:8px;background:#182035;border:1px solid #2a334d;">
-            <div style="display:flex;align-items:center;gap:12px;">
-              <span style="font-size:22px;font-weight:900;color:#fde047;">${idx+1}위</span>
-              <span style="font-size:20px;font-weight:800;">${esc(p.name||'도전자')}</span>
-            </div>
-            <div>
-              <span style="font-size:24px;font-weight:900;color:#fde047;">${getRoundHits(p)}회</span>
-              <span style="font-size:15px;font-weight:700;color:#38bdf8;margin-left:10px;">파워 ${p.best||0}점</span>
-            </div>
-          </div>
-        `).join('')}
-      </div>
-    </div>
-  `:'';
-
-  const qrPanelHtml=kb.showQr?`
-    <section aria-label="휴대폰 참가 QR" style="display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;padding:16px;border:1px solid #fde047;border-radius:18px;background:#121726;color:#fff;">
-      <img alt="휴대폰 참가 QR 코드" src="${kickQrSrc}" style="width:160px;height:160px;border-radius:12px;background:#fff;padding:8px;">
-      <div><h2 style="margin:0 0 8px;font-size:22px;">휴대폰으로 챌린지 참가</h2><p style="margin:0 0 12px;color:#cbd5e1;">QR을 스캔해 이름을 입력하면 연결됩니다.<br>코드: <b style="color:#fde047;font-size:22px;">${esc(state.session)}</b></p><button type="button" id="hideQrBtn" style="padding:10px 16px;border-radius:12px;border:none;background:#fde047;color:#0f172a;font-size:16px;font-weight:800;cursor:pointer;">QR 숨기기</button></div>
-    </section>
-  `:'';
-
-  r.innerHTML=`
-    <div style="display:flex;flex-direction:column;gap:14px;padding-bottom:40px;">
-      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;border-radius:22px;background:#121726;border:1px solid #2a334d;">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <div style="font-size:34px;font-weight:900;color:${kb.running?'#38bdf8':'#fde047'};background:#0d1220;padding:4px 12px;border-radius:12px;">${fmt(kb.left)}</div>
-          <span style="font-size:13px;font-weight:800;padding:5px 10px;border-radius:999px;background:#182035;color:${kb.running?'#38bdf8':'#fde047'};">
-            ${kb.running?'카운트 진행 중':'시작 대기'}
-          </span>
-          ${[10,20,30,60].map(sec=>`<button data-ksec="${sec}" style="padding:8px 12px;border-radius:10px;border:1px solid #394566;background:${kb.duration===sec?'#38bdf8':'#182035'};color:${kb.duration===sec?'#0f172a':'#fff'};font-weight:800;cursor:pointer;">${sec}초</button>`).join('')}
-          <button id="kickStartBtn" style="padding:10px 18px;border-radius:12px;border:none;background:${kb.running||kb.preparing?'#ef4444':'#fde047'};color:${kb.running||kb.preparing?'#fff':'#0f172a'};font-size:17px;font-weight:800;cursor:pointer;">
-            ${kb.preparing?`${kb.phase||'준비…'} · 취소`:kb.running?'일시정지':kb.hasStarted?'계속하기':'▶ 시작'}
-          </button>
-          <button id="kickResetBtn" style="padding:9px 13px;border-radius:10px;border:1px solid #394566;background:#182035;color:#fff;font-weight:700;cursor:pointer;">초기화</button>
-          <button id="kickRankBtn" style="padding:9px 13px;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-size:15px;font-weight:800;cursor:pointer;">🏆 순위</button>
-        </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <select id="kickTeamCountSel" style="padding:9px 11px;border-radius:10px;background:#0d1220;color:#fff;border:1px solid #394566;font-size:15px;font-weight:800;">
-            ${Array.from({length:20},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===teamCount?'selected':''}>${n}팀</option>`).join('')}
-          </select>
-          <button type="button" id="toggleQrBtn" aria-expanded="${kb.showQr}" style="padding:9px 13px;border-radius:10px;border:1px solid #fde047;background:#182035;color:#fde047;font-weight:800;cursor:pointer;">
-            ${kb.showQr?'QR 숨기기':'참가 QR 보기'}
-          </button>
-        </div>
-      </div>
-
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;padding:14px 16px;border-radius:22px;background:#121726;border:1px solid #2a334d;color:#e2e8f0;font-size:14px;">
-        <div>
-          <label style="display:block;color:#38bdf8;font-weight:700;margin-bottom:4px;">적용 대상</label>
-          <select id="kickTargetSel" style="width:100%;padding:8px;border-radius:10px;background:#182035;color:#fff;border:1px solid #394566;">
-            <option value="__ALL__" ${state.kickTargetId==='__ALL__'?'selected':''}>전체 일괄 적용</option>
-            ${joinedList.map(p=>`<option value="${esc(p.id)}" ${state.kickTargetId===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}
-          </select>
-        </div>
-        <div>
-          <div style="display:flex;justify-content:space-between;"><span>감도(높을수록 둔함)</span><b>${cfg.threshold}</b></div>
-          <input id="coachRngThreshold" type="range" min="8" max="65" step="1" value="${cfg.threshold}" style="width:100%;accent-color:#38bdf8;">
-        </div>
-        <div>
-          <div style="display:flex;justify-content:space-between;"><span>파워 배율</span><b>${cfg.powerScale.toFixed(1)}x</b></div>
-          <input id="coachRngPower" type="range" min="0.4" max="2.0" step="0.1" value="${cfg.powerScale}" style="width:100%;accent-color:#38bdf8;">
-        </div>
-        <div>
-          <div style="display:flex;justify-content:space-between;"><span>노카운트</span><b>${(cfg.cooldown/1000).toFixed(2)}초</b></div>
-          <input id="coachRngCooldown" type="range" min="200" max="1600" step="50" value="${cfg.cooldown}" style="width:100%;accent-color:#38bdf8;">
-        </div>
-      </div>
-
-      <div style="display:grid;grid-template-columns:repeat(${scale.cols},minmax(0,1fr));gap:14px;">
-        ${cardsHtml}
-      </div>
-    </div>
-    ${qrPanelHtml}
-    ${rankModalHtml}
-  `;
+  const rankModalHtml=kb.showRank?`<div class="kick-rank-overlay"><section role="dialog" aria-modal="true" aria-label="최종 순위"><header><h2>최종 순위</h2><button type="button" id="closeRankBtn">닫기</button></header>${ranked.map((p,idx)=>`<article><b>${idx+1}위</b><strong>${esc(p.name||'도전자')}</strong><span>${getRoundHits(p)}회 <small>파워 ${p.best||0}점</small></span></article>`).join('')||'<p>아직 연결된 도전자가 없어요.</p>'}</section></div>`:'';
+  const qrPanelHtml=kb.showQr?`<section class="kick-qr" aria-label="휴대폰 참가 QR"><img alt="휴대폰 참가 QR 코드" src="${kickQrSrc}"><div><h2>휴대폰으로 챌린지 참가</h2><p>QR을 스캔하고 이름을 입력해 주세요.<br>연결 코드 <b>${esc(state.session)}</b></p><button type="button" id="hideQrBtn">QR 숨기기</button></div></section>`:'';
+  r.innerHTML=`<section class="kick-room"><header class="sport-heading"><div><span>휴대폰 센서로 함께하는</span><h2>타격 챌린지</h2></div><div class="kick-join-controls"><label class="sr-only" for="kickTeamCountSel">표시할 팀 수</label><select id="kickTeamCountSel">${Array.from({length:20},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===teamCount?'selected':''}>${n}팀</option>`).join('')}</select><button type="button" id="toggleQrBtn" aria-expanded="${kb.showQr}">${kb.showQr?'QR 숨기기':'참가 QR 보기'}</button></div></header>
+  <div class="kick-clock-bar"><div class="kick-clock" role="timer">${fmt(kb.left)}</div><div class="kick-clock-controls"><span class="kick-phase">${kb.running?'측정 중':kb.preparing?'준비 중':'시작 대기'}</span><div class="kick-presets">${[10,20,30,60].map(sec=>`<button type="button" data-ksec="${sec}" aria-pressed="${kb.duration===sec}">${sec}초</button>`).join('')}</div><div class="kick-actions"><button type="button" id="kickStartBtn" class="sport-primary">${kb.preparing?`${kb.phase||'준비…'} · 취소`:kb.running?'일시정지':kb.hasStarted?'계속하기':'시작'}</button><button type="button" id="kickResetBtn">초기화</button><button type="button" id="kickRankBtn">순위 보기</button></div></div></div>
+  ${qrPanelHtml}<details class="kick-calibration"><summary>센서 감도 · 파워 조정</summary><div class="kick-calibration-fields"><label>적용 대상<select id="kickTargetSel"><option value="__ALL__" ${state.kickTargetId==='__ALL__'?'selected':''}>전체 일괄 적용</option>${joinedList.map(p=>`<option value="${esc(p.id)}" ${state.kickTargetId===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label><label>감도 · ${cfg.threshold}<input id="coachRngThreshold" type="range" min="8" max="65" step="1" value="${cfg.threshold}"></label><label>파워 배율 · ${cfg.powerScale.toFixed(1)}x<input id="coachRngPower" type="range" min="0.4" max="2" step="0.1" value="${cfg.powerScale}"></label><label>노카운트 · ${(cfg.cooldown/1000).toFixed(2)}초<input id="coachRngCooldown" type="range" min="200" max="1600" step="50" value="${cfg.cooldown}"></label></div></details>
+  <div class="kick-teams ${teamCount>4?'kick-many':''}" style="--kick-cols:${cols}">${cardsHtml}</div></section>${rankModalHtml}`;
 
   r.querySelectorAll('[data-ksec]').forEach(b=>b.onclick=()=>{stopKickBoardTimer();kb.hasStarted=false;kb.duration=+b.dataset.ksec;kb.left=kb.duration;kb.showRank=false;drawKick();});
   $('#kickStartBtn').onclick=startKickBoardTimer;
@@ -983,137 +813,18 @@ function renderThursdayStudio(){
   const courtCols = visibleCount === 1 ? 1 : visibleCount <= 2 ? 2 : visibleCount <= 4 ? 2 : 3;
   const courtBig = visibleCount <= 2;
 
-  r.innerHTML = `
-    <div style="width:100%;max-width:1240px;margin:0 auto;padding:18px;box-sizing:border-box;color:#f8fafc;">
-      ${dayHeaderShell('목요일','실시간 심판 전광판 · 발차기 콤보 · 타격 챌린지')}
-      <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
-        ${[['referee','📱 실시간 심판 전광판'],['combo','🦶 발차기 콤보'],['kick','🥊 타격 챌린지']].map(([id,label])=>`
-          <button type="button" data-thu-tab="${id}" style="padding:12px 18px;border-radius:14px;border:1.5px solid ${state.thursdayTab===id?'#38bdf8':'#2f3a59'};background:${state.thursdayTab===id?'#38bdf8':'#182035'};color:${state.thursdayTab===id?'#0f172a':'#e2e8f0'};font-size:17px;font-weight:800;cursor:pointer;">${label}</button>
-        `).join('')}
-      </div>
-
-      ${state.thursdayTab === 'kick' ? `
-        <div id="thursdayKickMount"></div>
-      ` : state.thursdayTab === 'combo' ? `
-        <div style="padding:22px;border-radius:22px;background:#121726;border:1px solid #2a334d;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
-            <h2 style="margin:0;font-size:28px;color:#fff;">발차기 콤보</h2>
-            <button type="button" id="drawComboSeqBtn" style="padding:12px 22px;border-radius:14px;border:none;background:#fde047;color:#0f172a;font-size:18px;font-weight:800;cursor:pointer;">3동작 콤보 뽑기</button>
-          </div>
-
-          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:24px;border-radius:18px;background:#0d1220;border:1.5px solid #38bdf8;min-height:150px;align-items:center;margin-bottom:22px;">
-            ${state.comboSeq.length ? state.comboSeq.map((m, i)=>`
-              <div style="padding:22px 16px;border-radius:16px;background:#182035;border:1.5px solid #2f3a59;text-align:center;">
-                <div style="font-size:15px;font-weight:800;color:#94a3b8;margin-bottom:6px;">${i+1}번째</div>
-                <div style="font-size:32px;font-weight:800;color:#fff;">${esc(m)}</div>
-              </div>
-            `).join('') : '<div style="grid-column:1/-1;text-align:center;font-size:22px;font-weight:700;color:#94a3b8;">3동작 콤보 뽑기 버튼을 눌러 보세요.</div>'}
-          </div>
-
-          <div style="padding:16px;border-radius:18px;background:#182035;border:1px solid #2a334d;">
-            <div style="font-size:15px;font-weight:800;color:#cbd5e1;margin-bottom:10px;">콤보 항목 관리</div>
-            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-              ${state.comboItems.map((item, idx) => `
-                <span style="display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:999px;background:#0d1220;border:1px solid #394566;font-size:16px;font-weight:700;">
-                  ${esc(item)}
-                  <button type="button" data-del-combo="${idx}" style="border:none;background:transparent;color:#fca5a5;font-size:18px;font-weight:900;cursor:pointer;">×</button>
-                </span>
-              `).join('')}
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <input id="newComboMoveInput" placeholder="동작 추가 (예: 뛰어앞차기)" style="padding:10px 14px;border-radius:12px;border:1px solid #394566;background:#0d1220;color:#fff;font-size:16px;min-width:220px;" />
-              <button type="button" id="addComboMoveBtn" style="padding:10px 18px;border-radius:12px;border:none;background:#38bdf8;color:#0f172a;font-size:16px;font-weight:800;cursor:pointer;">항목 추가</button>
-            </div>
-          </div>
-        </div>
-      ` : `
-        <div style="padding:20px;border-radius:22px;background:#121726;border:1px solid #2a334d;">
-          <div style="display:grid;grid-template-columns:minmax(0,2.25fr) minmax(215px,0.72fr);gap:16px;margin-bottom:20px;">
-            <div style="padding:28px 22px;border-radius:20px;background:#182035;border:1.5px solid #2f3a59;text-align:center;display:flex;flex-direction:column;justify-content:center;">
-              <div style="font-size:14px;color:#38bdf8;font-weight:800;letter-spacing:1px;">ROUND TIMER</div>
-              <h2 style="margin:6px 0 8px;font-size:32px;color:#fff;">라운드 타이머</h2>
-              <div style="font-size:clamp(98px,13vw,156px);font-weight:900;line-height:1.02;color:#fde047;margin:8px 0 18px;font-variant-numeric:tabular-nums;">${fmt(rt.left)}</div>
-              <div style="display:flex;justify-content:center;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap;">
-                <label style="font-size:18px;font-weight:700;color:#e2e8f0;">초 직접 입력:</label>
-                <input id="customRoundSecInput" type="number" min="1" max="999" value="${rt.seconds}" style="width:112px;padding:10px;border-radius:12px;border:1.5px solid #394566;background:#0d1220;color:#fff;font-size:23px;font-weight:800;text-align:center;" />
-                <button type="button" id="applyRoundSecBtn" style="padding:11px 18px;border-radius:12px;border:none;background:#38bdf8;color:#0f172a;font-size:17px;font-weight:800;cursor:pointer;">적용</button>
-              </div>
-              <div style="display:flex;justify-content:center;gap:12px;">
-                <button type="button" id="toggleRoundTimerBtn" style="padding:15px 40px;border-radius:14px;border:none;background:${rt.running||rt.preparing?'#ef4444':'#fde047'};color:${rt.running||rt.preparing?'#fff':'#0f172a'};font-size:24px;font-weight:900;cursor:pointer;">${rt.preparing?`${rt.phase||'준비…'} · 취소`:rt.running?'정지':rt.hasStarted?'계속하기':'시작'}</button>
-                <button type="button" id="resetRoundTimerBtn" style="padding:15px 24px;border-radius:14px;border:1.5px solid #394566;background:#0d1220;color:#fff;font-size:20px;font-weight:800;cursor:pointer;">초기화</button>
-              </div>
-            </div>
-
-            <div style="padding:16px;border-radius:20px;background:#182035;border:1.5px solid #2f3a59;display:flex;flex-direction:column;justify-content:center;">
-              <div style="font-size:12px;color:#38bdf8;font-weight:800;">WT 득점 기준</div>
-              <h2 style="margin:4px 0 10px;font-size:22px;color:#fff;">겨루기 점수</h2>
-              <div style="display:grid;gap:8px;font-size:17px;font-weight:700;">
-                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 11px;border-radius:11px;background:#0d1220;"><span>주먹 몸통</span><b style="color:#38bdf8;font-size:18px;">1점</b></div>
-                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 11px;border-radius:11px;background:#0d1220;"><span>발 몸통</span><b style="color:#38bdf8;font-size:18px;">2점</b></div>
-                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 11px;border-radius:11px;background:#0d1220;"><span>발 머리</span><b style="color:#38bdf8;font-size:18px;">3점</b></div>
-                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 11px;border-radius:11px;background:#0d1220;"><span>몸통 회전</span><b style="color:#fde047;font-size:18px;">4점</b></div>
-                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 11px;border-radius:11px;background:#0d1220;"><span>머리 회전</span><b style="color:#38bdf8;font-size:18px;">6점</b></div>
-                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 11px;border-radius:11px;background:#0d1220;"><span>상대 감점</span><b style="color:#fb7185;font-size:18px;">1점</b></div>
-              </div>
-            </div>
-          </div>
-
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
-            <div>
-              <h2 style="margin:0;font-size:26px;color:#fff;">실시간 심판 전광판 (${visibleCount}개 경기장)</h2>
-              <p style="margin:4px 0 0;color:#cbd5e1;font-size:15px;">위 라운드 타이머에서 <b>시작</b>을 누르면 아래 모든 경기장의 심판 스마트폰 점수가 실시간 측정됩니다.</p>
-            </div>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              ${visibleCount < 10 ? `<button type="button" id="addCourtBtn" style="padding:10px 16px;border-radius:12px;border:none;background:#38bdf8;color:#0f172a;font-size:16px;font-weight:800;cursor:pointer;">+ 경기장 추가 (${visibleCount+1}경기장)</button>` : ''}
-              ${visibleCount > 1 ? `<button type="button" id="removeCourtBtn" style="padding:10px 14px;border-radius:12px;border:1px solid #394566;background:#182035;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">- 축소</button>` : ''}
-              <button type="button" id="toggleCourtQrBtn" aria-expanded="${state.showCourtQrs}" style="padding:10px 14px;border:1px solid #fde047;border-radius:12px;background:#182035;color:#fde047;font-size:15px;font-weight:800;cursor:pointer;">${state.showCourtQrs?'심판 QR 숨기기':'심판 QR 보기'}</button>
-              <button type="button" id="resetAllArenaScoreBtn" style="padding:10px 14px;border-radius:12px;border:1px solid #394566;background:#0d1220;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">전체 점수 초기화</button>
-            </div>
-          </div>
-
-          ${state.showCourtQrs?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:18px;">
-            ${Array.from({length:visibleCount},(_,i)=>i+1).map(c=>{
-              const cUrl = `${location.origin}/join?code=${encodeURIComponent(state.session)}&mode=referee&court=${c}&token=${encodeURIComponent(state.refereeTokens[c]||'')}`;
-              const courtQrSrc=makeQrDataUrl(cUrl);
-              return `
-                <div style="padding:14px;border-radius:16px;background:#182035;border:1px solid #2f3a59;text-align:center;">
-                  <div style="font-size:17px;font-weight:800;color:#fde047;margin-bottom:8px;">${c}경기장 심판 QR</div>
-                  <img alt="${c}경기장 QR" src="${courtQrSrc}" style="width:124px;height:124px;border-radius:10px;background:#fff;padding:6px;">
-                  <div style="font-size:13px;color:#94a3b8;margin-top:6px;">코드: <b style="color:#e2e8f0;">${esc(state.session)}</b></div>
-                </div>
-              `;
-            }).join('')}
-          </div>`:''}
-
-          <div style="display:grid;grid-template-columns:repeat(${courtCols},minmax(0,1fr));gap:14px;">
-            ${Array.from({length:visibleCount},(_,i)=>i+1).map(c=>{
-              const item=state.arenas[c]||makeEmptyArenas()[c];
-              return `
-                <div style="padding:${courtBig?24:14}px;border-radius:20px;background:#182035;border:2px solid ${item.active?'#38bdf8':'#2a334d'};">
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-                    <b style="font-size:${courtBig?24:18}px;color:#fff;">${c}경기장</b>
-                    <span style="font-size:13px;padding:4px 10px;border-radius:999px;background:#0d1220;color:${item.active?'#38bdf8':'#94a3b8'};font-weight:800;">
-                      ${item.active?'● 진행 중':'대기'}
-                    </span>
-                  </div>
-                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:center;">
-                    <div style="padding:${courtBig?16:10}px;border-radius:14px;background:rgba(37,99,235,0.28);border:1.5px solid #60a5fa;">
-                      <div style="font-size:${courtBig?18:14}px;font-weight:800;color:#93c5fd;">청색</div>
-                      <div style="font-size:${courtBig?68:34}px;font-weight:900;line-height:1.1;color:#fff;">${item.blueScore}</div>
-                    </div>
-                    <div style="padding:${courtBig?16:10}px;border-radius:14px;background:rgba(225,29,72,0.28);border:1.5px solid #fb7185;">
-                      <div style="font-size:${courtBig?18:14}px;font-weight:800;color:#fda4af;">홍색</div>
-                      <div style="font-size:${courtBig?68:34}px;font-weight:900;line-height:1.1;color:#fff;">${item.redScore}</div>
-                    </div>
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
-      `}
-    </div>
-  `;
+  r.innerHTML = `<div class="sparring-room">
+    ${dayHeaderShell('목요일','실시간 심판 전광판 · 발차기 콤보 · 타격 챌린지')}
+    <nav class="sparring-tabs" aria-label="겨루기 프로그램">${[['referee','심판 전광판'],['combo','발차기 콤보'],['kick','타격 챌린지']].map(([id,label])=>`<button type="button" data-thu-tab="${id}" aria-pressed="${state.thursdayTab===id}">${label}</button>`).join('')}</nav>
+    ${state.thursdayTab==='kick'?'<div id="thursdayKickMount"></div>':state.thursdayTab==='combo'?`
+    <section class="combo-room"><header class="sport-heading"><div><span>발차기 수련</span><h2>발차기 콤보</h2><p>새로운 세 동작을 연결해 보세요.</p></div><button type="button" id="drawComboSeqBtn" class="sport-primary">3동작 콤보 뽑기</button></header>
+      <div class="combo-cards">${state.comboSeq.length?state.comboSeq.map((m,i)=>`<article><span>${i+1}번째 동작</span><h3>${esc(m)}</h3></article>`).join(''):'<p>콤보 뽑기를 누르면 세 동작이 나타나요.</p>'}</div>
+      <details class="combo-edit"><summary>콤보 항목 관리</summary><div class="combo-items">${state.comboItems.map((item,idx)=>`<span>${esc(item)}<button type="button" data-del-combo="${idx}" aria-label="${esc(item)} 삭제">×</button></span>`).join('')}</div><div class="combo-add"><input id="newComboMoveInput" placeholder="동작 추가 · 예: 뛰어앞차기"><button type="button" id="addComboMoveBtn">항목 추가</button></div></details></section>`:`
+    <section class="referee-room"><div class="round-layout"><section class="round-console"><header><span>모든 경기장이 함께 시작해요</span><h2>라운드 타이머</h2></header><div class="round-clock" role="timer">${fmt(rt.left)}</div><div class="round-controls"><button type="button" id="toggleRoundTimerBtn" class="sport-primary">${rt.preparing?`${rt.phase||'준비…'} · 취소`:rt.running?'일시정지':rt.hasStarted?'계속하기':'시작'}</button><button type="button" id="resetRoundTimerBtn">초기화</button></div><div class="round-custom"><label for="customRoundSecInput">경기 시간</label><input id="customRoundSecInput" type="number" min="1" max="999" value="${rt.seconds}"><span>초</span><button type="button" id="applyRoundSecBtn">적용</button></div></section>
+    <aside class="score-rules"><h3>겨루기 득점 기준</h3>${[['주먹 몸통',1],['발 몸통',2],['발 머리',3],['몸통 회전',4],['머리 회전',6],['상대 감점',1]].map(([name,score])=>`<div><span>${name}</span><b>${score}점</b></div>`).join('')}</aside></div>
+    <header class="arena-toolbar"><div><h2>실시간 심판 전광판</h2><p>${visibleCount}개 경기장 · 심판 휴대폰과 실시간으로 연결돼요</p></div><div>${visibleCount<10?`<button type="button" id="addCourtBtn">+ 경기장 추가</button>`:''}${visibleCount>1?'<button type="button" id="removeCourtBtn">− 축소</button>':''}<button type="button" id="toggleCourtQrBtn" aria-expanded="${state.showCourtQrs}">${state.showCourtQrs?'심판 QR 숨기기':'심판 QR 보기'}</button><button type="button" id="resetAllArenaScoreBtn">전체 점수 초기화</button></div></header>
+    <div class="arena-stage ${state.showCourtQrs?'has-qr':''}" style="--qr-cols:${Math.min(visibleCount,2)};--qr-width:${visibleCount>1?350:210}px">    <div class="arena-grid ${courtBig?'arena-large':''}" style="--court-cols:${courtCols}">${Array.from({length:visibleCount},(_,i)=>i+1).map(c=>{const item=state.arenas[c]||makeEmptyArenas()[c];return `<article class="arena-card"><header><h3>${c}경기장</h3><span>${item.active?'● 진행 중':'대기'}</span></header><div class="arena-scores"><div class="arena-blue"><span>청</span><strong>${item.blueScore}</strong></div><div class="arena-red"><span>홍</span><strong>${item.redScore}</strong></div></div></article>`;}).join('')}</div>    ${state.showCourtQrs?`<div class="court-qr-grid">${Array.from({length:visibleCount},(_,i)=>i+1).map(c=>{const url=`${location.origin}/join?code=${encodeURIComponent(state.session)}&mode=referee&court=${c}&token=${encodeURIComponent(state.refereeTokens[c]||'')}`;return `<article><h3>${c}경기장 심판 QR</h3><img alt="${c}경기장 QR" src="${makeQrDataUrl(url)}"><p>연결 코드 <b>${esc(state.session)}</b></p></article>`;}).join('')}</div>`:''}
+</div></section>`}</div>`;
 
   wireDaySwitcher(r);
   r.querySelectorAll('[data-thu-tab]').forEach(b => b.onclick = () => {
@@ -1202,7 +913,6 @@ function renderThursdayStudio(){
 
 /* ===== 휴대폰 참가 화면 ===== */
 function drawJoin(){
-  applyUnifiedAllScreensTheme();
   if(state.joinMode === 'referee'){
     drawRefereePad();
     return;

@@ -49,8 +49,14 @@ test('session capabilities, reconnect persistence, date validation, and static a
   assert.match(html, /도장|DOJANG/i);
   const localAssets = [...html.matchAll(/(?:href|src)="(\/[^"#?]+)(?:[?#][^"]*)?"/g)].map(match => match[1]);
   for (const asset of new Set(localAssets)) assert.equal((await fetch(`${baseUrl}${asset}`)).status, 200, `local asset should be served: ${asset}`);
-  assert.equal((await fetch(`${baseUrl}/classroom-reference.css?v=20261209-visual2`)).status, 200);
-  assert.equal((await fetch(`${baseUrl}/app.js?v=20261209-visual2`)).status, 200);
+  assert.equal((await fetch(`${baseUrl}/playroom.css?v=20261209-room3`)).status, 200);
+  assert.equal((await fetch(`${baseUrl}/app.js?v=20261209-room3`)).status, 200);
+  assert.match(html, /data-room="classroom"/);
+  assert.match(html, /추첨·조 편성/);
+  for (const removed of ['monday-activities.js', 'monday-studio.js', 'dodgeplus.js', 'dodge-pack.js', 'reference-theme.css', 'classroom-reference.css']) {
+    assert.equal((await fetch(`${baseUrl}/${removed}`)).status, 404, `removed duplicate must not be served: ${removed}`);
+    assert.ok(!localAssets.includes(`/${removed}`), `removed duplicate must not be linked: ${removed}`);
+  }
   assert.equal((await fetch(`${baseUrl}/server.js`)).status, 404);
   assert.equal((await fetch(`${baseUrl}/qrcode.js`)).status, 200);
   assert.equal((await fetch(`${baseUrl}/face-kiosk`)).status, 200);

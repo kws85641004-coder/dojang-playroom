@@ -1,16 +1,16 @@
 /* Monday studio: the instrument gets the stage, settings sit at the coach's side. */
-#app[data-screen="drill"] .activity-view{max-width:1160px}
+
 .md-studio{--md-accent:#c4a4ff;--md-ink:#20172f;--md-accent-line:#7d669e;--md-panel:#202029;--md-muted:#bdb8c9;--md-border:#413b4c;--md-soft:#30283c;color:#f9f6ee;line-height:1.4;min-width:0}
 .md-studio[data-mode="dice"]{--md-accent:#87e1c2;--md-ink:#142b23;--md-accent-line:#538676;--md-border:#3c4643;--md-soft:#293a34}
-.md-header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px 24px;margin:0 0 19px;padding:0 1px}.md-lead{min-width:0}.md-stage-tag{display:inline-flex;align-items:center;gap:8px;color:#c2afd9;font:750 10px/1.4 var(--micro);letter-spacing:1.45px}.md-stage-tag span{color:#82768d}.md-stage-tag i{width:7px;height:7px;background:#bb95ed;box-shadow:2px 2px #695378}
-.md-header h1{margin:5px 0 0;color:#fff9ed;font:900 clamp(29px,3.5vw,43px)/1.15 var(--title);letter-spacing:-1.9px;word-break:keep-all}
-.md-switch{display:inline-flex;align-items:center;flex-shrink:0;gap:3px;padding:4px;background:#17161f;border:1px solid #494453;border-radius:14px}.md-switch button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:45px;min-width:98px;border-radius:10px;border:1px solid transparent;background:transparent;color:#c8c1d3;font:730 15px var(--title);transition:background .16s,color .16s}.md-switch svg{width:21px;height:21px}.md-switch button:hover{color:#fff;background:#2d2a37}.md-switch button[aria-selected="true"]{background:var(--md-accent);border-color:var(--md-accent);color:var(--md-ink);box-shadow:inset 0 -2px #15102120}
-.md-mode-panel{outline-offset:4px;min-width:0}.md-mode-panel:focus:not(:focus-visible){outline:0}
+
+
+
+
 .md-layout{display:grid;grid-template-columns:minmax(0,1.52fr) minmax(265px,1fr);align-items:start;gap:clamp(12px,2vw,22px)}
 .md-play,.md-controls{min-width:0;border:1px solid var(--md-border);border-radius:18px;background:var(--md-panel);box-shadow:0 4px 0 #0e0d14;padding:clamp(15px,2.05vw,26px)}.md-play{border-top:3px solid var(--md-accent-line);background:linear-gradient(145deg,var(--md-soft),#202029 45%)}.md-controls{background:#201f28}
 .md-panelhead{display:flex;align-items:center;justify-content:space-between;gap:12px}.md-panelhead :is(h2,h3),.md-controls h2,.md-controls h3{color:#fff9ed;margin:0;font:800 clamp(18px,2vw,24px)/1.25 var(--title);letter-spacing:-.8px}.md-kicker{color:var(--md-accent);font:750 10px/1.4 var(--micro);letter-spacing:1.3px}.md-chip{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--md-accent-line);border-radius:999px;padding:4px 9px;color:var(--md-accent);font:700 12px/1.3 var(--title)}
 .md-primary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;width:100%;padding:10px 12px;background:var(--md-accent);border:1px solid transparent;border-radius:12px;color:var(--md-ink);box-shadow:inset 0 -2px #120e1728,0 2px 0 #0f1016;font:820 clamp(16px,1.7vw,20px)/1.35 var(--title);letter-spacing:-.6px;transition:filter .12s,transform .12s}.md-primary:hover:not(:disabled){filter:brightness(1.06)}.md-primary:active:not(:disabled){transform:translateY(1px)}.md-primary:disabled{opacity:.65}
 .md-result{font:760 clamp(18px,2.5vw,30px)/1.35 var(--title);color:#fff7e6;text-align:center;word-break:keep-all;overflow-wrap:anywhere;letter-spacing:-.8px}.md-status{color:var(--md-muted);font:550 13px/1.5 var(--title);word-break:keep-all}.md-studio input,.md-studio button{font-family:var(--title)}.md-studio input:focus-visible{outline:2px solid var(--md-accent);outline-offset:2px}
-@media(max-width:730px){.md-header{align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:14px}.md-header h1{font-size:clamp(27px,6vw,33px)}.md-layout{grid-template-columns:minmax(0,1fr);gap:15px}.md-play,.md-controls{padding:clamp(14px,4vw,23px);border-radius:15px}.md-switch button{min-width:88px}.md-stage-tag{font-size:9px}}
-@media(max-width:480px){.md-header{display:grid;grid-template-columns:1fr}.md-switch{display:grid;grid-template-columns:1fr 1fr;width:100%}.md-switch button{min-height:44px}}
+@media(max-width:730px){.md-layout{grid-template-columns:minmax(0,1fr);gap:15px}.md-play,.md-controls{padding:clamp(14px,4vw,23px);border-radius:15px}}
+
 @media(prefers-reduced-motion:reduce){.md-studio *, .md-studio *::before,.md-studio *::after{scroll-behavior:auto!important}}

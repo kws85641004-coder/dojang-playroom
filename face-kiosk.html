@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0c1424">
+  <meta name="theme-color" content="#11111d">
   <meta name="robots" content="noindex,nofollow">
   <title>얼굴 출석 키오스크 — 도장 플레이룸</title>
   <link rel="stylesheet" href="/face-kiosk.css">
@@ -11,26 +11,30 @@
 <body>
   <main class="kiosk-shell">
     <header class="kiosk-header">
-      <div><small>DOJANG PLAYROOM · ATTENDANCE</small><h1>얼굴 출석</h1></div>
-      <button id="lockBtn" class="quiet-btn" type="button">키오스크 잠금</button>
+      <div><small>도장 플레이룸 · 출석 키오스크</small><h1>얼굴 출석</h1></div>
+      <button id="lockBtn" class="quiet-btn" type="button" hidden>키오스크 잠금</button>
     </header>
 
-    <section id="connectPanel" class="panel gate-panel">
+    <section id="connectPanel" class="panel gate-panel" aria-labelledby="connectTitle">
       <div class="gate-mark" aria-hidden="true">출석</div>
-      <h2>키오스크 연결</h2>
-      <p>사범님 PIN을 입력해 명단을 안전하게 불러옵니다.</p>
+      <h2 id="connectTitle">카메라 앞에서 출석 준비</h2>
+      <p>사범님 PIN으로 오늘의 학생 명단을 불러오세요.</p>
+      <ol class="arrival-steps" aria-label="출석 순서"><li>얼굴 확인</li><li>출석 대기</li><li>사범님 부 배정</li></ol>
       <form id="connectForm" class="pin-form">
+        <label class="sr-only" for="pinInput">사범님 PIN</label>
         <input id="pinInput" type="password" inputmode="numeric" autocomplete="current-password" placeholder="사범님 PIN" required>
-        <button class="primary-btn" type="submit">연결</button>
+        <button class="primary-btn" type="submit">연결하기</button>
       </form>
       <div id="connectMessage" class="message" role="status" aria-live="polite"></div>
+      <p class="gate-note">얼굴 확인 후 대기 명단에 올라가요.<br>출석부에는 사범님이 부를 배정하면 기록돼요.</p>
+      <a class="home-link" href="/">도장 플레이룸으로</a>
     </section>
 
-    <section id="mainPanel" class="panel kiosk-panel" hidden>
+    <section id="mainPanel" class="panel kiosk-panel" aria-label="얼굴 확인과 출석 대기 등록" hidden>
       <div class="kiosk-grid">
         <div class="camera-card">
           <div class="camera-frame">
-            <video id="camera" autoplay playsinline muted></video>
+            <video id="camera" aria-label="얼굴 확인용 카메라" autoplay playsinline muted></video>
             <div id="cameraPlaceholder" class="camera-placeholder"><span>카메라를 켜면<br>얼굴을 인식해요</span></div>
             <div class="face-guide" aria-hidden="true"></div>
           </div>
@@ -41,8 +45,7 @@
         </div>
         <div class="result-card">
           <div class="status-label">출석 안내</div>
-          <h2 id="statusTitle">준비됐어요</h2>
-          <p id="statusText">화면을 보고 카메라 앞에 서 주세요.</p>
+          <div class="status-copy" role="status" aria-live="polite" aria-atomic="true"><h2 id="statusTitle">준비됐어요</h2><p id="statusText">화면을 보고 카메라 앞에 서 주세요.</p></div>
           <div id="matchConfirm" class="match-confirm" hidden>
             <b id="matchName"></b>
             <div class="confirm-actions">
@@ -51,14 +54,15 @@
             </div>
           </div>
           <div class="privacy-note">얼굴 사진은 저장하거나 서버에 보내지 않습니다. 이 태블릿에 얼굴 특징값만 보관합니다.</div>
-          <div class="kiosk-footer"><a href="/">도장 플레이룸으로</a></div>
+          <div class="kiosk-footer"><a class="home-link" href="/">도장 플레이룸으로</a></div>
         </div>
       </div>
     </section>
 
-    <section id="enrollPanel" class="panel enroll-panel" hidden>
-      <div class="enroll-heading"><div><small>STAFF ONLY</small><h2>얼굴 등록·수정</h2><p>등록은 사범님 PIN 확인이 필요합니다. 아이 한 명씩 화면을 보고 등록해 주세요.</p></div><button id="closeEnrollBtn" class="quiet-btn" type="button">닫기</button></div>
+    <section id="enrollPanel" class="panel enroll-panel" aria-labelledby="enrollTitle" hidden>
+      <div class="enroll-heading"><div><small>사범님 전용</small><h2 id="enrollTitle">얼굴 등록·수정</h2><p>사범님 PIN을 확인한 뒤, 학생 한 명씩 화면을 보고 등록해 주세요.</p></div><button id="closeEnrollBtn" class="quiet-btn" type="button">닫기</button></div>
       <form id="enrollGateForm" class="pin-form">
+        <label class="sr-only" for="enrollPinInput">등록용 사범님 PIN 확인</label>
         <input id="enrollPinInput" type="password" inputmode="numeric" autocomplete="current-password" placeholder="사범님 PIN 확인" required>
         <button class="primary-btn" type="submit">등록 모드 열기</button>
       </form>

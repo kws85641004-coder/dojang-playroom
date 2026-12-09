@@ -1,0 +1,110 @@
+/* 휴대폰 참가 / 심판 패드 / 공용 설정.
+   현재 app.js의 ID·data 속성·인라인 마크업에 적용한다. 이벤트/PIN/QR/API는 변경하지 않는다.
+   인라인 표시 상태(display)와 점수·센서 상태의 동적 색상은 덮어쓰지 않는다. */
+#joinScreen {
+  --phone-bg: #11111d;
+  --phone-panel: #202032;
+  --phone-field: #10141c;
+  --phone-text: #f7f5ed;
+  --phone-muted: #b1b7c8;
+  --phone-border: #e9e5da;
+  --phone-purple: #a871ed;
+  box-sizing: border-box;
+  min-height: 100dvh;
+  padding: 0;
+  background: radial-gradient(circle, #77748a30 .8px, transparent 1px) 0 0 / 18px 18px, var(--phone-bg);
+  color: var(--phone-text);
+  font-family: system-ui, -apple-system, "Malgun Gothic", sans-serif;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+#joinScreen.hidden { display: none !important; }
+#joinScreen *, #settingsOverlay * { box-sizing: border-box; }
+#joinScreen :is(button, input), #settingsOverlay :is(button, input, select) { font-family: inherit; }
+#joinScreen button, #settingsOverlay button { touch-action: manipulation; cursor: pointer; }
+#joinScreen :is(button, input):focus-visible, #settingsOverlay :is(button, input, select):focus-visible { outline: 3px solid #f7be30; outline-offset: 3px; }
+#joinScreen button:disabled, #settingsOverlay button:disabled { opacity: .5; cursor: not-allowed; }
+/* 참가 코드와 이름 입력. :has는 현재 클래스 없는 마크업의 구조에만 한정한다. */
+#joinScreen > div:has(#joinBtn) {
+  min-height: 100dvh !important;
+  width: 100%;
+  padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)) !important;
+  background: transparent !important;
+}
+#joinScreen > div:has(#joinBtn) > div {
+  position: relative;
+  max-width: 520px !important;
+  padding: 32px 24px !important;
+  border: 2px solid var(--phone-border) !important;
+  border-radius: 16px !important;
+  background: var(--phone-panel) !important;
+  color: var(--phone-text) !important;
+  box-shadow: 0 5px 0 #06060c;
+}
+#joinScreen > div:has(#joinBtn) > div::before { content: ""; position: absolute; inset: 0 0 auto; height: 8px; border-radius: 13px 13px 0 0; background: var(--phone-purple); }
+#joinScreen > div:has(#joinBtn) > div > div:first-child { color: #d3b1ff !important; font-size: 16px !important; letter-spacing: 0 !important; }
+#joinScreen > div:has(#joinBtn) h1 { margin: 10px 0 14px !important; font-size: clamp(28px, 6vw, 36px) !important; line-height: 1.3; letter-spacing: -.04em; }
+#joinScreen > div:has(#joinBtn) p { color: var(--phone-muted) !important; font-size: 18px !important; line-height: 1.65; }
+#joinScreen label[for="nickname"] { margin: 22px 0 10px !important; color: var(--phone-text); font-size: 18px !important; }
+#joinScreen #nickname { width: 100%; min-height: 64px; padding: 16px !important; border: 1.5px solid #777587; border-radius: 12px; background: var(--phone-field); color: var(--phone-text); font-size: 20px !important; }
+#joinScreen #nickname::placeholder { color: #a5abbc; opacity: 1; }
+#joinScreen #joinBtn { min-height: 64px; padding: 16px !important; border: 1.5px solid var(--phone-border) !important; border-radius: 12px !important; background: var(--phone-purple) !important; color: #181022 !important; font-size: 21px !important; font-weight: 850 !important; box-shadow: 0 4px 0 #07070c; }
+/* 센서 잠금 화면. display는 drawJoin()의 잠금 상태를 그대로 따른다. */
+#joinScreen #kickLockOverlay { min-height: 100dvh; overflow-y: auto; gap: 28px; padding: max(30px, env(safe-area-inset-top)) 20px max(30px, env(safe-area-inset-bottom)) !important; background: var(--phone-bg) !important; color: var(--phone-text) !important; }
+#joinScreen #kickLockStatusText { font-size: 18px !important; line-height: 1.6; }
+#joinScreen #kickLockOverlay > div:first-child > div:last-child { font-size: 32px !important; overflow-wrap: anywhere; }
+#joinScreen #lockHits { font-size: clamp(100px, 26vw, 220px) !important; line-height: 1.05 !important; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+#joinScreen #kickLockOverlay > div:last-child { width: 100% !important; max-width: 420px !important; border: 2px solid var(--phone-border) !important; border-radius: 16px !important; padding: 18px !important; background: var(--phone-panel) !important; }
+#joinScreen #kickLockOverlay > div:last-child > div { font-size: 16px !important; }
+#joinScreen #unlockSlider { display: block; height: 56px !important; width: 100%; margin: 0; accent-color: #f7be30 !important; cursor: ew-resize; }
+/* 심판 입력은 data-no-button-sound와 기존 핸들러로 무음 유지. */
+#joinScreen > div:has(#refFullBtn) { gap: 12px !important; padding: max(16px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)) !important; background: var(--phone-bg) !important; color: var(--phone-text) !important; overflow-y: auto !important; overscroll-behavior: contain; }
+#joinScreen > div:has(#refFullBtn) > div:first-child { flex: 0 0 auto; gap: 12px !important; min-height: 72px; padding: 12px 16px !important; border: 2px solid var(--phone-border) !important; border-top: 7px solid var(--phone-purple) !important; border-radius: 16px !important; background: var(--phone-panel) !important; box-shadow: 0 4px 0 #06060c; }
+#joinScreen > div:has(#refFullBtn) > div:first-child b { color: var(--phone-text) !important; font-size: clamp(18px, 3vw, 26px) !important; line-height: 1.3; }
+#joinScreen #refFullBtn { flex: none; min-height: 48px; padding: 10px 12px !important; border: 1px solid #aaa5bc !important; border-radius: 10px !important; background: #303045 !important; color: var(--phone-text) !important; font-size: 16px !important; }
+#joinScreen #refStatusBanner { flex: 0 0 auto; min-height: 48px; padding: 12px !important; border-radius: 12px !important; background: var(--phone-panel) !important; font-size: 17px !important; line-height: 1.4; }
+#joinScreen > div:has(#refFullBtn) > div:last-child { flex: 1 0 auto !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; gap: 12px !important; }
+#joinScreen > div:has(#refFullBtn) > div:last-child > div { min-width: 0; min-height: 450px; gap: 20px; padding: 18px 12px !important; border: 2px solid var(--phone-border) !important; border-top: 8px solid #4285ff !important; border-radius: 16px !important; background: var(--phone-panel) !important; box-shadow: 0 4px 0 #06060c; }
+#joinScreen > div:has(#refFullBtn) > div:last-child > div:last-child { border-top-color: #ed3949 !important; }
+#joinScreen > div:has(#refFullBtn) > div:last-child > div > div:first-child > div:first-child { font-size: 22px !important; font-weight: 850 !important; }
+#joinScreen :is(#refBlueScoreVal, #refRedScoreVal) { margin-top: 6px; color: var(--phone-text) !important; font-size: clamp(60px, 10vw, 100px) !important; line-height: 1.05 !important; overflow-wrap: anywhere; }
+#joinScreen > div:has(#refFullBtn) > div:last-child > div > div:last-child { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; gap: 10px !important; }
+#joinScreen button[data-side] { min-width: 0; min-height: 64px; padding: 12px 4px !important; border: 1.5px solid #efeade !important; border-radius: 12px !important; color: #fff !important; font-size: clamp(24px, 4vw, 32px) !important; font-weight: 850 !important; line-height: 1.25; box-shadow: 0 3px 0 #08090e; }
+#joinScreen button[data-side="blue"] { background: #2359b8 !important; }
+#joinScreen button[data-side="red"] { background: #b52542 !important; }
+#joinScreen button[data-pt^="-"] { background: #303045 !important; color: #e8dff3 !important; border-color: #8d8a9e !important; }
+#joinScreen button[data-side]:active { transform: translateY(2px); box-shadow: 0 1px 0 #08090e; }
+/* ui-upgrade.css 삭제 이후에도 글씨·화면 크기 설정을 유지한다. */
+body:has(#settingsOverlay) { zoom: var(--dojang-ui-scale, 1); width: calc(100% / var(--dojang-ui-scale, 1)); }
+#settingsOverlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: clamp(12px, 3vw, 28px); font-family: system-ui, -apple-system, "Malgun Gothic", sans-serif; color: #f7f5ed; }
+#settingsOverlay[hidden] { display: none !important; }
+#settingsOverlay .settings-backdrop { position: absolute; inset: 0; background: #080811d9; backdrop-filter: blur(5px); }
+#settingsOverlay .settings-panel { position: relative; width: min(680px, 100%); max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; padding: clamp(22px, 3vw, 32px); border: 2px solid #e9e5da; border-top: 8px solid #a871ed; border-radius: 16px; background: #202032; color: #f7f5ed; box-shadow: 0 5px 0 #05050b, 0 24px 80px #0009; }
+#settingsOverlay .settings-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+#settingsOverlay .settings-heading small { color: #d3b1ff; font-size: 16px; font-weight: 800; letter-spacing: 0; }
+#settingsOverlay .settings-heading h2 { margin: 4px 0 8px; color: #f7f5ed; font-size: 32px; line-height: 1.2; }
+#settingsOverlay .settings-heading p, #settingsOverlay .settings-group p { margin: 0; color: #b1b7c8; font-size: 16px; line-height: 1.6; }
+#settingsOverlay .settings-close { flex: none; width: 48px; height: 48px; border: 1.5px solid #e9e5da; border-radius: 12px; background: #303045; color: #f7f5ed; font-size: 30px; line-height: 1; }
+#settingsOverlay .settings-group { margin-top: 16px; padding: 20px; border: 1px solid #55556a; border-radius: 12px; background: #171c25; }
+#settingsOverlay .settings-label { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 10px; }
+#settingsOverlay .settings-label label { color: #f7f5ed; font-size: 19px; font-weight: 800; }
+#settingsOverlay .settings-label output { color: #d3b1ff; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+#settingsOverlay .settings-group input[type="range"] { display: block; width: 100%; height: 48px; margin: 4px 0 10px; accent-color: #b98af2; cursor: pointer; }
+#settingsOverlay .settings-group select { display: block; width: 100%; min-height: 56px; margin-bottom: 16px; padding: 12px; border: 1.5px solid #777587; border-radius: 10px; background: #10141c; color: #f7f5ed; font-size: 18px; }
+#settingsOverlay .settings-sub-label { margin-top: 16px; }
+#settingsOverlay .settings-test { min-height: 56px; margin-top: 14px; padding: 12px 16px; border: 1.5px solid #e9e5da; border-radius: 10px; background: #383048; color: #f7f5ed; font-size: 18px; font-weight: 800; box-shadow: 0 3px 0 #08090e; }
+@media (max-width: 480px) {
+  #joinScreen > div:has(#joinBtn) > div { padding: 30px 20px !important; }
+  #joinScreen > div:has(#refFullBtn) > div:first-child { padding: 10px !important; }
+  #joinScreen > div:has(#refFullBtn) > div:last-child { gap: 10px !important; }
+  #joinScreen > div:has(#refFullBtn) > div:last-child > div { padding: 16px 8px !important; }
+  #joinScreen > div:has(#refFullBtn) > div:last-child > div > div:last-child { gap: 8px !important; }
+  #settingsOverlay { padding: 12px; }
+  #settingsOverlay .settings-panel { padding: 20px 16px; }
+  #settingsOverlay .settings-group { padding: 16px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #joinScreen #kickLockOverlay { justify-content: flex-start !important; }
+  #joinScreen #lockHits { font-size: 100px !important; }
+}
+@media (prefers-reduced-motion: reduce) { #joinScreen *, #settingsOverlay * { transition: none !important; animation: none !important; } }

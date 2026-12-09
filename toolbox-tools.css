@@ -1,16 +1,3 @@
-/* Toolbox quick links and the dedicated stopwatch page. */
-#app .toolbox-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 18px}
-#app .toolbox-shortcut{position:relative;display:flex;align-items:center;gap:14px;min-width:0;min-height:90px;padding:15px 18px;border:1px solid #596174;border-radius:17px;background:linear-gradient(145deg,#242b3a,#171c29);color:#f8fafc;text-align:left;box-shadow:0 5px 0 #090b12,inset 0 1px #ffffff18;cursor:pointer;transition:transform .16s ease,border-color .16s ease,filter .16s ease}
-#app .toolbox-shortcut::after{content:"";position:absolute;inset:6px;border:1px solid #ffffff12;border-radius:12px;pointer-events:none}
-#app .toolbox-shortcut:hover{transform:translateY(-2px);filter:brightness(1.08);border-color:var(--tool-accent,#71dff2)}
-#app .toolbox-shortcut .toolbox-icon{display:grid;place-items:center;flex:none;width:50px;height:50px;border-radius:14px;background:color-mix(in srgb,var(--tool-accent,#71dff2) 22%,#141923);color:var(--tool-accent,#71dff2);font-size:27px;box-shadow:inset 0 1px #ffffff24,0 0 18px color-mix(in srgb,var(--tool-accent,#71dff2) 15%,transparent)}
-#app .toolbox-shortcut b{display:block;font-size:clamp(18px,1.6vw,25px);line-height:1.25}
-#app .toolbox-shortcut small{display:block;margin-top:4px;color:#c1c8d6;font-size:clamp(13px,1vw,17px);line-height:1.35}
-#app .toolbox-shortcut:nth-child(1){--tool-accent:#ffd24e}#app .toolbox-shortcut:nth-child(2){--tool-accent:#ff6b75}#app .toolbox-shortcut:nth-child(3){--tool-accent:#54a5ff}#app .toolbox-shortcut:nth-child(4){--tool-accent:#c38cff}
-@media(max-width:850px){#app .toolbox-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:520px){#app .toolbox-shortcuts{gap:8px}#app .toolbox-shortcut{min-height:76px;padding:11px;gap:9px}#app .toolbox-shortcut .toolbox-icon{width:40px;height:40px;font-size:22px;border-radius:11px}#app .toolbox-shortcut b{font-size:17px}#app .toolbox-shortcut small{font-size:12px}}
-@media(prefers-reduced-motion:reduce){#app .toolbox-shortcut{transition:none}}
-
 /* Stopwatch console: the display owns the left 62%, the controls the right 38%. */
 #app .ts-root {
   --ts-ink: #f3f2e9;
@@ -23,11 +10,11 @@
   display: flex; flex-direction: column;
 }
 #app .ts-root *, #app .ts-root *::before, #app .ts-root *::after { box-sizing: border-box; }
-#app .ts-heading h2 { margin: 0; color: var(--ts-muted) !important; font-size: 15px; line-height: 1.4; letter-spacing: .02em; }
+#app .ts-heading h2 { margin: 0; color: var(--ts-muted) ; font-size: 18px; line-height: 1.4; letter-spacing: .02em; }
 #app .ts-layout { display: grid; grid-template-columns: minmax(0, 62fr) minmax(0, 38fr); gap: clamp(20px, 2.4vw, 38px); flex: 1; min-height: 0; align-items: center; }
 #app .ts-display { min-width: 0; position: relative; }
 #app .ts-clock { display: flex; align-items: center; justify-content: center; width: 100%; height: clamp(220px, 41vh, 420px); margin: 0; overflow: hidden; }
-#app .ts-root .ts-digits { display: inline-block; flex: none; font-family: Impact, "Arial Narrow", "Liberation Sans Narrow", sans-serif; font-size: clamp(70px, 18vw, 350px); font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1 !important; letter-spacing: -.035em !important; white-space: nowrap; color: var(--ts-ink) !important; transform: scaleX(.72); transform-origin: center; }
+#app .ts-root .ts-digits { display: inline-block; flex: none; font-family: Impact, "Arial Narrow", "Liberation Sans Narrow", sans-serif; font-size: clamp(70px, 18vw, 350px); font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1 ; letter-spacing: -.035em ; white-space: nowrap; color: var(--ts-ink) ; transform: scaleX(.72); transform-origin: center; }
 #app .ts-phase { position: absolute; top: 100%; width: 100%; margin: 4px 0 0; color: var(--ts-muted); text-align: center; font-size: 15px; }
 #app .ts-panel { min-width: 0; padding-block: 22px; }
 #app .ts-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 15px; }
@@ -44,26 +31,17 @@
 #app .ts-actions button:hover:not(:disabled) { filter: brightness(1.1); }
 #app .ts-actions button:focus-visible, #app .ts-voice:focus-within { outline: 3px solid #bcd7ff; outline-offset: 3px; }
 #app .ts-records { margin: 16px 0 0; padding: 15px; border-radius: 12px; background: #0e1118; }
-#app .ts-records h3 { margin: 0 0 10px; color: #aeb3be !important; font-size: 14px; line-height: 1.4; font-weight: 700; }
-#app .ts-records h3 span { font-size: 12px; }
-#app .ts-empty { margin: 16px 0 5px; color: #8e949f; text-align: center; font-size: 12px; line-height: 1.6; }
+#app .ts-records h3 { margin: 0 0 10px; color: #aeb3be ; font-size: 17px; line-height: 1.4; font-weight: 700; }
+#app .ts-records h3 span { font-size: 15px; }
+#app .ts-empty { margin: 16px 0 5px; color: #8e949f; text-align: center; font-size: 15px; line-height: 1.6; }
 #app .ts-empty[hidden] { display: none; }
 #app .ts-laps { display: grid; gap: 0; max-height: clamp(110px, 19vh, 210px); overflow-y: auto; margin: 0; padding: 0; list-style: none; scrollbar-width: thin; }
-#app .ts-laps li { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 8px; padding: 11px 0; border-top: 1px solid #292d37; font-size: 14px; }
+#app .ts-laps li { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 8px; padding: 11px 0; border-top: 1px solid #292d37; font-size: 17px; }
 #app .ts-laps li b { color: var(--ts-ink); font-size: 18px; font-variant-numeric: tabular-nums; text-align: right; }
-#app .ts-laps li small { color: #9fa6b3; font-size: 12px; font-variant-numeric: tabular-nums; }
-#app .ts-hint { margin: 16px 0 0; color: #8e949f; font-size: 12px; line-height: 1.6; text-align: center; }
+#app .ts-laps li small { color: #9fa6b3; font-size: 15px; font-variant-numeric: tabular-nums; }
+#app .ts-hint { margin: 16px 0 0; color: #8e949f; font-size: 15px; line-height: 1.6; text-align: center; }
 #app .ts-hint span { padding-inline: 3px; }
 #app .ts-hint kbd { font: 700 12px ui-monospace, monospace; }
-/* The app's Monday theme is injected later and uses !important; keep this instrument flat. */
-#app #main #activityRoot .ts-root { background: #171a22 !important; border-color: #272b35 !important; border-radius: 18px !important; }
-#app #main #activityRoot .ts-root .ts-panel { background: transparent !important; border: 0 !important; border-radius: 0 !important; }
-#app #main #activityRoot .ts-root .ts-records { background: #0e1118 !important; border-radius: 12px !important; }
-#app #main #activityRoot .ts-root .ts-primary { background: #377bf0 !important; color: #101726 !important; border: 0 !important; }
-#app #main #activityRoot .ts-root .ts-lap { background: #f0c745 !important; color: #211e13 !important; border: 0 !important; }
-#app #main #activityRoot .ts-root .ts-reset { background: #202330 !important; color: #f3f2e9 !important; border: 0 !important; }
-#app #main #activityRoot .ts-root .ts-mode { color: #191c24 !important; }
-#app #main #activityRoot .ts-root .ts-digits { color: #f3f2e9 !important; line-height: 1 !important; letter-spacing: -.035em !important; }
 @media (max-width: 700px) {
   #app .ts-root { min-height: 0; padding: 18px 14px; }
   #app .ts-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }

@@ -1,590 +1,308 @@
 (() => {
+  'use strict';
   const SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbwpteq1It2MQ3cZ07YDR1mXUnZP2Vt2MXSxLExriM6ZcwGx7awb85EZ7dy6plqDamB7ow/exec';
   const STORAGE_KEY = 'dojang_arcade_jump_records_v1';
   const ROSTER_CACHE_KEY = 'dojang_arcade_sheet_students_v1';
-
   const EVENTS = ['이중뛰기', '모아뛰기', '구보뛰기', '번갈아뛰기', '8자마라톤'];
   const DURATIONS = ['30초', '60초', '120초'];
-
-  const state = {
-    students: [],
-    records: [],
-    selectedGroup: '',
-    selectedStudent: '',
-    selectedEvent: '이중뛰기',
-    selectedDuration: '30초',
-    filterName: '',
-    bestEvent: '이중뛰기',
-    bestDuration: '30초',
-    bestScope: 'all',
-    syncing: false,
-    statusText: '출석부 동기화 대기 중'
-  };
-
-  let isRendering = false;
-  let lastShown = false;
-  let mountedHost = null;
-
-  function todayStr() {
+  const todayStr = () => {
     const d = new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+  const state = {
+    students: [], records: [], selectedGroup: '', selectedStudent: '',
+    selectedEvent: EVENTS[0], selectedDuration: DURATIONS[0], selectedDate: todayStr(), count: '',
+    filterName: '', bestEvent: EVENTS[0], bestDuration: DURATIONS[0], bestScope: 'all',
+    syncing: false, saving: false, statusText: '출석부 동기화 대기 중'
+  };
+  let mountedHost = null;
+  let syncPromise = null;
+  let refreshTimer = null;
+
+  function normalizeRec(item, idx = 0) {
+    let event = String(item.event || EVENTS[0]).trim();
+    let duration = String(item.duration || '').trim();
+    const match = event.match(/^(.*?)\s*\((\d+초)\)$/);
+    if (match) { event = match[1].trim(); if (!duration) duration = match[2]; }
+    return {
+      id: item.id || `${item.rowNumber || 'local'}_${item.date || ''}_${item.name || ''}_${idx}`,
+      rowNumber: Number(item.rowNumber || 0) || 0,
+      date: String(item.date || todayStr()).slice(0, 10), group: String(item.group || '').trim(),
+      name: String(item.name || '').trim(), category: String(item.category || '줄넘기').trim(),
+      event, duration: duration || DURATIONS[0], value: Number(item.value ?? item.count ?? 0) || 0,
+      unit: String(item.unit || '회').trim(),
+      // Keep historical sheet fields in the cache; they are intentionally not editing controls.
+      partner: String(item.partner || '').trim(), memo: String(item.memo || '').trim()
+    };
   }
 
   function loadCache() {
     try {
-      const r = localStorage.getItem(STORAGE_KEY);
-      if (r) state.records = JSON.parse(r) || [];
+      const records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      if (Array.isArray(records)) state.records = records.filter(r => r && r.name).map(normalizeRec);
     } catch (_) {}
     try {
-      const s = localStorage.getItem(ROSTER_CACHE_KEY);
-      if (s) state.students = JSON.parse(s) || [];
+      const students = JSON.parse(localStorage.getItem(ROSTER_CACHE_KEY) || '[]');
+      if (Array.isArray(students)) state.students = students.filter(s => s && s.name);
     } catch (_) {}
   }
 
   function saveCache() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.records));
-    } catch (_) {}
-    try {
-      localStorage.setItem(ROSTER_CACHE_KEY, JSON.stringify(state.students));
-    } catch (_) {}
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.records)); } catch (_) {}
+    try { localStorage.setItem(ROSTER_CACHE_KEY, JSON.stringify(state.students)); } catch (_) {}
   }
 
-  function parseEventAndDuration(rawEvent, rawDuration) {
-    let ev = String(rawEvent || '이중뛰기').trim();
-    let du = String(rawDuration || '').trim();
-    const match = ev.match(/^(.*?)\s*\((\d+초)\)$/);
-    if (match) {
-      ev = match[1].trim();
-      if (!du) du = match[2].trim();
-    }
-    if (!du) du = '30초';
-    return { event: ev, duration: du };
-  }
-
-  function normalizeRec(item, idx = 0) {
-    const parsed = parseEventAndDuration(item.event, item.duration);
-    return {
-      id: item.id || `${item.rowNumber || 'local'}_${item.date || ''}_${item.name || ''}_${idx}`,
-      rowNumber: Number(item.rowNumber || 0) || 0,
-      date: String(item.date || todayStr()).slice(0, 10),
-      group: String(item.group || '').trim(),
-      name: String(item.name || '').trim(),
-      category: String(item.category || '줄넘기').trim(),
-      event: parsed.event,
-      duration: parsed.duration,
-      value: Number(item.value ?? item.count ?? 0) || 0,
-      unit: String(item.unit || '회').trim(),
-      partner: String(item.partner || '').trim(),
-      memo: String(item.memo || '').trim()
-    };
-  }
-
-  function isMondayJumpView() {
-    const mainEl = document.querySelector('#main') || document.body;
-    const text = mainEl ? mainEl.innerText : '';
-    const hasMonday = text.includes('월요일');
-    const hasJumpCard = text.includes('줄넘기 기록실');
-    if (!hasMonday || !hasJumpCard) return false;
-
-    const otherActive = ['인터벌', '타바타', '셔틀런', '달리기 룰렛', '근력 룰렛', '유연성 룰렛', '근력운동 주사위', '줄넘기 기록실', '왕중왕전', '반응 신호', '폭탄 게임', '운명의 판'].some(label => {
-      const els = Array.from(mainEl.querySelectorAll('button, [role="tab"], [role="button"], .card, .program-card, .tab, a, div'));
-      return els.some(el => {
-        if (el.closest('#royJumpRecordsHost')) return false;
-        const t = (el.textContent || '').trim();
-        if (!t.includes(label)) return false;
-        const cls = String(el.className || '');
-        const aria = el.getAttribute('aria-selected') || el.getAttribute('aria-pressed') || '';
-        return aria === 'true' || /active|selected|current/i.test(cls);
-      });
-    });
-
-    return !otherActive;
-  }
-
-  async function syncSheetData() {
+  function syncSheetData() {
+    if (syncPromise) return syncPromise;
     state.syncing = true;
-    state.statusText = '구글 스프레드시트 출석부·기록 불러오는 중...';
-    if (mountedHost || isMondayJumpView()) render(true);
-    try {
-      const res = await fetch(`${SHEET_API_URL}?action=all&t=${Date.now()}`, { method: 'GET' });
-      const data = await res.json();
-      if (data && data.ok) {
+    state.statusText = '출석부와 기록을 불러오고 있어요…';
+    render();
+    syncPromise = (async () => {
+      try {
+        const response = await fetch(`${SHEET_API_URL}?action=all&t=${Date.now()}`, { method: 'GET' });
+        if (!response.ok) throw new Error('sheet_connection');
+        const data = await response.json();
+        if (!data?.ok) throw new Error('sheet_response');
         if (Array.isArray(data.students)) {
-          state.students = data.students
-            .map(s => ({
-              name: String(s.name || '').trim(),
-              raw: String(s.raw || s.name || '').trim(),
-              group: String(s.group || '미분류').trim()
-            }))
-            .filter(s => s.name);
+          state.students = data.students.map(s => ({
+            name: String(s.name || '').trim(), raw: String(s.raw || s.name || '').trim(),
+            group: String(s.group || '미분류').trim()
+          })).filter(s => s.name);
         }
-        if (Array.isArray(data.records)) {
-          state.records = data.records
-            .map((r, i) => normalizeRec(r, i))
-            .filter(r => r.name);
-        }
+        if (Array.isArray(data.records)) state.records = data.records.filter(Boolean).map(normalizeRec).filter(r => r.name);
         saveCache();
-        state.statusText = `2026 초등관 출석부 연동 완료 (명단 ${state.students.length}명 · 기록 ${state.records.length}건)`;
-      } else {
-        state.statusText = '출석부 응답 확인 필요 (로컬 캐시 표시 중)';
+        state.statusText = `출석부 연동 완료 · 명단 ${state.students.length}명 · 기록 ${state.records.length}건`;
+      } catch (_) {
+        state.statusText = '연결을 확인해 주세요. 저장된 출석부와 기록을 표시하고 있어요.';
+      } finally {
+        state.syncing = false;
+        syncPromise = null;
+        render();
       }
-    } catch (err) {
-      state.statusText = '오프라인/연결 대기 중 (로컬 캐시 사용 가능)';
-    } finally {
-      state.syncing = false;
-      if (mountedHost || isMondayJumpView()) render(true);
-    }
+    })();
+    return syncPromise;
   }
 
   async function sendSheetAction(payload, pendingMsg, doneMsg) {
+    if (state.saving) return;
+    state.saving = true;
     state.statusText = pendingMsg;
-    render(true);
+    render();
     try {
       await fetch(SHEET_API_URL, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(payload)
       });
       state.statusText = doneMsg;
-      setTimeout(syncSheetData, 1200);
-    } catch (err) {
-      state.statusText = '전송 중 오류 발생 (인터넷 연결을 확인해 주세요)';
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => { refreshTimer = null; syncSheetData(); }, 1200);
+    } catch (_) {
+      state.statusText = '전송하지 못했어요. 로컬 기록은 보관되어 있어요. 인터넷 연결을 확인해 주세요.';
+    } finally {
+      state.saving = false;
+      render();
     }
-    render(true);
   }
 
-  async function pushRecordToSheet(rec) {
+  function sheetPayload(rec, action) {
+    return {
+      action, ...(action === 'update' ? { rowNumber: rec.rowNumber } : {}),
+      date: rec.date, group: rec.group, name: rec.name, category: rec.category,
+      event: `${rec.event} (${rec.duration})`, value: rec.value, unit: rec.unit
+    };
+  }
+
+  function saveRecord(event) {
+    event.preventDefault();
+    if (state.saving) return;
+    if (!state.selectedStudent) { alert('출석부에서 아이 이름을 선택해 주세요.'); return; }
+    const count = Number(state.count);
+    if (!state.selectedDate || !Number.isFinite(count) || count < 0 || !Number.isInteger(count)) {
+      alert('측정일과 0 이상의 올바른 횟수를 입력해 주세요.'); return;
+    }
+    const student = state.students.find(s => s.name === state.selectedStudent && (!state.selectedGroup || s.group === state.selectedGroup));
+    if (!student) { alert('출석부에서 아이 이름을 다시 선택해 주세요.'); return; }
+    const rec = normalizeRec({
+      id: `local_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      date: state.selectedDate, group: student.group, name: student.name, category: '줄넘기',
+      event: state.selectedEvent, duration: state.selectedDuration, value: count, unit: '회'
+    });
     state.records.push(rec);
+    state.count = '';
     saveCache();
-    await sendSheetAction(
-      {
-        action: 'add',
-        date: rec.date,
-        group: rec.group,
-        name: rec.name,
-        category: rec.category,
-        event: `${rec.event} (${rec.duration})`,
-        value: rec.value,
-        unit: rec.unit,
-      },
-      `${rec.name} 기록(${rec.value}${rec.unit}) 저장 중...`,
-      `${rec.name} 기록 저장 요청을 전송했어요. 시트 동기화 후 반영 여부를 확인해 주세요.`
-    );
+    sendSheetAction(sheetPayload(rec, 'add'), `${rec.name} 기록 저장 중…`, `${rec.name} 기록 저장 요청을 보냈어요. 시트 동기화 후 반영 여부를 확인해 주세요.`);
   }
 
-  async function editRecord(rec) {
-    if (!rec.rowNumber) {
-      alert('아직 시트 행 번호가 동기화되지 않았습니다. 우측 상단 [출석부 새로고침]을 한 번 누른 뒤 다시 시도해 주세요.');
-      return;
-    }
-    const nextValStr = prompt(`[${rec.name} · ${rec.event} (${rec.duration})]\n수정할 횟수를 입력해 주세요:`, String(rec.value));
-    if (nextValStr === null) return;
-    const nextVal = Number(nextValStr.trim());
-    if (Number.isNaN(nextVal) || nextVal < 0) {
-      alert('0 이상의 숫자만 입력해 주세요.');
-      return;
-    }
-    rec.value = nextVal;
-    saveCache();
-
-    await sendSheetAction(
-      {
-        action: 'update',
-        rowNumber: rec.rowNumber,
-        date: rec.date,
-        group: rec.group,
-        name: rec.name,
-        category: rec.category,
-        event: `${rec.event} (${rec.duration})`,
-        value: nextVal,
-        unit: rec.unit,
-      },
-      `${rec.name} 기록 수정 중...`,
-      `${rec.name} 기록 수정 요청을 전송했어요. 시트 동기화 후 반영 여부를 확인해 주세요.`
-    );
+  function requireSheetRow(rec) {
+    if (rec.rowNumber) return true;
+    alert('아직 시트 행 번호가 동기화되지 않았습니다. [출석부 새로고침]을 누른 뒤 다시 시도해 주세요.');
+    return false;
   }
 
-  async function removeRecord(rec) {
-    if (!rec.rowNumber) {
-      alert('아직 시트 행 번호가 동기화되지 않았습니다. 우측 상단 [출석부 새로고침]을 한 번 누른 뒤 다시 시도해 주세요.');
-      return;
+  function editRecord(rec) {
+    if (state.saving || !requireSheetRow(rec)) return;
+    const value = prompt(`[${rec.name} · ${rec.event} (${rec.duration})]\n수정할 횟수를 입력해 주세요:`, String(rec.value));
+    if (value === null) return;
+    const nextValue = Number(value.trim());
+    if (!value.trim() || !Number.isFinite(nextValue) || nextValue < 0 || !Number.isInteger(nextValue)) {
+      alert('0 이상의 올바른 횟수를 입력해 주세요.'); return;
     }
-    const ok = confirm(`[${rec.name} · ${rec.date} · ${rec.event} ${rec.value}${rec.unit}]\n이 기록을 스프레드시트에서 정말 삭제할까요?`);
-    if (!ok) return;
+    rec.value = nextValue;
+    saveCache();
+    sendSheetAction(sheetPayload(rec, 'update'), `${rec.name} 기록 수정 중…`, `${rec.name} 기록 수정 요청을 보냈어요. 시트 동기화 후 반영 여부를 확인해 주세요.`);
+  }
 
+  function removeRecord(rec) {
+    if (state.saving || !requireSheetRow(rec)) return;
+    if (!confirm(`[${rec.name} · ${rec.date} · ${rec.event} ${rec.value}${rec.unit}]\n이 기록을 스프레드시트에서 정말 삭제할까요?`)) return;
     state.records = state.records.filter(r => r.id !== rec.id);
     saveCache();
-
-    await sendSheetAction(
-      {
-        action: 'delete',
-        rowNumber: rec.rowNumber
-      },
-      `${rec.name} 기록 삭제 중...`,
-      `${rec.name} 기록 삭제 요청을 전송했어요. 시트 동기화 후 반영 여부를 확인해 주세요.`
-    );
+    sendSheetAction({ action: 'delete', rowNumber: rec.rowNumber }, `${rec.name} 기록 삭제 중…`, `${rec.name} 기록 삭제 요청을 보냈어요. 시트 동기화 후 반영 여부를 확인해 주세요.`);
   }
 
-  function ensureHost() {
-    if (mountedHost) return mountedHost;
-    let host = document.getElementById('royJumpRecordsHost');
-    if (!host) {
-      host = document.createElement('section');
-      host.id = 'royJumpRecordsHost';
-      host.style.marginTop = '16px';
-      host.style.padding = '0 16px';
-      host.style.position = 'relative';
-      host.style.zIndex = '20';
-    }
-
-    const appRoot =
-      document.querySelector('#main') ||
-      document.querySelector('main') ||
-      document.querySelector('#app') ||
-      document.body;
-
-    if (host.parentElement !== appRoot) {
-      appRoot.appendChild(host);
-    }
-    return host;
+  function getFilteredRecords() {
+    const query = state.filterName.trim().toLowerCase();
+    return state.records.filter(r => (!query || `${r.name} ${r.group}`.toLowerCase().includes(query))
+      && (!state.bestEvent || r.event === state.bestEvent)
+      && (!state.bestDuration || r.duration === state.bestDuration)
+      && (state.bestScope !== 'today' || r.date === todayStr()));
   }
 
-  function getGroups() {
-    const set = new Set();
-    state.students.forEach(s => s.group && set.add(s.group));
-    state.records.forEach(r => r.group && set.add(r.group));
-    return Array.from(set);
-  }
-
-  function getFilteredStudents() {
-    if (!state.selectedGroup) return state.students;
-    return state.students.filter(s => s.group === state.selectedGroup);
-  }
-
-  function getBestList() {
-    const q = state.filterName.trim().toLowerCase();
-    const filtered = state.records.filter(r => {
-      if (q && !r.name.toLowerCase().includes(q) && !r.group.toLowerCase().includes(q)) return false;
-      if (state.bestEvent && r.event !== state.bestEvent) return false;
-      if (state.bestDuration && r.duration !== state.bestDuration) return false;
-      if (state.bestScope === 'today' && r.date !== todayStr()) return false;
-      return true;
+  function getBestList(records) {
+    const best = new Map();
+    records.forEach(rec => {
+      const key = `${rec.name}__${rec.group}`;
+      const previous = best.get(key);
+      if (!previous || rec.value > previous.value || (rec.value === previous.value && rec.date > previous.date)) best.set(key, rec);
     });
-
-    const map = new Map();
-    filtered.forEach(r => {
-      const key = `${r.name}__${r.group}`;
-      const prev = map.get(key);
-      if (!prev || r.value > prev.value) {
-        map.set(key, r);
-      }
-    });
-
-    return Array.from(map.values()).sort((a, b) => b.value - a.value);
+    return Array.from(best.values()).sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, 'ko'));
   }
 
-  function escapeHtml(str) {
-    return String(str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+  function exportRecords() {
+    const rows = [['측정일', '부별', '이름', '분류', '종목', '시간', '횟수', '단위'],
+      ...getFilteredRecords().map(r => [r.date, r.group, r.name, r.category, r.event, r.duration, r.value, r.unit])];
+    const csv = rows.map(row => row.map(value => `"${String(value ?? '').replace(/^[=+@-]/, "'$&").replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8;' }));
+    const anchor = document.createElement('a');
+    anchor.href = url; anchor.download = `줄넘기-기록-${todayStr()}.csv`; anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function startObserver() {
-    const target = document.querySelector('#main') || document.body;
-    if (target) {
-      observer.observe(target, {
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ['class', 'aria-selected', 'aria-pressed']
-      });
-    }
+  function options(values, selected) {
+    return values.map(value => `<option value="${escapeHtml(value)}" ${value === selected ? 'selected' : ''}>${escapeHtml(value)}</option>`).join('');
   }
 
-  function render(force = false) {
-    if (isRendering) return;
-
-    const shouldShow = mountedHost ? true : isMondayJumpView();
-    const existingHost = mountedHost || document.getElementById('royJumpRecordsHost');
-
-    if (!force && shouldShow === lastShown) {
-      if (!shouldShow) return;
-      if (existingHost && existingHost.isConnected && existingHost.innerHTML) return;
-    }
-
-    isRendering = true;
-    observer.disconnect();
-    (document.querySelector('#main') || document.body).classList.toggle('jump-records-active', shouldShow);
-
-    try {
-      const host = ensureHost();
-      if (!host) return;
-
-      lastShown = shouldShow;
-
-      if (!shouldShow) {
-        host.innerHTML = '';
-        host.style.display = 'none';
-        return;
-      }
-
-      host.style.display = 'block';
-
-      const groups = getGroups();
-      const students = getFilteredStudents();
-      const bestList = getBestList();
-        host.innerHTML = `
-        <div id="jumpRecordsPanel" class="jump-record-room">
-          <div class="jump-record-header">
-            <div>
-              <div class="jump-record-kicker">JUMP ROPE LOG · GOOGLE SHEETS SYNC</div>
-              <h2 class="jump-record-title">줄넘기 기록실</h2>
+  function render() {
+    if (!mountedHost) return;
+    const groups = [...new Set([...state.students, ...state.records].map(item => item.group).filter(Boolean))];
+    const students = state.students.filter(s => !state.selectedGroup || s.group === state.selectedGroup);
+    const records = getFilteredRecords();
+    const bestList = getBestList(records);
+    const average = records.length ? Math.round(records.reduce((sum, r) => sum + r.value, 0) / records.length * 10) / 10 : 0;
+    const focused = document.activeElement;
+    const searchFocused = mountedHost.contains(focused) && focused?.id === 'jumpFilterInp';
+    const caret = searchFocused ? focused.selectionStart : null;
+    mountedHost.innerHTML = `
+      <section id="jumpRecordsPanel" class="jump-record-room" aria-label="줄넘기 기록실">
+        <header class="jump-record-header">
+          <div><p class="jump-record-kicker">기록실 · 줄넘기</p><h2 class="jump-record-title">오늘의 도전, 내일의 성장</h2></div>
+          <button type="button" id="jumpSyncBtn" class="jump-record-sync" ${state.syncing || state.saving ? 'disabled' : ''}>${state.syncing ? '불러오는 중…' : '출석부 새로고침'}</button>
+        </header>
+        <p class="jump-record-status" role="status" aria-live="polite">${escapeHtml(state.statusText)}</p>
+        <div class="jump-record-layout">
+          <form class="jump-record-card jump-record-entry" id="jumpRecordForm">
+            <div class="jump-record-section-title"><h3>기록 입력</h3><span>출석부 명단 연동</span></div>
+            <div class="jump-record-fields">
+              <label for="jumpGroupSel">부별 선택<select id="jumpGroupSel"><option value="">전체 부별</option>${options(groups, state.selectedGroup)}</select></label>
+              <label for="jumpStudentSel">아이 이름<select id="jumpStudentSel" required><option value="">출석부 명단</option>${students.map(s => `<option value="${escapeHtml(s.name)}" data-group="${escapeHtml(s.group)}" ${state.selectedStudent === s.name ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}</select></label>
+              <label id="jumpDateField" for="jumpDateInp">측정일<input id="jumpDateInp" type="date" value="${escapeHtml(state.selectedDate)}" required></label>
+              <label for="jumpEventSel">줄넘기 종목<select id="jumpEventSel">${options(EVENTS, state.selectedEvent)}</select></label>
+              <label for="jumpDurationSel">측정 시간<select id="jumpDurationSel">${options(DURATIONS, state.selectedDuration)}</select></label>
+              <label class="jump-record-count" for="jumpCountInp">성공 횟수 <span>회</span><input id="jumpCountInp" type="number" inputmode="numeric" min="0" step="1" value="${escapeHtml(state.count)}" placeholder="0" required></label>
             </div>
-            <div class="jump-record-tools">
-              <span class="jump-record-status">${escapeHtml(state.statusText)}</span>
-              <button type="button" id="jumpSyncBtn" class="jump-record-sync">
-                ${state.syncing ? '불러오는 중...' : '출석부 새로고침'}
-              </button>
+            <button type="submit" id="jumpSaveBtn" ${state.saving || state.syncing ? 'disabled' : ''}>${state.saving ? '저장 요청 중…' : '기록 저장하기'}</button>
+            <p class="jump-record-help">출석부에서 아이를 선택하면 스프레드시트에 저장해요.</p>
+          </form>
+          <section class="jump-record-results" aria-label="기록 요약과 순위">
+            <div class="jump-record-summary">
+              <div><span>기록 수</span><strong>${records.length}<small>건</small></strong></div>
+              <div><span>참여 인원</span><strong>${bestList.length}<small>명</small></strong></div>
+              <div><span>최고 기록</span><strong>${bestList[0]?.value ?? 0}<small>회</small></strong></div>
+              <div><span>평균 기록</span><strong>${average}<small>회</small></strong></div>
             </div>
-          </div>
-
-          <div class="jump-record-layout">
-          <div class="jump-record-card jump-record-entry">
-            <h3 style="margin:0 0 12px;font-size:16px;">오늘의 도전 남기기</h3>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:10px;">
-              <div>
-                <label style="display:block;font-size:12px;opacity:0.8;margin-bottom:4px;">부별 선택</label>
-                <select id="jumpGroupSel" style="width:100%;padding:9px;border-radius:10px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);">
-                  <option value="">전체 부별</option>
-                  ${groups.map(g => `<option value="${escapeHtml(g)}" ${state.selectedGroup === g ? 'selected' : ''}>${escapeHtml(g)}</option>`).join('')}
-                </select>
+            <div class="jump-record-card jump-record-ranking">
+              <div class="jump-record-section-title"><h3>우리의 최고 기록</h3><button type="button" id="jumpExportBtn" ${records.length ? '' : 'disabled'}>CSV 내보내기</button></div>
+              <div class="jump-record-filters">
+                <label for="bestEventSel">종목<select id="bestEventSel">${options(EVENTS, state.bestEvent)}</select></label>
+                <label for="bestDurationSel">측정 시간<select id="bestDurationSel">${options(DURATIONS, state.bestDuration)}</select></label>
+                <label for="bestScopeSel">기간<select id="bestScopeSel"><option value="all" ${state.bestScope === 'all' ? 'selected' : ''}>전체 기간</option><option value="today" ${state.bestScope === 'today' ? 'selected' : ''}>오늘 기록</option></select></label>
+                <label class="jump-record-search" for="jumpFilterInp">이름·부별 검색<input id="jumpFilterInp" type="search" value="${escapeHtml(state.filterName)}" placeholder="아이 이름 또는 부별 검색"></label>
               </div>
-
-              <div>
-                <label style="display:block;font-size:12px;opacity:0.8;margin-bottom:4px;">아이 이름</label>
-                <select id="jumpStudentSel" style="width:100%;padding:9px;border-radius:10px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);">
-                  <option value="">출석부 명단</option>
-                  ${students.map(s => `<option value="${escapeHtml(s.name)}" data-group="${escapeHtml(s.group)}" ${state.selectedStudent === s.name ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
-                </select>
-              </div>
-
-              <div id="jumpDateField">
-                <label style="display:block;font-size:12px;opacity:0.8;margin-bottom:4px;">측정일</label>
-                <input id="jumpDateInp" type="date" value="${todayStr()}" style="width:100%;padding:9px;border-radius:10px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);box-sizing:border-box;" />
-              </div>
-
-              <div>
-                <label style="display:block;font-size:12px;opacity:0.8;margin-bottom:4px;">줄넘기 종목</label>
-                <select id="jumpEventSel" style="width:100%;padding:9px;border-radius:10px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);">
-                  ${EVENTS.map(ev => `<option value="${ev}" ${state.selectedEvent === ev ? 'selected' : ''}>${ev}</option>`).join('')}
-                </select>
-              </div>
-
-              <div>
-                <label style="display:block;font-size:12px;opacity:0.8;margin-bottom:4px;">측정 시간</label>
-                <select id="jumpDurationSel" style="width:100%;padding:9px;border-radius:10px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);">
-                  ${DURATIONS.map(du => `<option value="${du}" ${state.selectedDuration === du ? 'selected' : ''}>${du}</option>`).join('')}
-                </select>
-              </div>
-
-              <div>
-                <label style="display:block;font-size:12px;opacity:0.8;margin-bottom:4px;">성공 횟수 (회)</label>
-                <input id="jumpCountInp" type="number" min="0" placeholder="0" style="width:100%;padding:9px;border-radius:10px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);box-sizing:border-box;" />
-              </div>
-
+              <div class="jump-record-rank-list">${bestList.length ? bestList.slice(0, 30).map((item, index) => `
+                <article class="jump-record-best-row" data-rank="${index + 1}">
+                  <span class="jump-record-place">${index + 1}<small>위</small></span>
+                  <div class="jump-record-person"><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(item.group)} · <time datetime="${escapeHtml(item.date)}">${escapeHtml(item.date)}</time></span></div>
+                  <div class="jump-record-best-score">${item.value}<small>${escapeHtml(item.unit)}</small></div>
+                  <div class="jump-record-best-actions"><button type="button" data-edit-id="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.name)} 기록 수정" ${state.saving ? 'disabled' : ''}>수정</button><button type="button" data-del-id="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.name)} 기록 삭제" ${state.saving ? 'disabled' : ''}>삭제</button></div>
+                </article>`).join('') : '<div class="jump-record-empty"><b>아직 이 조건의 기록이 없어요.</b><span>왼쪽에서 첫 도전을 남겨 주세요.</span></div>'}</div>
+              <p class="jump-record-help">아이별 최고 기록을 표시해요. 같은 기록이면 최근 측정일을 보여 줘요.</p>
             </div>
-
-            <button type="button" id="jumpSaveBtn" style="width:100%;padding:12px;border-radius:12px;border:none;background:#f3c68f;color:#181524;font-weight:800;font-size:15px;cursor:pointer;">
-              기록 저장하기 (스프레드시트 자동 저장)
-            </button>
-          </div>
-
-          <div class="jump-record-results">
-          <div class="jump-record-card jump-record-ranking">
-            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
-              <h3 style="margin:0;font-size:16px;">나의 최고, 우리의 자랑 · 기록 검색</h3>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <select id="bestEventSel" style="padding:6px 8px;border-radius:8px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);">
-                  ${EVENTS.map(ev => `<option value="${ev}" ${state.bestEvent === ev ? 'selected' : ''}>${ev}</option>`).join('')}
-                </select>
-                <select id="bestDurationSel" style="padding:6px 8px;border-radius:8px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);">
-                  ${DURATIONS.map(du => `<option value="${du}" ${state.bestDuration === du ? 'selected' : ''}>${du}</option>`).join('')}
-                </select>
-                <select id="bestScopeSel" style="padding:6px 8px;border-radius:8px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);">
-                  <option value="all" ${state.bestScope === 'all' ? 'selected' : ''}>전체 기간</option>
-                  <option value="today" ${state.bestScope === 'today' ? 'selected' : ''}>오늘 기록</option>
-                </select>
-              </div>
-              <input id="jumpFilterInp" type="text" value="${escapeHtml(state.filterName)}" placeholder="아이 이름 또는 부별 검색" aria-label="순위에서 아이 이름 또는 부별 검색" style="padding:7px 10px;border-radius:8px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);" />
-            </div>
-
-            ${
-              bestList.length
-                ? bestList.slice(0, 30).map((item, idx) => `
-                    <div class="jump-record-best-row" data-rank="${idx + 1}" style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,0.04);margin-bottom:6px;">
-                      <div><strong>${idx + 1}위 · ${escapeHtml(item.name)}</strong> <span class="jump-record-group">${escapeHtml(item.group)}</span></div>
-                      <div class="jump-record-best-actions"><div class="jump-record-best-score" style="font-weight:700;color:#ffd166;">${item.value}${escapeHtml(item.unit)}</div><button type="button" class="jump-record-row-edit" data-edit-id="${escapeHtml(item.id)}">수정</button><button type="button" class="jump-record-row-delete" data-del-id="${escapeHtml(item.id)}">삭제</button></div>
-                    </div>
-                  `).join('')
-                : `<div class="jump-record-empty" style="padding:14px;border-radius:10px;background:rgba(255,255,255,0.03);opacity:0.8;font-size:14px;">아직 이 조건의 기록이 없어요. 첫 도전의 주인공이 되어 보세요!</div>`
-            }
-          </div>
-
-          </div>
-          </div>
+          </section>
         </div>
-      `;
-
-      bindEvents();
-    } finally {
-      isRendering = false;
-      startObserver();
+      </section>`;
+    bindEvents();
+    if (searchFocused) {
+      const input = mountedHost.querySelector('#jumpFilterInp');
+      input.focus();
+      if (caret != null) input.setSelectionRange(caret, caret);
     }
   }
 
   function bindEvents() {
-    const syncBtn = document.getElementById('jumpSyncBtn');
-    if (syncBtn) syncBtn.onclick = () => syncSheetData();
-
-    const groupSel = document.getElementById('jumpGroupSel');
-    if (groupSel) {
-      groupSel.onchange = () => {
-        state.selectedGroup = groupSel.value;
-        state.selectedStudent = '';
-        render(true);
-      };
-    }
-
-    const studentSel = document.getElementById('jumpStudentSel');
-    if (studentSel) {
-      studentSel.onchange = () => {
-        state.selectedStudent = studentSel.value;
-        const opt = studentSel.options[studentSel.selectedIndex];
-        if (opt && opt.dataset.group && !state.selectedGroup) {
-          state.selectedGroup = opt.dataset.group;
-        }
-        render(true);
-      };
-    }
-
-    const eventSel = document.getElementById('jumpEventSel');
-    if (eventSel) eventSel.onchange = () => { state.selectedEvent = eventSel.value; };
-
-    const durationSel = document.getElementById('jumpDurationSel');
-    if (durationSel) durationSel.onchange = () => { state.selectedDuration = durationSel.value; };
-
-    const saveBtn = document.getElementById('jumpSaveBtn');
-    if (saveBtn) {
-      saveBtn.onclick = () => {
-        const selVal = (document.getElementById('jumpStudentSel')?.value || '').trim();
-        const nameVal = selVal;
-        const dateVal = document.getElementById('jumpDateInp')?.value || todayStr();
-        const evVal = document.getElementById('jumpEventSel')?.value || state.selectedEvent;
-        const duVal = document.getElementById('jumpDurationSel')?.value || state.selectedDuration;
-        const countVal = Number(document.getElementById('jumpCountInp')?.value || 0);
-
-        if (!nameVal) {
-          alert('출석부에서 아이 이름을 선택해 주세요.');
-          return;
-        }
-
-        const matched = state.students.find(s => s.name === nameVal);
-        const groupVal = matched ? matched.group : (state.selectedGroup || '');
-
-        pushRecordToSheet(normalizeRec({
-          date: dateVal,
-          group: groupVal,
-          name: nameVal,
-          category: '줄넘기',
-          event: evVal,
-          duration: duVal,
-          value: countVal,
-          unit: '회'
-        }));
-      };
-    }
-
-    const bestEv = document.getElementById('bestEventSel');
-    if (bestEv) bestEv.onchange = () => { state.bestEvent = bestEv.value; render(true); };
-
-    const bestDu = document.getElementById('bestDurationSel');
-    if (bestDu) bestDu.onchange = () => { state.bestDuration = bestDu.value; render(true); };
-
-    const bestSc = document.getElementById('bestScopeSel');
-    if (bestSc) bestSc.onchange = () => { state.bestScope = bestSc.value; render(true); };
-
-    const filterInp = document.getElementById('jumpFilterInp');
-    if (filterInp) {
-      filterInp.oninput = () => {
-        state.filterName = filterInp.value;
-        const caret = filterInp.selectionStart;
-        render(true);
-        const replacement = document.getElementById('jumpFilterInp');
-        replacement?.focus();
-        if (replacement && caret != null) replacement.setSelectionRange(caret, caret);
-      };
-    }
-
-    document.querySelectorAll('[data-edit-id]').forEach(btn => {
-      btn.onclick = () => {
-        const id = btn.getAttribute('data-edit-id');
-        const target = state.records.find(r => r.id === id);
-        if (target) editRecord(target);
-      };
+    const root = mountedHost;
+    const bindValue = (id, key, redraw = false) => {
+      root.querySelector(`#${id}`).addEventListener('change', event => { state[key] = event.target.value; if (redraw) render(); });
+    };
+    root.querySelector('#jumpSyncBtn').addEventListener('click', syncSheetData);
+    root.querySelector('#jumpRecordForm').addEventListener('submit', saveRecord);
+    root.querySelector('#jumpExportBtn').addEventListener('click', exportRecords);
+    root.querySelector('#jumpGroupSel').addEventListener('change', event => { state.selectedGroup = event.target.value; state.selectedStudent = ''; render(); });
+    root.querySelector('#jumpStudentSel').addEventListener('change', event => {
+      state.selectedStudent = event.target.value;
+      if (!state.selectedGroup) state.selectedGroup = event.target.selectedOptions[0]?.dataset.group || '';
+      render();
     });
-
-    document.querySelectorAll('[data-del-id]').forEach(btn => {
-      btn.onclick = () => {
-        const id = btn.getAttribute('data-del-id');
-        const target = state.records.find(r => r.id === id);
-        if (target) removeRecord(target);
-      };
+    bindValue('jumpDateInp', 'selectedDate');
+    bindValue('jumpEventSel', 'selectedEvent');
+    bindValue('jumpDurationSel', 'selectedDuration');
+    root.querySelector('#jumpCountInp').addEventListener('input', event => { state.count = event.target.value; });
+    bindValue('bestEventSel', 'bestEvent', true);
+    bindValue('bestDurationSel', 'bestDuration', true);
+    bindValue('bestScopeSel', 'bestScope', true);
+    root.querySelector('#jumpFilterInp').addEventListener('input', event => { state.filterName = event.target.value; render(); });
+    // One scoped action handler replaces the two document-wide edit/delete binding loops.
+    root.querySelector('.jump-record-rank-list').addEventListener('click', event => {
+      const button = event.target.closest('[data-edit-id], [data-del-id]');
+      if (!button || button.disabled) return;
+      const record = state.records.find(r => r.id === (button.dataset.editId || button.dataset.delId));
+      if (record) (button.hasAttribute('data-edit-id') ? editRecord : removeRecord)(record);
     });
   }
-
-  const observer = new MutationObserver((mutations) => {
-    if (isRendering) return;
-    const onlyInsideHost = mutations.every(
-      m => m.target && m.target.closest && m.target.closest('#royJumpRecordsHost')
-    );
-    if (onlyInsideHost) return;
-    render(false);
-  });
 
   function mount(host) {
     if (!host || typeof host.replaceChildren !== 'function') throw new TypeError('줄넘기 기록실을 표시할 영역이 필요해요.');
     if (mountedHost && mountedHost !== host) mountedHost.replaceChildren();
     mountedHost = host;
-    lastShown = false;
-    render(true);
+    render();
+    syncSheetData();
     return () => {
       if (mountedHost !== host) return;
       mountedHost = null;
       host.replaceChildren();
-      lastShown = false;
-      render(true);
     };
   }
 
+  loadCache();
   window.MondayRecords = Object.freeze({ mount });
-
-  function init() {
-    loadCache();
-    render(true);
-    syncSheetData();
-    startObserver();
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
 })();
