@@ -688,6 +688,7 @@ function startDodgeMatch(){
   stopDodgeTimer();
   state.dodgePlaying=true;
   state.dodgeTimerRunning=true;
+  window.clockAudio?.start?.(state.dodgeTimerSec);
   state.dodgeTimerLeft=Math.max(1,state.dodgeTimerSec);
   const endAt=Date.now()+state.dodgeTimerLeft*1000;
   renderRoyFridayDodge();
@@ -863,6 +864,7 @@ function startKickBoardTimer(){
     snapshotKickBase();
   }
   kb.running=true;
+  window.clockAudio?.start?.(kb.left);
   syncKickStateToServer();
   const endAt=Date.now()+kb.left*1000;
   drawKick();
@@ -1065,6 +1067,7 @@ function toggleRoundTimer(){
   }
   if(rt.left<=0) rt.left=Math.max(1,rt.seconds);
   rt.running=true;
+  window.clockAudio?.start?.(rt.left);
   syncAllVisibleArenas(true);
   const endAt=Date.now()+rt.left*1000;
   renderThursdayStudio();

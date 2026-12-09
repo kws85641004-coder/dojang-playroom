@@ -43,8 +43,8 @@ function wireTuesdayClocks(){
       isCurrent:()=>state.view==='week'&&chosenDay==='화요일'&&clock.isConnected&&document.querySelector('#dayClock')===clock&&document.querySelector('#swStart')===start,
       paint:()=>paintClockButton(start,watch,watch.hasStarted?'계속':'시작'),
       onStart:()=>{
-        clearInterval(watch.interval);watch.on=true;watch.base=performance.now()-watch.t;
-        watch.interval=setInterval(()=>{const c=document.querySelector('#dayClock');if(state.view!=='week'||chosenDay!=='화요일'||c!==clock||!clock.isConnected){stopDayWatch();return}watch.t=performance.now()-watch.base;c.textContent=swfmt(watch.t)},100);
+        clearInterval(watch.interval);watch.on=true;watch.base=performance.now()-watch.t;window.clockAudio?.countUp?.(Math.floor(watch.t/1000));
+        watch.interval=setInterval(()=>{const c=document.querySelector('#dayClock');if(state.view!=='week'||chosenDay!=='화요일'||c!==clock||!clock.isConnected){stopDayWatch();return}watch.t=performance.now()-watch.base;c.textContent=swfmt(watch.t);window.clockAudio?.elapsed?.(Math.floor(watch.t/1000))},100);
       }
     });
   };

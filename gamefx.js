@@ -3,7 +3,9 @@
 
   const STORAGE_KEY = 'dojang-sound';
   const SETTINGS_KEY = 'dojang-audio-settings-v1';
-  const DEFAULT_SETTINGS = { effectVolume: 300, speechVolume: 100, speechRate: 1, voiceURI: '' };
+  // Previous release's 300% output is the new 100% reference point.
+  const DEFAULT_SETTINGS = { effectVolume: 100, speechVolume: 100, speechRate: 1, voiceURI: '' };
+  const EFFECT_REFERENCE_GAIN = 3;
   const clamp = (value, min, max, fallback) => {
     if (value == null || value === '') return fallback;
     const number = Number(value);
@@ -13,7 +15,7 @@
     try {
       const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
       return {
-        effectVolume: clamp(stored.effectVolume, 0, 300, DEFAULT_SETTINGS.effectVolume),
+        effectVolume: stored.effectVolume == null ? DEFAULT_SETTINGS.effectVolume : clamp(stored.effectVolume, 0, 300, DEFAULT_SETTINGS.effectVolume) / (stored.version === 2 ? 1 : 3),
         speechVolume: clamp(stored.speechVolume, 0, 100, DEFAULT_SETTINGS.speechVolume),
         speechRate: clamp(stored.speechRate, 0.6, 1.4, DEFAULT_SETTINGS.speechRate),
         voiceURI: typeof stored.voiceURI === 'string' ? stored.voiceURI : ''
@@ -27,6 +29,10 @@
   let enabled = true;
   try { enabled = localStorage.getItem(STORAGE_KEY) !== 'off'; } catch (_) {}
   let settings = loadSettings();
+  try {
+    const previous = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
+    if (previous && previous.version !== 2) localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...settings, version: 2 }));
+  } catch (_) {}
   let ctx = null;
   let master = null;
   let effectsCompressor = null;
@@ -36,7 +42,7 @@
   let pendingSpeech = null;
   let preparation = null;
   const nodes = new Set();
-  const clock = { running: false, run: 0, remaining: null, seen: new Set(), ended: false };
+  const clock = { running: false, run: 0, remaining: null, duration: null, spokenElapsed: 0, seen: new Set(), ended: false };
   const numbers = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구', '십'];
   const clipNames = {
     '준비': 'ready',
@@ -97,7 +103,7 @@
   function applyAudioGains() {
     if (!ctx) return;
     const now = ctx.currentTime;
-    if (master) master.gain.setTargetAtTime(enabled ? settings.effectVolume / 100 : 0, now, 0.025);
+    if (master) master.gain.setTargetAtTime(enabled ? settings.effectVolume / 100 * EFFECT_REFERENCE_GAIN : 0, now, 0.025);
     if (speechMaster) speechMaster.gain.setTargetAtTime(enabled ? settings.speechVolume / 100 : 0, now, 0.025);
   }
 
@@ -106,7 +112,7 @@
     return node;
   }
 
-  function tone(freq = 620, duration = 0.075, wave = 'sine', delay = 0) {
+  function tone(freq = 620, duration = 0.075, wave = 'sine', delay = 0, peak = 0.075) {
     if (!enabled) return;
     try {
       const c = audio();
@@ -117,7 +123,7 @@
       oscillator.type = wave;
       oscillator.frequency.setValueAtTime(freq, at);
       gain.gain.setValueAtTime(0.0001, at);
-      gain.gain.exponentialRampToValueAtTime(0.075, at + 0.008);
+      gain.gain.exponentialRampToValueAtTime(peak, at + 0.008);
       gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
       oscillator.connect(gain);
       gain.connect(master);
@@ -147,6 +153,8 @@
       tone(660, 0.1, 'triangle'); tone(990, 0.2, 'triangle', 0.1);
     } else if (kind === 'draw') {
       tone(380, 0.12); tone(540, 0.12, 'sine', 0.12); tone(820, 0.2, 'triangle', 0.24);
+    } else if (kind === 'buzzer') {
+      [0, 0.42, 0.84].forEach(delay => tone(390, 0.30, 'sawtooth', delay, 0.32));
     } else {
       tone();
     }
@@ -447,14 +455,15 @@
     clock.running = true;
     clock.ended = false;
     clock.remaining = seconds(initialSecondsOrNull);
+    clock.duration = clock.remaining;
+    clock.spokenElapsed = 0;
     clock.seen = new Set();
   }
 
   function begin(initialSecondsOrNull, intro) {
     reset(initialSecondsOrNull);
     if (!enabled) return;
-    if (intro) speak({ text: intro, kind: 'intro', run: clock.run });
-    if (clock.remaining !== null) announce(clock.remaining);
+    if (intro) window.sayGame?.(intro);
   }
 
   function prepare(initialSecondsOrNull, callbacks = {}) {
@@ -473,8 +482,6 @@
     function startClock() {
       if (!currentPreparation(p)) return;
       preparation = null;
-      // Start the milestone system without another ready/start intro.
-      if (enabled && clock.remaining !== null) announce(clock.remaining);
       if (clock.running && clock.run === p.run && typeof onStart === 'function') onStart();
     }
     function phase(name, text, done) {
@@ -520,7 +527,7 @@
       begin(initialSecondsOrNull, '준비, 시작');
     },
     resume(initialSecondsOrNull = null) {
-      begin(initialSecondsOrNull, null);
+      begin(initialSecondsOrNull, '시작');
     },
     cycle(period, message = '방향을 바꿔요.') {
       const text = message == null || !String(message).trim() ? null : String(message);
@@ -533,15 +540,34 @@
       const spokenNumber = parts.map(name => name === '100' ? '백' : numbers[Number(name)]).join('');
       requestSpeech({text: `${unit === 'leg' ? '구간' : '왕복'} ${spokenNumber} 회`, kind: 'game', clipSequence: parts});
     },
+    countUp(initialElapsedSeconds = 0) {
+      reset(null);
+      clock.duration = null;
+      clock.spokenElapsed = Math.floor(Math.max(0, Number(initialElapsedSeconds) || 0) / 10) * 10;
+      if (enabled) window.sayGame?.('시작');
+    },
+    elapsed(secondsElapsed) {
+      if (!clock.running || !enabled) return;
+      const n = seconds(secondsElapsed);
+      if (n == null) return;
+      const milestone = Math.floor(n / 10) * 10;
+      if (milestone >= 10 && milestone > clock.spokenElapsed) {
+        clock.spokenElapsed = milestone;
+        window.sayGame?.(`${milestone}초 지났습니다.`);
+      }
+    },
     tick(remainingSecs) {
       if (preparation || !clock.running || clock.remaining === null) return;
       const n = seconds(remainingSecs);
       if (n === null || n === clock.remaining) return;
       clock.remaining = n;
-      if (pendingSpeech && pendingSpeech.kind === 'tick' && !valid(pendingSpeech)) pendingSpeech = null;
-      if (activeSpeech && activeSpeech.kind === 'tick' && !valid(activeSpeech)) cancelSpeech();
-      // Only announce the supplied value, never replay skipped seconds.
-      announce(n);
+      if (clock.duration == null) return;
+      const elapsed = Math.max(0, clock.duration - n);
+      const milestone = Math.floor(elapsed / 10) * 10;
+      if (milestone >= 10 && milestone > clock.spokenElapsed) {
+        clock.spokenElapsed = milestone;
+        window.sayGame?.(`${milestone}초 지났습니다.`);
+      }
     },
     end(message = '시간 종료!') {
       if (clock.ended) return;
@@ -551,7 +577,7 @@
       clock.running = false;
       clock.ended = true;
       const text = message == null || !String(message).trim() ? '시간 종료!' : String(message);
-      if (enabled) speak({ text, kind: 'end', run: clock.run });
+      if (enabled) { playSound('buzzer'); speak({ text, kind: 'end', run: clock.run }); }
     },
     stop() {
       cancelPreparation();
@@ -597,7 +623,7 @@
       speechRate: clamp(changes.speechRate ?? settings.speechRate, 0.6, 1.4, DEFAULT_SETTINGS.speechRate),
       voiceURI: typeof changes.voiceURI === 'string' ? changes.voiceURI : settings.voiceURI
     };
-    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (_) {}
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...settings, version: 2 })); } catch (_) {}
     applyAudioGains();
     return { ...settings };
   }
@@ -640,7 +666,7 @@
       speechInput.value = String(current.speechVolume);
       speedInput.value = String(current.speechRate);
       textInput.value = String(textScale);
-      if (effectOutput) effectOutput.value = `${current.effectVolume}%${current.effectVolume === 300 ? ' · 3배' : ''}`;
+      if (effectOutput) effectOutput.value = `${current.effectVolume}%${current.effectVolume === 100 ? ' · 현재 기준' : ''}`;
       if (speechOutput) speechOutput.value = `${current.speechVolume}%`;
       if (speedOutput) speedOutput.value = `${Math.round(current.speechRate * 100)}%`;
       if (textOutput) textOutput.value = `${textScale}%`;
@@ -694,7 +720,7 @@
       try { localStorage.setItem('dojang-text-scale', String(textScale)); } catch (_) {}
       renderSettings();
     });
-    document.querySelector('#testEffectBtn')?.addEventListener('click', () => playSound('draw'));
+    document.querySelector('#testEffectBtn')?.addEventListener('click', () => window.playGameSound('draw'));
     testVoiceButton?.addEventListener('click', () => window.sayGame('안녕하세요. 음성 안내 테스트입니다.'));
     if (window.speechSynthesis?.addEventListener) window.speechSynthesis.addEventListener('voiceschanged', populateVoices);
     window.addEventListener('storage', event => {
@@ -719,8 +745,6 @@
     const button = target.closest('button, input[type="button"], input[type="submit"], input[type="reset"], [role="button"], [role="tab"], [role="menuitem"], [data-view], [data-go], .nav-item, a[href], summary');
     if (!button || button.disabled || button.closest('[disabled], [aria-disabled="true"], [inert]')) return;
     const quietGame = button.closest('[data-suppress-game-speech]');
-    const localMute = button.closest('[data-sfx-off="true"]');
-    if (localMute) return;
     if (button.id === 'soundToggle') {
       event.preventDefault();
       setEnabled(!enabled);

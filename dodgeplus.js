@@ -123,7 +123,7 @@ function wireDodgeClock(root) {
     if (dodgeTimer.left <= 0) dodgeTimer.left = dodgeTimer.duration;
     dodgeTimer.running = true;
     dodgeTimer.deadline = Date.now() + dodgeTimer.left * 1000;
-    dodgeSound('start');
+    window.clockAudio?.start?.(dodgeTimer.left);
     updateDodgeTimer();
     clearInterval(dodgeTimer.handle);
     dodgeTimer.handle = setInterval(() => {
@@ -132,10 +132,9 @@ function wireDodgeClock(root) {
       if (next === dodgeTimer.left) return;
       dodgeTimer.left = next;
       node.textContent = fmt(next);
-      if (next === 30 || next === 10) dodgeSound('count');
       if (next <= 0) {
         pauseDodgeClock(true);
-        dodgeSound('end');
+        window.clockAudio?.end?.('경기 시간 종료!');
         if (feedback) feedback.textContent = '시간이 끝났어요. 아웃 수를 확인하고 라운드를 마무리해 주세요.';
         toast('경기 시간 종료');
       }
