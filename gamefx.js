@@ -44,30 +44,15 @@
   const nodes = new Set();
   const clock = { running: false, run: 0, remaining: null, duration: null, spokenElapsed: 0, seen: new Set(), ended: false };
   const numbers = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구', '십'];
-  const clipNames = {
-    '준비': 'ready',
-    '시작': 'go',
-    '준비, 시작': 'start',
-    '방향을 바꿔요.': 'cycle',
-    '30초 남았습니다.': '30',
-    '20초 남았습니다.': '20',
-    '시간 종료!': 'end',
-    '경기 종료!': 'dodge-end',
-    '세 가지 능력 중 하나를 고르세요.': 'draw',
-    '능력을 선택했어요.': 'choose',
-    '백': '100'
-  };
-  numbers.forEach((text, n) => { if (n) clipNames[text] = String(n); });
+  const clipNames = { '준비': 'ready', '시작': 'go', '시간 종료!': 'end' };
   const clipBytes = new Map();
   const clipBuffers = new Map();
-  const scriptURL = document.currentScript && document.currentScript.src;
-  const clipBase = new URL('audio/ko/', scriptURL || document.baseURI || window.location.href);
 
-  // Same-origin WAVs need no Korean voice installation or external TTS service.
-  // Fetch bytes ahead of time; create/resume AudioContext only when audio is requested.
-  if (typeof window.fetch === 'function') {
+  // Use recorded cues only as a fallback. Keep the chosen device voice when available.
+  const isJudgePhone = location.pathname === '/join' || new URLSearchParams(location.search).has('poomsaeJudge');
+  if (!isJudgePhone && typeof window.fetch === 'function') {
     Object.values(clipNames).forEach(name => {
-      window.fetch(new URL(name + '.wav', clipBase).href)
+      window.fetch('/assets/audio/' + name + '.wav')
         .then(response => response.ok ? response.arrayBuffer() : null)
         .then(bytes => { if (bytes) clipBytes.set(name, bytes); })
         .catch(() => {});
@@ -306,9 +291,8 @@
     if (!valid(item)) return;
     activeSpeech = item;
     if (item.clipSequence) { speakSequence(item); return; }
-    // Custom stopwatch/end messages use native Korean TTS when available.
-    // Without it, an offline "시간 종료" is preferable to foreign-language gibberish.
-    const name = clipNames[item.text] || (item.kind === 'end' && !koreanVoices().length ? 'end' : null);
+    if (koreanVoices().length) { nativeSpeech(item); return; }
+    const name = clipNames[item.text] || (item.kind === 'end' ? 'end' : null);
     const bytes = name && clipBytes.get(name);
     if (!bytes) { nativeSpeech(item); return; }
     try {
@@ -684,7 +668,7 @@
       voiceSelect.value = choices.some(voice => voice.voiceURI === selected) ? selected : '';
       if (voiceHint) voiceHint.textContent = choices.length
         ? '목소리 목록은 사용 중인 기기와 브라우저에 따라 달라요.'
-        : '이 브라우저에서 선택 가능한 한국어 음성이 없어요. 미리 녹음된 안내음은 계속 사용할 수 있어요.';
+        : '선택 가능한 한국어 음성이 없어요. 타이머 준비·시작·종료는 기본 안내음으로 들을 수 있어요.';
       if (testVoiceButton) testVoiceButton.disabled = !window.speechSynthesis || !window.SpeechSynthesisUtterance || !choices.length;
     }
 

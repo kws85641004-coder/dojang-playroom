@@ -9,9 +9,10 @@ const css = fs.readFileSync(path.join(__dirname, '..', 'monday-games.css'), 'utf
 const storageKey = 'dojang-playroom.signal-movements.v1';
 
 // Only the DOM APIs used by this standalone module. No browser package required.
-function harness({ saved, blockedStorage = false, observer = true } = {}) {
+function harness({ saved, blockedStorage = false, observer = true, nativeAudio = false } = {}) {
   let document, now = 0, nextId = 0;
   const jobs = new Map(), observers = [], effects = [], random = [], allJobs = [];
+  const preparations = [], audioCalls = [];
   const storage = new Map(saved === undefined ? [] : [[storageKey, saved]]);
   const dataKey = attribute => attribute.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
   class Element {
@@ -74,7 +75,16 @@ function harness({ saved, blockedStorage = false, observer = true } = {}) {
   const host = new Element('main'); body.append(host);
   const window = new Element('window');
   window.playGameSound = kind => effects.push(kind);
-  window.clockAudio = { stop() {} };
+  window.clockAudio = { stop() { audioCalls.push(['stop']); } };
+  if (nativeAudio) {
+    window.clockAudio.prepare = (seconds, callbacks) => {
+      const preparation = { seconds, callbacks, cancelled: false }; preparations.push(preparation);
+      callbacks.onPhase('ready');
+      return () => { preparation.cancelled = true; };
+    };
+    window.clockAudio.tick = seconds => audioCalls.push(['tick', seconds]);
+    window.clockAudio.end = message => audioCalls.push(['end', message]);
+  }
   window.localStorage = {
     getItem(key) { if (blockedStorage) throw Error('Storage blocked'); return storage.get(key) ?? null; },
     setItem(key, value) { if (blockedStorage) throw Error('Storage blocked'); storage.set(key, value); }
@@ -93,7 +103,8 @@ function harness({ saved, blockedStorage = false, observer = true } = {}) {
   }
   vm.runInNewContext(source, { window, document, performance: { now: () => now }, Math: math, MutationObserver: observer ? Observer : undefined });
   return {
-    window, document, host, jobs, allJobs, effects, storage, random,
+    window, document, host, jobs, allJobs, effects, storage, random, preparations, audioCalls,
+    ready() { preparations.at(-1).callbacks.onStart(); },
     get root() { return host.querySelector('.mg-root'); },
     mount(tab = 'signal') { return window.MondayGames.mount(host, { mode: 'equipment', tab }); },
     q(selector) { return host.querySelector(selector); },
@@ -132,30 +143,77 @@ test('equipment has no lower navigation or legacy fate, reaction scoring or bomb
   h.mount('bomb'); assert.equal(h.root.dataset.game, 'bomb');
 });
 
-test('reaction waits for each existing random delay choice, displays movement text, never a score', () => {
-  for (const [choice, minimum, maximum] of [['normal', 1500, 5000], ['quick', 1000, 3000], ['slow', 3000, 7000]]) {
+test('reaction runs continuously at each requested random speed, displays movements and a small timer', () => {
+  for (const [choice, minimum, maximum] of [['normal', 1000, 3000], ['quick', 300, 1000], ['slow', 3000, 5000]]) {
     for (const sample of [0, 0.999999]) {
-      const h = harness(); h.mount(); h.option('signal-delay', choice); h.random.push(sample, 0);
-      h.click('signal-start'); const job = h.allJobs.at(-1);
-      assert.ok(job.delay >= minimum && job.delay <= maximum);
-      h.tick(job.delay - 1); assert.equal(h.q('.mg-display').dataset.state, 'wait');
-      assert.equal(h.q('.mg-signal-movement').textContent, '기다려요');
-      h.tick(1); assert.equal(h.q('.mg-display').dataset.state, 'show');
+      const h = harness({ nativeAudio: true }); h.mount(); h.option('signal-delay', choice); h.random.push(0, sample);
+      assert.equal(h.q('[data-option="signal-duration"]').value, '1');
+      h.click('signal-start'); assert.equal(h.q('.mg-display').dataset.state, 'preparing');
+      assert.equal(h.preparations[0].seconds, 60); assert.equal(h.preparations[0].callbacks.gapMs, 1000);
+      h.ready(); assert.equal(h.q('.mg-display').dataset.state, 'show');
       assert.equal(h.q('.mg-signal-movement').textContent, '앞차기');
+      assert.equal(h.q('[role="timer"]').textContent, '남은 시간 1:00');
+      assert.equal(h.q('[role="timer"]').parentNode.children.at(-2), h.q('.mg-signal-movement'));
+      assert.equal(h.q('[role="timer"]').getAttribute('aria-live'), 'off');
+      assert.ok(h.q('[data-option="signal-duration"]').disabled);
+      h.tick(sample === 0 ? minimum - 25 : maximum - 25);
+      assert.equal(h.effects.length, 1);
+      h.tick(25); assert.equal(h.effects.length, 2);
+      assert.notEqual(h.q('.mg-signal-movement').textContent, '앞차기');
       assert.doesNotMatch(h.host.textContent, /\bms\b|밀리초|기록|반응 버튼|초록/);
-      assert.deepEqual(h.effects, ['draw']); assert.equal(h.jobs.size, 0);
+      assert.equal(h.jobs.size, 1);
+      assert.equal(h.q('.mg-panel').children.length, 2);
+      assert.equal(h.host.querySelectorAll('.mg-control-title').length, 1);
     }
   }
 });
 
-test('reaction retries avoid immediate repeats; a single movement remains playable', () => {
-  const h = harness({ saved: JSON.stringify(['앞차기', '만세']) }); h.mount();
-  for (const expected of ['앞차기', '만세', '앞차기']) {
-    h.random.push(0, 0); h.click('signal-start'); h.tick(1500);
-    assert.equal(h.q('.mg-signal-movement').textContent, expected);
-  }
+test('continuous reaction and fresh rounds avoid immediate repeats; a single movement remains playable', () => {
+  const h = harness({ saved: JSON.stringify(['앞차기', '만세']), nativeAudio: true }); h.mount();
+  h.random.push(0, 0, 0, 0, 0, 0); h.click('signal-start'); h.ready();
+  assert.equal(h.q('.mg-signal-movement').textContent, '앞차기');
+  h.tick(1000); assert.equal(h.q('.mg-signal-movement').textContent, '만세');
+  h.tick(1000); assert.equal(h.q('.mg-signal-movement').textContent, '앞차기');
+  h.click('signal-stop'); h.random.push(0, 0); h.click('signal-start'); h.ready();
+  assert.equal(h.q('.mg-signal-movement').textContent, '만세');
   h.click('signal-reset'); h.mount(); h.click('signal-delete', 1);
-  for (let i = 0; i < 2; i++) { h.random.push(0, 0); h.click('signal-start'); h.tick(1500); assert.equal(h.q('.mg-signal-movement').textContent, '앞차기'); }
+  h.random.push(0, 0); h.click('signal-start'); h.ready();
+  h.tick(5000); assert.equal(h.q('.mg-signal-movement').textContent, '앞차기');
+});
+
+test('duration validates before preparing; exact timer expiry ends once without another action', () => {
+  for (const value of ['', 0, -1, 0.05, 1.01, 61, 'NaN', 'Infinity']) {
+    const h = harness({ nativeAudio: true }); h.mount(); h.option('signal-duration', value); h.click('signal-start');
+    assert.equal(h.preparations.length, 0); assert.equal(h.jobs.size, 0);
+    assert.equal(h.q('.mg-display').dataset.state, 'idle'); assert.ok(h.q('.mg-warning'));
+  }
+  const h = harness({ nativeAudio: true }); h.mount(); h.option('signal-duration', 0.1);
+  h.click('signal-start'); h.tick(30000); assert.equal(h.q('[role="timer"]').textContent, '남은 시간 0:06');
+  h.ready(); h.tick(5975); assert.equal(h.q('.mg-display').dataset.state, 'show');
+  const draws = h.effects.length;
+  h.tick(25); assert.equal(h.q('.mg-display').dataset.state, 'finished');
+  assert.equal(h.q('[role="timer"]').textContent, '남은 시간 0:00');
+  assert.equal(h.effects.length, draws); assert.equal(h.jobs.size, 0);
+  assert.equal(h.audioCalls.filter(([kind]) => kind === 'end').length, 1);
+  h.tick(60000); assert.equal(h.audioCalls.filter(([kind]) => kind === 'end').length, 1);
+  h.click('signal-start'); assert.equal(h.preparations.at(-1).seconds, 6);
+});
+
+test('pause/resume freezes both remaining duration and next random movement; stop does not buzz', () => {
+  const h = harness({ nativeAudio: true }); h.mount(); h.option('signal-duration', 0.1);
+  h.random.push(0, 0); h.click('signal-start'); h.ready(); h.tick(400); h.click('signal-pause');
+  const title = h.q('.mg-signal-movement').textContent, time = h.q('[role="timer"]').textContent;
+  assert.equal(h.q('.mg-display').dataset.state, 'paused'); assert.equal(h.jobs.size, 0);
+  h.tick(10000); assert.equal(h.q('[role="timer"]').textContent, time);
+  h.click('signal-pause'); assert.equal(h.q('.mg-display').dataset.state, 'preparing');
+  h.tick(10000); h.ready(); assert.equal(h.q('.mg-signal-movement').textContent, title);
+  h.tick(575); assert.equal(h.q('.mg-signal-movement').textContent, title);
+  h.tick(25); assert.notEqual(h.q('.mg-signal-movement').textContent, title);
+  h.click('signal-stop'); assert.equal(h.q('.mg-display').dataset.state, 'finished');
+  assert.equal(h.audioCalls.filter(([kind]) => kind === 'end').length, 0);
+  assert.equal(h.jobs.size, 0); assert.equal(h.q('[data-action="signal-add"]').disabled, false);
+  h.click('signal-reset'); assert.equal(h.q('.mg-display').dataset.state, 'idle');
+  assert.equal(h.q('[data-option="signal-duration"]').value, '0.1');
 });
 
 test('explicit add, edit, save, cancel and delete persist across mounts and escape text', () => {
@@ -198,16 +256,69 @@ test('corrupt or unavailable storage falls back safely and reports failed saving
   assert.match(h.q('.mg-warning').textContent, /저장하지 못했어요/);
 });
 
-test('reaction start double click, cancel, remount, detach and pagehide invalidate timers', () => {
-  const h = harness(); h.mount(); h.random.push(0); h.click('signal-start');
-  const stale = h.allJobs.at(-1); h.click('signal-start'); assert.equal(h.jobs.size, 1);
-  assert.ok(h.q('[data-action="signal-add"]').disabled);
-  h.click('signal-reset'); stale.fn(); assert.equal(h.q('.mg-display').dataset.state, 'idle'); assert.deepEqual(h.effects, []);
-  h.random.push(0); h.click('signal-start'); const previous = h.allJobs.at(-1); h.mount('bomb'); previous.fn();
-  assert.equal(h.root.dataset.game, 'bomb'); assert.equal(h.jobs.size, 0);
-  h.mount('signal'); h.click('signal-start'); const detached = h.allJobs.at(-1); h.detach(); detached.fn();
-  assert.equal(h.jobs.size, 0); assert.deepEqual(h.effects, []);
-  h.mount('signal'); h.click('signal-start'); h.pagehide(); h.tick(10000); assert.equal(h.root, null);
+test('reaction preparation cancel and every departure invalidate native callbacks and running timers', () => {
+  for (const running of [false, true]) {
+    for (const departure of ['pause', 'stop', 'reset', 'remount', 'detach', 'pagehide']) {
+      const h = harness({ nativeAudio: true }); h.mount(); h.click('signal-start');
+      const preparation = h.preparations[0];
+      if (running) h.ready();
+      const stale = h.allJobs.at(-1);
+      assert.ok(h.q('[data-action="signal-add"]').disabled);
+      if (departure === 'pause') h.click('signal-pause');
+      else if (departure === 'stop') h.click('signal-stop');
+      else if (departure === 'reset') h.click('signal-reset');
+      else if (departure === 'remount') h.mount('bomb');
+      else if (departure === 'detach') h.detach();
+      else h.pagehide();
+      if (!running) assert.equal(preparation.cancelled, true);
+      const draws = h.effects.length;
+      preparation.callbacks.onPhase('start'); preparation.callbacks.onStart(); stale?.fn(); h.tick(60000);
+      assert.equal(h.jobs.size, 0); assert.equal(h.effects.length, draws);
+      assert.equal(h.audioCalls.filter(([kind]) => kind === 'end').length, 0);
+      if (departure === 'pause') {
+        assert.equal(h.q('.mg-display').dataset.state, 'paused');
+        h.click('signal-pause'); preparation.callbacks.onStart();
+        assert.equal(h.q('.mg-display').dataset.state, 'preparing'); h.ready();
+        assert.equal(h.q('.mg-display').dataset.state, 'show');
+      }
+    }
+  }
+});
+
+test('reaction fallback preparation is cancellable and uses end buzzer without native audio', () => {
+  const h = harness(); h.mount(); h.option('signal-duration', 0.1); h.click('signal-start');
+  const stale = h.allJobs.at(-1); h.click('signal-pause'); stale.fn(); h.tick(10000);
+  assert.equal(h.jobs.size, 0); assert.equal(h.q('.mg-display').dataset.state, 'paused');
+  h.click('signal-pause'); h.tick(2399); assert.equal(h.q('.mg-display').dataset.state, 'preparing');
+  h.tick(1); assert.equal(h.q('.mg-display').dataset.state, 'show');
+  h.tick(6000); assert.equal(h.q('.mg-display').dataset.state, 'finished');
+  assert.equal(h.effects.filter(kind => kind === 'buzzer').length, 1);
+  h.tick(10000); assert.equal(h.effects.filter(kind => kind === 'buzzer').length, 1);
+});
+
+test('default one-minute run expires once and repeated preparation callbacks cannot restart it', () => {
+  const h = harness({ nativeAudio: true }); h.mount(); h.click('signal-start');
+  const preparation = h.preparations[0]; h.ready();
+  const timerId = [...h.jobs.keys()][0]; preparation.callbacks.onStart();
+  assert.equal(h.jobs.size, 1); assert.equal([...h.jobs.keys()][0], timerId);
+  h.tick(59975); assert.equal(h.q('.mg-display').dataset.state, 'show');
+  h.tick(25); assert.equal(h.q('.mg-display').dataset.state, 'finished');
+  preparation.callbacks.onStart(); h.tick(10000);
+  assert.equal(h.jobs.size, 0); assert.equal(h.audioCalls.filter(([kind]) => kind === 'end').length, 1);
+});
+
+test('native preparation is safe without a detach observer, with exceptions and synchronous starts', () => {
+  const h = harness({ nativeAudio: true, observer: false }); h.mount(); h.click('signal-start');
+  h.host.replaceChildren(); h.preparations[0].callbacks.onPhase('gap');
+  assert.equal(h.preparations[0].cancelled, true); assert.ok(h.audioCalls.some(([kind]) => kind === 'stop'));
+  h.preparations[0].callbacks.onStart(); assert.equal(h.jobs.size, 0); assert.deepEqual(h.effects, []);
+  const throwing = harness(); throwing.window.clockAudio.prepare = () => { throw Error('Audio unavailable'); };
+  throwing.mount(); throwing.click('signal-start'); throwing.tick(2400);
+  assert.equal(throwing.q('.mg-display').dataset.state, 'show');
+  const synchronous = harness();
+  synchronous.window.clockAudio.prepare = (_, callbacks) => { callbacks.onStart(); return () => {}; };
+  synchronous.mount(); synchronous.click('signal-start');
+  assert.equal(synchronous.q('.mg-display').dataset.state, 'show'); assert.equal(synchronous.jobs.size, 1);
 });
 
 test('bomb starts without names, samples editable range, hides time and progress, then buzzes once', () => {

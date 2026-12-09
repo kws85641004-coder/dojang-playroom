@@ -108,3 +108,47 @@ body:has(#settingsOverlay) { zoom: var(--dojang-ui-scale, 1); width: calc(100% /
   #joinScreen #lockHits { font-size: 100px !important; }
 }
 @media (prefers-reduced-motion: reduce) { #joinScreen *, #settingsOverlay * { transition: none !important; animation: none !important; } }
+
+/* 겨루기 전용 패드: 점수 영역은 무음이며 화면 회전 시에도 모든 제어를 유지한다. */
+#joinScreen .referee-pad { position: fixed; inset: 0; z-index: 99999; display: flex; flex-direction: column; gap: 8px; overflow: auto; overscroll-behavior: contain; padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); background: #0d1422; color: #fff; }
+#joinScreen .ref-pad-header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#joinScreen .ref-pad-header b { font-size: 18px; margin-right: auto; }
+#joinScreen .ref-pad-header button, #joinScreen .ref-pad-controls button { min-height: 44px; border: 1px solid #8090ab; border-radius: 8px; background: #243148; color: #fff; padding: 8px 12px; font-size: 14px; font-weight: 800; }
+#joinScreen #refClock { font-size: 18px; font-weight: 850; font-variant-numeric: tabular-nums; }
+#joinScreen .referee-pad #refStatusBanner { min-height: 0; padding: 5px 8px !important; background: #18243a !important; border-radius: 8px !important; font-size: 13px !important; text-align: center; }
+#joinScreen .referee-pad [data-wake-status] { display: block; font-size: 11px; color: #c3cde0; }
+#joinScreen .ref-pad-sides { flex: 1 0 auto; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+#joinScreen .ref-player { min-width: 0; display: grid; grid-template-rows: auto minmax(70px,.8fr) auto minmax(110px,1.4fr) auto; gap: 7px; border: 2px solid #74a8ff; border-radius: 12px; padding: 9px; background: #154fa8; }
+#joinScreen .ref-player-red { border-color: #ff92a3; background: #a8243c; }
+#joinScreen .ref-player header { text-align: center; display: grid; gap: 2px; }
+#joinScreen .ref-player header > span { font-weight: 900; font-size: 14px; }
+#joinScreen .ref-player [data-ref-name] { font-size: 16px; overflow-wrap: anywhere; line-height: 1.2; }
+#joinScreen .referee-pad :is(#refBlueScoreVal,#refRedScoreVal) { font-size: clamp(45px,10vw,84px) !important; margin: 0; line-height: 1 !important; }
+#joinScreen .referee-pad button[data-side] { min-height: 44px; padding: 7px 4px !important; font-size: 18px !important; border: 1px solid #c8dcff !important; border-radius: 8px !important; box-shadow: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+#joinScreen .referee-pad button[data-side="blue"] { background: #0d397c !important; }
+#joinScreen .referee-pad button[data-side="red"] { background: #791b2d !important; border-color: #ffd4dc !important; }
+#joinScreen .referee-pad :is(.ref-head,.ref-trunk) { display: flex; align-items: center; justify-content: center; flex-direction: column; font-size: 22px !important; }
+#joinScreen .referee-pad :is(.ref-head,.ref-trunk) b { font-size: clamp(32px,7vw,56px); line-height: 1.1; }
+#joinScreen .referee-pad button small { display: block; font-size: 12px; font-weight: 650; }
+#joinScreen .referee-pad button.holding { outline: 3px solid #f7be30; outline-offset: -4px; }
+#joinScreen .ref-punch-row, #joinScreen .ref-spin-row { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; }
+#joinScreen .referee-pad .ref-penalty { min-height: 48px; border: 1px solid #d7ddea; border-radius: 8px; background: #253044; color: #fff; font-size: 13px; font-weight: 850; }
+#joinScreen .referee-pad .ref-spin-row button[data-side] { font-size: 12px !important; }
+#joinScreen .ref-pad-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+#joinScreen .ref-pad-controls button { flex: 1; }
+#joinScreen #refFeedback { margin: 0; min-height: 20px; text-align: center; font-size: 12px; color: #d4ddeb; }
+@media (orientation: landscape) and (max-height: 600px) {
+  #joinScreen .referee-pad { gap: 5px; }
+  #joinScreen .ref-pad-sides { flex: 1 0 auto; }
+  #joinScreen .ref-player { grid-template-columns: minmax(90px,.7fr) minmax(90px,1fr) minmax(140px,1.3fr); grid-template-rows: minmax(70px,1fr) auto; padding: 7px; gap: 5px; }
+  #joinScreen .ref-player header { grid-column: 1; grid-row: 1; align-content: center; }
+  #joinScreen .ref-head { grid-column: 2; grid-row: 1; }
+  #joinScreen .ref-trunk { grid-column: 3; grid-row: 1; }
+  #joinScreen .ref-punch-row { grid-column: 1; grid-row: 2; grid-template-columns: 1fr; }
+  #joinScreen .ref-punch-row .ref-penalty { grid-column: 2; grid-row: 1; }
+  #joinScreen .ref-spin-row { grid-column: 2 / 4; grid-row: 2; }
+  #joinScreen .referee-pad :is(#refBlueScoreVal,#refRedScoreVal) { font-size: 45px !important; }
+  #joinScreen .ref-player [data-ref-name] { font-size: 13px; }
+  #joinScreen .referee-pad :is(.ref-head,.ref-trunk) b { font-size: 38px; }
+  #joinScreen .referee-pad [data-wake-status] { display: none; }
+}

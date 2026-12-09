@@ -7,23 +7,27 @@
   <meta name="description" content="우리 도장의 요일별 수련과 게임, 수업 타이머를 한 곳에서 시작해요.">
   <title>도장 플레이룸 — 태권도 수업 스튜디오</title>
   <link rel="icon" href="/mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css?v=20261210-room6">
-  <link rel="stylesheet" href="/week.css?v=20261210-room6">
-  <link rel="stylesheet" href="/class-tools.css?v=20261210-room6">
-  <link rel="stylesheet" href="/spec-records.css?v=20261210-room6">
-  <link rel="stylesheet" href="/monday-studio.css?v=20261210-room6">
-  <link rel="stylesheet" href="/monday-wheel.css?v=20261210-room6">
-  <link rel="stylesheet" href="/monday-dice.css?v=20261210-room6">
-  <link rel="stylesheet" href="/dodge-pack.css?v=20261210-room6">
-  <link rel="stylesheet" href="/dodge-editor.css?v=20261210-room6">
-  <link rel="stylesheet" href="/monday-interval.css?v=20261210-room6">
-  <link rel="stylesheet" href="/monday-records.css?v=20261210-room6">
-  <link rel="stylesheet" href="/monday-shuttle.css?v=20261210-room6">
-  <link rel="stylesheet" href="/monday-games.css?v=20261210-room6">
-  <link rel="stylesheet" href="/toolbox-tools.css?v=20261210-room6">
-  <link rel="stylesheet" href="/phone-room.css?v=20261210-room6">
-  <link rel="stylesheet" href="/playroom.css?v=20261210-room6">
-  <link rel="stylesheet" href="/poomsae-study.css?v=20261210-room6">
+  <link rel="manifest" href="/app.webmanifest">
+  <link rel="apple-touch-icon" href="/assets/install/icon-192.png">
+  <link rel="stylesheet" href="/styles.css?v=20261210-room7">
+  <link rel="stylesheet" href="/week.css?v=20261210-room7">
+  <link rel="stylesheet" href="/class-tools.css?v=20261210-room7">
+  <link rel="stylesheet" href="/spec-records.css?v=20261210-room7">
+  <link rel="stylesheet" href="/monday-studio.css?v=20261210-room7">
+  <link rel="stylesheet" href="/monday-wheel.css?v=20261210-room7">
+  <link rel="stylesheet" href="/monday-dice.css?v=20261210-room7">
+  <link rel="stylesheet" href="/dodge-pack.css?v=20261210-room7">
+  <link rel="stylesheet" href="/dodge-editor.css?v=20261210-room7">
+  <link rel="stylesheet" href="/monday-interval.css?v=20261210-room7">
+  <link rel="stylesheet" href="/monday-records.css?v=20261210-room7">
+  <link rel="stylesheet" href="/monday-shuttle.css?v=20261210-room7">
+  <link rel="stylesheet" href="/monday-games.css?v=20261210-room7">
+  <link rel="stylesheet" href="/toolbox-tools.css?v=20261210-room7">
+  <link rel="stylesheet" href="/phone-room.css?v=20261210-room7">
+  <link rel="stylesheet" href="/playroom.css?v=20261210-room7">
+  <link rel="stylesheet" href="/poomsae-study.css?v=20261210-room7">
+  <link rel="stylesheet" href="/poomsae-contest.css?v=20261210-room7">
+  <link rel="stylesheet" href="/install-app.css?v=20261210-room7">
 </head>
 <body>
   <div id="app" class="app-shell" data-screen="home">
@@ -38,7 +42,7 @@
   <button type="button" class="folder-card" data-room="classroom" style="--folder-accent:#a871ed"><span class="folder-card-head"><span class="folder-icon"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#gi"></use></svg></span><span class="folder-eyebrow">월요일부터 금요일까지</span></span><strong>수업 프로그램</strong><span class="folder-description">체력 · 도구 · 품새<br>겨루기 · 능력 피구</span><span class="folder-footer"><span>폴더 열기</span><i aria-hidden="true">→</i></span></button>
   <button type="button" class="folder-card" data-room="operations" style="--folder-accent:#ff9158"><span class="folder-card-head"><span class="folder-icon"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#tools"></use></svg></span><span class="folder-eyebrow">우리 도장의 하루와 성장</span></span><strong>출석 기록</strong><span class="folder-description">출석 체크 · 얼굴출석 대기<br>스펙쌓기 · 줄넘기 기록실 · 입구 키오스크</span><span class="folder-footer"><span>폴더 열기</span><i aria-hidden="true">→</i></span></button>
  </div></section>
- <footer class="room-foot"><span>도장 플레이룸</span><span>휴대폰 연결 코드 <b id="sessionCode">연결 중</b></span></footer>
+ <footer class="room-foot"><span>도장 플레이룸</span><span>휴대폰 연결 코드 <b id="sessionCode">연결 중</b></span><button type="button" class="install-app-button" data-install-app data-suppress-game-speech>앱 설치</button></footer>
 </div></main></div>
     <div id="roomOverlay" class="room-overlay" hidden></div>
     <div id="settingsOverlay" class="settings-overlay" hidden data-suppress-game-speech>
@@ -71,24 +75,33 @@
   </div>
   <div id="joinScreen" class="join-screen hidden"></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="/qrcode.js?v=20261210-room6" defer></script>
-  <script src="/monday-wheel.js?v=20261210-room6" defer></script>
-  <script src="/monday-dice.js?v=20261210-room6" defer></script>
-  <script src="/monday-interval.js?v=20261210-room6" defer></script>
-  <script src="/monday-records.js?v=20261210-room6" defer></script>
-  <script src="/monday-shuttle.js?v=20261210-room6" defer></script>
-  <script src="/monday-games.js?v=20261210-room6" defer></script>
-  <script src="/tool-stopwatch.js?v=20261210-room6" defer></script>
-  <script src="/monday-lab.js?v=20261210-room6" defer></script>
-  <script src="/app.js?v=20261210-room6" defer></script>
-  <script src="/dodge-deck.js?v=20261210-room6" defer></script>
-  <script src="/dodge-editor.js?v=20261210-room6" defer></script>
-  <script src="/dodge-card-face.js?v=20261210-room6" defer></script>
-  <script src="/dayprogram.js?v=20261210-room6" defer></script>
-  <script src="/gamefx.js?v=20261210-room6" defer></script>
-  <script src="/spec-records.js?v=20261210-room6" defer></script>
-  <script src="/class-tools.js?v=20261210-room6" defer></script>
-  <script src="/poomsae-data.js?v=20261210-room6" defer></script>
-  <script src="/poomsae-study.js?v=20261210-room6" defer></script>
+  <dialog id="installHelp" class="install-help" aria-labelledby="installHelpTitle" data-suppress-game-speech>
+    <h2 id="installHelpTitle">도장 플레이룸 앱 설치</h2>
+    <p><strong>갤럭시·안드로이드:</strong> Chrome에서 오른쪽 위 ⋮ 메뉴를 열고 <strong>홈 화면에 추가 → 설치</strong>를 선택하세요.</p>
+    <p><strong>아이폰·아이패드:</strong> Safari의 공유 메뉴에서 <strong>홈 화면에 추가</strong>를 누르세요.</p>
+    <p>카카오톡이나 QR 앱 안에서 열었다면 먼저 Chrome 또는 Safari에서 다시 열어 주세요.</p>
+    <form method="dialog"><button type="submit" autofocus>닫기</button></form>
+  </dialog>
+  <script src="/install-app.js?v=20261210-room7" defer></script>
+  <script src="/qrcode.js?v=20261210-room7" defer></script>
+  <script src="/poomsae-contest.js?v=20261210-room7" defer></script>
+  <script src="/monday-wheel.js?v=20261210-room7" defer></script>
+  <script src="/monday-dice.js?v=20261210-room7" defer></script>
+  <script src="/monday-interval.js?v=20261210-room7" defer></script>
+  <script src="/monday-records.js?v=20261210-room7" defer></script>
+  <script src="/monday-shuttle.js?v=20261210-room7" defer></script>
+  <script src="/monday-games.js?v=20261210-room7" defer></script>
+  <script src="/tool-stopwatch.js?v=20261210-room7" defer></script>
+  <script src="/monday-lab.js?v=20261210-room7" defer></script>
+  <script src="/app.js?v=20261210-room7" defer></script>
+  <script src="/dodge-deck.js?v=20261210-room7" defer></script>
+  <script src="/dodge-editor.js?v=20261210-room7" defer></script>
+  <script src="/dodge-card-face.js?v=20261210-room7" defer></script>
+  <script src="/dayprogram.js?v=20261210-room7" defer></script>
+  <script src="/gamefx.js?v=20261210-room7" defer></script>
+  <script src="/spec-records.js?v=20261210-room7" defer></script>
+  <script src="/class-tools.js?v=20261210-room7" defer></script>
+  <script src="/poomsae-data.js?v=20261210-room7" defer></script>
+  <script src="/poomsae-study.js?v=20261210-room7" defer></script>
 </body>
 </html>

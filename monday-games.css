@@ -194,7 +194,17 @@
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-#app .mg-root[data-game="signal"] .mg-display[data-state="wait"] .mg-signal-movement { color: #ffa654; }
+#app .mg-signal-clock {
+  margin: 0;
+  color: var(--mg-muted);
+  font-family: var(--class-clock-font, var(--timer-font, var(--title, sans-serif)));
+  font-size: clamp(16px, 3.5cqw, 25px);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.02em;
+}
+#app .mg-root[data-game="signal"] .mg-display[data-state="preparing"] .mg-signal-movement { color: var(--mg-accent); }
+#app .mg-root[data-game="signal"] .mg-display[data-state="paused"] .mg-signal-movement { color: var(--mg-muted); }
 #app .mg-root[data-game="signal"] .mg-display[data-state="show"] .mg-stage { background: #20242c; border: 2px solid #ffa654; border-radius: 16px; padding-inline: 16px; }
 #app .mg-movement-editor { display: grid; gap: 12px; min-width: 0; }
 #app .mg-movement-editor h3 { margin: 0; color: #e4e7ec; font-size: 16px; }

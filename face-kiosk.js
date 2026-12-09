@@ -416,12 +416,18 @@ $('#rejectMatchBtn').addEventListener('click', () => {
 });
 $('#lockBtn').addEventListener('click', () => {
   stopCamera();
+  matchPending = '';
+  lastMatchAt = 0;
+  $('#matchConfirm').hidden = true;
+  $('#matchName').textContent = '';
+  closeEnrollPanel();
+  setStatus('카메라 대기 중', '카메라를 시작하면 얼굴 출석을 할 수 있어요.');
   sessionStorage.removeItem(kioskTokenKey);
   faceEncryptionKey = null;
   templates = [];
   connectPanel.hidden = false;
   mainPanel.hidden = true;
-  enrollPanel.hidden = true;
+  $('#lockBtn').hidden = true;
   $('#pinInput').value = '';
   $('#connectMessage').textContent = '키오스크가 잠겼어요.';
 });

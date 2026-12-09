@@ -329,7 +329,9 @@ test('phone applies effective override, keeps it during partial events, and does
 test('static registration serves only regular WebP images under assets/poomsae, never metadata, sources or symlinks', async t => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'dojang-sensor-static-'));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
-  fs.copyFileSync(path.join(repo, 'server.js'), path.join(directory, 'server.js'));
+  for (const file of ['server.js', 'poomsae-contest-api.js']) {
+    fs.copyFileSync(path.join(repo, file), path.join(directory, file));
+  }
   fs.writeFileSync(path.join(directory, 'index.html'), '<!doctype html><title>test</title>');
   const tree = path.join(directory, 'assets', 'poomsae', 'test-set', 'nested');
   fs.mkdirSync(tree, { recursive: true });

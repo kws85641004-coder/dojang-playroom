@@ -8,6 +8,12 @@
   let active = null;
 
   function text(value) { return value == null ? '' : String(value); }
+  // Learning counts physical photos, not the caption's grouped/repeated source numbers.
+  // Keep this separate from isAction: quiz and listening retain their source contract.
+  function isLearnMovement(card) {
+    const isBookend = value => /^(?:차렷(?:자세|동작|서기)?|.*준비(?:자세|동작|서기)?|바로(?:자세|동작)?|쉬어)(?:\([^)]*\))?$/i.test(text(value).replace(/\s+/g, ''));
+    return !isBookend(card.label) && !isBookend(card.step);
+  }
   function isAction(card) {
     const label = text(card.label).trim();
     const step = text(card.step).trim();
@@ -114,7 +120,7 @@
         heading.append(node('p', '', '마지막 제출 자료를 따로 모았어요. 기본동작과 겹치는 사진도 그대로 확인해요.'));
       } else {
         heading.className = 'ps-heading';
-        heading.append(node('p', '', state.tab === 'learn' || state.tab === 'basic' ? '사진을 누르면 크게 볼 수 있어요. 원본 번호와 동작 이름을 그대로 따라가요.' : state.tab === 'quiz' ? '선택한 품새의 원본 번호를 보고 동작 이름을 골라요.' : '준비 안내 뒤 3초를 기다리고, 같은 간격으로 동작을 들어요.'));
+        heading.append(node('p', '', state.tab === 'learn' ? '사진을 누르면 크게 볼 수 있어요. 차렷·준비·바로·쉬어에는 동작 번호가 없어요. 실제 동작은 사진 한 장마다 1번부터 차례로 세어요. 사진 안의 원본 번호는 묶음·세부 번호라 화면 번호와 다를 수 있어요. 사진은 그대로예요.' : state.tab === 'basic' ? '사진을 누르면 크게 볼 수 있어요. 원본 번호와 동작 이름을 그대로 따라가요.' : state.tab === 'quiz' ? '선택한 품새의 원본 번호를 보고 동작 이름을 골라요.' : '준비 안내 뒤 3초를 기다리고, 같은 간격으로 동작을 들어요.'));
       }
       filters.replaceChildren(); filters.hidden = state.tab === 'required';
       if (state.tab === 'basic') {
@@ -137,6 +143,9 @@
     function renderGallery() {
       const records = cardsForView();
       if (!records.length) { empty('이 자료의 사진과 동작 이름을 준비 중이에요. 다른 종류를 선택해 주세요.'); return; }
+      let movementCount = 0;
+      const learning = state.tab === 'learn';
+      const numbers = records.map(({ card }, position) => learning ? (isLearnMovement(card) ? String(++movementCount) : '') : sourceStep(card, position));
       state.selected = Math.max(0, Math.min(state.selected, records.length - 1));
       const workspace = node('div', 'ps-study-workspace');
       const gallery = node('div', 'ps-gallery'); gallery.setAttribute('aria-label', '원본 순서 동작 사진 목록');
@@ -149,14 +158,17 @@
       records.forEach(({ card, set }, position) => {
         const b = button('', 'ps-gallery-card', () => select(position, false)); b.dataset.psCard = String(position);
         b.setAttribute('aria-pressed', String(state.selected === position));
-        b.append(photo(card, 'ps-thumb'), node('span', 'ps-gallery-number', sourceStep(card, position) + '번'), node('strong', 'ps-gallery-label', text(card.label) || '동작 이름 확인 필요'));
+        b.append(photo(card, 'ps-thumb'));
+        if (numbers[position]) b.append(node('span', 'ps-gallery-number', numbers[position] + '번'));
+        b.append(node('strong', 'ps-gallery-label', text(card.label) || '동작 이름 확인 필요'));
         if (state.tab === 'basic') b.append(node('small', 'ps-gallery-category', set.heading || BASICS.find(([id]) => id === set.id)?.[1] || ''));
         if (card.stance) b.append(node('span', 'ps-gallery-stance', card.stance));
         const badge = warning(card); if (badge) b.append(badge); gallery.append(b);
       });
       function updateDetail() {
         const { card, set } = records[state.selected]; detail.replaceChildren();
-        const meta = node('div', 'ps-detail-meta'); meta.append(node('strong', 'ps-ordinal', ordinal(card, state.selected, records.length)));
+        const detailOrdinal = learning ? (numbers[state.selected] ? '동작 ' + numbers[state.selected] + '번 / ' + movementCount + ' · ' : '') + '사진 ' + (state.selected + 1) + ' / ' + records.length : ordinal(card, state.selected, records.length);
+        const meta = node('div', 'ps-detail-meta'); meta.append(node('strong', 'ps-ordinal', detailOrdinal));
         const badge = warning(card); if (badge) meta.append(badge);
         const caption = node('div', 'ps-caption');
         caption.append(node('h3', 'ps-action-label', text(card.label) || '동작 이름 확인 필요'));

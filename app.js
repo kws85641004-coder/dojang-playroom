@@ -111,6 +111,7 @@ const state={
   dodgeTimerRunning: false,
   dodgeTimerHandle: null,
   session:'',coachToken:'',refereeTokens:{},refereeToken:'',events:null,people:{},arenas:makeEmptyArenas(),
+  refereeCredential:'',refereeSeat:0,refereeBusy:false,refereeFeedback:'',
   joinCode:'',joinMode:'kick',joinCourt:1,joinTeam:null,joined:false,hits:0,best:0,lastPower:0,measured:false,lastHit:0,baseline:0,shakeWindow:[],name:'',scoresPosted:0,
   participantToken:'',roundId:0,streamOnline:false,phoneEnded:false,pendingScore:null,
   kickCfg:{...initialKickDefaults,locked:false},
@@ -223,7 +224,7 @@ async function api(path,body){
   if(match){
     const code=decodeURIComponent(match[1]).toUpperCase(),action=match[2];
     if(state.session===code&&state.coachToken) headers['X-Coach-Token']=state.coachToken;
-    else if((action==='arena-score'||action==='referee-connect')&&state.joinMode==='referee'&&state.refereeToken) headers['X-Referee-Token']=state.refereeToken;
+    else if(['arena-score','arena-control','referee-connect','referee-leave'].includes(action)&&state.joinMode==='referee'&&(state.refereeCredential||state.refereeToken)) headers['X-Referee-Token']=state.refereeCredential||state.refereeToken;
     else if(['kick','join','leave','heartbeat'].includes(action)&&state.joinCode===code){
       let token=state.participantToken;
       try{token=token||sessionStorage.getItem(`dojang-kick-token:${code}`);}catch(_){}
@@ -244,6 +245,16 @@ const stageDays = ['월요일','화요일','수요일','목요일','금요일'];
 const todayDay = stageDays[new Date().getDay()-1] || '';
 
 async function boot(){
+  if(location.pathname==='/' && new URLSearchParams(location.search).has('poomsaeJudge')){
+    document.querySelector('.app-shell').classList.add('hidden');
+    joinScreen.classList.remove('hidden');
+    joinScreen.setAttribute('data-no-button-sound','');
+    const judgeHost=document.createElement('main');
+    joinScreen.replaceChildren(judgeHost);
+    if(window.PoomsaeContest) window.PoomsaeContest.mountJudge(judgeHost);
+    else judgeHost.textContent='품새 심판 화면을 불러오지 못했어요. 새로고침해 주세요.';
+    return;
+  }
   if(location.pathname==='/join'){
     joinScreen.classList.remove('hidden'); document.querySelector('.app-shell').classList.add('hidden');
     const params = new URLSearchParams(location.search);
@@ -253,8 +264,18 @@ async function boot(){
     state.joinTeam=params.has('team')?Number(params.get('team')):null;
     state.refereeToken=params.get('token')||'';
     if(state.joinMode==='referee'){
-      try{const x=await api(`/api/session/${state.joinCode}/referee-connect`,{court:state.joinCourt});state.arenas=x.arenas;state.joined=true;}
-      catch{state.phoneEnded=true;state.endMessage='심판 연결 정보를 확인할 수 없어요. 경기장 QR을 다시 스캔해 주세요.';}
+      const key=`dojang-referee:${state.joinCode}:${state.joinCourt}`;
+      try{state.refereeCredential=sessionStorage.getItem(key)||'';}catch{}
+      try{
+        let x;
+        try{x=await api(`/api/session/${state.joinCode}/referee-connect`,{court:state.joinCourt});}
+        catch(error){if(!state.refereeCredential||error.status!==403)throw error;state.refereeCredential='';x=await api(`/api/session/${state.joinCode}/referee-connect`,{court:state.joinCourt});}
+        state.arenas=x.arenas;state.refereeCredential=x.refereeCredential;state.refereeSeat=x.seat;state.refereeGeneration=x.arenas[state.joinCourt].refereeGeneration;state.joined=true;
+        try{sessionStorage.setItem(key,x.refereeCredential);}catch{}
+        // The QR invitation remains in the coach view, not in a connected phone's address/history.
+        params.delete('token');history.replaceState(null,'',`${location.pathname}?${params}`);
+      }
+      catch(error){state.phoneEnded=true;state.endMessage=error.message==='referees_full'?'심판석이 모두 연결돼 있어요. 사범님에게 심판 수와 연결 상태를 확인해 주세요.':'심판 연결 정보를 확인할 수 없어요. 경기장 QR을 다시 스캔해 주세요.';}
     }
     if(state.joinCode) connectEventsForJoin(state.joinCode);
     drawJoin();
@@ -366,7 +387,13 @@ function connectEventsForJoin(code){
     if(d.type==='participants-reset'&&state.joined&&state.joinMode==='kick'){endPhoneSession('사범님이 참가자를 초기화했어요. 다시 참가하려면 QR을 스캔해 주세요.');return;}
     if(d.people&&state.joined&&state.joinMode==='kick'&&!d.people[state.personId]){endPhoneSession('연결이 종료됐어요. 다시 참가하려면 QR을 스캔해 주세요.');return;}
     if(d.kickState)applyPhoneKickState(d.kickState,d.people?.[state.personId]||(d.person?.id===state.personId?d.person:undefined));
-    if(d.arenas){state.arenas=d.arenas;if(state.joinMode==='referee')drawRefereePad();}
+    if(d.arenas){
+      for(const [court,arena] of Object.entries(d.arenas))if(!state.arenas[court]||(arena.revision||0)>=(state.arenas[court].revision||0))state.arenas[court]=arena;
+      if(state.joinMode==='referee'){
+        if(state.joined&&state.arenas[state.joinCourt].refereeGeneration!==state.refereeGeneration){endPhoneSession('사범님이 심판 연결을 초기화했어요. 경기장 QR로 다시 연결해 주세요.');return;}
+        drawRefereePad();
+      }
+    }
   },()=>{if(state.joined&&state.joinMode==='kick')heartbeatParticipant();});
 }
 document.addEventListener('visibilitychange',()=>{
@@ -425,6 +452,7 @@ function connectEvents(){
       if(d.type==='kick-settings'||d.type==='kick-sync'){if(isKickVisible())drawKick();}
       if(d.type==='arena'){
         if(d.arenas) state.arenas=d.arenas;
+        applyRoundArenaSnapshot();
         if(state.view==='week' && chosenDay==='목요일' && state.thursdayTab==='referee') renderThursdayStudio();
       }
   });
@@ -493,7 +521,28 @@ function showView(view){
     if(chosenDay==='수요일'){
       main.innerHTML=`<div class="program-view">${dayHeaderShell('수요일','품새 퀴즈 · 품새 배우기 · 듣고 맞추기')}<div id="activityRoot"></div></div>`;
       wireDaySwitcher(main);
-      window.DojangPoomsaeStudio?.mount(main.querySelector('#activityRoot'));
+      const host=main.querySelector('#activityRoot');
+      const toggle=document.createElement('button');
+      toggle.type='button'; toggle.dataset.poomsaeContestToggle='';
+      toggle.setAttribute('aria-controls','activityRoot'); toggle.setAttribute('aria-expanded','false');
+      toggle.textContent='품새 대회 · QR 채점';
+      main.querySelector('.reference-day-heading').append(toggle);
+      let contest=null;
+      window.DojangPoomsaeStudio?.mount(host);
+      toggle.onclick=()=>{
+        if(contest){
+          contest.destroy(); contest=null;
+          toggle.textContent='품새 대회 · QR 채점';
+          toggle.setAttribute('aria-expanded','false');
+          window.DojangPoomsaeStudio?.mount(host);
+        }else if(window.PoomsaeContest){
+          window.DojangPoomsaeStudio?.close();
+          contest=window.PoomsaeContest.mount(host);
+          toggle.textContent='← 품새 수련으로 돌아가기';
+          toggle.setAttribute('aria-expanded','true');
+        }else toast('품새 대회 화면을 불러오지 못했어요. 새로고침해 주세요.');
+        applyScrollLayout();
+      };
       applyScrollLayout();
       return;
     }
@@ -983,18 +1032,39 @@ function drawKick(){
 /* ===== 목요일 겨루기 스튜디오 ===== */
 function stopRoundTimer(){
   const rt=state.roundTimer,active=rt.running||rt.preparing;
-  if(rt.running&&rt.deadline)rt.left=Math.max(0,Math.ceil((rt.deadline-Date.now())/1000));
+  if(rt.running&&rt.deadline){rt.remainingMs=Math.max(0,rt.deadline-Date.now());rt.left=Math.ceil(rt.remainingMs/1000);}
   clearInterval(rt.handle);rt.handle=null;rt.deadline=0;
   cancelClockPreparation(rt);rt.running=false;
   if(active)window.clockAudio?.stop?.();
 }
+function runRoundClockTicker(){
+  const rt=state.roundTimer;clearInterval(rt.handle);
+  rt.handle=setInterval(()=>{
+    if(!rt.running)return;
+    const left=Math.max(0,Math.ceil((rt.deadline-Date.now())/1000));
+    if(left!==rt.left){rt.left=left;window.clockAudio?.tick?.(left);}
+    paintCourtClocks();
+    if(left<=0){stopRoundTimer();rt.remainingMs=0;rt.hasStarted=false;bell('라운드 종료!');}
+  },50);
+}
+function applyRoundArenaSnapshot(){
+  const arena=state.arenas[1],rt=state.roundTimer;if(!arena)return;
+  if(arena.active&&arena.deadline){
+    const started=!rt.running;rt.running=true;rt.hasStarted=true;rt.deadline=arena.deadline;rt.remainingMs=arenaTimeMs(arena);rt.left=Math.ceil(rt.remainingMs/1000);
+    if(started)runRoundClockTicker();
+  }else if(rt.running){
+    const expired=arena.remainingMs===0;stopRoundTimer();rt.remainingMs=arena.remainingMs;rt.left=Math.ceil(rt.remainingMs/1000);
+    if(expired){rt.hasStarted=false;bell('라운드 종료!');}
+  }else if(!rt.preparing){rt.remainingMs=arena.remainingMs;rt.left=Math.ceil(rt.remainingMs/1000);}
+}
 function syncAllVisibleArenas(active){
   const count = Math.max(1, Math.min(10, state.visibleCourtsCount));
+  const rt=state.roundTimer,remainingMs=rt.running&&rt.deadline?Math.max(0,rt.deadline-Date.now()):rt.remainingMs??rt.left*1000;
   for(let c=1; c<=count; c++){
     if(!state.arenas[c]) state.arenas[c] = makeEmptyArenas()[c];
     state.arenas[c].active = Boolean(active);
     if(state.session){
-      api(`/api/session/${state.session}/arena-sync`, { court: c, active: Boolean(active) }).catch(()=>{});
+      api(`/api/session/${state.session}/arena-sync`, { court: c, active: Boolean(active),seconds:rt.seconds,remainingMs }).catch(()=>{toast('경기 시간 동기화에 실패했어요. 연결을 확인해 주세요.');});
     }
   }
 }
@@ -1012,17 +1082,29 @@ function toggleRoundTimer(){
     paint:()=>paintClockButton(document.querySelector('#toggleRoundTimerBtn'),rt,rt.hasStarted?'계속하기':'시작','정지'),
     onStart:()=>{
       rt.running=true;syncAllVisibleArenas(true);
-      const endAt=rt.deadline=Date.now()+rt.left*1000;
+      rt.deadline=Date.now()+(rt.remainingMs??rt.left*1000);
       renderThursdayStudio();
-      rt.handle=setInterval(()=>{
-        const left=Math.max(0,Math.ceil((endAt-Date.now())/1000));
-        if(left!==rt.left){
-          rt.left=left;window.clockAudio?.tick?.(left);
-          if(left<=0){stopRoundTimer();rt.hasStarted=false;syncAllVisibleArenas(false);bell('라운드 종료!')}
-          if(state.view==='week'&&chosenDay==='목요일'&&state.thursdayTab==='referee')renderThursdayStudio();
-        }
-      },150);
+      runRoundClockTicker();
     }
+  });
+}
+
+function renderCourtScoreboard(c){
+  const item=state.arenas[c]||makeEmptyArenas()[c],count=item.refereeCount||1;
+  return `<article class="arena-card"><header><h3>${c}경기장</h3><span>${item.active?'● 진행 중':'정지'} · ${item.connectedReferees||0}/${count}명</span></header><div class="arena-scores"><div class="arena-blue"><span>청</span><b class="arena-player-name">${esc(item.blueName)}</b><strong>${item.blueScore}</strong></div><div class="arena-red"><span>홍</span><b class="arena-player-name">${esc(item.redName)}</b><strong>${item.redScore}</strong></div><div class="arena-center-clock"><small>${item.round||1}라운드</small><b data-arena-clock="${c}" role="timer">${fmtArenaTime(arenaTimeMs(item))}</b></div></div>
+  <details class="arena-settings"><summary>선수 · 심판 설정</summary><form data-arena-settings="${c}"><label>청색 선수<input name="blueName" value="${esc(item.blueName)}" maxlength="24" aria-label="${c}경기장 청색 선수"></label><label>홍색 선수<input name="redName" value="${esc(item.redName)}" maxlength="24" aria-label="${c}경기장 홍색 선수"></label><label>심판 수<select name="refereeCount" aria-label="${c}경기장 심판 수">${[1,2,3,4,5].map(n=>`<option value="${n}" ${count===n?'selected':''}>${n}명 · ${(Math.floor(n/2)+1)}명 합의</option>`).join('')}</select></label><label>합의 시간<select name="agreementMs" aria-label="${c}경기장 합의 시간">${[1000,1500,2000,2500,3000].map(ms=>`<option value="${ms}" ${(item.agreementMs||1500)===ms?'selected':''}>${ms/1000}초</option>`).join('')}</select></label><label>라운드<input name="round" type="number" min="1" max="99" value="${item.round||1}"></label><button type="submit">설정 저장</button><button type="button" data-arena-disconnect="${c}">심판 연결 초기화</button><p>심판 1번이 주심입니다. 심판 수·합의 시간·연결 초기화는 정지 중에 변경하세요. 연습용 기준이며 공식 규정 인증이 아닙니다.</p></form></details></article>`;
+}
+function bindCourtSettings(root){
+  root.querySelectorAll('[data-arena-settings]').forEach(form=>form.onsubmit=async event=>{
+    event.preventDefault();const values=new FormData(form),court=Number(form.dataset.arenaSettings);
+    const body={court,blueName:values.get('blueName'),redName:values.get('redName'),refereeCount:Number(values.get('refereeCount')),agreementMs:Number(values.get('agreementMs')),round:Number(values.get('round'))};
+    try{const x=await api(`/api/session/${state.session}/arena-sync`,body);state.arenas=x.arenas;renderThursdayStudio();toast('경기장 설정을 저장했어요.');}
+    catch(error){toast(error.message==='pause_before_settings'?'경기를 정지한 뒤 심판 설정을 바꿔 주세요.':error.message==='referee_seats_occupied'?'연결된 심판석이 있어요. 먼저 심판 연결을 초기화해 주세요.':'설정을 저장하지 못했어요. 연결과 입력값을 확인해 주세요.');}
+  });
+  root.querySelectorAll('[data-arena-disconnect]').forEach(btn=>btn.onclick=async()=>{
+    if(!confirm('이 경기장 심판 연결을 모두 끊을까요? 심판은 QR로 다시 연결해야 합니다.'))return;
+    try{const x=await api(`/api/session/${state.session}/arena-sync`,{court:Number(btn.dataset.arenaDisconnect),resetReferees:true});state.arenas=x.arenas;renderThursdayStudio();}
+    catch{toast('경기를 정지한 뒤 심판 연결을 초기화해 주세요.');}
   });
 }
 
@@ -1044,10 +1126,16 @@ function renderThursdayStudio(){
     <section class="referee-room"><div class="round-layout"><section class="round-console"><header><span>모든 경기장이 함께 시작해요</span><h2>라운드 타이머</h2></header><div class="round-clock" role="timer">${fmt(rt.left)}</div><div class="round-controls"><button type="button" id="toggleRoundTimerBtn" class="sport-primary">${rt.preparing?`${rt.phase||'준비…'} · 취소`:rt.running?'일시정지':rt.hasStarted?'계속하기':'시작'}</button><button type="button" id="resetRoundTimerBtn">초기화</button></div><div class="round-custom"><label for="customRoundSecInput">경기 시간</label><input id="customRoundSecInput" type="number" min="1" max="999" value="${rt.seconds}"><span>초</span><button type="button" id="applyRoundSecBtn">적용</button></div></section>
     <aside class="score-rules"><h3>겨루기 득점 기준</h3>${[['주먹 몸통',1],['발 몸통',2],['발 머리',3],['몸통 회전',4],['머리 회전',6],['상대 감점',1]].map(([name,score])=>`<div><span>${name}</span><b>${score}점</b></div>`).join('')}</aside></div>
     <header class="arena-toolbar"><div><h2>실시간 심판 전광판</h2><p>${visibleCount}개 경기장 · 심판 휴대폰과 실시간으로 연결돼요</p></div><div>${visibleCount<10?`<button type="button" id="addCourtBtn">+ 경기장 추가</button>`:''}${visibleCount>1?'<button type="button" id="removeCourtBtn">− 축소</button>':''}<button type="button" id="toggleCourtQrBtn" aria-expanded="${state.showCourtQrs}">${state.showCourtQrs?'심판 QR 숨기기':'심판 QR 보기'}</button><button type="button" id="resetAllArenaScoreBtn">전체 점수 초기화</button></div></header>
-    <div class="arena-stage ${state.showCourtQrs?'has-qr':''}" style="--qr-cols:${Math.min(visibleCount,2)};--qr-width:${visibleCount>1?350:210}px">    <div class="arena-grid ${courtBig?'arena-large':''}" style="--court-cols:${courtCols}">${Array.from({length:visibleCount},(_,i)=>i+1).map(c=>{const item=state.arenas[c]||makeEmptyArenas()[c];return `<article class="arena-card"><header><h3>${c}경기장</h3><span>${item.active?'● 진행 중':'대기'}</span></header><div class="arena-scores"><div class="arena-blue"><span>청</span><strong>${item.blueScore}</strong></div><div class="arena-red"><span>홍</span><strong>${item.redScore}</strong></div></div></article>`;}).join('')}</div>    ${state.showCourtQrs?`<div class="court-qr-grid">${Array.from({length:visibleCount},(_,i)=>i+1).map(c=>{const url=`${location.origin}/join?code=${encodeURIComponent(state.session)}&mode=referee&court=${c}&token=${encodeURIComponent(state.refereeTokens[c]||'')}`;return `<article><h3>${c}경기장 심판 QR</h3><img alt="${c}경기장 QR" src="${makeQrDataUrl(url)}"><p>연결 코드 <b>${esc(state.session)}</b></p></article>`;}).join('')}</div>`:''}
+    <div class="arena-stage ${state.showCourtQrs?'has-qr':''}" style="--qr-cols:${Math.min(visibleCount,2)};--qr-width:${visibleCount>1?350:210}px">    <div class="arena-grid ${courtBig?'arena-large':''}" style="--court-cols:${courtCols}">${Array.from({length:visibleCount},(_,i)=>renderCourtScoreboard(i+1)).join('')}</div>    ${state.showCourtQrs?`<div class="court-qr-grid">${Array.from({length:visibleCount},(_,i)=>i+1).map(c=>{const url=`${location.origin}/join?code=${encodeURIComponent(state.session)}&mode=referee&court=${c}&token=${encodeURIComponent(state.refereeTokens[c]||'')}`;return `<article><h3>${c}경기장 심판 QR</h3><img alt="${c}경기장 QR" src="${makeQrDataUrl(url)}"><p>연결 코드 <b>${esc(state.session)}</b></p></article>`;}).join('')}</div>`:''}
 </div></section>`}</div>`;
 
   wireDaySwitcher(r);
+  bindCourtSettings(r);
+  clearInterval(state.courtPaintHandle);
+  if(state.thursdayTab==='referee')state.courtPaintHandle=setInterval(()=>{
+    if(state.view!=='week'||chosenDay!=='목요일'||state.thursdayTab!=='referee'){clearInterval(state.courtPaintHandle);return;}
+    paintCourtClocks();
+  },50);
   if(state.thursdayTab==='referee'){
     const toolbar=r.querySelector('.arena-toolbar > div');
     if(toolbar){const status=document.createElement('small');status.setAttribute('data-wake-status','');status.textContent=screenWake.message;toolbar.append(status);}
@@ -1069,13 +1157,16 @@ function renderThursdayStudio(){
     stopRoundTimer();
     rt.seconds = val;
     rt.left = val;
+    rt.remainingMs=val*1000;
     rt.hasStarted=false;
+    syncAllVisibleArenas(false);
     renderThursdayStudio();
   });
   r.querySelector('#toggleRoundTimerBtn')?.addEventListener('click', toggleRoundTimer);
   r.querySelector('#resetRoundTimerBtn')?.addEventListener('click', async () => {
     stopRoundTimer();
     rt.left = rt.seconds;
+    rt.remainingMs=rt.seconds*1000;
     rt.hasStarted=false;
     await resetVisibleScores(true);
   });
@@ -1105,6 +1196,8 @@ function renderThursdayStudio(){
     renderThursdayStudio();
   });
   r.querySelector('#removeCourtBtn')?.addEventListener('click', () => {
+    const court=state.visibleCourtsCount;
+    if(state.session)api(`/api/session/${state.session}/arena-sync`,{court,active:false}).catch(()=>toast('축소한 경기장을 정지하지 못했어요. 연결을 확인해 주세요.'));
     state.visibleCourtsCount = Math.max(1, state.visibleCourtsCount - 1);
     renderThursdayStudio();
   });
@@ -1116,7 +1209,7 @@ function renderThursdayStudio(){
     try {
       if (state.session) {
         const responses = await Promise.all(Array.from({ length: visibleCount }, (_, index) =>
-          api(`/api/session/${state.session}/arena-sync`, { court: index + 1, blueScore: 0, redScore: 0, ...(stopMatch ? {active:false} : {}) })
+          api(`/api/session/${state.session}/arena-sync`, { court: index + 1, blueScore: 0, redScore: 0, ...(stopMatch ? {active:false,remainingMs:rt.seconds*1000,seconds:rt.seconds} : {}) })
         ));
         const latest = responses[responses.length - 1]?.arenas;
         if (latest) state.arenas = latest;
@@ -1134,7 +1227,7 @@ function renderThursdayStudio(){
       toast(error.message || '점수 초기화를 서버에 저장하지 못했어요. 다시 눌러 주세요.');
     }
   }
-  r.querySelector('#resetAllArenaScoreBtn')?.addEventListener('click', () => resetVisibleScores(false));
+  r.querySelector('#resetAllArenaScoreBtn')?.addEventListener('click', () => {if(confirm('보이는 경기장의 점수를 모두 초기화할까요?'))resetVisibleScores(false);});
 }
 
 /* ===== 휴대폰 참가 화면 ===== */
@@ -1233,6 +1326,7 @@ async function joinAndLock(activateSensors=true){
 
 function endPhoneSession(message){
   state.phoneEnded=true;state.endMessage=message;state.joined=false;state.kickCfg.locked=false;
+  clearInterval(state.refereeClockHandle);
   state.pendingScore=null;clearTimeout(state.scoreRetry);clearInterval(state.participantHeartbeat);
   closeSessionEvents();stopMotion();
   state.participantToken='';
@@ -1243,6 +1337,10 @@ function endPhoneSession(message){
 function leavePhoneSession(){
   if(state.phoneEnded)return;
   const code=state.joinCode,id=state.personId,token=state.participantToken;
+  if(state.joinMode==='referee'&&state.refereeCredential){
+    fetch(`/api/session/${encodeURIComponent(code)}/referee-leave`,{method:'POST',headers:{'Content-Type':'application/json','X-Referee-Token':state.refereeCredential},body:JSON.stringify({court:state.joinCourt}),keepalive:true}).catch(()=>{});
+    try{sessionStorage.removeItem(`dojang-referee:${code}:${state.joinCourt}`);}catch{}
+  }
   endPhoneSession('참가를 종료했어요. 자동으로 닫히지 않으면 이 탭을 닫아 주세요.');
   if(code&&id&&token){
     const body=JSON.stringify({id,participantToken:token}),path=`/api/session/${encodeURIComponent(code)}/leave`;
@@ -1279,79 +1377,81 @@ async function flushPendingScore(){
   }
 }
 
+function arenaTimeMs(arena){return Math.max(0,arena?.active&&arena.deadline?arena.deadline-Date.now():arena?.remainingMs??(arena?.seconds||0)*1000);}
+function fmtArenaTime(ms){return ms<=10000?(Math.max(0,ms)/1000).toFixed(2):fmt(Math.ceil(ms/1000));}
+function paintCourtClocks(){
+  document.querySelectorAll('[data-arena-clock]').forEach(el=>{el.textContent=fmtArenaTime(arenaTimeMs(state.arenas[el.dataset.arenaClock]));});
+  const clock=document.querySelector('.round-clock');if(clock)clock.textContent=fmtArenaTime(state.roundTimer.running?Math.max(0,state.roundTimer.deadline-Date.now()):state.roundTimer.remainingMs??state.roundTimer.left*1000);
+}
+function paintRefereePad(){
+  const arena=state.arenas[state.joinCourt];if(!arena)return;
+  for(const [side,label] of [['blue','Blue'],['red','Red']]){
+    const score=joinScreen.querySelector(`#ref${label}ScoreVal`),name=joinScreen.querySelector(`[data-ref-name="${side}"]`);
+    if(score)score.textContent=arena[`${side}Score`];if(name)name.textContent=arena[`${side}Name`];
+  }
+  const online=state.streamOnline,chief=state.refereeSeat===1;
+  const status=joinScreen.querySelector('#refStatusText');
+  if(status)status.textContent=!online?'연결 복구 중 · 점수 입력을 잠시 기다려 주세요':`${chief?'주심':'심판 '+state.refereeSeat} · ${arena.connectedReferees||0}/${arena.refereeCount||1}명 연결 · ${arena.active?'진행 중':'정지'} · ${arena.refereeCount>1?`${(Math.floor(arena.refereeCount/2)+1)}명 합의 / ${(arena.agreementMs/1000).toFixed(1)}초`:'즉시 득점'}`;
+  joinScreen.querySelectorAll('[data-side],[data-ref-penalty]').forEach(btn=>{btn.disabled=!online||!arena.active||state.refereeBusy||(btn.hasAttribute('data-ref-penalty')&&!chief);});
+  joinScreen.querySelectorAll('[data-ref-command]').forEach(btn=>{btn.disabled=!online||!chief||state.refereeBusy||(btn.dataset.refCommand==='reset'&&arena.active);});
+  const toggle=joinScreen.querySelector('#refToggleBtn');if(toggle){toggle.textContent=arena.active?'갈려 · 일시정지':'계속 · 시작';toggle.disabled=!online||!chief||state.refereeBusy;}
+  const feedback=joinScreen.querySelector('#refFeedback');if(feedback)feedback.textContent=state.refereeFeedback||'머리·몸통을 0.55초 누르면 회전 득점 · 추가 버튼으로도 입력 가능';
+  const timer=joinScreen.querySelector('#refClock');if(timer)timer.textContent=`${arena.round||1}라운드 · ${fmtArenaTime(arenaTimeMs(arena))}`;
+  paintWakeStatus();
+}
+async function submitRefereeAction(action,body){
+  const arena=state.arenas[state.joinCourt];
+  if(state.refereeBusy||!state.streamOnline||state.phoneEnded)return;
+  if(action==='arena-score'&&!arena.active)return;
+  state.refereeBusy=true;paintRefereePad();
+  try{
+    const x=await api(`/api/session/${state.joinCode}/${action}`,{court:state.joinCourt,scoreEpoch:arena.scoreEpoch,...body,requestId:crypto.randomUUID()});
+    if(!state.arenas[state.joinCourt]||x.arena.revision>=state.arenas[state.joinCourt].revision)state.arenas[state.joinCourt]=x.arena;
+    state.refereeFeedback=action==='arena-score'?(x.applied?'득점을 반영했어요.':x.duplicate?'이미 처리된 입력이에요.':`${x.votes}/${x.required}명 입력 · 같은 득점 합의를 기다려요.`):'주심 입력을 반영했어요.';
+  }catch(error){state.refereeFeedback=error.status===403?'주심 권한 또는 심판 연결을 확인해 주세요.':error.status===409?'경기가 정지됐거나 설정이 바뀌었어요. 현재 화면을 확인해 주세요.':'저장 여부를 확인할 수 없어요. 전광판 점수를 확인한 뒤 다시 입력해 주세요.';}
+  finally{state.refereeBusy=false;paintRefereePad();}
+}
+function bindRefereeScoreButton(btn){
+  let press=null,suppressClick=false;
+  const clear=()=>{if(press)clearTimeout(press.timer);press=null;btn.classList.remove('holding');};
+  const score=delta=>submitRefereeAction('arena-score',{side:btn.dataset.side,delta});
+  btn.addEventListener('pointerdown',event=>{
+    if(btn.disabled||event.button!==0||press)return;
+    suppressClick=false;press={id:event.pointerId,long:false};
+    try{btn.setPointerCapture(event.pointerId);}catch{}
+    if(btn.dataset.longPt){btn.classList.add('holding');press.timer=setTimeout(()=>{if(!press)return;press.long=true;score(Number(btn.dataset.longPt));},550);}
+  });
+  btn.addEventListener('pointerup',event=>{if(!press||press.id!==event.pointerId)return;const long=press.long;clear();suppressClick=true;if(!long)score(Number(btn.dataset.pt));});
+  const cancel=()=>{if(press){clear();suppressClick=true;}};
+  btn.addEventListener('pointercancel',cancel);btn.addEventListener('lostpointercapture',cancel);
+  btn.addEventListener('contextmenu',event=>event.preventDefault());
+  btn.addEventListener('click',()=>{if(suppressClick){suppressClick=false;return;}score(Number(btn.dataset.pt));});
+}
 function drawRefereePad(){
   if(state.phoneEnded){drawJoin();return;}
-  const court = state.joinCourt;
-  if(!state.arenas[court]) state.arenas[court] = makeEmptyArenas()[court];
-  const arena = state.arenas[court];
-  const scoreButtons = [1, 2, 3, 4, 6, -1, -2, -3];
-
-  joinScreen.innerHTML = `
-    <div style="position:fixed;inset:0;z-index:99999;background:#0b0f1c;color:#fff;padding:12px;display:flex;flex-direction:column;gap:10px;overflow:hidden;touch-action:manipulation;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:#121726;border:1px solid #2a334d;padding:10px 14px;border-radius:16px;">
-        <b style="font-size:18px;color:#fde047;">${court}경기장 심판패드</b>
-        <button type="button" data-no-button-sound id="refFullBtn" style="padding:7px 12px;border-radius:10px;border:1px solid #394566;background:#182035;color:#fff;font-size:13px;font-weight:800;cursor:pointer;touch-action:manipulation;">전체화면</button><button type="button" data-no-button-sound id="refExitBtn">종료</button>
-      </div>
-
-      <div id="refStatusBanner" style="text-align:center;padding:8px;border-radius:12px;font-size:14px;font-weight:800;background:#182035;border:1px solid ${arena.active?'#38bdf8':'#2a334d'};color:${arena.active?'#38bdf8':'#fde047'};">
-        ${!state.streamOnline?'연결 복구 중 · 점수 입력을 잠시 기다려 주세요':arena.active?'● 경기 진행 중 — 점수를 누르세요':'⏸ 사범님 타이머 시작 대기 중'}<small data-wake-status style="display:block;font-size:12px">${esc(screenWake.message)}</small>
-      </div>
-
-      <div style="flex:1;display:grid;grid-template-columns:1fr 1fr;gap:10px;min-height:0;">
-        <div style="background:linear-gradient(180deg,#172554,#121726);border:2px solid #3b82f6;border-radius:20px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;">
-          <div style="text-align:center;">
-            <div style="font-size:16px;font-weight:800;color:#93c5fd;">청색</div>
-            <div id="refBlueScoreVal" style="font-size:52px;font-weight:900;line-height:1.05;color:#fff;">${arena.blueScore}</div>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
-            ${scoreButtons.map(pt=>`
-              <button type="button" data-no-button-sound data-side="blue" data-pt="${pt}" style="padding:14px 4px;border-radius:12px;border:none;background:${pt>0?'#2563eb':'#182035'};color:#fff;font-size:19px;font-weight:900;cursor:pointer;touch-action:manipulation;">
-                ${pt>0?'+'+pt:pt}
-              </button>
-            `).join('')}
-          </div>
-        </div>
-
-        <div style="background:linear-gradient(180deg,#4c0519,#121726);border:2px solid #f43f5e;border-radius:20px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;">
-          <div style="text-align:center;">
-            <div style="font-size:16px;font-weight:800;color:#fda4af;">홍색</div>
-            <div id="refRedScoreVal" style="font-size:52px;font-weight:900;line-height:1.05;color:#fff;">${arena.redScore}</div>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
-            ${scoreButtons.map(pt=>`
-              <button type="button" data-no-button-sound data-side="red" data-pt="${pt}" style="padding:14px 4px;border-radius:12px;border:none;background:${pt>0?'#e11d48':'#182035'};color:#fff;font-size:19px;font-weight:900;cursor:pointer;touch-action:manipulation;">
-                ${pt>0?'+'+pt:pt}
-              </button>
-            `).join('')}
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
-
-  joinScreen.querySelector('#refFullBtn')?.addEventListener('click', async () => {
-    refreshScreenWakeLock();
-    try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen();}catch{}
-  });
-  joinScreen.querySelector('#refExitBtn')?.addEventListener('click',leavePhoneSession);
-
-  joinScreen.querySelectorAll('[data-side]').forEach(btn=>{
-    btn.addEventListener('click', async () => {
-      if(!arena.active||!state.streamOnline){
-        const b = joinScreen.querySelector('#refStatusBanner');
-        if(b) b.textContent = '⏸ 사범님이 타이머 시작을 누른 뒤 입력할 수 있어요!';
-        return;
-      }
-      const side = btn.dataset.side;
-      const delta = Number(btn.dataset.pt || 0);
-      if(state.joinCode){
-        btn.disabled=true;
-        try{const x=await api(`/api/session/${state.joinCode}/arena-score`, { court, side, delta });state.arenas[court]=x.arena;drawRefereePad();}
-        catch(error){btn.disabled=false;const b=$('#refStatusBanner');if(b)b.textContent=error.status===409?'경기가 정지됐어요. 사범님 시작을 기다려 주세요.':'점수를 저장하지 못했어요. 연결 후 다시 눌러 주세요.';}
-      }
-    });
-  });
-  refreshScreenWakeLock();
+  if(joinScreen.querySelector('.referee-pad')){paintRefereePad();return;}
+  const court=state.joinCourt;
+  joinScreen.innerHTML=`<section class="referee-pad" aria-label="${court}경기장 심판 입력">
+    <header class="ref-pad-header"><b>${court}경기장 심판패드</b><span id="refClock" role="timer"></span><button type="button" data-no-button-sound id="refFullBtn">전체화면</button><button type="button" data-no-button-sound id="refExitBtn">종료</button></header>
+    <div id="refStatusBanner"><span id="refStatusText"></span><small data-wake-status></small></div>
+    <div class="ref-pad-sides">${[['blue','Blue','청색'],['red','Red','홍색']].map(([side,id,label])=>`<section class="ref-player ref-player-${side}" aria-label="${label} 득점">
+      <header><span>${label}</span><b data-ref-name="${side}"></b><strong id="ref${id}ScoreVal">0</strong></header>
+      <button type="button" class="ref-head" data-no-button-sound data-side="${side}" data-pt="3" data-long-pt="6" aria-label="${label} 머리 3점, 길게 누르면 회전 머리 6점">머리 <b>+3</b><small>길게 +6</small></button>
+      <div class="ref-punch-row"><button type="button" class="ref-punch" data-no-button-sound data-side="${side}" data-pt="1" aria-label="${label} 주먹 몸통 1점">주먹 +1</button><button type="button" class="ref-penalty" data-no-button-sound data-ref-penalty="${side}" aria-label="${label} 감점, 상대에게 1점">${label} 감점<small>상대 +1</small></button></div>
+      <button type="button" class="ref-trunk" data-no-button-sound data-side="${side}" data-pt="2" data-long-pt="4" aria-label="${label} 몸통 2점, 길게 누르면 회전 몸통 4점">몸통 <b>+2</b><small>길게 +4</small></button>
+      <div class="ref-spin-row"><button type="button" data-no-button-sound data-side="${side}" data-pt="6" aria-label="${label} 회전 머리 6점">회전 머리 +6</button><button type="button" data-no-button-sound data-side="${side}" data-pt="4" aria-label="${label} 회전 몸통 4점">회전 몸통 +4</button></div>
+    </section>`).join('')}</div>
+    <footer class="ref-pad-controls"><button type="button" data-no-button-sound id="refToggleBtn"></button><button type="button" data-no-button-sound data-ref-command="undo">마지막 득점 취소</button><button type="button" data-no-button-sound data-ref-command="reset">초기화</button></footer>
+    <p id="refFeedback" role="status" aria-live="polite"></p>
+  </section>`;
+  joinScreen.querySelectorAll('[data-side]').forEach(bindRefereeScoreButton);
+  joinScreen.querySelectorAll('[data-ref-penalty]').forEach(btn=>btn.onclick=()=>submitRefereeAction('arena-control',{command:'penalty',side:btn.dataset.refPenalty}));
+  joinScreen.querySelectorAll('[data-ref-command]').forEach(btn=>btn.onclick=()=>{if(btn.dataset.refCommand==='reset'&&!confirm('이 경기장의 점수와 시간을 초기화할까요?'))return;submitRefereeAction('arena-control',{command:btn.dataset.refCommand});});
+  joinScreen.querySelector('#refToggleBtn').onclick=()=>submitRefereeAction('arena-control',{command:state.arenas[court].active?'pause':'resume'});
+  joinScreen.querySelector('#refFullBtn').onclick=async()=>{refreshScreenWakeLock();try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen();}catch{}};
+  joinScreen.querySelector('#refExitBtn').onclick=leavePhoneSession;
+  clearInterval(state.refereeClockHandle);state.refereeClockHandle=setInterval(paintRefereePad,50);
+  paintRefereePad();refreshScreenWakeLock();
 }
 
 function onMotion(e){

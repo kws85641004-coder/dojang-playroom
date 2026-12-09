@@ -19,6 +19,9 @@
     let preparationToken = 0, cancelPreparation = null, fallbackTimer = null;
     let signalState = 'idle', signalMovement = '', lastSignalMovement = '';
     let signalMoves = signalDefaults.slice(), editingMovement = -1;
+    let signalConfig = null, signalElapsed = 0, signalStartedAt = 0, signalNextAt = 0;
+    let signalPreparationToken = 0, cancelSignalReady = null, signalFallback = null, signalPhase = '';
+    let signalEndedNaturally = false;
     let signalNotice = '';
     let bombRunning = false, bombResult = '', bombExploded = false;
     if (mode === 'equipment') {
@@ -30,7 +33,7 @@
       } catch (_) {}
     }
     const drafts = { 'rope-players': '', 'rope-moves': ropeDefaults.join('\n'), 'rope-winner': '', 'signal-new': '', 'signal-edit': '' };
-    const options = { 'rope-interval': '20', 'rope-order': 'random', 'rope-voice': 'on', 'rope-read': 'on', 'rope-preview': 'off', 'signal-delay': 'normal', 'bomb-min': '8', 'bomb-max': '35' };
+    const options = { 'rope-interval': '20', 'rope-order': 'random', 'rope-voice': 'on', 'rope-read': 'on', 'rope-preview': 'off', 'signal-delay': 'normal', 'signal-duration': '1', 'bomb-min': '8', 'bomb-max': '35' };
     const settingsOpen = { rope: false, signal: true, bomb: true };
     const warnings = { rope: '', signal: '', bomb: '' };
     const root = el('section', 'mg-root');
@@ -425,7 +428,7 @@
       }
     }
     function renderMovementEditor(parent) {
-      const busy = signalState === 'wait';
+      const busy = signalActive();
       const section = el('section', 'mg-movement-editor');
       section.setAttribute('aria-label', '반응 도전 동작 목록 편집');
       section.append(el('h3', '', `동작 목록 · ${signalMoves.length}개`));
@@ -469,58 +472,153 @@
       parent.append(section);
     }
     function renderSignal() {
-      const messages = { idle: '준비', wait: '기다려요', show: signalMovement };
-      const notes = { idle: '시작을 누르고 기다려요. 동작이 나타나면 몸으로 따라 해요.', wait: '어떤 동작이 나올까요? 화면을 보고 준비해요.', show: '화면에 나온 동작을 몸으로 따라 해요!' };
-      const { display, stage, controls } = layout('반응 도전', notes[signalState], ['상태', signalState === 'wait' ? '대기 중' : signalState === 'show' ? '동작 도전' : '준비'], ['진행', '몸으로 따라 해요']);
+      const phaseText = signalPhase === 'start' ? '시작!' : signalPhase === 'gap' ? '1초 대기' : '준비';
+      const messages = { idle: '준비', preparing: phaseText, show: signalMovement, paused: signalMovement || '준비', finished: signalEndedNaturally ? '도전 완료!' : '도전 정지' };
+      const statuses = { idle: '준비', preparing: '시작 준비', show: '동작 도전', paused: '일시정지', finished: '종료' };
+      const notes = { idle: '정한 시간 동안 바뀌는 동작을 몸으로 따라 해요.', preparing: '준비 안내가 끝나면 시간과 동작 도전이 시작돼요.', show: '화면에 나온 동작을 따라 해요. 시간이 끝날 때까지 계속 바뀌어요!', paused: '시간과 동작 변경을 멈췄어요. 계속하기를 누르면 다시 준비해요.', finished: signalEndedNaturally ? '시간이 끝났어요. 끝까지 도전한 모두에게 박수를 보내요!' : '도전을 멈췄어요. 시작을 누르면 새 도전을 시작해요.' };
+      const { display, stage, controls } = layout('반응 도전', notes[signalState], ['상태', statuses[signalState]], ['진행', '몸으로 따라 해요']);
       display.dataset.state = signalState;
       const result = el('div', 'mg-signal-box');
-      result.setAttribute('role', 'status');
-      result.setAttribute('aria-live', 'assertive');
-      result.setAttribute('aria-atomic', 'true');
-      if (signalState === 'show') result.append(el('span', 'mg-result-label', '지금 동작'));
-      result.append(el('b', 'mg-giant mg-signal-movement', messages[signalState]));
+      result.append(el('span', 'mg-result-label', signalState === 'show' ? '지금 동작' : statuses[signalState]));
+      const movement = el('b', 'mg-giant mg-signal-movement', messages[signalState]);
+      movement.dataset.signalMovement = '';
+      movement.setAttribute('role', 'status'); movement.setAttribute('aria-live', 'polite'); movement.setAttribute('aria-atomic', 'true');
+      const clock = el('p', 'mg-signal-clock'); clock.dataset.signalRemaining = '';
+      clock.setAttribute('role', 'timer'); clock.setAttribute('aria-live', 'off');
+      result.append(movement, clock);
       stage.append(result);
-      const primary = btn(signalState === 'wait' ? '동작을 기다리는 중' : signalState === 'idle' ? '시작' : '다시 도전', 'signal-start', 'mg-button mg-primary');
-      primary.disabled = signalState === 'wait' || editingMovement !== -1;
-      controlRow(controls, primary, btn(signalState === 'wait' ? '취소' : '리셋', 'signal-reset', 'mg-button mg-secondary'));
-      chips(controls, ['몸으로 동작 따라 하기', '무작위 대기', '연속 중복 없음']);
-      const body = settings(controls, '설정 · 동작 목록');
-      select(body, '동작 대기 시간', 'signal-delay', [['normal', '기본 · 1.5~5초'], ['quick', '빠르게 · 1~3초'], ['slow', '차분하게 · 3~7초']]);
-      if (signalState === 'wait') body.querySelector('select').disabled = true;
+      const primary = btn(signalState === 'preparing' ? '준비 취소' : signalState === 'show' ? '일시정지' : signalState === 'paused' ? '계속하기' : signalState === 'finished' ? '다시 시작' : '시작', signalActive() ? 'signal-pause' : 'signal-start', 'mg-button mg-primary');
+      primary.disabled = editingMovement !== -1;
+      controlRow(controls, primary, btn('리셋', 'signal-reset', 'mg-button mg-secondary'));
+      const stop = btn('정지', 'signal-stop', 'mg-button mg-secondary mg-stop');
+      stop.disabled = !signalActive(); controls.append(stop);
+      chips(controls, ['몸으로 동작 따라 하기', '시간 동안 연속 도전', '연속 중복 없음']);
+      const body = settings(controls, '설정 · 시간과 동작 목록');
+      const durationLabel = el('label', 'mg-field', '도전 시간 · 분');
+      const duration = el('input', 'mg-input mg-single-input');
+      duration.type = 'number'; duration.min = '0.1'; duration.max = '60'; duration.step = '0.1';
+      duration.dataset.option = 'signal-duration'; duration.value = options['signal-duration'];
+      durationLabel.append(duration); body.append(durationLabel);
+      select(body, '동작 변경 속도', 'signal-delay', [['quick', '빠르게 · 0.3~1초'], ['normal', '보통 · 1~3초'], ['slow', '느리게 · 3~5초']]);
       renderMovementEditor(body);
+      if (signalActive()) body.querySelectorAll('input, select').forEach(input => { input.disabled = true; });
+      hint(body, '기본 1분 · 0.1~60분으로 설정해요. 진행 중에는 설정과 동작 목록을 바꿀 수 없어요.');
       warning(controls, warnings.signal);
       if (signalNotice) {
         const notice = el('p', 'mg-hint mg-saved-notice', signalNotice);
         notice.setAttribute('role', 'status'); controls.append(notice);
       }
       hint(controls, '버튼을 누르지 않고 몸으로 따라 해요. 주변 친구와 간격을 확보해요.');
+      paintSignal();
+    }
+    function signalActive() { return ['preparing', 'show', 'paused'].includes(signalState); }
+    function currentSignalElapsed() { return signalElapsed + (signalState === 'show' ? performance.now() - signalStartedAt : 0); }
+    function signalRemaining() { return Math.max(0, (signalConfig?.duration || Number(options['signal-duration']) * 60000 || 60000) - currentSignalElapsed()); }
+    function paintSignal() {
+      const clock = panel.querySelector('[data-signal-remaining]');
+      const seconds = Math.ceil(signalRemaining() / 1000);
+      if (clock) clock.textContent = `남은 시간 ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}${signalState === 'paused' ? ' · 멈춤' : ''}`;
+    }
+    function nextSignalMovement() {
+      const choices = signalConfig.moves.length > 1 ? signalConfig.moves.filter(movement => movement !== lastSignalMovement) : signalConfig.moves;
+      signalMovement = choices[Math.floor(Math.random() * choices.length)]; lastSignalMovement = signalMovement;
+      const [minimum, range] = signalConfig.delay;
+      signalNextAt = currentSignalElapsed() + minimum + Math.random() * range;
+      const movement = panel.querySelector('[data-signal-movement]');
+      if (movement) movement.textContent = signalMovement;
+      sound('draw');
+    }
+    function tickSignal() {
+      if (signalState !== 'show') return;
+      if (signalRemaining() <= 0) { finishSignal(true); return; }
+      if (currentSignalElapsed() >= signalNextAt) nextSignalMovement();
+      paintSignal();
+      window.clockAudio?.tick?.(Math.ceil(signalRemaining() / 1000));
+    }
+    function cancelSignalPreparation() {
+      signalPreparationToken++;
+      const cancel = cancelSignalReady; cancelSignalReady = null; cancel?.();
+      if (signalFallback !== null) window.clearTimeout(signalFallback);
+      signalFallback = null; signalPhase = '';
     }
     function startSignal() {
-      if (signalState === 'wait' || editingMovement !== -1) return;
+      if (signalActive() || editingMovement !== -1) return;
       captureDrafts();
-      if (!signalMoves.length) {
-        warnings.signal = '동작을 한 개 이상 추가해 주세요.'; settingsOpen.signal = true;
+      const minutes = Number(options['signal-duration']);
+      if (!signalMoves.length || !Number.isFinite(minutes) || minutes < 0.1 || minutes > 60 || Math.abs(minutes * 10 - Math.round(minutes * 10)) > 1e-8) {
+        warnings.signal = !signalMoves.length ? '동작을 한 개 이상 추가해 주세요.' : '도전 시간을 0.1~60분 사이로 0.1분 단위로 입력해 주세요.'; settingsOpen.signal = true;
         const details = panel.querySelector('.mg-settings');
         if (details) details.open = true;
         render(); return;
       }
-      warnings.signal = ''; signalNotice = ''; signalState = 'wait'; signalMovement = '';
+      const delays = { normal: [1000, 2000], quick: [300, 700], slow: [3000, 2000] };
+      signalConfig = { duration: Math.round(minutes * 60000), moves: signalMoves.slice(), delay: delays[options['signal-delay']] || delays.normal };
+      signalElapsed = 0; signalNextAt = 0; signalMovement = ''; signalEndedNaturally = false;
+      warnings.signal = ''; signalNotice = ''; prepareSignal();
+    }
+    function prepareSignal() {
+      stopTimer(); cancelSignalPreparation();
+      signalState = 'preparing'; signalPhase = 'ready';
       settingsOpen.signal = false;
       const details = panel.querySelector('.mg-settings');
       if (details) details.open = false;
-      const delays = { normal: [1500, 3500], quick: [1000, 2000], slow: [3000, 4000] };
-      const [minimum, range] = delays[options['signal-delay']] || delays.normal;
+      const token = signalPreparationToken;
+      const valid = () => {
+        if (!root.isConnected && !disposed) dispose();
+        return !disposed && activity === 'signal' && signalState === 'preparing' && token === signalPreparationToken;
+      };
+      const onPhase = phase => { if (valid()) { signalPhase = phase; render(); } };
+      const onStart = () => {
+        if (!valid()) return;
+        cancelSignalReady = null; signalFallback = null; signalPhase = ''; signalState = 'show'; signalStartedAt = performance.now();
+        if (!signalMovement) nextSignalMovement();
+        schedule(tickSignal, 25, true); render();
+      };
+      const fallback = () => {
+        signalFallback = window.setTimeout(() => {
+          if (!valid()) return;
+          onPhase('gap'); signalFallback = window.setTimeout(() => {
+            if (!valid()) return;
+            onPhase('start'); signalFallback = window.setTimeout(onStart, 700);
+          }, 1000);
+        }, 700);
+      };
       render();
-      schedule(() => {
-        if (activity !== 'signal' || signalState !== 'wait') return;
-        const choices = signalMoves.length > 1 ? signalMoves.filter(movement => movement !== lastSignalMovement) : signalMoves;
-        signalMovement = choices[Math.floor(Math.random() * choices.length)];
-        lastSignalMovement = signalMovement; signalState = 'show';
-        render(); sound('draw');
-      }, minimum + Math.random() * range);
+      try {
+        if (typeof window.clockAudio?.prepare === 'function') {
+          const cancel = window.clockAudio.prepare(Math.ceil(signalRemaining() / 1000), { gapMs: 1000, onPhase, onStart });
+          if (valid()) { if (typeof cancel === 'function') cancelSignalReady = cancel; else fallback(); }
+          else if (typeof cancel === 'function') cancel();
+        } else fallback();
+      } catch (_) { if (valid()) fallback(); }
+    }
+    function pauseSignal() {
+      if (signalState === 'paused') { prepareSignal(); return; }
+      if (!['preparing', 'show'].includes(signalState)) return;
+      if (signalState === 'show') {
+        tickSignal(); if (signalState !== 'show') return;
+        signalElapsed = currentSignalElapsed();
+      }
+      stopTimer(); cancelSignalPreparation(); window.clockAudio?.stop?.();
+      signalState = 'paused'; render();
+    }
+    function finishSignal(natural = false) {
+      if (!signalActive()) return;
+      signalElapsed = natural ? signalConfig.duration : currentSignalElapsed();
+      stopTimer(); cancelSignalPreparation(); signalState = 'finished'; signalEndedNaturally = natural;
+      if (natural) {
+        if (typeof window.clockAudio?.end === 'function') window.clockAudio.end('반응 도전 종료! 끝까지 잘했어요.');
+        else sound('buzzer');
+      } else window.clockAudio?.stop?.();
+      render();
+    }
+    function resetSignal() {
+      stopTimer(); cancelSignalPreparation(); window.clockAudio?.stop?.();
+      signalState = 'idle'; signalMovement = ''; signalConfig = null; signalElapsed = 0; signalNextAt = 0;
+      warnings.signal = ''; signalNotice = ''; render();
     }
     function editSignal(action, index) {
-      if (signalState === 'wait') return;
+      if (signalActive()) return;
       captureDrafts(); warnings.signal = ''; signalNotice = '';
       if (action === 'signal-edit' && editingMovement === -1 && signalMoves[index] !== undefined) {
         editingMovement = index; setDraft('signal-edit', signalMoves[index]);
@@ -609,7 +707,9 @@
       else if (action === 'rope-out') eliminateRope(Number(target.dataset.player));
       else if (action === 'rope-finish') finishRope();
       else if (action === 'signal-start') startSignal();
-      else if (action === 'signal-reset') { stopTimer(); signalState = 'idle'; signalMovement = ''; warnings.signal = ''; render(); }
+      else if (action === 'signal-pause') pauseSignal();
+      else if (action === 'signal-stop') finishSignal();
+      else if (action === 'signal-reset') resetSignal();
       else if (['signal-add', 'signal-edit', 'signal-save', 'signal-edit-cancel', 'signal-delete'].includes(action)) editSignal(action, Number(target.dataset.movement));
       else if (action === 'bomb-start') startBomb();
       else if (action === 'bomb-stop') { stopTimer(); bombRunning = false; bombResult = '게임을 멈췄어요. 시작을 누르면 새 라운드를 시작해요.'; render(); }
@@ -627,7 +727,8 @@
       disposed = true;
       stopTimer();
       cancelRopePreparation();
-      if (mode === 'rope') window.clockAudio?.stop?.();
+      cancelSignalPreparation();
+      if (mode === 'rope' || activity === 'signal') window.clockAudio?.stop?.();
       bombRunning = false;
       detachObserver?.disconnect();
       root.removeEventListener('click', handleClick);

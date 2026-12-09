@@ -21,3 +21,45 @@
 .ml-content,.ml-content>*,.program-view,.weekday-room{min-width:0}
 .round-clock,.kick-clock{overflow:visible}
 @media(max-width:700px){.ml-tools button{font-size:17px;min-width:132px}}
+
+/* 겨루기 전광판: 선수 색면이 주인공, 시간은 두 색면의 중앙에 작게 표시. */
+.arena-card .arena-scores { position: relative; }
+.arena-card .arena-player-name { max-width: 100%; font-size: clamp(18px,2vw,28px); line-height: 1.3; overflow-wrap: anywhere; text-align: center; margin: 5px 0; }
+.arena-card .arena-scores > .arena-blue, .arena-card .arena-scores > .arena-red { padding-bottom: 64px; min-height: 230px; }
+.arena-card .arena-scores > .arena-center-clock { position: absolute; left: 50%; bottom: 9px; transform: translateX(-50%); min-height: 0; width: max-content; max-width: calc(100% - 20px); padding: 6px 18px; border: 1px solid #a5b2c8; border-radius: 8px; background: #121b2d; gap: 1px; }
+.arena-center-clock small { color: #c5cede; font-size: 13px; }
+.arena-center-clock b { font-size: clamp(22px,2.5vw,34px); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.arena-settings { padding: 10px 14px; }
+.arena-settings summary { cursor: pointer; font-size: 16px; min-height: 32px; }
+.arena-settings form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; padding-top: 10px; }
+.arena-settings label { min-width: 0; display: grid; gap: 4px; font-size: 15px; }
+.arena-settings :is(input,select) { width: 100%; min-width: 0; min-height: 44px; padding: 8px; color: #f7f5ed; background: #101929; border: 1px solid #7e8ba6; border-radius: 6px; font-size: 16px; }
+.arena-settings button { min-height: 44px; font-size: 15px; }
+.arena-settings p { grid-column: 1 / -1; font-size: 13px; line-height: 1.5; color: #bdc6d9; margin: 0; }
+.arena-settings :is(input,select,button):focus-visible { outline: 3px solid #f7be30; outline-offset: 2px; }
+@media (min-width:1000px) and (orientation:landscape) { .arena-large .arena-scores strong { font-size: clamp(100px,11vw,170px); } .arena-large .arena-scores > .arena-blue,.arena-large .arena-scores > .arena-red { min-height: 270px; } }
+
+/* Keep the complete referee board on a 16:10 tablet, including two courts. */
+@media(min-width:1000px) and (orientation:landscape) and (max-height:950px){
+  #app .referee-room .round-layout{margin-bottom:10px}
+  #app .referee-room .round-console{padding:8px 12px;gap:4px 12px}
+  #app .referee-room .round-console .round-clock{font-size:clamp(72px,11cqw,109px);line-height:1}
+  #app .referee-room .round-console h2{font-size:21px}
+  #app .referee-room .round-console .round-controls button,#app .referee-room .round-custom :is(button,input){min-height:40px;padding-block:4px}
+  #app .referee-room .score-rules{padding:8px 12px;gap:0 12px}
+  #app .referee-room .score-rules h3{font-size:18px;margin:0}
+  #app .referee-room .score-rules>div{font-size:15px;padding-block:2px}
+  #app .referee-room .score-rules b{font-size:18px}
+  .arena-card header{padding:5px 12px}
+  .arena-card .arena-scores>.arena-blue,.arena-card .arena-scores>.arena-red{min-height:155px;padding:5px 8px 47px}
+  .arena-card .arena-scores span{font-size:15px;line-height:1.1}
+  .arena-card .arena-player-name{font-size:clamp(15px,1.65vw,23px);line-height:1.1;margin:3px 0}
+  .arena-card .arena-scores strong{font-size:clamp(52px,6.8vw,100px);line-height:.95}
+  .arena-card .arena-scores>.arena-center-clock{bottom:4px;padding:3px 12px}
+  .arena-center-clock small{font-size:11px;line-height:1.15}
+  .arena-center-clock b{font-size:25px;line-height:1}
+  .arena-card .arena-settings{padding:0 12px}
+  .arena-card .arena-settings summary{display:list-item;min-height:38px;padding-top:6px}
+  .arena-card .arena-settings form{padding-bottom:10px}
+  .arena-stage .court-qr-grid{max-height:255px}
+}

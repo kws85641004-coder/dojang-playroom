@@ -1,0 +1,287 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { handleContest } = require('../poomsae-contest-api');
+const PORT = 3174;
+const BASE = `http://127.0.0.1:${PORT}`;
+const API = '/api/poomsae-contest';
+let server;
+const fixtures = [];
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+test.before(async () => {
+  server = http.createServer(async (req, res) => {
+    const url = new URL(req.url, BASE);
+    if (await handleContest(req, res, url)) return;
+    // Production serves these through index.html-derived publicFiles; this
+    // isolated fixture deliberately exposes only the two client assets.
+    if (req.method === 'GET' && ['/poomsae-contest.js', '/poomsae-contest.css'].includes(url.pathname)) {
+      res.writeHead(200, { 'Content-Type': url.pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/css; charset=utf-8' });
+      res.end(fs.readFileSync(path.join(__dirname, '..', url.pathname.slice(1))));
+      return;
+    }
+    res.writeHead(404); res.end('fallback');
+  });
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(PORT, '127.0.0.1', resolve); });
+});
+test.after(async () => {
+  for (const c of fixtures) await call(c, 'close', {}, 'coach').catch(() => {});
+  server.closeAllConnections(); await new Promise(resolve => server.close(resolve));
+});
+async function raw(route, data, headers = {}) {
+  const response = await fetch(BASE + route, { method: data === undefined ? 'GET' : 'POST', headers: { ...(data === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers }, body: data === undefined ? undefined : JSON.stringify(data) });
+  const value = await response.json(); return { status: response.status, value };
+}
+async function create(n = 2, judges = 1, extra = {}) {
+  const r = await raw(API, { names: Array.from({ length: n }, (_, i) => `예시 ${i + 1}`), judgeCount: judges, ...extra });
+  assert.equal(r.status, 201); fixtures.push(r.value); return r.value;
+}
+async function call(c, action, data, role = 'coach', slot = 1) {
+  const r = await raw(`${API}/${c.id}${action ? '/' + action : ''}`, data, role === 'coach' ? { 'X-Coach-Token': c.coachToken } : { 'X-Judge-Token': c.judgeTokens[slot - 1] });
+  return r;
+}
+async function state(c, role = 'coach', slot = 1) { const r = await call(c, '', undefined, role, slot); assert.equal(r.status, 200); return r.value; }
+async function start(c, matchId) {
+  const current = await state(c); const m = matchId ? current.rounds.flat().find(m => m.id === matchId) : current.rounds.flat().find(m => m.status === 'ready');
+  const r = await call(c, 'start', { matchId: m.id }); assert.equal(r.status, 200); return r.value.rounds.flat().find(x => x.id === m.id && x.status === 'active');
+}
+async function judgeAction(c, action, extra = {}, slot = 1) {
+  const s = await state(c, 'judge', slot), m = s.active;
+  return call(c, action, { matchId: m?.id, epoch: m?.epoch, revision: m?.score.revision, ...extra }, 'judge', slot);
+}
+async function scoreAndSubmit(c, slot, red = 5, blue = 4) {
+  for (const [side, value] of [['red', red], ['blue', blue]]) assert.equal((await judgeAction(c, 'score', { side, operation: 'presentation', value }, slot)).status, 200);
+  assert.equal((await judgeAction(c, 'submit', {}, slot)).status, 200);
+}
+async function finalize(c) {
+  const s = await state(c), m = s.rounds.flat().find(x => x.id === s.activeId);
+  return call(c, 'finalize', { matchId: m.id, epoch: m.epoch });
+}
+
+test('mount contract returns false for unrelated routes; exact client assets are public, API source is not', async () => {
+  for (const route of ['/elsewhere', '/poomsae-contest-api.js', '/test/poomsae-contest.test.js']) assert.equal((await fetch(BASE + route)).status, 404);
+  for (const ext of ['js', 'css']) {
+    const r = await fetch(`${BASE}/poomsae-contest.${ext}`); assert.equal(r.status, 200); assert.match(r.headers.get('content-type'), ext === 'js' ? /javascript/ : /css/);
+  }
+});
+
+test('validate 2..32 entrants, 1..5 judges and bounded request bodies', async () => {
+  for (const data of [{ names: ['한명'], judgeCount: 1 }, { names: Array(33).fill('예시'), judgeCount: 1 }, { names: ['a', 'b'], judgeCount: 0 }, { names: ['a', 'b'], judgeCount: 6 }, { names: ['a', 'b'], judgeCount: 1.5 }, { names: ['a', ' '], judgeCount: 1 }, { names: ['a', 'b\n'], judgeCount: 1 }, { names: ['a', 'b'], judgeCount: 1, title: 42 }]) assert.equal((await raw(API, data)).status, 400);
+  assert.equal((await raw(API, { huge: 'x'.repeat(17000) })).status, 413);
+  assert.equal((await fetch(BASE + API, { method: 'POST', body: '{}' })).status, 415);
+  assert.equal((await fetch(BASE + API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{' })).status, 400);
+  assert.equal((await raw(API, { names: ['a', 'b'], judgeCount: 1 }, { Origin: 'https://unrelated.invalid' })).status, 403);
+});
+
+test('every field size 2..32 yields balanced automatic byes with exactly n-1 played matches', async () => {
+  for (let n = 2; n <= 32; n++) {
+    const c = await create(n), all = c.rounds.flat(), first = c.rounds[0];
+    const size = 2 ** Math.ceil(Math.log2(n));
+    assert.equal(all.length, size - 1);
+    assert.equal(first.filter(m => m.status === 'bye').length, size - n);
+    assert.equal(all.length - first.filter(m => m.status === 'bye').length, n - 1);
+    const entrants = first.flatMap(m => [m.red, m.blue]).filter(Boolean);
+    assert.equal(entrants.length, n); assert.equal(new Set(entrants).size, n);
+    assert.ok(first.every(m => m.red || m.blue), 'balanced byes never pair two empty slots');
+    assert.ok(first.every(m => ['ready', 'bye'].includes(m.status)));
+    assert.equal(c.rounds[0][0].red, 'p1');
+    assert.equal((await call(c, 'close', {})).status, 200);
+  }
+});
+
+test('opaque coach and distinct per-slot tokens; no unauthenticated reads, no token leakage in snapshots', async () => {
+  const c = await create(4, 5);
+  assert.equal(new Set([c.coachToken, ...c.judgeTokens]).size, 6);
+  assert.ok(c.coachToken.length >= 40);
+  assert.equal((await raw(`${API}/${c.id}`)).status, 403);
+  assert.equal((await raw(`${API}/${c.id}`, undefined, { 'X-Coach-Token': c.judgeTokens[0] })).status, 403);
+  const coach = await state(c), judge = await state(c, 'judge', 2);
+  for (const v of [coach, judge]) for (const t of [c.coachToken, ...c.judgeTokens]) assert.ok(!JSON.stringify(v).includes(t));
+  assert.equal(judge.slot, 2); assert.equal(judge.participants, undefined); assert.equal(judge.rounds, undefined);
+  assert.equal((await call(c, 'start', { matchId: 'r1m1' }, 'judge')).status, 403);
+  assert.equal((await call(c, 'close', {}, 'judge')).status, 403);
+  assert.equal((await call(c, 'rotate', { slot: 2 }, 'judge')).status, 403);
+  assert.ok((await state(c)).judges[1].connected);
+});
+
+test('accuracy deductions are independent, undo works; presentation input required, score revisions and submission lock', async () => {
+  const c = await create(); await start(c);
+  assert.equal((await judgeAction(c, 'submit')).status, 400);
+  let r = await judgeAction(c, 'score', { side: 'red', operation: 'deduct', amount: 1 }); assert.equal(r.status, 200); assert.equal(r.value.active.score.red.accuracy, 3.9); assert.equal(r.value.active.score.blue.accuracy, 4);
+  r = await judgeAction(c, 'score', { side: 'red', operation: 'deduct', amount: 3 }); assert.equal(r.value.active.score.red.accuracy, 3.6);
+  r = await judgeAction(c, 'score', { side: 'red', operation: 'undo' }); assert.equal(r.value.active.score.red.accuracy, 3.9);
+  const old = r.value.active;
+  r = await judgeAction(c, 'score', { side: 'blue', operation: 'deduct', amount: 3 }); assert.equal(r.value.active.score.blue.accuracy, 3.7);
+  assert.equal((await call(c, 'score', { matchId: old.id, epoch: old.epoch, revision: old.score.revision, side: 'red', operation: 'deduct', amount: 1 }, 'judge')).status, 409);
+  assert.equal((await judgeAction(c, 'score', { side: 'red', operation: 'deduct', amount: 2 })).status, 400);
+  assert.equal((await judgeAction(c, 'score', { side: 'red', operation: 'presentation', value: 6.1 })).status, 400);
+  assert.equal((await judgeAction(c, 'score', { side: 'red', operation: 'presentation', value: 3.25 })).status, 400);
+  await sleep(1050); // Credential mutation budget is deliberately bounded.
+  await scoreAndSubmit(c, 1, 5.2, 4.2);
+  r = await judgeAction(c, 'score', { side: 'red', operation: 'undo' }); assert.equal(r.status, 409);
+  assert.equal((await judgeAction(c, 'submit')).status, 409);
+  r = await finalize(c); assert.equal(r.status, 200);
+  assert.equal(r.value.rounds[0][0].result.red, 9.1); assert.equal(r.value.rounds[0][0].result.blue, 7.9);
+  assert.equal(r.value.podium.first, c.rounds[0][0].red); assert.deepEqual(r.value.podium.third, []);
+});
+
+test('five-judge house averaging trims each side independently and waits for all configured judges', async () => {
+  const c = await create(2, 5); await start(c);
+  for (let i = 1; i <= 4; i++) await scoreAndSubmit(c, i, [0, 2, 4, 5, 6][i - 1], [6, 5, 4, 2, 0][i - 1]);
+  assert.equal((await finalize(c)).status, 409);
+  await scoreAndSubmit(c, 5, 6, 0);
+  const r = await finalize(c); assert.equal(r.status, 200);
+  const m = r.value.rounds[0][0];
+  assert.equal(m.result.trimmed, true); assert.equal(m.result.red, 7.667); assert.equal(m.result.blue, 7.667); assert.equal(m.status, 'tie');
+  assert.equal(r.value.podium, null);
+  assert.equal((await call(c, 'resolve', { matchId: m.id, epoch: m.epoch, winner: 'red' }, 'judge')).status, 403);
+  assert.equal((await call(c, 'resolve', { matchId: m.id, epoch: m.epoch, winner: 'blue' })).status, 200);
+  const s = await state(c); assert.equal(s.podium.first, m.blue); assert.equal(s.rounds[0][0].result.manual, true);
+});
+
+test('two and four judges average ALL submitted totals without trimming', async () => {
+  for (const count of [2, 4]) {
+    const c = await create(2, count); await start(c);
+    for (let i = 1; i <= count; i++) await scoreAndSubmit(c, i, i, 0);
+    const r = await finalize(c), m = r.value.rounds[0][0];
+    assert.equal(r.status, 200); assert.equal(m.result.trimmed, false);
+    assert.equal(m.result.red, 4 + (count + 1) / 2); assert.equal(m.result.blue, 4);
+  }
+});
+
+test('reset invalidates old match epoch and clears all submitted scores; rotating QR revokes old slot only', async () => {
+  const c = await create(4, 2), m = await start(c);
+  await scoreAndSubmit(c, 1); const old = await state(c, 'judge');
+  let r = await call(c, 'reset', { matchId: m.id, epoch: m.epoch }); assert.equal(r.status, 200);
+  const fresh = await state(c, 'judge'); assert.equal(fresh.active.epoch, old.active.epoch + 1); assert.equal(fresh.active.score.red.accuracy, 4); assert.equal(fresh.active.score.red.presentation, null); assert.equal(fresh.active.score.submitted, false);
+  assert.equal((await call(c, 'score', { matchId: old.active.id, epoch: old.active.epoch, revision: old.active.score.revision, side: 'red', operation: 'undo' }, 'judge')).status, 409);
+  r = await call(c, 'rotate', { slot: 1 }); assert.equal(r.status, 200);
+  assert.notEqual(r.value.judgeTokens[0], c.judgeTokens[0]); assert.equal(r.value.judgeTokens[1], c.judgeTokens[1]);
+  assert.equal((await call(c, '', undefined, 'judge', 1)).status, 403);
+  assert.equal((await call(c, '', undefined, 'judge', 2)).status, 200);
+  c.judgeTokens = r.value.judgeTokens;
+  assert.equal((await call(c, '', undefined, 'judge', 1)).status, 200);
+  assert.equal((await call(c, 'start', { matchId: 'r1m2' })).status, 409);
+});
+
+test('winner advancement and podium for 3, 4 and 8 entrants, including two third-place semifinal losers', async () => {
+  for (const n of [3, 4, 8]) {
+    const c = await create(n), semifinalLosers = [];
+    for (let played = 0; played < n - 1; played++) {
+      if (played) await sleep(1050);
+      const m = await start(c); await scoreAndSubmit(c, 1, 5, 3);
+      const r = await finalize(c); assert.equal(r.status, 200);
+      const finished = r.value.rounds.flat().find(x => x.id === m.id); assert.equal(finished.status, 'final'); assert.equal(finished.winner, m.red);
+      if (m.round === c.rounds.length - 1) semifinalLosers.push(m.blue);
+      if (played < n - 2) assert.equal(r.value.podium, null);
+    }
+    const s = await state(c); assert.ok(s.podium); assert.equal(s.rounds.flat().filter(m => m.status === 'final').length, n - 1);
+    assert.deepEqual(s.podium.third.sort(), semifinalLosers.sort()); assert.equal(s.podium.third.length, n === 3 ? 1 : 2);
+    assert.equal(new Set([s.podium.first, s.podium.second, ...s.podium.third]).size, n === 3 ? 3 : 4);
+    assert.equal((await state(c, 'judge')).complete, true);
+    const finished = s.rounds.at(-1)[0]; assert.equal((await call(c, 'reset', { matchId: finished.id, epoch: finished.epoch })).status, 409);
+  }
+});
+
+test('mutation rate limit bounds repeated taps, close revokes all credentials', async () => {
+  const c = await create(); await start(c);
+  let limited = false;
+  for (let i = 0; i < 16; i++) { const r = await judgeAction(c, 'score', { side: 'red', operation: 'undo' }); if (r.status === 429) limited = true; else assert.equal(r.status, 200); }
+  assert.ok(limited); assert.equal((await call(c, 'close', {})).status, 200); assert.equal((await call(c, '', undefined, 'judge')).status, 404); assert.equal((await call(c, '', undefined)).status, 404);
+});
+
+function clientHarness() {
+  const handlers = {}, docHandlers = {}, storage = new Map();
+  const host = { innerHTML: '', isConnected: true, classList: { add() {}, remove() {} }, querySelector: () => null, querySelectorAll: () => [], contains: () => false, addEventListener: (k, cb) => handlers[k] = cb, removeEventListener: k => delete handlers[k] };
+  const document = { activeElement: null, visibilityState: 'visible', body: {}, addEventListener: (k, cb) => docHandlers[k] = cb, removeEventListener: k => delete docHandlers[k] };
+  const lock = { released: 0, release: async () => { lock.released++; }, addEventListener() {} };
+  const ctx = { window: { confirm: () => true }, document, navigator: { wakeLock: { request: async () => lock } }, sessionStorage: { getItem: k => storage.get(k) || null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) }, location: { origin: BASE, search: '', hash: '' }, URL, URLSearchParams, AbortController, FormData, MutationObserver: class { observe() {} disconnect() {} }, fetch: (route, options) => fetch(BASE + route, options), setTimeout, clearTimeout, console };
+  vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'qrcode.js'), 'utf8'), ctx); ctx.window.qrcode = ctx.qrcode;
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'poomsae-contest.js'), 'utf8'), ctx);
+  return { ctx, host, handlers, docHandlers, storage, lock };
+}
+
+test('classic client exports both mounts, reuses real QR API, escapes participant text, cleans up timers and wake lock', async () => {
+  const c = await create(2, 1, { names: ['<script>예시</script>', '예시 청'] }); await start(c);
+  const h = clientHarness();
+  assert.equal(typeof h.ctx.window.PoomsaeContest.mount, 'function'); assert.equal(typeof h.ctx.window.PoomsaeContest.mountJudge, 'function');
+  h.storage.set('dojang-poomsae-contest-v1', JSON.stringify({ id: c.id, token: c.coachToken, judgeTokens: c.judgeTokens }));
+  const coach = h.ctx.window.PoomsaeContest.mount(h.host); await coach.ready;
+  assert.match(h.host.innerHTML, /data:image\/gif;base64/); assert.match(h.host.innerHTML, /&lt;script&gt;예시&lt;\/script&gt;/); assert.ok(!h.host.innerHTML.includes('<script>예시</script>'));
+  assert.match(h.host.innerHTML, /poomsaeJudge=/); assert.match(h.host.innerHTML, /#judge=/);
+  coach.destroy(); await sleep(10); assert.equal(Object.keys(h.handlers).length, 0); assert.equal(Object.keys(h.docHandlers).length, 0); assert.equal(h.lock.released, 1);
+  const j = clientHarness(); j.ctx.location.search = `?poomsaeJudge=${c.id}&slot=1`; j.ctx.location.hash = '#judge=' + c.judgeTokens[0];
+  const judge = j.ctx.window.PoomsaeContest.mountJudge(j.host); await judge.ready;
+  assert.match(j.host.innerHTML, /정확성/); assert.match(j.host.innerHTML, /연출성/); assert.match(j.host.innerHTML, /마지막 감점 취소/); assert.match(j.host.innerHTML, /홍·청 점수 제출/); assert.equal(j.storage.size, 0);
+  judge.destroy();
+  const missing = clientHarness(), invalid = missing.ctx.window.PoomsaeContest.mountJudge(missing.host); await invalid.ready; assert.match(missing.host.innerHTML, /전용 QR을 다시 스캔/); invalid.destroy();
+});
+
+
+test('accuracy floors at zero and undo restores the prior bounded score', async () => {
+  const c = await create(); await start(c);
+  for (let i = 0; i < 14; i++) {
+    if (i === 11) await sleep(1050);
+    assert.equal((await judgeAction(c, 'score', { side: 'red', operation: 'deduct', amount: 3 })).status, 200);
+  }
+  let s = await state(c, 'judge'); assert.equal(s.active.score.red.accuracy, 0); assert.equal(s.active.score.blue.accuracy, 4);
+  const r = await judgeAction(c, 'score', { side: 'red', operation: 'undo' }); assert.equal(r.status, 200); assert.equal(r.value.active.score.red.accuracy, 0.1);
+});
+
+test('hard eight-hour expiry invalidates both capabilities even when judges poll', async t => {
+  const c = await create(); await state(c, 'judge');
+  t.mock.method(Date, 'now', () => c.expiresAt + 1);
+  try {
+    assert.equal((await call(c, '', undefined)).status, 404);
+    assert.equal((await call(c, '', undefined, 'judge')).status, 404);
+    assert.equal((await call(c, 'start', { matchId: 'r1m1' })).status, 404);
+  } finally { t.mock.restoreAll(); }
+});
+
+test('contest count is bounded and closed rooms release their capacity', async () => {
+  const added = []; let reached = false;
+  for (let i = 0; i <= 100; i++) {
+    const r = await raw(API, { names: ['예시 홍', '예시 청'], judgeCount: 1 });
+    if (r.status === 503) { reached = true; break; }
+    assert.equal(r.status, 201); added.push(r.value); fixtures.push(r.value);
+  }
+  assert.ok(reached); assert.ok(added.length <= 100);
+  const removed = added.pop(); assert.equal((await call(removed, 'close', {})).status, 200);
+  const replacement = await create(); assert.equal((await call(replacement, 'close', {})).status, 200);
+  for (const c of added) assert.equal((await call(c, 'close', {})).status, 200);
+});
+
+test('judge client button flow sends independent authenticated score edits, undo and submit without signup', async () => {
+  const c = await create(); await start(c);
+  const h = clientHarness();
+  const mounted = h.ctx.window.PoomsaeContest.mountJudge(h.host, { id: c.id, slot: 1, token: c.judgeTokens[0] }); await mounted.ready;
+  async function settle(predicate) {
+    for (let i = 0; i < 100; i++) { const s = await state(c, 'judge'); if (predicate(s)) { await sleep(10); return s; } await sleep(10); }
+    throw new Error('client operation timed out');
+  }
+  function click(action, attrs = {}) {
+    const b = { disabled: false, dataset: { action, ...attrs } };
+    const original = h.host.contains; h.host.contains = () => true;
+    h.handlers.click({ target: { closest: () => b } }); h.host.contains = original;
+  }
+  click('deduct', { side: 'red', amount: '3' }); await settle(s => s.active.score.red.accuracy === 3.7);
+  click('undo', { side: 'red' }); await settle(s => s.active.score.red.accuracy === 4);
+  for (const [side, value] of [['red', '5.2'], ['blue', '4.2']]) {
+    h.handlers.change({ target: { disabled: false, matches: () => true, value, dataset: { side, field: side + '-presentation' }, checkValidity: () => true } });
+    await settle(s => s.active.score[side].presentation === Number(value));
+  }
+  click('submit'); await settle(s => s.active.score.submitted);
+  assert.match(h.host.innerHTML, /제출 완료 · 잠금/); assert.equal(h.storage.size, 0); mounted.destroy();
+  const coachUI = clientHarness();
+  coachUI.storage.set('dojang-poomsae-contest-v1', JSON.stringify({ id: c.id, token: c.coachToken, judgeTokens: c.judgeTokens }));
+  const coach = coachUI.ctx.window.PoomsaeContest.mount(coachUI.host); await coach.ready;
+  assert.match(coachUI.host.innerHTML, /1 \/ 1명 제출/);
+  coachUI.host.contains = () => true;
+  coachUI.handlers.click({ target: { closest: () => ({ disabled: false, dataset: { action: 'finalize' } }) } });
+  await settle(s => s.complete); await sleep(10);
+  assert.match(coachUI.host.innerHTML, /pc-podium/); assert.match(coachUI.host.innerHTML, /대회 결과/); assert.match(coachUI.host.innerHTML, /1위/); assert.match(coachUI.host.innerHTML, /2위/);
+  coach.destroy();
+});
