@@ -8,18 +8,9 @@
   let active = null;
 
   function text(value) { return value == null ? '' : String(value); }
-  // Learning counts physical photos, not the caption's grouped/repeated source numbers.
-  // Keep this separate from isAction: quiz and listening retain their source contract.
-  function isLearnMovement(card) {
-    const isBookend = value => /^(?:차렷(?:자세|동작|서기)?|.*준비(?:자세|동작|서기)?|바로(?:자세|동작)?|쉬어)(?:\([^)]*\))?$/i.test(text(value).replace(/\s+/g, ''));
-    return !isBookend(card.label) && !isBookend(card.step);
-  }
   function isAction(card) {
-    const label = text(card.label).trim();
-    const step = text(card.step).trim();
-    if (!label || /^0(?:\D|$)/.test(step)) return false;
-    return !/^(?:준비(?:\s*자세|\s*동작|\s*서기)?|기본\s*준비(?:\s*서기|\s*자세)?|바로(?:\s*자세|\s*동작)?|돌아(?:가기|오기)?|복귀(?:\s*동작)?|끝|종료|마무리(?:\s*동작)?|쉬어|차렷|ready|return|end)$/i.test(label)
-      && !/^(?:준비|바로|복귀|종료|끝|ready|return|end)$/i.test(step);
+    const isBookend = value => /^(?:차렷(?:자세|동작|서기)?|.*준비(?:자세|동작|서기)?|바로(?:자세|동작)?|쉬어|돌아(?:가기|오기)?|복귀(?:동작)?|끝|종료|마무리(?:동작)?|ready|return|end)(?:\([^)]*\))?$/i.test(text(value).replace(/\s+/g, ''));
+    return !!text(card.label).trim() && !isBookend(card.label) && !isBookend(card.step);
   }
   function shuffled(items) {
     const copy = items.slice();
@@ -38,6 +29,7 @@
     const doc = host.ownerDocument;
     const state = { tab: TABS.some(([id]) => id === options.tab) ? options.tab : 'learn', set: 'taegeuk-1', category: 'all', selected: 0, question: null, answer: null, hint: false, beatSeconds: 6, running: false, phase: '', cue: -1, sequence: [], beatMs: 6000 };
     let disposed = false, sets = [], timer = null, dataTimer = null, cancelPrepare = null, generation = 0, galleryScroll = 0;
+    const movementNumbers = new WeakMap();
     let root, body, heading, filters, nav, resizeObserver, detachObserver;
     const rootListeners = [];
     function node(tag, cls, value) {
@@ -59,6 +51,13 @@
       return (currentSet()?.cards || []).map(card => ({ card, set: currentSet() }));
     }
     function sourceStep(card, position) { return text(card.step).trim() ? text(card.step) : text(card.index).trim() ? text(card.index) : String(position + 1); }
+    function movementNumber(card, position) { return movementNumbers.has(card) ? movementNumbers.get(card) : sourceStep(card, position); }
+    function questionBank() { return (currentSet()?.cards || []).filter((card, position) => isAction(card) && movementNumber(card, position)); }
+    function spokenAction(card) {
+      // Read substeps explicitly, rather than letting TTS interpret 12.1 as a decimal.
+      const number = movementNumber(card, currentSet().cards.indexOf(card)).replace(/[.-]/g, ' 다시 ').replace(/[a-z]/gi, letter => ' ' + ({ a: '에이', b: '비', c: '씨' }[letter.toLowerCase()] || letter));
+      return number + '번. ' + text(card.label);
+    }
     function ordinal(card, position, count) { return sourceStep(card, position) + '번 · 사진 ' + (position + 1) + ' / ' + count; }
     function safeImage(value) {
       if (typeof value !== 'string' || !value.trim()) return '';
@@ -97,13 +96,16 @@
       if (wasRunning) global.clockAudio?.stop?.();
       if (!quiet) state.phase = '멈췄어요. 다시 들으면 처음부터 시작해요.';
     }
-    function switchTab(tab) { stopAudio(true); state.tab = tab; state.selected = 0; state.question = null; state.answer = null; state.hint = false; galleryScroll = 0; render(); }
+    function resetExercise() { state.selected = 0; state.question = null; state.answer = null; state.hint = false; state.cue = -1; state.sequence = []; state.phase = ''; galleryScroll = 0; }
+    function switchTab(tab) { stopAudio(true); state.tab = tab; resetExercise(); render(); }
     function pickQuestion(card) {
-      const pool = (currentSet()?.cards || []).filter(isAction);
+      const pool = questionBank();
       const previous = state.question?.card;
       const candidates = pool.filter(item => item !== previous);
       const chosen = card || shuffled(candidates.length ? candidates : pool)[0];
-      state.question = chosen ? { card: chosen, position: currentSet().cards.indexOf(chosen), options: optionNames(pool, text(chosen.label)) } : null;
+      const position = chosen ? currentSet().cards.indexOf(chosen) : -1;
+      const disambiguate = chosen && pool.some(item => item !== chosen && text(item.label) !== text(chosen.label) && movementNumber(item, currentSet().cards.indexOf(item)) === movementNumber(chosen, position));
+      state.question = chosen ? { card: chosen, position, disambiguate, options: optionNames(pool, text(chosen.label)) } : null;
       state.answer = null; state.hint = false;
     }
     function renderNavigation() {
@@ -120,7 +122,7 @@
         heading.append(node('p', '', '마지막 제출 자료를 따로 모았어요. 기본동작과 겹치는 사진도 그대로 확인해요.'));
       } else {
         heading.className = 'ps-heading';
-        heading.append(node('p', '', state.tab === 'learn' ? '사진을 누르면 크게 볼 수 있어요. 차렷·준비·바로·쉬어에는 동작 번호가 없어요. 실제 동작은 사진 한 장마다 1번부터 차례로 세어요. 사진 안의 원본 번호는 묶음·세부 번호라 화면 번호와 다를 수 있어요. 사진은 그대로예요.' : state.tab === 'basic' ? '사진을 누르면 크게 볼 수 있어요. 원본 번호와 동작 이름을 그대로 따라가요.' : state.tab === 'quiz' ? '선택한 품새의 원본 번호를 보고 동작 이름을 골라요.' : '준비 안내 뒤 3초를 기다리고, 같은 간격으로 동작을 들어요.'));
+        heading.append(node('p', '', state.tab === 'learn' ? '퀴즈와 듣고 맞추기의 답안지예요. 실제 동작은 1번부터, 연결 동작은 12.1·12.2처럼 묶어서 배워요. 차렷·준비·바로·쉬어는 세지 않아요. 사진 속 원본 번호와 동작 이름은 그대로예요.' : state.tab === 'basic' ? '사진을 누르면 크게 볼 수 있어요. 원본 번호와 동작 이름을 그대로 따라가요.' : state.tab === 'quiz' ? '품새 배우기에서 배운 번호와 동작 이름이 그대로 출제돼요.' : '품새 배우기의 번호와 동작을 순서대로 들어요. 준비 안내 뒤 3초를 기다려요.'));
       }
       filters.replaceChildren(); filters.hidden = state.tab === 'required';
       if (state.tab === 'basic') {
@@ -133,7 +135,7 @@
         filters.setAttribute('aria-label', '태극 1장부터 8장 선택');
         for (let n = 1; n <= 8; n++) {
           const id = 'taegeuk-' + n;
-          const b = button('', 'ps-set-tab', () => { stopAudio(true); state.set = id; state.selected = 0; state.question = null; state.answer = null; state.hint = false; galleryScroll = 0; render(); });
+          const b = button('', 'ps-set-tab', () => { stopAudio(true); state.set = id; resetExercise(); render(); });
           b.append(node('strong', '', n), node('span', '', '장')); b.dataset.psSet = id;
           b.setAttribute('aria-label', '태극 ' + n + '장'); b.setAttribute('aria-pressed', String(state.set === id)); filters.append(b);
         }
@@ -143,9 +145,8 @@
     function renderGallery() {
       const records = cardsForView();
       if (!records.length) { empty('이 자료의 사진과 동작 이름을 준비 중이에요. 다른 종류를 선택해 주세요.'); return; }
-      let movementCount = 0;
       const learning = state.tab === 'learn';
-      const numbers = records.map(({ card }, position) => learning ? (isLearnMovement(card) ? String(++movementCount) : '') : sourceStep(card, position));
+      const numbers = records.map(({ card }, position) => learning ? movementNumber(card, position) : sourceStep(card, position));
       state.selected = Math.max(0, Math.min(state.selected, records.length - 1));
       const workspace = node('div', 'ps-study-workspace');
       const gallery = node('div', 'ps-gallery'); gallery.setAttribute('aria-label', '원본 순서 동작 사진 목록');
@@ -167,7 +168,7 @@
       });
       function updateDetail() {
         const { card, set } = records[state.selected]; detail.replaceChildren();
-        const detailOrdinal = learning ? (numbers[state.selected] ? '동작 ' + numbers[state.selected] + '번 / ' + movementCount + ' · ' : '') + '사진 ' + (state.selected + 1) + ' / ' + records.length : ordinal(card, state.selected, records.length);
+        const detailOrdinal = learning ? (numbers[state.selected] ? '동작 ' + numbers[state.selected] + '번 · ' : '') + '사진 ' + (state.selected + 1) + ' / ' + records.length : ordinal(card, state.selected, records.length);
         const meta = node('div', 'ps-detail-meta'); meta.append(node('strong', 'ps-ordinal', detailOrdinal));
         const badge = warning(card); if (badge) meta.append(badge);
         const caption = node('div', 'ps-caption');
@@ -202,17 +203,17 @@
       const q = state.question;
       const workspace = node('div', 'ps-question-workspace');
       const prompt = node('section', 'ps-prompt');
-      prompt.append(node('span', 'ps-eyebrow', '품새 퀴즈'), node('h3', 'ps-question-title', sourceStep(q.card, q.position) + '번 동작은?'));
-      if (state.hint || state.answer != null) prompt.append(photo(q.card, 'ps-question-photo', true));
+      prompt.append(node('span', 'ps-eyebrow', '품새 퀴즈'), node('h3', 'ps-question-title', movementNumber(q.card, q.position) + '번 동작은?'));
+      if (q.disambiguate || state.hint || state.answer != null) prompt.append(photo(q.card, 'ps-question-photo', true));
       else prompt.append(node('div', 'ps-hidden-photo', '배운 순서를 떠올려 동작 이름을 골라요'));
-      prompt.append(button(state.hint ? '사진 힌트 닫기' : '사진 힌트 보기', 'ps-hint-button', () => { state.hint = !state.hint; render(); }));
-      prompt.append(node('p', 'ps-question-note', '동작을 고른 뒤 원본 사진과 비교할 수 있어요.'));
+      if (!q.disambiguate) prompt.append(button(state.hint ? '사진 힌트 닫기' : '사진 힌트 보기', 'ps-hint-button', () => { state.hint = !state.hint; render(); }));
+      prompt.append(node('p', 'ps-question-note', q.disambiguate ? '같은 연결 번호에 여러 동작이 있어요. 사진 속 동작 이름을 골라요.' : '동작을 고른 뒤 원본 사진과 비교할 수 있어요.'));
       const panel = node('section', 'ps-answer-panel'); panel.append(node('p', 'ps-answer-intro', '알맞은 동작 이름')); renderAnswers(panel, q);
       panel.append(button('다음 퀴즈', 'ps-primary ps-next-question', () => { pickQuestion(); render(); }));
       workspace.append(prompt, panel); body.append(workspace);
     }
     function renderListen() {
-      const pool = (currentSet()?.cards || []).filter(isAction);
+      const pool = questionBank();
       if (!pool.length) { empty('들을 수 있는 동작 이름이 아직 없어요. 다른 품새를 선택해 주세요.'); return; }
       const workspace = node('div', 'ps-question-workspace ps-listen-workspace');
       const prompt = node('section', 'ps-prompt ps-listen-prompt');
@@ -221,7 +222,7 @@
       const q = state.question;
       const count = node('strong', 'ps-listen-count', state.cue >= 0 ? (state.cue + 1) + ' / ' + state.sequence.length : pool.length + '개 동작'); prompt.append(count);
       if (q && state.cue >= 0) {
-        prompt.append(node('p', 'ps-listen-step', sourceStep(q.card, q.position) + '번 동작'));
+        prompt.append(node('p', 'ps-listen-step', movementNumber(q.card, q.position) + '번 동작'));
         if (state.hint || state.answer != null) prompt.append(photo(q.card, 'ps-listen-photo', true));
         else prompt.append(node('div', 'ps-hidden-photo', '들린 동작의 이름은?'));
         prompt.append(button(state.hint ? '사진 힌트 닫기' : '사진 힌트 보기', 'ps-hint-button', () => { state.hint = !state.hint; render(); }));
@@ -233,7 +234,7 @@
       const pace = node('label', 'ps-pace', '동작 간격'); const select = node('select'); select.dataset.suppressGameSpeech = ''; select.setAttribute('aria-label', '동작 사이 간격');
       [4, 6, 8, 10].forEach(seconds => { const o = node('option', '', seconds + '초'); o.value = seconds; o.selected = seconds === state.beatSeconds; select.append(o); });
       select.disabled = state.running; select.addEventListener('change', () => { state.beatSeconds = Number(select.value); }); pace.append(select);
-      panel.append(controls, pace, node('p', 'ps-listen-note', '준비·바로·종료 제외 · 반복 동작과 세부 번호는 원본 순서대로 읽어요. 전역 음성·속도·볼륨 설정을 사용해요.'));
+      panel.append(controls, pace, node('p', 'ps-listen-note', '차렷·준비·바로·쉬어 제외 · 품새 배우기와 같은 번호로 읽어요. 연결·반복 동작은 사진 순서를 유지해요. 전역 음성·속도·볼륨 설정을 사용해요.'));
       if (state.running || state.cue >= 0) panel.append(node('p', 'ps-actual-pace', '이번 듣기: 동작마다 ' + (state.beatMs / 1000).toFixed(1) + '초'));
       if (q && state.cue >= 0) renderAnswers(panel, q);
       else panel.append(node('p', 'ps-answer-intro', '각 동작을 듣고 원본의 이름을 골라 주세요.'));
@@ -243,12 +244,12 @@
       if (state.running || disposed) return;
       if (typeof global.sayGame !== 'function' || typeof global.clockAudio?.prepare !== 'function') { state.phase = '공용 음성 안내를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'; render(); return; }
       stopAudio(true);
-      state.sequence = (currentSet()?.cards || []).filter(isAction);
+      state.sequence = questionBank();
       if (!state.sequence.length) return;
       state.running = true; state.cue = -1; state.question = null; state.answer = null; state.hint = false; state.phase = '준비';
       // One fixed period for the whole sequence; allow longer source captions at the selected voice rate.
       const rate = Number(global.dojangAudioSettings?.get?.().speechRate) || 0.92;
-      const longest = Math.max(...state.sequence.map(card => text(card.label).length));
+      const longest = Math.max(...state.sequence.map(card => spokenAction(card).length));
       state.beatMs = Math.max(state.beatSeconds * 1000, Math.ceil((longest / (5.5 * rate) + 0.8) * 1000 / 500) * 500);
       const run = generation; render();
       const valid = () => !disposed && state.running && generation === run && root.isConnected && state.tab === 'listen';
@@ -256,7 +257,7 @@
         if (!valid()) return;
         if (index >= state.sequence.length) { stopAudio(true); state.phase = '전체 동작을 다 들었어요.'; render(); return; }
         state.cue = index; pickQuestion(state.sequence[index]); state.phase = '듣고 동작 이름을 골라요'; render();
-        global.sayGame(text(state.sequence[index].label));
+        global.sayGame(spokenAction(state.sequence[index]));
         timer = setTimeout(() => cue(index + 1, deadline + state.beatMs), Math.max(0, deadline + state.beatMs - Date.now()));
       }
       cancelPrepare = global.clockAudio.prepare(null, {
@@ -281,6 +282,17 @@
       if (!Array.isArray(incoming) || !incoming.length) { dataTimer = setTimeout(loadData, 250); return; }
       // Do not sort by numeric step: 11-1, 11-2 and repeated actions are distinct source photos.
       sets = incoming.filter(set => set && typeof set.id === 'string').map(set => ({ id: set.id, heading: text(set.heading), cards: Array.isArray(set.cards) ? set.cards.filter(card => card && typeof card === 'object') : [] }));
+      sets.filter(set => /^taegeuk-[1-8]$/.test(set.id)).forEach(set => {
+        // Derive each form's offset from its first action, never from photo index.
+        // Preserve every suffix, repeated number and source gap; do not invent missing steps.
+        const parsed = set.cards.map((card, position) => isAction(card) ? /^(\d+)((?:[.-]\d+)*[a-z]*)$/i.exec(sourceStep(card, position).trim()) : null);
+        const first = parsed.find(Boolean);
+        const offset = first ? Number(first[1]) - 1 : 0;
+        set.cards.forEach((card, position) => {
+          const part = parsed[position];
+          movementNumbers.set(card, part && Number(part[1]) - offset > 0 ? String(Number(part[1]) - offset) + part[2] : '');
+        });
+      });
       render();
     }
     root = node('section', 'ps-studio'); root.dataset.suppressGameSpeech = ''; root.setAttribute('aria-label', '사진으로 배우는 품새 연습실');

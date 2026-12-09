@@ -6,10 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { handleContest } = require('../poomsae-contest-api');
-const PORT = 3174;
-const BASE = `http://127.0.0.1:${PORT}`;
 const API = '/api/poomsae-contest';
-let server;
+let server, BASE;
 const fixtures = [];
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 test.before(async () => {
@@ -25,7 +23,8 @@ test.before(async () => {
     }
     res.writeHead(404); res.end('fallback');
   });
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(PORT, '127.0.0.1', resolve); });
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
+  BASE = `http://127.0.0.1:${server.address().port}`;
 });
 test.after(async () => {
   for (const c of fixtures) await call(c, 'close', {}, 'coach').catch(() => {});
