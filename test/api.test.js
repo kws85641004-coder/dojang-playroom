@@ -166,7 +166,8 @@ test('face kiosk arrivals are deduplicated and coach batch assignment updates at
   const dayHeader = Array(33).fill('');
   dayHeader[1] = '성명';
   for (let day = 1; day <= 31; day++) dayHeader[day + 1] = String(day);
-  const koreaDay = Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Seoul', day: 'numeric' }).format(new Date()));
+  const koreaTime = '2026-02-08T05:00:00Z';
+  const koreaDay = 8;
   const attendanceRow = name => {
     const row = Array(33).fill('');
     row[1] = name;
@@ -235,6 +236,7 @@ test('face kiosk arrivals are deduplicated and coach batch assignment updates at
   const child = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
     cwd: path.join(__dirname, '..'), env: {
       ...process.env, NODE_ENV: 'test', SHEETS_API_URL: `http://127.0.0.1:${mockPort}/v4/spreadsheets`, PORT: String(port), SPEC_ADMIN_PIN: 'test-pin', SPEC_SPREADSHEET_ID: 'mock',
+      DOJANG_TEST_NOW: koreaTime,
       GOOGLE_SERVICE_ACCOUNT_JSON: JSON.stringify({ client_email: 'mock@example.test', private_key: privateKey, token_uri: `http://127.0.0.1:${mockPort}/token` })
     }, stdio: ['ignore', 'ignore', 'inherit']
   });

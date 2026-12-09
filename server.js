@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { handleContest } = require('./poomsae-contest-api');
+const { handleAnnualFitness } = require('./annual-fitness');
 
 const root = __dirname;
 const port = Number(process.env.PORT || 3000);
@@ -225,7 +226,48 @@ const arenaClockSweep = setInterval(() => {
   for (const session of sessions.values()) for (let court = 1; court <= 10; court++) settleArenaClock(session, court);
 }, 100);
 arenaClockSweep.unref();
-function getSpreadsheetId() { return String(process.env.SPEC_SPREADSHEET_ID || '').trim(); }
+const LEGACY_SHEET_YEAR = 2026;
+const koreanClock = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+});
+function koreanDate() { return koreanTimestamp().slice(0, 10); }
+function sheetYear(dateStr) { return Number(dateStr.slice(0, 4)); }
+function configuredSheets() {
+  const result = new Map();
+  const legacy = String(process.env.SPEC_SPREADSHEET_ID || '').trim();
+  if (legacy) result.set(LEGACY_SHEET_YEAR, legacy);
+  for (const [key, value] of Object.entries(process.env)) {
+    const match = /^SPEC_SPREADSHEET_ID_(20\d{2})$/.exec(key);
+    const id = String(value || '').trim();
+    if (match && id) result.set(Number(match[1]), id);
+  }
+  return result;
+}
+function listConfiguredSheets(maxYear) {
+  return [...configuredSheets()].filter(([year]) => year <= maxYear)
+    .sort(([a], [b]) => b - a).map(([year, id]) => ({ year, id }));
+}
+function sheetYearError(year, duplicate = false) {
+  const error = new Error(duplicate ? `${year}년 출석부가 다른 연도와 같은 파일에 연결되어 있어요. 연도별 파일을 따로 연결해 주세요.` : `${year}년 출석부 파일이 아직 연결되지 않았어요. 관리자에게 새 출석부 연결을 요청해 주세요.`);
+  error.code = 'SHEET_YEAR_NOT_READY';
+  return error;
+}
+function resolveSpreadsheetId(dateStr) {
+  const year = sheetYear(dateStr);
+  const files = configuredSheets();
+  const id = files.get(year);
+  if (!id) throw sheetYearError(year);
+  if ([...files].some(([other, candidate]) => other < year && candidate === id)) throw sheetYearError(year, true);
+  return id;
+}
+function currentYearOnly(dateStr, today = koreanDate()) {
+  if (sheetYear(dateStr) !== sheetYear(today)) {
+    const error = new Error(`현재 ${sheetYear(today)}년 출석부에만 저장할 수 있어요. 날짜를 확인해 주세요.`);
+    error.code = 'SHEET_YEAR_READ_ONLY';
+    throw error;
+  }
+}
 
 function serviceAccount() {
   const filename = String(process.env.GOOGLE_SERVICE_ACCOUNT_FILE || '').trim();
@@ -283,90 +325,89 @@ async function sheetsRequest(endpoint, options = {}) {
   return data;
 }
 
-function spreadsheetEndpoint() {
-  const id = getSpreadsheetId();
-  if (!id) throw new Error('Spreadsheet ID is not configured');
+function spreadsheetEndpoint(id) {
+  if (!id) throw new Error('Spreadsheet ID is required');
   return encodeURIComponent(id);
 }
 
-async function getSheetMetadata() {
-  const id = spreadsheetEndpoint();
-  return sheetsRequest(`${id}?fields=properties(title),sheets(properties(sheetId,title))`);
+async function getSheetMetadata(id) {
+  return sheetsRequest(`${spreadsheetEndpoint(id)}?fields=properties(title),sheets(properties(sheetId,title))`);
 }
 
-async function readValues(range) {
-  const id = spreadsheetEndpoint();
+async function readValues(range, id) {
   const encodedRange = encodeURIComponent(range);
-  const data = await sheetsRequest(`${id}/values/${encodedRange}?majorDimension=ROWS`);
+  const data = await sheetsRequest(`${spreadsheetEndpoint(id)}/values/${encodedRange}?majorDimension=ROWS`);
   return data.values || [];
 }
 
-async function writeValues(range, values) {
-  const id = spreadsheetEndpoint();
+async function writeValues(range, values, id) {
   const encodedRange = encodeURIComponent(range);
-  return sheetsRequest(`${id}/values/${encodedRange}?valueInputOption=RAW`, {
+  return sheetsRequest(`${spreadsheetEndpoint(id)}/values/${encodedRange}?valueInputOption=RAW`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ majorDimension: 'ROWS', values })
   });
 }
 
-async function ensureSpecTab(metadata) {
+function appendValues(range, values, id) {
+  return sheetsRequest(`${spreadsheetEndpoint(id)}/values/${encodeURIComponent(range)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ majorDimension: 'ROWS', values })
+  });
+}
+
+async function ensureDataTab(metadata, tab, headers, id) {
   const sheets = metadata.sheets || [];
-  let target = sheets.find(sheet => sheet.properties?.title === SPEC_TAB);
+  let target = sheets.find(sheet => sheet.properties?.title === tab);
   if (!target) {
-    const result = await sheetsRequest(`${spreadsheetEndpoint()}:batchUpdate`, {
+    const result = await sheetsRequest(`${spreadsheetEndpoint(id)}:batchUpdate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ requests: [{ addSheet: { properties: { title: SPEC_TAB } } }] })
+      body: JSON.stringify({ requests: [{ addSheet: { properties: { title: tab } } }] })
     });
     target = result.replies?.[0]?.addSheet;
   }
-  const existing = await readValues(`${SPEC_TAB}!A1:H1`);
-  if (!existing.length || !existing[0]?.some(Boolean)) await writeValues(`${SPEC_TAB}!A1:H1`, [SPEC_HEADERS]);
-  return target?.properties?.sheetId ?? sheets.find(sheet => sheet.properties?.title === SPEC_TAB)?.properties?.sheetId;
-}
-
-async function ensureFaceQueueTab(metadata) {
-  const sheets = metadata.sheets || [];
-  let target = sheets.find(sheet => sheet.properties?.title === FACE_QUEUE_TAB);
-  if (!target) {
-    const result = await sheetsRequest(`${spreadsheetEndpoint()}:batchUpdate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ requests: [{ addSheet: { properties: { title: FACE_QUEUE_TAB } } }] })
-    });
-    target = result.replies?.[0]?.addSheet;
+  const headerRange = `${tab}!A1:${columnIndexToLetter(headers.length - 1)}1`;
+  const existing = await readValues(headerRange, id);
+  if (!existing.length || !existing[0]?.some(Boolean)) await writeValues(headerRange, [headers], id);
+  else if (id !== configuredSheets().get(LEGACY_SHEET_YEAR) && headers.some((header, index) => String(existing[0][index] || '').trim() !== header)) {
+    const error = new Error(`${tab} 탭의 첫 줄 형식이 달라 기록을 저장하지 않았어요.`);
+    error.code = 'SHEET_TAB_LAYOUT';
+    throw error;
   }
-  const existing = await readValues(`${FACE_QUEUE_TAB}!A1:G1`);
-  if (!existing.length || !existing[0]?.some(Boolean)) await writeValues(`${FACE_QUEUE_TAB}!A1:G1`, [FACE_QUEUE_HEADERS]);
-  return target?.properties?.sheetId ?? sheets.find(sheet => sheet.properties?.title === FACE_QUEUE_TAB)?.properties?.sheetId;
+  return target?.properties?.sheetId;
 }
 
-let faceSheetInfo = null;
-let faceSheetInfoUntil = 0;
-let faceSheetInfoPending = null;
+const faceSheetCache = new Map();
 
-async function getFaceSheetInfo() {
-  if (faceSheetInfo && Date.now() < faceSheetInfoUntil) return faceSheetInfo;
-  if (!faceSheetInfoPending) {
-    faceSheetInfoPending = (async () => {
-      const metadata = await getSheetMetadata();
-      const sheetId = await ensureFaceQueueTab(metadata);
-      faceSheetInfo = { metadata, sheetId };
-      faceSheetInfoUntil = Date.now() + 30000;
-      return faceSheetInfo;
-    })().finally(() => { faceSheetInfoPending = null; });
-  }
-  return faceSheetInfoPending;
+async function getFaceSheetInfo(id, create = false) {
+  const cached = faceSheetCache.get(id);
+  if (cached && (cached.pending || cached.until > Date.now()) && (cached.create || !create)) return cached.pending || cached.value;
+  if (create && cached?.pending) await cached.pending;
+  const latest = faceSheetCache.get(id);
+  if (latest?.create && (latest.pending || latest.until > Date.now())) return latest.pending || latest.value;
+  const entry = { create };
+  entry.pending = (async () => {
+    const metadata = await getSheetMetadata(id);
+    let sheetId = metadata.sheets?.find(sheet => sheet.properties?.title === FACE_QUEUE_TAB)?.properties?.sheetId;
+    if (create) sheetId = await ensureDataTab(metadata, FACE_QUEUE_TAB, FACE_QUEUE_HEADERS, id);
+    entry.value = { metadata, sheetId };
+    entry.until = Date.now() + 30000;
+    return entry.value;
+  })().catch(error => {
+    if (faceSheetCache.get(id) === entry) faceSheetCache.delete(id);
+    throw error;
+  }).finally(() => { entry.pending = null; });
+  faceSheetCache.set(id, entry);
+  return entry.pending;
 }
 
-async function listFaceQueue(dateStr, sheetInfo = null) {
-  await (sheetInfo || getFaceSheetInfo());
+async function listFaceQueue(dateStr, id, sheetInfo = null) {
+  const { sheetId } = sheetInfo || await getFaceSheetInfo(id);
+  if (!Number.isInteger(sheetId)) return [];
   let values;
-  try { values = await readValues(`${FACE_QUEUE_TAB}!A2:G`); }
+  try { values = await readValues(`${FACE_QUEUE_TAB}!A2:G`, id); }
   catch (error) {
-    if (error.status === 400 || error.status === 404) faceSheetInfoUntil = 0;
+    if (error.status === 400 || error.status === 404) faceSheetCache.delete(id);
     throw error;
   }
   return values.map((row, index) => ({
@@ -376,10 +417,8 @@ async function listFaceQueue(dateStr, sheetInfo = null) {
 }
 
 function koreanTimestamp() {
-  return new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
-  }).format(new Date()).replace(' ', 'T') + '+09:00';
+  const fixed = process.env.NODE_ENV === 'test' && process.env.DOJANG_TEST_NOW;
+  return koreanClock.format(fixed ? new Date(fixed) : new Date()).replace(' ', 'T') + '+09:00';
 }
 
 const faceArrivalTails = new Map();
@@ -401,13 +440,14 @@ function addFaceArrival(studentName, requestedDate) {
   const name = String(studentName || '').trim().slice(0, 60);
   if (!name) throw new Error('학생 이름을 확인해 주세요.');
   if (requestedDate !== undefined && date !== requestedDate) throw new Error('날짜가 바뀌었어요. 오늘 날짜로 다시 얼굴을 확인해 주세요.');
+  const spreadsheetId = resolveSpreadsheetId(date);
   // Current Sheets and enrolled templates use the roster name, not a shared student ID.
-  const key = JSON.stringify([date, name]);
+  const key = JSON.stringify([spreadsheetId, date, name]);
   for (const [oldKey, oldDate] of faceUncertainWrites) if (oldDate < date) faceUncertainWrites.delete(oldKey);
   const previousWork = faceArrivalTails.get(key) || Promise.resolve();
   const work = previousWork.then(async () => {
-    const sheetInfo = await getFaceSheetInfo();
-    const queue = await listFaceQueue(date, sheetInfo);
+    const sheetInfo = await getFaceSheetInfo(spreadsheetId, true);
+    const queue = await listFaceQueue(date, spreadsheetId, sheetInfo);
     const previous = queue.find(entry => entry.studentName === name);
     if (previous) {
       faceUncertainWrites.delete(key);
@@ -417,10 +457,11 @@ function addFaceArrival(studentName, requestedDate) {
     // in this process while the outcome is unknown; a retry checks the sheet again.
     if (faceUncertainWrites.has(key)) throw uncertainFaceArrival();
     const monthTab = pickMonthTab(sheetInfo.metadata, date);
-    const [header = [], ...rows] = await readValues(`'${monthTab}'!A3:AZ`);
+    const [header = [], ...rows] = await readValues(`'${monthTab}'!A3:AZ`, spreadsheetId);
     const students = rows.filter(row => String(row?.[1] || '').trim() === name && isRosterName(name));
     if (students.length !== 1) throw new Error(students.length ? '학생 이름이 중복돼요. 사범님이 출석부에서 확인해 주세요.' : '학생을 명단에서 찾을 수 없어요.');
     const col = header.findIndex((cell, index) => index >= 2 && String(cell || '').trim() === String(Number(date.slice(8, 10))));
+    if (col < 0) throw new Error(`${monthTab} 탭에서 ${Number(date.slice(8, 10))}일 열을 찾을 수 없어요.`);
     const existingMark = String(students[0][col] || '').trim();
     const alreadyAssigned = ['2', '3', '4', '5'].includes(existingMark);
     const status = alreadyAssigned ? 'assigned' : 'waiting';
@@ -428,7 +469,7 @@ function addFaceArrival(studentName, requestedDate) {
     const id = crypto.randomUUID();
     const range = encodeURIComponent(`${FACE_QUEUE_TAB}!A:G`);
     try {
-      const written = await sheetsRequest(`${spreadsheetEndpoint()}/values/${range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
+      const written = await sheetsRequest(`${spreadsheetEndpoint(spreadsheetId)}/values/${range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         signal: AbortSignal.timeout(8000),
         body: JSON.stringify({ majorDimension: 'ROWS', values: [[id, date, name, arrivedAt, status, mark, arrivedAt]] })
@@ -437,7 +478,7 @@ function addFaceArrival(studentName, requestedDate) {
     } catch (error) {
       if ([400, 401, 403, 404, 429].includes(error.status)) throw error; // Definitive Sheets rejection.
       faceUncertainWrites.set(key, date);
-      const reconciled = (await listFaceQueue(date, sheetInfo).catch(() => [])).find(entry => entry.studentName === name);
+      const reconciled = (await listFaceQueue(date, spreadsheetId, sheetInfo).catch(() => [])).find(entry => entry.studentName === name);
       if (!reconciled) throw uncertainFaceArrival();
       faceUncertainWrites.delete(key);
       return reconciled.id === id
@@ -456,15 +497,17 @@ async function assignFaceQueue(dateStr, ids, mark) {
   if (!['2', '3', '4', '5'].includes(String(mark))) throw new Error('타임을 선택해 주세요.');
   const uniqueIds = [...new Set((Array.isArray(ids) ? ids : []).map(id => String(id)).filter(id => /^[0-9a-f-]{36}$/i.test(id)))].slice(0, 100);
   if (!uniqueIds.length) throw new Error('배정할 학생을 선택해 주세요.');
-  const { metadata, sheetId: queueSheetId } = await getFaceSheetInfo();
-  const queue = await listFaceQueue(dateStr, { metadata, sheetId: queueSheetId });
+  currentYearOnly(dateStr);
+  const id = resolveSpreadsheetId(dateStr);
+  const { metadata, sheetId: queueSheetId } = await getFaceSheetInfo(id);
+  const queue = await listFaceQueue(dateStr, id, { metadata, sheetId: queueSheetId });
   const selected = queue.filter(entry => uniqueIds.includes(entry.id) && entry.status === 'waiting');
   if (selected.length !== uniqueIds.length) throw new Error('선택한 대기 항목이 변경됐어요. 새로고침 후 다시 선택해 주세요.');
   const monthTab = pickMonthTab(metadata, dateStr);
   const monthSheet = (metadata.sheets || []).find(sheet => sheet.properties?.title === monthTab);
   if (!Number.isInteger(queueSheetId) || !Number.isInteger(monthSheet?.properties?.sheetId)) throw new Error('출석부 시트 정보를 확인해 주세요.');
   const dayNum = String(Number(dateStr.slice(8, 10)));
-  const grid = await readValues(`'${monthTab}'!A3:AZ`);
+  const grid = await readValues(`'${monthTab}'!A3:AZ`, id);
   const headerRow = grid[0] || [];
   let attendanceCol = -1;
   for (let c = 2; c < headerRow.length; c++) {
@@ -497,7 +540,7 @@ async function assignFaceQueue(dateStr, ids, mark) {
       fields: 'userEnteredValue'
     } });
   }
-  await sheetsRequest(`${spreadsheetEndpoint()}:batchUpdate`, {
+  await sheetsRequest(`${spreadsheetEndpoint(id)}:batchUpdate`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ requests })
   });
   return { ok: true, assigned: selected.map(entry => ({ id: entry.id, studentName: entry.studentName, mark })) };
@@ -539,76 +582,89 @@ function rowToRecord(row, rowIndex) {
   };
 }
 
-async function listRecords() {
-  const metadata = await getSheetMetadata();
-  await ensureSpecTab(metadata);
-  const values = await readValues(`${SPEC_TAB}!A2:H`);
+async function listRecords(id, metadata = null) {
+  metadata ||= await getSheetMetadata(id);
+  if (!metadata.sheets?.some(sheet => sheet.properties?.title === SPEC_TAB)) return [];
+  const values = await readValues(`${SPEC_TAB}!A2:H`, id);
   return values.map((row, index) => rowToRecord(row, index + 2)).filter(Boolean);
 }
 
-// Serialize batch writes so simultaneous retries cannot append the same rows twice.
+// Serialize mutations so retries and row deletions cannot race with appends or edits.
 let specBatchTail = Promise.resolve();
-function saveRecordBatch(records, batchId) {
-  const work = specBatchTail.then(async () => {
-    const existing = await listRecords();
+function serializeSpecWrite(run) {
+  const work = specBatchTail.then(run);
+  specBatchTail = work.catch(() => {});
+  return work;
+}
+function saveRecordBatch(records, batchId, id, year) {
+  return serializeSpecWrite(async () => {
+    const metadata = await getSheetMetadata(id);
+    const existing = await listRecords(id, metadata);
     const byId = new Map(existing.map(record => [record.id, record]));
     const updatedAt = new Date().toISOString();
     const requested = new Map();
     for (const value of records) {
-      const digest = crypto.createHash('sha256').update(`spec:${batchId}:${JSON.stringify(value)}`).digest('hex');
-      const id = `${digest.slice(0,8)}-${digest.slice(8,12)}-4${digest.slice(13,16)}-8${digest.slice(17,20)}-${digest.slice(20,32)}`;
-      requested.set(id, { id, ...value, updatedAt });
+      // The year salt preserves existing 2026 IDs and avoids collisions with new files.
+      const prefix = year === LEGACY_SHEET_YEAR ? 'spec' : `spec:${year}`;
+      const digest = crypto.createHash('sha256').update(`${prefix}:${batchId}:${JSON.stringify(value)}`).digest('hex');
+      const recordId = `${digest.slice(0,8)}-${digest.slice(8,12)}-4${digest.slice(13,16)}-8${digest.slice(17,20)}-${digest.slice(20,32)}`;
+      requested.set(recordId, { id: recordId, ...value, updatedAt });
     }
     const missing = [...requested.values()].filter(record => !byId.has(record.id));
     if (missing.length) {
       const values = missing.map(v => [v.id, v.date, v.studentName, v.kind, v.title, v.result, v.memo, v.updatedAt]);
-      const range = encodeURIComponent(`${SPEC_TAB}!A:H`);
-      await sheetsRequest(`${spreadsheetEndpoint()}/values/${range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
-        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({majorDimension:'ROWS', values})
-      });
+      await ensureDataTab(metadata, SPEC_TAB, SPEC_HEADERS, id);
+      await appendValues(`${SPEC_TAB}!A:H`, values, id);
     }
     return { records:[...requested.values()].map(v => byId.get(v.id) || v), created:missing.length, existing:requested.size-missing.length };
   });
-  specBatchTail = work.catch(() => {});
-  return work;
 }
 
-function pickMonthTab(metadata, dateStr) {
+function pickMonthTab(metadata, dateStr, allowLegacyFallback = false) {
   const titles = (metadata.sheets || []).map(sheet => String(sheet.properties?.title || ''));
-  const monthTabs = titles.filter(title => /^(?:[1-9]|1[0-2])월$/.test(title));
-  if (!monthTabs.length) throw new Error('월별 출석부 탭을 찾을 수 없습니다.');
-  const monthNum = dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
-    ? Number(dateStr.slice(5, 7))
-    : (new Date().getMonth() + 1);
-  const wanted = `${monthNum}월`;
-  return monthTabs.includes(wanted)
-    ? wanted
-    : monthTabs.slice().sort((a, b) => Number(b.slice(0, -1)) - Number(a.slice(0, -1)))[0];
+  const wanted = `${Number(dateStr.slice(5, 7))}월`;
+  if (titles.includes(wanted)) return wanted;
+  // Only the existing roster reader keeps its historical fallback. Writes never do.
+  if (allowLegacyFallback && sheetYear(dateStr) === LEGACY_SHEET_YEAR) {
+    const months = titles.filter(title => /^(?:[1-9]|1[0-2])월$/.test(title));
+    if (months.length) return months.sort((a, b) => Number(b.slice(0, -1)) - Number(a.slice(0, -1)))[0];
+  }
+  throw new Error(`${sheetYear(dateStr)}년 출석부에서 ${wanted} 탭을 찾을 수 없어요.`);
 }
 
-async function loadRoster(dateStr = '') {
-  const metadata = await getSheetMetadata();
-  const monthTab = pickMonthTab(metadata, dateStr);
-  const rows = await readValues(`'${monthTab}'!A4:B`);
+async function loadRoster(dateStr = koreanDate(), id = resolveSpreadsheetId(dateStr)) {
+  const metadata = await getSheetMetadata(id);
+  const monthTab = pickMonthTab(metadata, dateStr, true);
+  const rows = await readValues(`'${monthTab}'!A4:B`, id);
   const seen = new Set();
   const names = [];
+  const students = [];
+  let group = '미분류';
   for (const row of rows) {
     const name = String(row?.[1] || '').trim();
+    const groupLabel = [row?.[0], row?.[1]].map(value => String(value || '').trim()).find(value => /^\d{1,2}\s*시부$/.test(value));
+    if (groupLabel) group = groupLabel.replace(/\s+/g, '');
     if (!isRosterName(name)) continue;
-    if (!seen.has(name)) { seen.add(name); names.push(name); }
+    if (!seen.has(name)) { seen.add(name); names.push(name); students.push({ name, raw: name, group }); }
   }
-  return { monthTab, names };
+  return { monthTab, names, students };
+}
+
+async function verifyRosterNames(dateStr, id, names) {
+  const roster = new Set((await loadRoster(dateStr, id)).names);
+  if (names.some(name => !roster.has(name))) throw new Error('학생을 올해 출석부 명단에서 찾을 수 없어요. 명단을 다시 불러와 주세요.');
 }
 
 function isRosterName(name) {
-  return Boolean(name && name !== '성명' && !/^\d+(?:시부)?$/.test(name));
+  return Boolean(name && name !== '성명' && !/^\d+(?:\s*시부)?$/.test(name));
 }
 
 async function getAttendanceForDate(dateStr) {
-  const metadata = await getSheetMetadata();
+  const id = resolveSpreadsheetId(dateStr);
+  const metadata = await getSheetMetadata(id);
   const monthTab = pickMonthTab(metadata, dateStr);
   const dayNum = String(Number(String(dateStr || '').slice(8, 10)) || new Date().getDate());
-  const grid = await readValues(`'${monthTab}'!A3:AZ`);
+  const grid = await readValues(`'${monthTab}'!A3:AZ`, id);
   const headerRow = grid[0] || [];
   let colIdx = -1;
   for (let c = 2; c < headerRow.length; c++) {
@@ -626,10 +682,12 @@ async function getAttendanceForDate(dateStr) {
 }
 
 async function upsertAttendance(dateStr, studentName, mark) {
-  const metadata = await getSheetMetadata();
+  currentYearOnly(dateStr);
+  const id = resolveSpreadsheetId(dateStr);
+  const metadata = await getSheetMetadata(id);
   const monthTab = pickMonthTab(metadata, dateStr);
   const dayNum = String(Number(String(dateStr || '').slice(8, 10)) || new Date().getDate());
-  const grid = await readValues(`'${monthTab}'!A3:AZ`);
+  const grid = await readValues(`'${monthTab}'!A3:AZ`, id);
   const headerRow = grid[0] || [];
   let colIdx = -1;
   for (let c = 2; c < headerRow.length; c++) {
@@ -648,7 +706,7 @@ async function upsertAttendance(dateStr, studentName, mark) {
   if (rowIdx < 0) throw new Error(`${monthTab} 탭에서 ${studentName} 이름을 찾을 수 없어요.`);
 
   const colLetter = columnIndexToLetter(colIdx);
-  await writeValues(`'${monthTab}'!${colLetter}${rowIdx}`, [[String(mark || '')]]);
+  await writeValues(`'${monthTab}'!${colLetter}${rowIdx}`, [[String(mark || '')]], id);
 }
 
 function hasGoogleCredentials() {
@@ -656,7 +714,7 @@ function hasGoogleCredentials() {
 }
 
 function isSpecConfigured() {
-  return Boolean(String(process.env.SPEC_ADMIN_PIN || '').trim() && getSpreadsheetId() && hasGoogleCredentials());
+  return Boolean(String(process.env.SPEC_ADMIN_PIN || '').trim() && configuredSheets().size && hasGoogleCredentials());
 }
 
 function authorizeSpec(req, requiredScope = 'coach') {
@@ -683,8 +741,10 @@ function hasCapability(req, header, expected) {
 
 function apiError(res, error) {
   if (error?.code === 'FACE_ARRIVAL_UNCERTAIN') return json(res, 503, { error: error.message });
+  if (error?.code === 'SHEET_YEAR_NOT_READY') return json(res, 503, { error: error.message, code: error.code });
+  if (error?.code === 'SHEET_YEAR_READ_ONLY' || error?.code === 'SHEET_TAB_LAYOUT') return json(res, 409, { error: error.message, code: error.code });
   console.error('[spec-records]', error?.message || error);
-  if (/^(날짜|아이 |학생|타임|배정|이미 |선택한 대기 항목)/.test(error?.message || '') || error?.message?.includes('찾을 수 없')) {
+  if (/^(날짜|아이 |학생|타임|배정|이미 |선택한 대기 항목|내용을 입력)/.test(error?.message || '') || error?.message?.includes('찾을 수 없')) {
     return json(res, 400, { error: error.message });
   }
   return json(res, 502, { error: 'Google Sheets 연결을 확인해 주세요. Render의 시트 설정과 권한을 확인해야 합니다.' });
@@ -702,7 +762,11 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/poomsae-contest') && await handleContest(req, res, url)) return;
 
     if (req.method === 'GET' && url.pathname === '/api/spec/status') {
-      return json(res, 200, { configured: isSpecConfigured() });
+      const today = koreanDate();
+      const year = sheetYear(today);
+      let yearConnected = false;
+      try { yearConnected = Boolean(resolveSpreadsheetId(today)); } catch (_) {}
+      return json(res, 200, { configured: isSpecConfigured(), year, yearConnected, annualFitness: year > LEGACY_SHEET_YEAR });
     }
 
     if (req.method === 'POST' && url.pathname === '/api/spec/auth') {
@@ -729,7 +793,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'GET' && url.pathname === '/api/face/roster') {
         const dateStr = String(url.searchParams.get('date') || '').trim();
         if (dateStr && !isValidDateString(dateStr)) return json(res, 400, { error: '날짜 형식을 확인해 주세요.' });
-        return json(res, 200, await loadRoster(dateStr));
+        return json(res, 200, await loadRoster(dateStr || koreanDate()));
       }
       if (req.method === 'POST' && url.pathname === '/api/face/arrival') {
         const body = await readBody(req);
@@ -741,17 +805,34 @@ const server = http.createServer(async (req, res) => {
 
     if (url.pathname.startsWith('/api/spec/') && url.pathname !== '/api/spec/status' && url.pathname !== '/api/spec/auth') {
       if (!authorizeSpec(req)) return json(res, 401, { error: 'unauthorized' });
+      const today = koreanDate();
+      const activeYear = sheetYear(today);
+      if (url.pathname === '/api/spec/fitness' && await handleAnnualFitness(req, res, url, {
+        json, readBody, readValues, writeValues, getSheetMetadata, ensureDataTab, appendValues,
+        sheetsRequest, spreadsheetEndpoint, loadRoster, resolveSpreadsheetId, listConfiguredSheets,
+        koreanDate: () => today, isValidDateString
+      })) return;
 
       if (req.method === 'GET' && url.pathname === '/api/spec/roster') {
-        const dateStr = String(url.searchParams.get('date') || '').trim();
-        if (dateStr && !isValidDateString(dateStr)) return json(res, 400, { error: '날짜 형식을 확인해 주세요.' });
+        const dateStr = String(url.searchParams.get('date') || today).trim();
+        if (!isValidDateString(dateStr)) return json(res, 400, { error: '날짜 형식을 확인해 주세요.' });
         const roster = await loadRoster(dateStr);
-        return json(res, 200, roster);
+        return json(res, 200, { ...roster, year: sheetYear(dateStr) });
       }
 
       if (req.method === 'GET' && url.pathname === '/api/spec/records') {
-        const records = await listRecords();
-        return json(res, 200, { records });
+        const files = listConfiguredSheets(activeYear).reverse();
+        const seen = new Set();
+        const uniqueFiles = files.filter(({id}) => !seen.has(id) && seen.add(id)).reverse();
+        const results = await Promise.allSettled(uniqueFiles.map(async ({year, id}) =>
+          (await listRecords(id)).map(record => year === activeYear ? record : { ...record, sourceYear: year })));
+        const unavailableYears = uniqueFiles.filter((_, index) => results[index].status === 'rejected').map(file => file.year);
+        if (results.length && unavailableYears.length === results.length) throw results[0].reason;
+        const recordsById = new Map();
+        for (const result of results) if (result.status === 'fulfilled') {
+          for (const record of result.value) if (!recordsById.has(record.id)) recordsById.set(record.id, record);
+        }
+        return json(res, 200, { records: [...recordsById.values()], year: activeYear, unavailableYears });
       }
 
       if (req.method === 'POST' && url.pathname === '/api/spec/records/batch') {
@@ -762,20 +843,26 @@ const server = http.createServer(async (req, res) => {
         let records;
         try { records = body.records.map(normalizeRecord); }
         catch (error) { return json(res, 400, {error:error.message}); }
-        return json(res, 200, await saveRecordBatch(records, body.batchId));
+        const id = resolveSpreadsheetId(today);
+        if (body.year != null && body.year !== activeYear) return json(res, 409, { error: '연도가 바뀌었어요. 출석부를 다시 열고 명단을 확인해 주세요.' });
+        if (records.some(record => sheetYear(record.date) > activeYear)) return json(res, 400, { error: '다음 해 참여 기록은 아직 저장할 수 없어요.' });
+        if (activeYear > LEGACY_SHEET_YEAR) await verifyRosterNames(today, id, records.map(record => record.studentName));
+        return json(res, 200, await saveRecordBatch(records, body.batchId, id, activeYear));
       }
 
       if (req.method === 'POST' && url.pathname === '/api/spec/records') {
         const body = await readBody(req);
         const value = normalizeRecord(body);
-        const metadata = await getSheetMetadata();
-        await ensureSpecTab(metadata);
+        const spreadsheetId = resolveSpreadsheetId(today);
+        if (body.year != null && body.year !== activeYear) return json(res, 409, { error: '연도가 바뀌었어요. 출석부를 다시 열어 주세요.' });
+        if (sheetYear(value.date) > activeYear) return json(res, 400, { error: '다음 해 참여 기록은 아직 저장할 수 없어요.' });
+        if (activeYear > LEGACY_SHEET_YEAR) await verifyRosterNames(today, spreadsheetId, [value.studentName]);
         const id = crypto.randomUUID();
         const updatedAt = new Date().toISOString();
         const row = [id, value.date, value.studentName, value.kind, value.title, value.result, value.memo, updatedAt];
-        const range = encodeURIComponent(`${SPEC_TAB}!A:H`);
-        await sheetsRequest(`${spreadsheetEndpoint()}/values/${range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ majorDimension: 'ROWS', values: [row] })
+        await serializeSpecWrite(async () => {
+          await ensureDataTab(await getSheetMetadata(spreadsheetId), SPEC_TAB, SPEC_HEADERS, spreadsheetId);
+          await appendValues(`${SPEC_TAB}!A:H`, [row], spreadsheetId);
         });
         return json(res, 201, { id });
       }
@@ -800,7 +887,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'GET' && url.pathname === '/api/spec/face-queue') {
         const dateStr = String(url.searchParams.get('date') || '').trim();
         if (!isValidDateString(dateStr)) return json(res, 400, { error: '날짜 형식을 확인해 주세요.' });
-        return json(res, 200, { date: dateStr, entries: await listFaceQueue(dateStr) });
+        return json(res, 200, { date: dateStr, entries: await listFaceQueue(dateStr, resolveSpreadsheetId(dateStr)) });
       }
 
       if (req.method === 'POST' && url.pathname === '/api/spec/face-queue/assign') {
@@ -812,23 +899,27 @@ const server = http.createServer(async (req, res) => {
 
       const match = url.pathname.match(/^\/api\/spec\/records\/([0-9a-f-]{36})$/i);
       if (match && (req.method === 'PUT' || req.method === 'DELETE')) {
-        const records = await listRecords();
-        const target = records.find(record => record.id === match[1]);
-        if (!target) return json(res, 404, { error: 'record_not_found' });
-        const metadata = await getSheetMetadata();
-        const sheetId = await ensureSpecTab(metadata);
-        if (req.method === 'PUT') {
-          const body = await readBody(req);
-          const value = normalizeRecord(body);
-          const updatedAt = new Date().toISOString();
-          await writeValues(`${SPEC_TAB}!A${target.rowIndex}:H${target.rowIndex}`, [[target.id, value.date, value.studentName, value.kind, value.title, value.result, value.memo, updatedAt]]);
-          return json(res, 200, { ok: true });
-        }
-        if (!Number.isInteger(sheetId)) throw new Error('Spec sheet ID is unavailable');
-        await sheetsRequest(`${spreadsheetEndpoint()}:batchUpdate`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ requests: [{ deleteDimension: { range: { sheetId, dimension: 'ROWS', startIndex: target.rowIndex - 1, endIndex: target.rowIndex } } }] })
+        const id = resolveSpreadsheetId(today);
+        const value = req.method === 'PUT' ? normalizeRecord(await readBody(req)) : null;
+        if (value && sheetYear(value.date) > activeYear) return json(res, 400, { error: '다음 해 참여 기록은 아직 저장할 수 없어요.' });
+        const changed = await serializeSpecWrite(async () => {
+          const metadata = await getSheetMetadata(id);
+          const target = (await listRecords(id, metadata)).find(record => record.id === match[1]);
+          if (!target) return false;
+          const sheetId = await ensureDataTab(metadata, SPEC_TAB, SPEC_HEADERS, id);
+          if (value) {
+            const updatedAt = new Date().toISOString();
+            await writeValues(`${SPEC_TAB}!A${target.rowIndex}:H${target.rowIndex}`, [[target.id, value.date, value.studentName, value.kind, value.title, value.result, value.memo, updatedAt]], id);
+          } else {
+            if (!Number.isInteger(sheetId)) throw new Error('Spec sheet ID is unavailable');
+            await sheetsRequest(`${spreadsheetEndpoint(id)}:batchUpdate`, {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ requests: [{ deleteDimension: { range: { sheetId, dimension: 'ROWS', startIndex: target.rowIndex - 1, endIndex: target.rowIndex } } }] })
+            });
+          }
+          return true;
         });
+        if (!changed) return json(res, 404, { error: '올해 파일에 없는 기록이에요. 지난 기록은 조회만 할 수 있어요.' });
         return json(res, 200, { ok: true });
       }
       return json(res, 404, { error: 'not_found' });

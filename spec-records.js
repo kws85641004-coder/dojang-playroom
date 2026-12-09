@@ -15,13 +15,12 @@
     root: null, token: '', names: [], records: [], editing: null, loading: false, saving: false,
     filterName: '', filterKind: '', generation: 0, draft: null, selectedNames: new Set(),
     rosterQuery: '', batchId: '', completedNames: new Set(), batchResults: [], message: '', messageError: false,
-    rankMin: readRankMin(), detailNameLimit: NAME_PAGE_SIZE, detailStickerLimits: new Map()
+    rankMin: readRankMin(), detailNameLimit: NAME_PAGE_SIZE, detailStickerLimits: new Map(),
+    year: null, rosterError: '', unavailableYears: []
   };
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-  const today = () => {
-    const date = new Date();
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-  };
+  const koreaCalendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const today = () => koreaCalendar.format(new Date());
   const blankDraft = () => ({ date: today(), kind: '스펙', title: '', result: '' });
   const request = async (path, options = {}) => {
     const headers = { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(state.token ? { 'X-Spec-Session': state.token } : {}), ...(options.headers || {}) };
@@ -50,6 +49,7 @@
     state.token = ''; state.names = []; state.records = []; state.editing = null; state.saving = false;
     resetDraft(); state.batchResults = []; state.message = ''; state.messageError = false;
     state.filterName = ''; state.filterKind = ''; resetDetailLimits();
+    state.year = null; state.rosterError = ''; state.unavailableYears = [];
     sessionStorage.removeItem(TOKEN_KEY);
     if (typeof setSpecToken === 'function') setSpecToken('');
   };
@@ -125,6 +125,7 @@
     <ol class="spec-ranking-list" data-spec-ranking-list aria-label="스티커 순위"></ol></section>`;
   const detailMarkup = () => `<section class="spec-records spec-panel" aria-labelledby="specDetailsHeading">
     <div class="spec-panel-heading"><h3 id="specDetailsHeading">상세기록표</h3></div>
+    ${state.unavailableYears.length ? `<p class="spec-row-empty" role="status">${escapeHtml(state.unavailableYears.join('년, '))}년 기록을 불러오지 못했어요. 현재 연결된 기록만 표시해요.</p>` : ''}
     <div class="spec-filters"><label for="specFilterName">기록 검색<input id="specFilterName" type="search" value="${escapeHtml(state.filterName)}" placeholder="이름·내용·날짜 검색" autocomplete="off"></label><label for="specFilterKind">분류<select id="specFilterKind"><option value="">전체</option>${KINDS.map(kind => `<option value="${kind}" ${state.filterKind === kind ? 'selected' : ''}>${kind}</option>`).join('')}</select></label></div>
     <p class="spec-list-count" data-spec-detail-count role="status"></p><div class="spec-student-list" data-spec-student-list></div>
     <button class="spec-detail-more" type="button" data-spec-more-names hidden>아이 더 보기</button></section>`;
@@ -152,7 +153,7 @@
   const stickerMarkup = ({ record, date }) => `<li class="spec-sticker"><details class="spec-sticker-card" data-spec-sticker-id="${escapeHtml(record.id)}">
     <summary><strong class="spec-sticker-title">${escapeHtml(stickerTitle(record))}</strong>${date.datetime ? `<time class="spec-sticker-date" datetime="${escapeHtml(date.datetime)}" title="${escapeHtml(date.full)}">${escapeHtml(date.label)}</time>` : `<span class="spec-sticker-date">${escapeHtml(date.label)}</span>`}</summary>
     <div class="spec-sticker-detail"><p><b>${escapeHtml(record.kind)}</b> · ${escapeHtml(record.title)}${record.result ? ` · ${escapeHtml(record.result)}` : ''}<br>${escapeHtml(date.full)}</p>
-    <div class="spec-record-actions"><button type="button" data-edit="${escapeHtml(record.id)}" aria-label="${escapeHtml(record.studentName)} ${escapeHtml(stickerTitle(record))} 기록 수정" ${state.saving ? 'disabled' : ''}>수정</button><button type="button" class="delete" data-delete="${escapeHtml(record.id)}" aria-label="${escapeHtml(record.studentName)} ${escapeHtml(stickerTitle(record))} 기록 삭제" ${state.saving ? 'disabled' : ''}>삭제</button></div></div></details></li>`;
+    ${record.sourceYear ? `<p>${escapeHtml(record.sourceYear)}년 파일 · 조회 전용</p>` : `<div class="spec-record-actions"><button type="button" data-edit="${escapeHtml(record.id)}" aria-label="${escapeHtml(record.studentName)} ${escapeHtml(stickerTitle(record))} 기록 수정" ${state.saving ? 'disabled' : ''}>수정</button><button type="button" class="delete" data-delete="${escapeHtml(record.id)}" aria-label="${escapeHtml(record.studentName)} ${escapeHtml(stickerTitle(record))} 기록 삭제" ${state.saving ? 'disabled' : ''}>삭제</button></div>`}</div></details></li>`;
   const updateDetails = byName => {
     const rows = detailRows(byName);
     const list = state.root.querySelector('[data-spec-student-list]');
@@ -229,7 +230,8 @@
     frame(`${heading('', `<button type="button" data-spec-logout class="spec-logout" ${state.saving ? 'disabled' : ''}>잠금</button>`)}
       <div class="spec-layout">${rankMarkup()}${detailMarkup()}<form class="spec-form spec-panel" data-spec-form aria-labelledby="specFormHeading">
         <div class="spec-form-title"><h3 id="specFormHeading">${editing ? '참여 기록 수정' : '새 참여 기록'}</h3>${editing ? `<button type="button" data-cancel-edit class="spec-cancel" ${state.saving ? 'disabled' : ''}>취소</button>` : '<span>여러 아이 한 번에 등록</span>'}</div>
-        <fieldset class="spec-form-fields" ${state.saving ? 'disabled' : ''}>
+        ${state.rosterError ? `<p class="spec-status error" role="status">${escapeHtml(state.rosterError)}</p><button type="button" data-spec-year-reload class="spec-cancel">출석부 다시 연결</button>` : ''}
+        <fieldset class="spec-form-fields" ${state.saving || state.rosterError ? 'disabled' : ''}>
         ${editing ? `<label for="specStudentName">아이 이름<select id="specStudentName" name="studentName" required><option value="">출석부 명단</option>${studentOptions}</select></label><p class="spec-edit-note">이 기록 한 건만 수정해요. 다른 아이의 기록은 바뀌지 않아요.</p>` : ''}
         ${editing && originalPeriod(editing) ? `<p class="spec-edit-note spec-import-note">원본 시기: ${escapeHtml(periodLabel(originalPeriod(editing)))}. 아래 날짜는 실제 행사일이 아닌 이관 등록일이에요. 날짜를 바꿔 저장하면 새 날짜를 참여일로 사용하고, 원본 시기는 참고 메모로 보존해요.</p>` : ''}
         <label class="spec-date-field" for="specDate">${editing && originalPeriod(editing) ? '이관 등록일 (실제 참여 날짜로 수정 가능)' : '참여 날짜'}<input id="specDate" type="date" name="date" value="${escapeHtml(draft.date)}" required></label>
@@ -237,12 +239,13 @@
         <label for="specTitle">행사·심사 이름<input id="specTitle" name="title" maxlength="120" value="${escapeHtml(draft.title)}" placeholder="예: 승급 심사, 태권도 대회" required></label>
         <label for="specResult">결과·급수 <span class="spec-optional">선택</span><input id="specResult" name="result" maxlength="120" value="${escapeHtml(draft.result)}" placeholder="예: 1위, 2품 승급"></label>
         ${editing ? '' : rosterMarkup()}</fieldset>
-        <button class="spec-primary" id="specSaveRecord" type="submit" ${state.saving ? 'disabled' : ''}>${submitLabel()}</button><p data-spec-status class="spec-status ${state.messageError ? 'error' : ''}" role="status" aria-live="polite">${escapeHtml(state.message)}</p>
+        <button class="spec-primary" id="specSaveRecord" type="submit" ${state.saving || state.rosterError ? 'disabled' : ''}>${submitLabel()}</button><p data-spec-status class="spec-status ${state.messageError ? 'error' : ''}" role="status" aria-live="polite">${escapeHtml(state.message)}</p>
         <section class="spec-batch-progress" id="specBatchProgress" data-spec-progress aria-labelledby="specProgressHeading" aria-live="polite" aria-relevant="text" hidden></section>
       </form></div>`);
     const root = state.root;
     const form = root.querySelector('[data-spec-form]');
     form.addEventListener('submit', saveRecord);
+    root.querySelector('[data-spec-year-reload]')?.addEventListener('click', loadData);
     const rememberDraft = event => {
       if (state.saving || !['date', 'kind', 'title', 'result', 'studentName'].includes(event.target.name)) return;
       captureDraft(form);
@@ -345,7 +348,7 @@
   };
   const saveRecord = async event => {
     event.preventDefault();
-    if (state.saving) return;
+    if (state.saving || state.rosterError) return;
     const form = event.currentTarget;
     if (!form.reportValidity()) return;
     const data = { ...captureDraft(form) };
@@ -381,7 +384,7 @@
     let authExpired = false;
     state.batchResults.forEach(item => { item.status = 'saving'; }); updateProgress();
     try {
-      const response = await request('/api/spec/records/batch', {method:'POST', body:JSON.stringify({batchId:state.batchId, records:names.map(studentName => ({...data,studentName}))})});
+      const response = await request('/api/spec/records/batch', {method:'POST', body:JSON.stringify({batchId:state.batchId, year:state.year ?? undefined, records:names.map(studentName => ({...data,studentName}))})});
       if (generation !== state.generation) return;
       const saved = Array.isArray(response.records) ? response.records : [];
       if (!names.every(name => saved.some(record => record.studentName === name && record.id))) throw new Error('저장 결과를 확인하지 못했어요. 같은 내용으로 다시 시도하면 중복 없이 확인해요.');
@@ -411,13 +414,24 @@
     const generation = state.generation;
     state.loading = true;
     try {
-      const [roster, records] = await Promise.all([request('/api/spec/roster'), request('/api/spec/records')]);
+      const [rosterResult, recordsResult] = await Promise.allSettled([request('/api/spec/roster'), request('/api/spec/records')]);
       if (generation !== state.generation) return;
+      const unauthorized = [rosterResult, recordsResult].find(result => result.status === 'rejected' && result.reason.status === 401);
+      if (unauthorized) throw unauthorized.reason;
+      if (recordsResult.status === 'rejected') throw recordsResult.reason;
+      const roster = rosterResult.value || {};
+      const records = recordsResult.value;
+      const nextYear = roster.year ?? records.year ?? null;
+      if (state.year != null && nextYear != null && state.year !== nextYear) {
+        resetDraft(); state.editing = null; state.batchResults = []; statusMessage('새해 출석부를 불러왔어요. 아이를 다시 선택해 주세요.');
+      }
+      state.year = nextYear;
       state.names = [...new Set(Array.isArray(roster.names) ? roster.names : [])];
+      state.rosterError = rosterResult.reason?.message || (!state.names.length ? '출석부에서 이름을 찾지 못했어요. 월별 탭과 성명 열을 확인해 주세요.' : '');
+      state.unavailableYears = Array.isArray(records.unavailableYears) ? records.unavailableYears : [];
       state.records = Array.isArray(records.records) ? records.records : [];
       state.loading = false;
       draw();
-      if (!state.names.length) statusMessage('출석부에서 이름을 찾지 못했어요. 명단 탭과 성명 열을 확인해 주세요.', true);
     } catch (error) {
       if (generation !== state.generation) return;
       state.loading = false;

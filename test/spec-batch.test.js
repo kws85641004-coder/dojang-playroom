@@ -20,7 +20,7 @@ test('bulk spec writes are atomic, validated, authenticated and idempotent acros
   });
   const mockPort=await listen(mock);t.after(()=>mock.close());
   const reserve=http.createServer();const port=await listen(reserve);await new Promise(resolve=>reserve.close(resolve));
-  const child=spawn(process.execPath,[path.join(__dirname,'..','server.js')],{cwd:path.join(__dirname,'..'),env:{...process.env,NODE_ENV:'test',PORT:String(port),SPEC_ADMIN_PIN:'batch-test-pin',SPEC_SPREADSHEET_ID:'mock',SHEETS_API_URL:`http://127.0.0.1:${mockPort}/v4/spreadsheets`,GOOGLE_SERVICE_ACCOUNT_JSON:JSON.stringify({client_email:'test@example.test',private_key:keys.privateKey.export({type:'pkcs8',format:'pem'}),token_uri:`http://127.0.0.1:${mockPort}/token`})},stdio:'ignore'});
+  const child=spawn(process.execPath,[path.join(__dirname,'..','server.js')],{cwd:path.join(__dirname,'..'),env:{...process.env,NODE_ENV:'test',DOJANG_TEST_NOW:'2026-12-10T05:00:00Z',PORT:String(port),SPEC_ADMIN_PIN:'batch-test-pin',SPEC_SPREADSHEET_ID:'mock',SHEETS_API_URL:`http://127.0.0.1:${mockPort}/v4/spreadsheets`,GOOGLE_SERVICE_ACCOUNT_JSON:JSON.stringify({client_email:'test@example.test',private_key:keys.privateKey.export({type:'pkcs8',format:'pem'}),token_uri:`http://127.0.0.1:${mockPort}/token`})},stdio:'ignore'});
   t.after(()=>child.kill('SIGTERM'));
   const base=`http://127.0.0.1:${port}`;
   for(let i=0;i<80;i++){try{if((await fetch(base+'/_app/health')).ok)break;}catch{}await new Promise(r=>setTimeout(r,50));}

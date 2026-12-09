@@ -9,6 +9,8 @@ const classTools = {
     requestId: 0,
     error: '',
     date: todayIsoDate(),
+    observedYear: todayIsoDate().slice(0, 4),
+    manualDate: false,
     names: [],
     records: {},
     selectedMark: '2'
@@ -53,6 +55,20 @@ function todayIsoDate() {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
   const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
   return `${values.year}-${values.month}-${values.day}`;
+}
+
+function advanceAttendanceYear() {
+  const a = classTools.attendance;
+  const today = todayIsoDate();
+  const year = today.slice(0, 4);
+  if (a.observedYear === year) return false;
+  a.observedYear = year;
+  if (a.manualDate) return false;
+  a.date = today; a.loaded = false; a.requestId++; a.loading = false;
+  a.names = []; a.records = {}; a.error = '';
+  const q = classTools.faceQueue;
+  q.loaded = false; q.entries = []; q.loadedDate = ''; q.selectedIds.clear(); q.error = '';
+  return true;
 }
 
 function safeText(v) {
@@ -211,11 +227,15 @@ function scheduleFaceQueueRefresh() {
   q.timer = setTimeout(() => {
     q.timer = null;
     if (!faceQueueIsVisible()) { pauseFaceQueueRefresh(); return; }
+    if (advanceAttendanceYear()) { drawClassToolContent(); return; }
     q.refresh?.(true);
   }, FACE_QUEUE_REFRESH_MS);
 }
 
 document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && ['attendance', 'facequeue'].includes(classTools.tab) && advanceAttendanceYear()) {
+    drawClassToolContent(); return;
+  }
   if (!faceQueueIsVisible()) pauseFaceQueueRefresh();
   else classTools.faceQueue.refresh?.(true);
 });
@@ -300,6 +320,7 @@ function drawClassToolContent() {
   const el = $('#toolContent');
   if (!el) return;
   const s = classTools;
+  if (s.tab === 'attendance' || s.tab === 'facequeue') advanceAttendanceYear();
   el.dataset.tool = s.tab;
 
   switch (s.tab) {
@@ -369,6 +390,7 @@ function drawClassToolContent() {
 
         $('#attDateInput').onchange = (e) => {
           s.attendance.date = e.target.value || todayIsoDate();
+          s.attendance.manualDate = s.attendance.date !== todayIsoDate();
           s.attendance.loaded = false;
           drawClassToolContent();
         };
@@ -384,6 +406,8 @@ function drawClassToolContent() {
 
         el.querySelectorAll('[data-att-name]').forEach(btn => {
           btn.onclick = async () => {
+            if (advanceAttendanceYear()) { drawClassToolContent(); return; }
+            if (s.attendance.date.slice(0, 4) !== s.attendance.observedYear) { toast?.('지난 출석부는 조회만 할 수 있어요.'); return; }
             const name = btn.dataset.attName;
             const savedDate = s.attendance.date;
             const prevMark = String(s.attendance.records[name] || '').trim();
@@ -436,11 +460,18 @@ function drawClassToolContent() {
         return;
       }
       el.innerHTML = `<div style="padding:28px;text-align:center;font-size:19px;color:#a5abbc;">출석부를 불러오는 중이에요…</div>`;
-      ensureAttendanceData(s.attendance.date, true).then(() => {
-        if (classTools.tab === 'attendance') paintAttendance();
+      ensureAttendanceData(s.attendance.date, true).then(loaded => {
+        if (loaded && classTools.tab === 'attendance') paintAttendance();
       }).catch(err => {
-        if (err.code === 401) drawClassToolContent();
-        else el.innerHTML = `<div style="padding:24px;text-align:center;color:#fb7185;">출석부를 불러오지 못했어요. (${safeText(err.message)})</div>`;
+        if (classTools.tab !== 'attendance') return;
+        if (err.code === 401) { drawClassToolContent(); return; }
+        el.innerHTML = `<div style="padding:24px;color:#fb7185;" role="alert">${safeText(err.message)}</div><label for="attDateFallback">출석부 날짜</label> <input type="date" id="attDateFallback" value="${safeText(s.attendance.date)}"> <button type="button" id="attRetryFallback">다시 불러오기</button>`;
+        el.querySelector('#attDateFallback').onchange = e => {
+          s.attendance.date = e.target.value || todayIsoDate();
+          s.attendance.manualDate = s.attendance.date !== todayIsoDate();
+          drawClassToolContent();
+        };
+        el.querySelector('#attRetryFallback').onclick = () => drawClassToolContent();
       });
       break;
     }
@@ -508,12 +539,13 @@ function drawClassToolContent() {
           paintQueue();
         });
         $('#faceQueueMark').onchange = event => { q.selectedMark = event.target.value; };
-        $('#faceQueueDate').onchange = event => { s.attendance.date = event.target.value || todayIsoDate(); s.attendance.loaded = false; s.faceQueue.loaded = false; s.faceQueue.selectedIds.clear(); drawClassToolContent(); };
+        $('#faceQueueDate').onchange = event => { s.attendance.date = event.target.value || todayIsoDate(); s.attendance.manualDate = s.attendance.date !== todayIsoDate(); s.attendance.loaded = false; s.faceQueue.loaded = false; s.faceQueue.selectedIds.clear(); drawClassToolContent(); };
         $('#faceQueueRefresh').onclick = () => q.refresh?.(false);
         $('#faceSelectAll').onclick = () => { if (waiting.length && waiting.every(entry => selected.has(String(entry.id)))) selected.clear(); else waiting.forEach(entry => selected.add(String(entry.id))); paintQueue(); };
         $('#faceQueueLock').onclick = () => { setSpecToken(''); s.faceQueue.loaded = false; drawClassToolContent(); };
         $('#faceAssignBtn').onclick = async () => {
           if (q.assigning || !selected.size || !faceQueueIsVisible()) return;
+          if (advanceAttendanceYear()) { drawClassToolContent(); return; }
           const chosenMark = q.selectedMark;
           const date = s.attendance.date;
           const ids = [...selected];
