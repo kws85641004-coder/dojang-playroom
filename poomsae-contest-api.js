@@ -17,6 +17,8 @@
  * <=400 deductions per side, 12 mutations/sec per credential. Restart loses all.
  * Coach/judge tokens are separate bearer capabilities, NEVER included in GET
  * snapshots. Anyone with a slot QR can act as that judge: rotate compromised QR.
+ * Coach-only pause/resume preserves scores, submissions and QR capabilities;
+ * both transitions advance the match epoch to reject in-flight judge inputs.
  */
 const crypto = require('node:crypto');
 const contests = new Map();
@@ -119,7 +121,7 @@ function rate(c, auth) {
 }
 function matchForMutation(c, data) {
   const m = active(c);
-  if (!m || m.id !== data.matchId || m.epoch !== data.epoch || !['active', 'tie'].includes(m.status)) fail(409, '경기가 변경됐어요. 최신 화면을 확인해 주세요.');
+  if (!m || m.id !== data.matchId || m.epoch !== data.epoch || !['active', 'paused', 'tie'].includes(m.status)) fail(409, '경기가 변경됐어요. 최신 화면을 확인해 주세요.');
   return m;
 }
 function totals(m, side, judgeCount) {
@@ -136,6 +138,7 @@ function mutate(c, auth, action, data) {
   if (auth.role === 'judge') {
     if (!['score', 'submit'].includes(action)) fail(403, '사범님만 운영할 수 있어요.');
     const m = matchForMutation(c, data);
+    if (m.status === 'paused') fail(409, '채점이 일시정지됐어요. 사범님이 재개하면 이어서 입력해 주세요.');
     if (m.status !== 'active') fail(409, '채점이 종료됐어요.');
     const s = m.scores[auth.slot - 1];
     if (s.submitted) fail(409, '제출한 점수는 잠겼어요. 수정은 사범님께 요청해 주세요.');
@@ -165,11 +168,16 @@ function mutate(c, auth, action, data) {
   } else if (action === 'rotate') {
     if (!Number.isInteger(data.slot) || data.slot < 1 || data.slot > c.judgeCount) fail(400, '심판 번호를 확인해 주세요.');
     const j = c.judges[data.slot - 1]; j.token = token(); j.seen = 0;
+  } else if (action === 'pause' || action === 'resume') {
+    const m = matchForMutation(c, data);
+    if (m.status !== (action === 'pause' ? 'active' : 'paused')) fail(409, '채점 상태가 변경됐어요. 최신 화면을 확인해 주세요.');
+    m.status = action === 'pause' ? 'paused' : 'active'; m.epoch++;
   } else if (action === 'reset') {
     const m = matchForMutation(c, data);
     m.status = 'active'; m.result = null; m.epoch++; m.scores = Array.from({ length: c.judgeCount }, emptyScore);
   } else if (action === 'finalize') {
     const m = matchForMutation(c, data);
+    if (m.status === 'paused') fail(409, '채점을 재개한 뒤 경기를 확정해 주세요.');
     if (m.status !== 'active') fail(409, '동점 경기는 승자를 직접 선택해 주세요.');
     if (!m.scores.every(s => s.submitted)) fail(409, '설정한 모든 심판의 제출이 필요해요.');
     const red = totals(m, 'red', c.judgeCount), blue = totals(m, 'blue', c.judgeCount);

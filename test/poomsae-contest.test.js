@@ -284,3 +284,141 @@ test('judge client button flow sends independent authenticated score edits, undo
   assert.match(coachUI.host.innerHTML, /pc-podium/); assert.match(coachUI.host.innerHTML, /대회 결과/); assert.match(coachUI.host.innerHTML, /1위/); assert.match(coachUI.host.innerHTML, /2위/);
   coach.destroy();
 });
+
+
+test('all judge slots are forbidden to pause, resume, reset and close the current match', async () => {
+  const c = await create(2, 2), m = await start(c);
+  const identity = { matchId: m.id, epoch: m.epoch };
+  for (const slot of [1, 2]) {
+    for (const action of ['pause', 'resume', 'reset', 'close', 'finalize', 'rotate']) {
+      assert.equal((await call(c, action, { ...identity, slot }, 'judge', slot)).status, 403);
+    }
+  }
+  assert.deepEqual((await state(c)).rounds[0][0], m);
+  const paused = await call(c, 'pause', identity); assert.equal(paused.status, 200);
+  for (const slot of [1, 2]) {
+    for (const action of ['resume', 'reset', 'close']) assert.equal((await call(c, action, { matchId: m.id, epoch: m.epoch + 1 }, 'judge', slot)).status, 403);
+  }
+  assert.equal((await state(c)).rounds[0][0].status, 'paused');
+});
+
+test('pause/resume retain partial and submitted scores, revisions, QR credentials and connections; reject stale inputs', async () => {
+  const c = await create(4, 2), initial = await start(c);
+  await scoreAndSubmit(c, 1, 5.2, 4.2);
+  assert.equal((await judgeAction(c, 'score', { side: 'red', operation: 'deduct', amount: 3 }, 2)).status, 200);
+  assert.equal((await judgeAction(c, 'score', { side: 'blue', operation: 'presentation', value: 3.2 }, 2)).status, 200);
+  const before = (await state(c)).rounds.flat().find(m => m.id === initial.id);
+  const oldJudge = (await state(c, 'judge', 2)).active;
+  const stale = { matchId: oldJudge.id, epoch: oldJudge.epoch, revision: oldJudge.score.revision, side: 'red', operation: 'undo' };
+  const paused = await call(c, 'pause', { matchId: before.id, epoch: before.epoch }); assert.equal(paused.status, 200);
+  const m = paused.value.rounds.flat().find(m => m.id === before.id);
+  assert.equal(m.status, 'paused'); assert.equal(m.epoch, before.epoch + 1);
+  assert.deepEqual(m.scores, before.scores); assert.equal(paused.value.activeId, before.id);
+  assert.ok(paused.value.judges.every(j => j.connected));
+  assert.equal(paused.value.judgeTokens, undefined);
+  assert.equal((await call(c, 'score', stale, 'judge', 2)).status, 409);
+  for (const action of ['score', 'submit']) {
+    const r = await judgeAction(c, action, { side: 'red', operation: 'undo' }, 2);
+    assert.equal(r.status, 409); assert.match(r.value.error, /일시정지/);
+  }
+  const blocked = await finalize(c); assert.equal(blocked.status, 409); assert.match(blocked.value.error, /재개/);
+  assert.equal((await call(c, 'resolve', { matchId: m.id, epoch: m.epoch, winner: 'red' })).status, 409);
+  assert.equal((await call(c, 'start', { matchId: 'r1m2' })).status, 409);
+  const pausedJudge = (await state(c, 'judge', 2)).active;
+  const resumed = await call(c, 'resume', { matchId: m.id, epoch: m.epoch }); assert.equal(resumed.status, 200);
+  const fresh = resumed.value.rounds.flat().find(m => m.id === before.id);
+  assert.equal(fresh.status, 'active'); assert.equal(fresh.epoch, before.epoch + 2);
+  assert.deepEqual(fresh.scores, before.scores); assert.ok(resumed.value.judges.every(j => j.connected));
+  assert.equal(resumed.value.judgeTokens, undefined);
+  assert.deepEqual((await state(c, 'judge', 1)).active.score, before.scores[0]);
+  assert.deepEqual((await state(c, 'judge', 2)).active.score, before.scores[1]);
+  assert.equal((await call(c, 'score', stale, 'judge', 2)).status, 409);
+  assert.equal((await call(c, 'score', { ...stale, epoch: pausedJudge.epoch }, 'judge', 2)).status, 409);
+  assert.equal((await call(c, 'submit', { ...stale, epoch: pausedJudge.epoch }, 'judge', 2)).status, 409);
+  assert.equal((await judgeAction(c, 'score', { side: 'red', operation: 'undo' }, 1)).status, 409, 'submitted judge remains locked');
+  assert.equal((await judgeAction(c, 'score', { side: 'red', operation: 'undo' }, 2)).status, 200);
+});
+
+test('paused all-submitted match cannot finalize until resumed; tie and final scoring remain unchanged', async () => {
+  const c = await create(), m = await start(c); await scoreAndSubmit(c, 1, 5, 5);
+  assert.equal((await call(c, 'resume', { matchId: m.id, epoch: m.epoch })).status, 409);
+  const r = await call(c, 'pause', { matchId: m.id, epoch: m.epoch }); assert.equal(r.status, 200);
+  assert.equal((await finalize(c)).status, 409);
+  assert.equal((await call(c, 'pause', { matchId: m.id, epoch: m.epoch + 1 })).status, 409);
+  assert.equal((await call(c, 'resume', { matchId: m.id, epoch: m.epoch })).status, 409);
+  assert.equal((await call(c, 'resume', { matchId: m.id, epoch: m.epoch + 1 })).status, 200);
+  const finalized = await finalize(c); assert.equal(finalized.status, 200);
+  const tie = finalized.value.rounds[0][0]; assert.equal(tie.status, 'tie'); assert.equal(tie.result.red, 9); assert.equal(tie.result.blue, 9);
+  assert.equal((await call(c, 'pause', { matchId: tie.id, epoch: tie.epoch })).status, 409);
+  assert.equal((await call(c, 'resolve', { matchId: tie.id, epoch: tie.epoch, winner: 'blue' })).status, 200);
+  assert.equal((await state(c)).podium.first, tie.blue);
+});
+
+test('coach current-match reset from paused clears all scores and submissions, resumes, retains credentials and rejects old epoch', async () => {
+  const c = await create(2, 2), m = await start(c); await scoreAndSubmit(c, 1);
+  await judgeAction(c, 'score', { side: 'red', operation: 'deduct', amount: 1 }, 2);
+  assert.equal((await call(c, 'pause', { matchId: m.id, epoch: m.epoch })).status, 200);
+  const old = (await state(c, 'judge', 2)).active;
+  const reset = await call(c, 'reset', { matchId: old.id, epoch: old.epoch }); assert.equal(reset.status, 200);
+  const fresh = reset.value.rounds[0][0]; assert.equal(fresh.status, 'active'); assert.equal(fresh.epoch, old.epoch + 1);
+  for (const s of fresh.scores) {
+    assert.equal(s.submitted, false); assert.equal(s.revision, 0);
+    for (const side of ['red', 'blue']) { assert.deepEqual(s[side].deductions, []); assert.equal(s[side].accuracy, 4); assert.equal(s[side].presentation, null); }
+  }
+  for (const slot of [1, 2]) assert.equal((await state(c, 'judge', slot)).active.epoch, fresh.epoch);
+  assert.equal((await call(c, 'score', { matchId: old.id, epoch: old.epoch, revision: old.score.revision, side: 'red', operation: 'undo' }, 'judge', 2)).status, 409);
+});
+
+test('judge request already parsing before pause and reopen is rejected when its body completes', async () => {
+  const c = await create(), m = await start(c);
+  const payload = JSON.stringify({ matchId: m.id, epoch: m.epoch, revision: 0, side: 'red', operation: 'deduct', amount: 3 });
+  const arrived = new Promise(resolve => server.once('request', resolve));
+  let req;
+  const result = new Promise((resolve, reject) => {
+    req = http.request(BASE + API + '/' + c.id + '/score', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload), 'X-Judge-Token': c.judgeTokens[0] } }, res => {
+      let data = ''; res.on('data', chunk => data += chunk); res.on('end', () => resolve({ status: res.statusCode, value: JSON.parse(data) }));
+    });
+    req.on('error', reject); req.write(payload.slice(0, -1));
+  });
+  await arrived;
+  try {
+    assert.equal((await call(c, 'pause', { matchId: m.id, epoch: m.epoch })).status, 200);
+    assert.equal((await call(c, 'resume', { matchId: m.id, epoch: m.epoch + 1 })).status, 200);
+    req.end(payload.slice(-1)); assert.equal((await result).status, 409);
+    assert.equal((await state(c, 'judge')).active.score.red.accuracy, 4);
+  } finally { req.destroy(); }
+});
+
+test('coach tablet pause/resume flow retains scores while judge phone exposes only disabled scoring during pause', async () => {
+  const c = await create(); await start(c);
+  await judgeAction(c, 'score', { side: 'red', operation: 'deduct', amount: 3 });
+  const h = clientHarness(), j = clientHarness();
+  h.storage.set('dojang-poomsae-contest-v1', JSON.stringify({ id: c.id, token: c.coachToken, judgeTokens: c.judgeTokens }));
+  const coach = h.ctx.window.PoomsaeContest.mount(h.host);
+  const judge = j.ctx.window.PoomsaeContest.mountJudge(j.host, { id: c.id, slot: 1, token: c.judgeTokens[0] });
+  try {
+    await coach.ready; await judge.ready;
+    const savedCredentials = h.storage.get('dojang-poomsae-contest-v1');
+    assert.match(h.host.innerHTML, /data-action="pause"[^>]*>채점 일시정지/);
+    const click = action => { h.host.contains = () => true; h.handlers.click({ target: { closest: () => ({ disabled: false, dataset: { action } }) } }); };
+    async function settle(status) {
+      for (let i = 0; i < 100; i++) { if ((await state(c, 'judge')).active.status === status) { await sleep(10); return; } await sleep(10); }
+      throw new Error('coach operation timed out');
+    }
+    click('pause'); await settle('paused'); await judge.refresh();
+    assert.match(h.host.innerHTML, /data-action="resume"[^>]*>채점 재개/);
+    assert.match(h.host.innerHTML, /data-action="finalize"[^>]*disabled/);
+    assert.match(h.host.innerHTML, /data-action="reset"[^>]*>현재 경기 재채점/);
+    assert.match(j.host.innerHTML, /채점 일시정지 중/); assert.match(j.host.innerHTML, /3\.7/);
+    for (const action of ['deduct', 'undo', 'submit']) {
+      const buttons = [...j.host.innerHTML.matchAll(new RegExp('<button[^>]*data-action="' + action + '"[^>]*>', 'g'))];
+      assert.ok(buttons.length); assert.ok(buttons.every(b => b[0].includes('disabled')));
+    }
+    assert.ok([...j.host.innerHTML.matchAll(/<input[^>]*data-field=[^>]*>/g)].every(input => input[0].includes('disabled')));
+    for (const action of ['pause', 'resume', 'reset', 'close', 'start', 'rotate', 'finalize', 'resolve']) assert.ok(!j.host.innerHTML.includes('data-action="' + action + '"'));
+    click('resume'); await settle('active'); await judge.refresh();
+    assert.match(h.host.innerHTML, /data-action="pause"/); assert.match(j.host.innerHTML, /data-action="deduct"[^>]*data-amount="1" >/);
+    assert.match(j.host.innerHTML, /3\.7/); assert.equal(h.storage.get('dojang-poomsae-contest-v1'), savedCredentials);
+    assert.equal(j.storage.size, 0);
+  } finally { coach.destroy(); judge.destroy(); }
+});
