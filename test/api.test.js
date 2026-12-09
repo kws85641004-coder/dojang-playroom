@@ -160,9 +160,19 @@ test('face kiosk arrivals are deduplicated and coach batch assignment updates at
   const privateKey = keyPair.privateKey.export({ type: 'pkcs8', format: 'pem' });
   const queueRows = [];
   const attendance = { '홍길동': '', '김하나': '' };
-  const dayHeader = Array(30).fill('');
+  let lostAppendResponse = false;
+  let delayedAppend = null;
+  let appendCalls = 0;
+  const dayHeader = Array(33).fill('');
   dayHeader[1] = '성명';
-  for (let day = 1; day <= 28; day++) dayHeader[day + 1] = String(day);
+  for (let day = 1; day <= 31; day++) dayHeader[day + 1] = String(day);
+  const koreaDay = Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Seoul', day: 'numeric' }).format(new Date()));
+  const attendanceRow = name => {
+    const row = Array(33).fill('');
+    row[1] = name;
+    row[koreaDay + 1] = attendance[name];
+    return row;
+  };
   const mockSheets = http.createServer(async (req, res) => {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
@@ -180,12 +190,22 @@ test('face kiosk arrivals are deduplicated and coach batch assignment updates at
       if (range.includes('A2:G')) return send(200, { values: queueRows });
       if (range.includes('A4:B')) return send(200, { values: [['1','홍길동'], ['2','김하나']] });
       if (range.includes('A3:AZ')) return send(200, { values: [dayHeader,
-        ['', '홍길동', ...Array(27).fill(''), attendance['홍길동']], ['', '김하나', ...Array(27).fill(''), attendance['김하나']]
+        attendanceRow('홍길동'), attendanceRow('김하나'), attendanceRow('시험학생'), attendanceRow('같은이름'), attendanceRow('같은이름')
       ] });
       return send(200, { values: [] });
     }
     if (url.pathname.includes('/values/') && url.pathname.includes(':append') && req.method === 'POST') {
+      appendCalls += 1;
+      await new Promise(resolve => setTimeout(resolve, 30));
+      if (body.values?.[0]?.[2] === '시험학생') {
+        delayedAppend = body.values[0];
+        return req.socket.destroy();
+      }
       queueRows.push(...(body.values || []));
+      if (body.values?.[0]?.[2] === '김하나' && !lostAppendResponse) {
+        lostAppendResponse = true;
+        return req.socket.destroy();
+      }
       return send(200, { updates: { updatedRows: body.values?.length || 0 } });
     }
     if (url.pathname.endsWith(':batchUpdate') && req.method === 'POST') {
@@ -223,17 +243,29 @@ test('face kiosk arrivals are deduplicated and coach batch assignment updates at
   const login = await fetch(`${baseUrl}/api/spec/auth`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: 'test-pin', scope: 'face-kiosk' }) });
   const kioskToken = (await login.json()).token;
   const kioskHeaders = { 'Content-Type': 'application/json', 'x-spec-session': kioskToken };
-  const firstArrival = await fetch(`${baseUrl}/api/face/arrival`, { method: 'POST', headers: kioskHeaders, body: JSON.stringify({ studentName: '홍길동' }) });
-  const arrival = await firstArrival.json();
-  assert.equal(firstArrival.status, 201, JSON.stringify(arrival));
+  const arrive = async (studentName, date) => {
+    const res = await fetch(`${baseUrl}/api/face/arrival`, { method: 'POST', headers: kioskHeaders, body: JSON.stringify({ studentName, date }) });
+    return { status: res.status, body: await res.json() };
+  };
+  const simultaneous = await Promise.all([arrive('홍길동'), arrive('홍길동')]);
+  assert.deepEqual(simultaneous.map(res => res.status).sort(), [200, 201]);
+  const arrival = simultaneous.find(res => res.status === 201).body;
   assert.equal(arrival.status, 'waiting');
-  const duplicateArrival = await fetch(`${baseUrl}/api/face/arrival`, { method: 'POST', headers: kioskHeaders, body: JSON.stringify({ studentName: '홍길동' }) });
-  assert.equal((await duplicateArrival.json()).duplicate, true);
+  assert.equal(simultaneous.find(res => res.status === 200).body.id, arrival.id);
+  assert.equal((await arrive('홍길동')).body.duplicate, true);
   assert.equal(queueRows.length, 1);
-  const secondArrivalResponse = await fetch(`${baseUrl}/api/face/arrival`, { method: 'POST', headers: kioskHeaders, body: JSON.stringify({ studentName: '김하나' }) });
-  const secondArrival = await secondArrivalResponse.json();
+  assert.equal(appendCalls, 1);
+  const secondArrivalResponse = await arrive('김하나');
+  const secondArrival = secondArrivalResponse.body;
   assert.equal(secondArrivalResponse.status, 201);
+  assert.equal(lostAppendResponse, true);
+  const retried = await arrive('김하나');
+  assert.equal(retried.status, 200);
+  assert.equal(retried.body.id, secondArrival.id);
+  assert.equal(retried.body.arrivedAt, secondArrival.arrivedAt);
   assert.equal(queueRows.length, 2);
+  assert.equal(appendCalls, 2);
+  assert.equal((await arrive('김하나', '2020-01-01')).status, 400);
 
   const coachLogin = await fetch(`${baseUrl}/api/spec/auth`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: 'test-pin' }) });
   const coachToken = (await coachLogin.json()).token;
@@ -254,6 +286,15 @@ test('face kiosk arrivals are deduplicated and coach batch assignment updates at
   assert.equal(listed.entries[0].mark, '3');
   assert.equal(listed.entries[1].status, 'assigned');
   assert.equal(listed.entries[1].mark, '3');
+  assert.equal((await arrive('홍길동')).body.mark, '3');
+  assert.equal(appendCalls, 2);
+  assert.equal((await arrive('같은이름')).status, 400);
+  assert.equal((await arrive('시험학생')).status, 503);
+  assert.equal((await arrive('시험학생')).status, 503);
+  assert.equal(appendCalls, 3, 'an uncertain append must not be repeated while the row is not yet visible');
+  queueRows.push(delayedAppend);
+  assert.equal((await arrive('시험학생')).body.id, delayedAppend[0]);
+  assert.equal(appendCalls, 3);
 });
 
 

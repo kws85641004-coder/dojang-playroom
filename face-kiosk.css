@@ -70,6 +70,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .status-label { color: var(--kiosk-green); font-size: 18px; font-weight: 800; }
 .result-card h2 { margin: 18px 0; font-size: clamp(36px, 4.4vw, 60px); line-height: 1.2; letter-spacing: -.055em; overflow-wrap: anywhere; }
 .result-card p { margin: 0; color: #c4c8d5; font-size: 21px; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
+.pending-arrivals { margin-top: 14px; color: #f7cf88; font-size: 17px; font-weight: 800; }
 .match-confirm { margin-top: 24px; padding: 20px 16px; border: 1.5px solid var(--kiosk-green); border-radius: 12px; background: #1b302b; }
 .match-confirm b { display: block; margin-bottom: 18px; font-size: clamp(28px, 3vw, 36px); line-height: 1.3; overflow-wrap: anywhere; }
 .confirm-actions { display: flex; gap: 10px; flex-wrap: wrap; }

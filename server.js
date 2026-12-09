@@ -343,10 +343,32 @@ async function ensureFaceQueueTab(metadata) {
   return target?.properties?.sheetId ?? sheets.find(sheet => sheet.properties?.title === FACE_QUEUE_TAB)?.properties?.sheetId;
 }
 
-async function listFaceQueue(dateStr) {
-  const metadata = await getSheetMetadata();
-  await ensureFaceQueueTab(metadata);
-  const values = await readValues(`${FACE_QUEUE_TAB}!A2:G`);
+let faceSheetInfo = null;
+let faceSheetInfoUntil = 0;
+let faceSheetInfoPending = null;
+
+async function getFaceSheetInfo() {
+  if (faceSheetInfo && Date.now() < faceSheetInfoUntil) return faceSheetInfo;
+  if (!faceSheetInfoPending) {
+    faceSheetInfoPending = (async () => {
+      const metadata = await getSheetMetadata();
+      const sheetId = await ensureFaceQueueTab(metadata);
+      faceSheetInfo = { metadata, sheetId };
+      faceSheetInfoUntil = Date.now() + 30000;
+      return faceSheetInfo;
+    })().finally(() => { faceSheetInfoPending = null; });
+  }
+  return faceSheetInfoPending;
+}
+
+async function listFaceQueue(dateStr, sheetInfo = null) {
+  await (sheetInfo || getFaceSheetInfo());
+  let values;
+  try { values = await readValues(`${FACE_QUEUE_TAB}!A2:G`); }
+  catch (error) {
+    if (error.status === 400 || error.status === 404) faceSheetInfoUntil = 0;
+    throw error;
+  }
   return values.map((row, index) => ({
     id: String(row[0] || ''), date: String(row[1] || ''), studentName: String(row[2] || ''),
     arrivedAt: String(row[3] || ''), status: String(row[4] || 'waiting'), mark: String(row[5] || ''), rowIndex: index + 2
@@ -360,41 +382,86 @@ function koreanTimestamp() {
   }).format(new Date()).replace(' ', 'T') + '+09:00';
 }
 
-async function addFaceArrival(studentName) {
-  const date = koreanTimestamp().slice(0, 10);
+const faceArrivalTails = new Map();
+const faceUncertainWrites = new Map();
+
+function duplicateFaceArrival(entry) {
+  return { ok: true, id: entry.id, duplicate: true, status: entry.status, mark: entry.mark, studentName: entry.studentName, arrivedAt: entry.arrivedAt };
+}
+
+function uncertainFaceArrival() {
+  const error = new Error('접수 저장 여부를 아직 확인하지 못했어요. 잠시 후 다시 시도해 주세요.');
+  error.code = 'FACE_ARRIVAL_UNCERTAIN';
+  return error;
+}
+
+function addFaceArrival(studentName, requestedDate) {
+  const arrivedAt = koreanTimestamp();
+  const date = arrivedAt.slice(0, 10);
   const name = String(studentName || '').trim().slice(0, 60);
   if (!name) throw new Error('학생 이름을 확인해 주세요.');
-  const roster = await loadRoster(date);
-  if (!roster.names.includes(name)) throw new Error('명단에서 학생 이름을 찾을 수 없어요.');
-  const queue = await listFaceQueue(date);
-  const previous = queue.find(entry => entry.studentName === name);
-  if (previous) return { ok: true, id: previous.id, duplicate: true, status: previous.status, studentName: name, arrivedAt: previous.arrivedAt };
-  const existingMark = String((await getAttendanceForDate(date))[name] || '').trim();
-  const alreadyAssigned = ['2', '3', '4', '5'].includes(existingMark);
-
-  const metadata = await getSheetMetadata();
-  await ensureFaceQueueTab(metadata);
-  const id = crypto.randomUUID();
-  const arrivedAt = koreanTimestamp();
-  const range = encodeURIComponent(`${FACE_QUEUE_TAB}!A:G`);
-  await sheetsRequest(`${spreadsheetEndpoint()}/values/${range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ majorDimension: 'ROWS', values: [[id, date, name, arrivedAt, alreadyAssigned ? 'assigned' : 'waiting', alreadyAssigned ? existingMark : '', arrivedAt]] })
+  if (requestedDate !== undefined && date !== requestedDate) throw new Error('날짜가 바뀌었어요. 오늘 날짜로 다시 얼굴을 확인해 주세요.');
+  // Current Sheets and enrolled templates use the roster name, not a shared student ID.
+  const key = JSON.stringify([date, name]);
+  for (const [oldKey, oldDate] of faceUncertainWrites) if (oldDate < date) faceUncertainWrites.delete(oldKey);
+  const previousWork = faceArrivalTails.get(key) || Promise.resolve();
+  const work = previousWork.then(async () => {
+    const sheetInfo = await getFaceSheetInfo();
+    const queue = await listFaceQueue(date, sheetInfo);
+    const previous = queue.find(entry => entry.studentName === name);
+    if (previous) {
+      faceUncertainWrites.delete(key);
+      return duplicateFaceArrival(previous);
+    }
+    // An append can reach Sheets even if its response is lost. Do not append again
+    // in this process while the outcome is unknown; a retry checks the sheet again.
+    if (faceUncertainWrites.has(key)) throw uncertainFaceArrival();
+    const monthTab = pickMonthTab(sheetInfo.metadata, date);
+    const [header = [], ...rows] = await readValues(`'${monthTab}'!A3:AZ`);
+    const students = rows.filter(row => String(row?.[1] || '').trim() === name && isRosterName(name));
+    if (students.length !== 1) throw new Error(students.length ? '학생 이름이 중복돼요. 사범님이 출석부에서 확인해 주세요.' : '학생을 명단에서 찾을 수 없어요.');
+    const col = header.findIndex((cell, index) => index >= 2 && String(cell || '').trim() === String(Number(date.slice(8, 10))));
+    const existingMark = String(students[0][col] || '').trim();
+    const alreadyAssigned = ['2', '3', '4', '5'].includes(existingMark);
+    const status = alreadyAssigned ? 'assigned' : 'waiting';
+    const mark = alreadyAssigned ? existingMark : '';
+    const id = crypto.randomUUID();
+    const range = encodeURIComponent(`${FACE_QUEUE_TAB}!A:G`);
+    try {
+      const written = await sheetsRequest(`${spreadsheetEndpoint()}/values/${range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({ majorDimension: 'ROWS', values: [[id, date, name, arrivedAt, status, mark, arrivedAt]] })
+      });
+      if (written.updates?.updatedRows !== 1) throw uncertainFaceArrival();
+    } catch (error) {
+      if ([400, 401, 403, 404, 429].includes(error.status)) throw error; // Definitive Sheets rejection.
+      faceUncertainWrites.set(key, date);
+      const reconciled = (await listFaceQueue(date, sheetInfo).catch(() => [])).find(entry => entry.studentName === name);
+      if (!reconciled) throw uncertainFaceArrival();
+      faceUncertainWrites.delete(key);
+      return reconciled.id === id
+        ? { ...duplicateFaceArrival(reconciled), duplicate: alreadyAssigned }
+        : duplicateFaceArrival(reconciled);
+    }
+    return { ok: true, id, duplicate: alreadyAssigned, status, mark, studentName: name, arrivedAt };
   });
-  return { ok: true, id, duplicate: alreadyAssigned, status: alreadyAssigned ? 'assigned' : 'waiting', mark: alreadyAssigned ? existingMark : '', studentName: name, arrivedAt };
+  const tail = work.catch(() => {});
+  faceArrivalTails.set(key, tail);
+  void tail.then(() => { if (faceArrivalTails.get(key) === tail) faceArrivalTails.delete(key); });
+  return work;
 }
 
 async function assignFaceQueue(dateStr, ids, mark) {
   if (!['2', '3', '4', '5'].includes(String(mark))) throw new Error('타임을 선택해 주세요.');
   const uniqueIds = [...new Set((Array.isArray(ids) ? ids : []).map(id => String(id)).filter(id => /^[0-9a-f-]{36}$/i.test(id)))].slice(0, 100);
   if (!uniqueIds.length) throw new Error('배정할 학생을 선택해 주세요.');
-  const queue = await listFaceQueue(dateStr);
+  const { metadata, sheetId: queueSheetId } = await getFaceSheetInfo();
+  const queue = await listFaceQueue(dateStr, { metadata, sheetId: queueSheetId });
   const selected = queue.filter(entry => uniqueIds.includes(entry.id) && entry.status === 'waiting');
   if (selected.length !== uniqueIds.length) throw new Error('선택한 대기 항목이 변경됐어요. 새로고침 후 다시 선택해 주세요.');
-  const metadata = await getSheetMetadata();
   const monthTab = pickMonthTab(metadata, dateStr);
   const monthSheet = (metadata.sheets || []).find(sheet => sheet.properties?.title === monthTab);
-  const queueSheetId = await ensureFaceQueueTab(metadata);
   if (!Number.isInteger(queueSheetId) || !Number.isInteger(monthSheet?.properties?.sheetId)) throw new Error('출석부 시트 정보를 확인해 주세요.');
   const dayNum = String(Number(dateStr.slice(8, 10)));
   const grid = await readValues(`'${monthTab}'!A3:AZ`);
@@ -527,10 +594,14 @@ async function loadRoster(dateStr = '') {
   const names = [];
   for (const row of rows) {
     const name = String(row?.[1] || '').trim();
-    if (!name || name === '성명' || /^\d+시부$/.test(name) || /^\d+$/.test(name)) continue;
+    if (!isRosterName(name)) continue;
     if (!seen.has(name)) { seen.add(name); names.push(name); }
   }
   return { monthTab, names };
+}
+
+function isRosterName(name) {
+  return Boolean(name && name !== '성명' && !/^\d+(?:시부)?$/.test(name));
 }
 
 async function getAttendanceForDate(dateStr) {
@@ -611,8 +682,9 @@ function hasCapability(req, header, expected) {
 }
 
 function apiError(res, error) {
+  if (error?.code === 'FACE_ARRIVAL_UNCERTAIN') return json(res, 503, { error: error.message });
   console.error('[spec-records]', error?.message || error);
-  if (error?.message?.startsWith('날짜') || error?.message?.startsWith('아이 ') || error?.message?.startsWith('학생') || error?.message?.startsWith('타임') || error?.message?.startsWith('배정') || error?.message?.includes('찾을 수 없') || error?.message?.startsWith('이미 ')) {
+  if (/^(날짜|아이 |학생|타임|배정|이미 |선택한 대기 항목)/.test(error?.message || '') || error?.message?.includes('찾을 수 없')) {
     return json(res, 400, { error: error.message });
   }
   return json(res, 502, { error: 'Google Sheets 연결을 확인해 주세요. Render의 시트 설정과 권한을 확인해야 합니다.' });
@@ -661,7 +733,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method === 'POST' && url.pathname === '/api/face/arrival') {
         const body = await readBody(req);
-        const result = await addFaceArrival(body.studentName);
+        const result = await addFaceArrival(body.studentName, body.date);
         return json(res, result.duplicate ? 200 : 201, result);
       }
       return json(res, 404, { error: 'not_found' });

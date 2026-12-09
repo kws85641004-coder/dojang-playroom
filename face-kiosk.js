@@ -17,6 +17,10 @@ const kioskTokenKey = 'dojo-face-kiosk-session';
 const MATCH_THRESHOLD = 0.76;
 const MATCH_MARGIN = 0.10;
 const EMBEDDING_COUNT = 5;
+const SAME_STUDENT_COOLDOWN_MS = 8000;
+const MATCH_RETRY_MS = 1500;
+const MATCH_ABSENCE_MS = 600;
+const MATCH_FRESH_MS = 1500;
 let stream = null;
 let detector = null;
 let session = null;
@@ -25,7 +29,12 @@ let templates = [];
 let loopId = 0;
 let isProcessing = false;
 let matchPending = '';
-let lastMatchAt = 0;
+let matchLastSeen = 0;
+let scanGeneration = 0;
+let kioskGeneration = 0;
+let receiptVersion = 0;
+const recentStudents = new Map();
+const arrivalRequests = new Map();
 let enrollAllowedUntil = 0;
 let activeTab = 'main';
 let faceEncryptionKey = null;
@@ -221,20 +230,57 @@ function setMatch(name) {
   setStatus('얼굴을 확인해 주세요', '이름이 맞으면 아래 버튼을 눌러 출석 대기 명단에 올려요.');
 }
 
+function clearMatch() {
+  matchPending = '';
+  matchLastSeen = 0;
+  $('#matchConfirm').hidden = true;
+  $('#matchName').textContent = '';
+}
+
+function resetMatchPrompt() {
+  clearMatch();
+  setStatus('다시 인식할게요', '카메라 앞에 한 명씩 서 주세요.');
+}
+
+function renderPendingArrivals() {
+  const element = $('#pendingArrivals');
+  element.hidden = arrivalRequests.size === 0;
+  element.textContent = arrivalRequests.size ? `출석 대기 저장 중 · ${arrivalRequests.size}명` : '';
+}
+
 async function scanFrame() {
   if (!stream || !detector || !session || camera.readyState < 2 || isProcessing) return;
-  if (activeTab !== 'main' || matchPending || Date.now() - lastMatchAt < 8000) return;
+  if (activeTab !== 'main' || document.hidden || !templates.length) return;
+  const generation = scanGeneration;
   isProcessing = true;
   try {
-    const result = detector.detectForVideo(camera, performance.now());
-    const landmarks = result.faceLandmarks?.[0];
-    if (!landmarks || templates.length === 0) return;
-    const vector = await embeddingFrom(landmarks);
-    const scored = templates.map(item => ({ name: item.studentName, score: cosine(vector, item.vector) })).sort((a, b) => b.score - a.score);
-    const top = scored[0];
-    const gap = top ? top.score - (scored[1]?.score ?? -1) : 0;
-    if (top && top.score >= MATCH_THRESHOLD && gap >= MATCH_MARGIN) setMatch(top.name);
+    const seenAt = performance.now();
+    const faces = detector.detectForVideo(camera, seenAt).faceLandmarks || [];
+    let name = '';
+    if (faces.length === 1) {
+      const vector = await embeddingFrom(faces[0]);
+      let best = -Infinity, second = -1, candidate = '';
+      for (const template of templates) {
+        const score = cosine(vector, template.vector);
+        if (score > best) { second = Math.max(second, best); best = score; candidate = template.studentName; }
+        else if (score > second) second = score;
+      }
+      if (best >= MATCH_THRESHOLD && best - second >= MATCH_MARGIN) name = candidate;
+    }
+    if (generation !== scanGeneration || activeTab !== 'main' || document.hidden || !stream) return;
+    if (matchPending && ((name && name !== matchPending) || (!name && seenAt - matchLastSeen >= MATCH_ABSENCE_MS))) {
+      // Never change the student underneath an existing confirmation button.
+      resetMatchPrompt();
+      return;
+    }
+    if (!name) return;
+    if (!matchPending && !arrivalRequests.has(name) && performance.now() >= (recentStudents.get(name) || 0)) {
+      recentStudents.delete(name);
+      setMatch(name);
+    }
+    if (matchPending === name) matchLastSeen = seenAt;
   } catch (error) {
+    if (generation === scanGeneration && matchPending && performance.now() - matchLastSeen >= MATCH_ABSENCE_MS) resetMatchPrompt();
     console.warn('Face scan frame skipped:', error);
   } finally {
     isProcessing = false;
@@ -252,7 +298,11 @@ async function startCamera() {
     $('#cameraBtn').textContent = '카메라 종료';
     templates = (await getAllTemplates()).map(item => ({ ...item, vector: normalizeVector(item.vector) }));
     setStatus('준비됐어요', templates.length ? '화면을 보고 카메라 앞에 서 주세요.' : '등록된 얼굴이 아직 없어요. 사범님이 얼굴을 먼저 등록해 주세요.');
-    const scan = async () => { await scanFrame(); loopId = requestAnimationFrame(scan); };
+    const startedStream = stream;
+    const scan = async () => {
+      await scanFrame();
+      if (stream === startedStream) loopId = requestAnimationFrame(scan);
+    };
     loopId = requestAnimationFrame(scan);
   } catch (error) {
     stream?.getTracks().forEach(track => track.stop());
@@ -264,6 +314,8 @@ async function startCamera() {
 
 function stopCamera() {
   cancelAnimationFrame(loopId);
+  scanGeneration += 1;
+  clearMatch();
   stream?.getTracks().forEach(track => track.stop());
   stream = null;
   camera.srcObject = null;
@@ -278,7 +330,11 @@ async function fetchJson(path, options = {}) {
     headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), 'x-spec-session': token, ...(options.headers || {}) }
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || `요청 실패 (${response.status})`);
+  if (!response.ok) {
+    const error = new Error(data.error || `요청 실패 (${response.status})`);
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 
@@ -315,24 +371,55 @@ function escapeHtml(value) {
 
 async function handleConfirm() {
   const name = matchPending;
-  if (!name) return;
-  $('#confirmMatchBtn').disabled = true;
+  if (!name || arrivalRequests.has(name)) return;
+  if (!stream || activeTab !== 'main' || document.hidden || performance.now() - matchLastSeen > MATCH_FRESH_MS) {
+    resetMatchPrompt();
+    return;
+  }
+  const generation = kioskGeneration;
+  const receipt = ++receiptVersion;
+  const body = JSON.stringify({ studentName: name, date: todayIsoDate() });
+  clearMatch();
+  arrivalRequests.set(name, receipt);
+  setStatus('다음 학생은 카메라를 봐 주세요', '확인한 학생의 출석 대기를 저장하고 있어요.');
+  renderPendingArrivals();
   try {
-    const result = await fetchJson('/api/face/arrival', { method: 'POST', body: JSON.stringify({ studentName: name }) });
-    lastMatchAt = Date.now();
-    $('#matchConfirm').hidden = true;
-    matchPending = '';
-    if (result.duplicate) {
-      setStatus(result.status === 'assigned' ? '오늘 출석이 이미 지정됐어요' : '이미 대기 명단에 있어요', `${name} · 중복 등록하지 않았어요.`);
-    } else setStatus('출석 대기 등록 완료', `${name} · 사범님이 타임을 정하면 출석부에 기록돼요.`);
+    let result;
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        result = await fetchJson('/api/face/arrival', { method: 'POST', body, signal: AbortSignal.timeout(12000) });
+        break;
+      } catch (error) {
+        if (attempt || generation !== kioskGeneration || (error.status && ![429, 502, 503, 504].includes(error.status))) throw error;
+        await new Promise(resolve => setTimeout(resolve, 500));
+        if (generation !== kioskGeneration) return;
+      }
+    }
+    if (generation !== kioskGeneration) return;
+    recentStudents.set(name, performance.now() + SAME_STUDENT_COOLDOWN_MS);
+    if (activeTab !== 'main' || !stream) return;
+    const title = result.status === 'assigned' ? '오늘 출석이 이미 지정됐어요' : result.duplicate ? '이미 대기 명단에 있어요' : '출석 대기 등록 완료';
+    if (receipt === receiptVersion && !matchPending) {
+      setStatus(title, `${name} · ${result.duplicate ? '중복 등록하지 않았어요.' : '사범님이 반을 정하면 출석부에 기록돼요.'}`);
+    }
   } catch (error) {
-    setStatus('대기 명단에 올리지 못했어요', error.message || '연결 상태를 확인해 주세요.');
+    if (generation !== kioskGeneration || activeTab !== 'main' || !stream) return;
+    const message = error.status === 401 ? '사범님이 키오스크에 다시 연결해 주세요.' : '다시 얼굴을 확인하거나 사범님께 알려 주세요.';
+    if (receipt === receiptVersion && !matchPending) setStatus('대기 등록을 확인하지 못했어요', message);
+    // A failed earlier save must remain visible even if a different student is confirming.
+    showMessage(`${name} · ${message}`, 5000);
+    recentStudents.set(name, performance.now() + MATCH_RETRY_MS);
   } finally {
-    $('#confirmMatchBtn').disabled = false;
+    if (generation === kioskGeneration && arrivalRequests.get(name) === receipt) {
+      arrivalRequests.delete(name);
+      renderPendingArrivals();
+    }
   }
 }
 
 function openEnrollPanel() {
+  scanGeneration += 1;
+  clearMatch();
   activeTab = 'enroll';
   enrollAllowedUntil = 0;
   mainPanel.hidden = false;
@@ -409,17 +496,21 @@ $('#deleteFaceBtn').addEventListener('click', async () => {
 });
 $('#confirmMatchBtn').addEventListener('click', handleConfirm);
 $('#rejectMatchBtn').addEventListener('click', () => {
-  $('#matchConfirm').hidden = true;
-  matchPending = '';
-  lastMatchAt = Date.now();
-  setStatus('다시 인식할게요', '카메라 앞에 서 주세요.');
+  if (!matchPending) return;
+  recentStudents.set(matchPending, performance.now() + MATCH_RETRY_MS);
+  resetMatchPrompt();
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  scanGeneration += 1;
+  if (matchPending) resetMatchPrompt();
 });
 $('#lockBtn').addEventListener('click', () => {
+  kioskGeneration += 1;
   stopCamera();
-  matchPending = '';
-  lastMatchAt = 0;
-  $('#matchConfirm').hidden = true;
-  $('#matchName').textContent = '';
+  recentStudents.clear();
+  arrivalRequests.clear();
+  renderPendingArrivals();
   closeEnrollPanel();
   setStatus('카메라 대기 중', '카메라를 시작하면 얼굴 출석을 할 수 있어요.');
   sessionStorage.removeItem(kioskTokenKey);

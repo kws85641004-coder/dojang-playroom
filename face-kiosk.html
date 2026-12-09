@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#11111d">
   <meta name="robots" content="noindex,nofollow">
   <title>얼굴 출석 키오스크 — 도장 플레이룸</title>
-  <link rel="stylesheet" href="/face-kiosk.css">
+  <link rel="stylesheet" href="/face-kiosk.css?v=20261210-room12">
 </head>
 <body>
   <main class="kiosk-shell">
@@ -46,6 +46,7 @@
         <div class="result-card">
           <div class="status-label">출석 안내</div>
           <div class="status-copy" role="status" aria-live="polite" aria-atomic="true"><h2 id="statusTitle">준비됐어요</h2><p id="statusText">화면을 보고 카메라 앞에 서 주세요.</p></div>
+          <div id="pendingArrivals" class="pending-arrivals" role="status" hidden></div>
           <div id="matchConfirm" class="match-confirm" hidden>
             <b id="matchName"></b>
             <div class="confirm-actions">
@@ -81,6 +82,6 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js" crossorigin="anonymous"></script>
-  <script type="module" src="/face-kiosk.js"></script>
+  <script type="module" src="/face-kiosk.js?v=20261210-room12"></script>
 </body>
 </html>

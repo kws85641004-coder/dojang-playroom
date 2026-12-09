@@ -16,6 +16,15 @@ const classTools = {
   faceQueue: {
     loaded: false,
     loading: false,
+    loadedDate: '',
+    requestId: 0,
+    controller: null,
+    timer: null,
+    panel: null,
+    refresh: null,
+    observer: null,
+    assigning: false,
+    selectedMark: '2',
     error: '',
     entries: [],
     selectedIds: new Set()
@@ -59,9 +68,11 @@ function setSpecToken(token) {
   classTools.auth.token = token || '';
   if (token) sessionStorage.setItem('dojo-spec-session', token);
   else sessionStorage.removeItem('dojo-spec-session');
+  if (!token) pauseFaceQueueRefresh();
 }
 
 async function specFetch(path, options = {}) {
+  const token = classTools.auth.token;
   const headers = {
     ...(options.body ? { 'Content-Type': 'application/json' } : {}),
     ...(classTools.auth.token ? { 'x-spec-session': classTools.auth.token } : {}),
@@ -70,7 +81,7 @@ async function specFetch(path, options = {}) {
   const res = await fetch(path, { ...options, headers });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401) {
-    setSpecToken('');
+    if (!options.signal?.aborted && token === classTools.auth.token) setSpecToken('');
     const err = new Error('unauthorized');
     err.code = 401;
     throw err;
@@ -164,22 +175,86 @@ async function ensureAttendanceData(dateStr = classTools.attendance.date, force 
   }
 }
 
-async function ensureFaceQueueData(force = false) {
+const FACE_QUEUE_REFRESH_MS = 5000;
+
+function faceQueueIsVisible() {
+  const q = classTools.faceQueue;
+  return Boolean(classTools.auth.token && classTools.tab === 'facequeue' &&
+    !document.hidden && q.panel?.isConnected && q.panel.dataset.tool === 'facequeue' &&
+    !q.panel.hidden && q.panel.getClientRects().length);
+}
+
+function pauseFaceQueueRefresh() {
+  const q = classTools.faceQueue;
+  clearTimeout(q.timer);
+  q.timer = null;
+  ++q.requestId;
+  q.controller?.abort();
+  q.controller = null;
+  q.loading = false;
+}
+
+function stopFaceQueueRefresh() {
+  const q = classTools.faceQueue;
+  pauseFaceQueueRefresh();
+  q.observer?.disconnect();
+  q.observer = null;
+  q.panel = null;
+  q.refresh = null;
+}
+
+function scheduleFaceQueueRefresh() {
+  const q = classTools.faceQueue;
+  clearTimeout(q.timer);
+  q.timer = null;
+  if (!faceQueueIsVisible() || q.assigning || q.loading) return;
+  q.timer = setTimeout(() => {
+    q.timer = null;
+    if (!faceQueueIsVisible()) { pauseFaceQueueRefresh(); return; }
+    q.refresh?.(true);
+  }, FACE_QUEUE_REFRESH_MS);
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!faceQueueIsVisible()) pauseFaceQueueRefresh();
+  else classTools.faceQueue.refresh?.(true);
+});
+
+async function ensureFaceQueueData(force = false, silent = false) {
   const s = classTools;
-  if (s.faceQueue.loading || (s.faceQueue.loaded && !force)) return;
-  s.faceQueue.loading = true;
-  s.faceQueue.error = '';
+  const q = s.faceQueue;
+  if (!faceQueueIsVisible() || q.assigning || q.loading ||
+    (q.loaded && q.loadedDate === s.attendance.date && !force)) return false;
+  const date = s.attendance.date;
+  const panel = q.panel;
+  const token = s.auth.token;
+  const requestId = ++q.requestId;
+  const controller = new AbortController();
+  q.controller = controller;
+  q.loading = true;
+  clearTimeout(q.timer);
+  q.timer = null;
+  const current = () => requestId === q.requestId && date === s.attendance.date &&
+    panel === q.panel && token === s.auth.token && faceQueueIsVisible();
   try {
-    const result = await specFetch(`/api/spec/face-queue?date=${encodeURIComponent(s.attendance.date)}`);
-    s.faceQueue.entries = Array.isArray(result.entries) ? result.entries : [];
-    const validIds = new Set(s.faceQueue.entries.filter(entry => entry.status === 'waiting').map(entry => entry.id));
-    s.faceQueue.selectedIds = new Set([...s.faceQueue.selectedIds].filter(id => validIds.has(id)));
-    s.faceQueue.loaded = true;
+    const result = await specFetch(`/api/spec/face-queue?date=${encodeURIComponent(date)}`, { signal: controller.signal });
+    if (!current()) return false;
+    q.entries = Array.isArray(result.entries) ? result.entries : [];
+    const validIds = new Set(q.entries.filter(entry => entry.status === 'waiting').map(entry => String(entry.id)));
+    // Reconcile against the live selection, not the selection at request start.
+    for (const id of q.selectedIds) if (!validIds.has(id)) q.selectedIds.delete(id);
+    q.loaded = true;
+    q.loadedDate = date;
+    q.error = '';
+    return true;
   } catch (error) {
-    s.faceQueue.error = error.message || '얼굴 출석 대기 명단을 불러오지 못했어요.';
+    // Clearing an expired session also cancels this request; still show the PIN gate.
+    if (error.code === 401 && !s.auth.token && date === s.attendance.date && panel === q.panel) throw error;
+    if (controller.signal.aborted || !current()) return false;
+    if (!silent) q.error = error.message || '얼굴 출석 대기 명단을 불러오지 못했어요.';
     throw error;
   } finally {
-    s.faceQueue.loading = false;
+    if (requestId === q.requestId) { q.loading = false; q.controller = null; }
   }
 }
 
@@ -221,6 +296,7 @@ function renderClassTools() {
 }
 
 function drawClassToolContent() {
+  stopFaceQueueRefresh();
   const el = $('#toolContent');
   if (!el) return;
   const s = classTools;
@@ -374,11 +450,15 @@ function drawClassToolContent() {
         renderPinGate(el, '얼굴 출석 대기 명단', '사범님 PIN으로 인증한 뒤 대기 학생을 타임별로 배정해 주세요.', () => drawClassToolContent());
         return;
       }
+      const q = s.faceQueue;
+      q.panel = el;
+      if (q.loadedDate !== s.attendance.date) { q.loaded = false; q.selectedIds.clear(); }
       const paintQueue = () => {
+        if (q.panel !== el || !el.isConnected || s.tab !== 'facequeue' || !s.auth.token) return;
         const waiting = s.faceQueue.entries.filter(entry => entry.status === 'waiting');
         const assigned = s.faceQueue.entries.filter(entry => entry.status === 'assigned');
         const selected = s.faceQueue.selectedIds;
-        el.innerHTML = `
+        const html = `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
             <div><small style="color:#38bdf8;font-weight:800;">출석 대기</small><h2 style="margin:2px 0;font-size:28px;">얼굴 출석 대기 명단</h2><p style="margin:0;color:#a5abbc;font-size:16px;">아이들이 인식되어 대기 중이에요. 선택한 인원만 타임을 지정합니다.</p></div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><input type="date" id="faceQueueDate" value="${safeText(s.attendance.date)}" style="font-size:16px;padding:8px 12px;"><button type="button" id="faceQueueRefresh" style="padding:9px 14px;border-radius:12px;border:1px solid #454858;background:#10141c;color:#fff;font-size:16px;font-weight:800;cursor:pointer;">새로고침</button></div>
@@ -386,10 +466,11 @@ function drawClassToolContent() {
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px;margin-bottom:14px;border-radius:16px;background:#202032;border:1px solid #35394a;">
             <button type="button" id="faceSelectAll" style="padding:10px 14px;border-radius:12px;border:1px solid #454858;background:#10141c;color:#fff;font-weight:800;">${waiting.length && waiting.every(entry => selected.has(entry.id)) ? '선택 해제' : '대기자 전체 선택'}</button>
             <label for="faceQueueMark" style="color:#cbd5e1;font-weight:800;">선택한 학생 타임:</label>
-            <select id="faceQueueMark" style="font-size:16px;padding:10px 14px;border-radius:12px;background:#10141c;color:#fff;border:1px solid #454858;">${ATT_MODES.filter(mode => ['2','3','4','5'].includes(mode.mark)).map(mode => `<option value="${mode.mark}">${safeText(mode.label)}</option>`).join('')}</select>
+            <select id="faceQueueMark" style="font-size:16px;padding:10px 14px;border-radius:12px;background:#10141c;color:#fff;border:1px solid #454858;">${ATT_MODES.filter(mode => ['2','3','4','5'].includes(mode.mark)).map(mode => `<option value="${mode.mark}" ${q.selectedMark === mode.mark ? 'selected' : ''}>${safeText(mode.label)}</option>`).join('')}</select>
             <button type="button" id="faceAssignBtn" ${selected.size ? '' : 'disabled'} style="padding:11px 18px;border-radius:12px;border:0;background:${selected.size ? '#4ade80' : '#454858'};color:${selected.size ? '#092016' : '#a5abbc'};font-size:16px;font-weight:900;cursor:${selected.size ? 'pointer' : 'not-allowed'};">${selected.size}명 타임 배정·출석 기록</button>
             <button type="button" id="faceQueueLock" style="margin-left:auto;padding:9px 14px;border-radius:12px;border:1px solid #454858;background:#10141c;color:#fff;font-size:16px;font-weight:800;cursor:pointer;">잠금</button>
           </div>
+          <div id="faceQueueRows">
           ${s.faceQueue.error ? `<div style="color:#fb7185;padding:10px 0;">${safeText(s.faceQueue.error)}</div>` : ''}
           <h3 style="margin:16px 0 10px;">대기 중 · ${waiting.length}명</h3>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;">
@@ -397,39 +478,96 @@ function drawClassToolContent() {
           </div>
           ${assigned.length ? `<h3 style="margin:22px 0 10px;">오늘 배정 완료 · ${assigned.length}명</h3><div style="display:flex;gap:8px;flex-wrap:wrap;">${assigned.map(entry => `<span style="padding:9px 12px;border-radius:12px;background:#202032;border:1px solid #454858;color:#cbd5e1;">${safeText(entry.studentName)} · ${safeText(ATT_MODES.find(mode => mode.mark === entry.mark)?.label || entry.mark)}</span>`).join('')}</div>` : ''}
           <p style="margin-top:18px;color:#a5abbc;font-size:16px;">타임을 지정하지 않은 친구는 계속 대기 상태로 남습니다. 나중에 선택해 배정할 수 있어요.</p>
+          </div>
         `;
+        const rows = el.querySelector('#faceQueueRows');
+        if (!rows) el.innerHTML = html;
+        else {
+          // Keep date/select/buttons mounted (including an open native select).
+          const next = document.createElement('div');
+          next.innerHTML = html;
+          const nextRows = next.querySelector('#faceQueueRows').innerHTML;
+          if (rows.innerHTML !== nextRows) {
+            const focusedId = rows.contains(document.activeElement) ? document.activeElement.dataset.faceQueueId : null;
+            rows.innerHTML = nextRows;
+            if (focusedId) {
+              const replacement = [...rows.querySelectorAll('[data-face-queue-id]')].find(input => input.dataset.faceQueueId === focusedId);
+              (replacement || el.querySelector('#faceSelectAll')).focus({ preventScroll: true });
+            }
+          }
+        }
+        const assignButton = el.querySelector('#faceAssignBtn');
+        assignButton.disabled = q.assigning || !selected.size;
+        assignButton.textContent = `${selected.size}명 타임 배정·출석 기록`;
+        assignButton.style.background = selected.size ? '#4ade80' : '#454858';
+        assignButton.style.color = selected.size ? '#092016' : '#a5abbc';
+        assignButton.style.cursor = selected.size && !q.assigning ? 'pointer' : 'not-allowed';
+        el.querySelector('#faceSelectAll').textContent = waiting.length && waiting.every(entry => selected.has(String(entry.id))) ? '선택 해제' : '대기자 전체 선택';
         el.querySelectorAll('[data-face-queue-id]').forEach(input => input.onchange = () => {
           if (input.checked) selected.add(input.dataset.faceQueueId); else selected.delete(input.dataset.faceQueueId);
           paintQueue();
         });
-        $('#faceQueueDate').onchange = event => { s.attendance.date = event.target.value || todayIsoDate(); s.faceQueue.loaded = false; s.faceQueue.selectedIds.clear(); drawClassToolContent(); };
-        $('#faceQueueRefresh').onclick = async () => { s.faceQueue.loaded = false; try { await ensureFaceQueueData(true); paintQueue(); } catch (error) { s.faceQueue.error = error.message; paintQueue(); } };
-        $('#faceSelectAll').onclick = () => { if (waiting.length && waiting.every(entry => selected.has(entry.id))) selected.clear(); else waiting.forEach(entry => selected.add(entry.id)); paintQueue(); };
+        $('#faceQueueMark').onchange = event => { q.selectedMark = event.target.value; };
+        $('#faceQueueDate').onchange = event => { s.attendance.date = event.target.value || todayIsoDate(); s.attendance.loaded = false; s.faceQueue.loaded = false; s.faceQueue.selectedIds.clear(); drawClassToolContent(); };
+        $('#faceQueueRefresh').onclick = () => q.refresh?.(false);
+        $('#faceSelectAll').onclick = () => { if (waiting.length && waiting.every(entry => selected.has(String(entry.id)))) selected.clear(); else waiting.forEach(entry => selected.add(String(entry.id))); paintQueue(); };
         $('#faceQueueLock').onclick = () => { setSpecToken(''); s.faceQueue.loaded = false; drawClassToolContent(); };
         $('#faceAssignBtn').onclick = async () => {
-          const button = $('#faceAssignBtn');
-          const chosenMark = $('#faceQueueMark').value;
-          button.disabled = true;
+          if (q.assigning || !selected.size || !faceQueueIsVisible()) return;
+          const chosenMark = q.selectedMark;
+          const date = s.attendance.date;
+          const ids = [...selected];
+          const token = s.auth.token;
+          pauseFaceQueueRefresh();
+          const requestId = q.requestId;
+          q.assigning = true;
+          paintQueue();
+          const current = () => requestId === q.requestId && q.panel === el && date === s.attendance.date && token === s.auth.token && faceQueueIsVisible();
           try {
-            const result = await specFetch('/api/spec/face-queue/assign', { method: 'POST', body: JSON.stringify({ date: s.attendance.date, ids: [...selected], mark: chosenMark }) });
-            selected.clear();
-            s.faceQueue.loaded = false;
-            s.attendance.loaded = false;
-            await Promise.all([ensureFaceQueueData(true), ensureAttendanceData(s.attendance.date, true)]);
+            const result = await specFetch('/api/spec/face-queue/assign', { method: 'POST', body: JSON.stringify({ date, ids, mark: chosenMark }) });
+            if (s.attendance.date === date) s.attendance.loaded = false;
+            if (q.loadedDate === date) q.loaded = false;
+            if (!current()) return;
+            ids.forEach(id => selected.delete(id));
             toast?.(`${result.assigned.length}명을 ${ATT_MODES.find(mode => mode.mark === chosenMark)?.label || '타임'}으로 배정했어요.`);
-            paintQueue();
           } catch (error) {
+            if (error.code === 401 && !s.auth.token && q.panel === el && date === s.attendance.date) { drawClassToolContent(); return; }
+            if (q.panel !== el || date !== s.attendance.date || requestId !== q.requestId) return;
             if (error.code === 401) drawClassToolContent();
-            else { s.faceQueue.error = error.message; toast?.(error.message || '타임 배정에 실패했어요.'); paintQueue(); }
+            else { q.error = error.message; toast?.(error.message || '타임 배정에 실패했어요.'); }
+          } finally {
+            q.assigning = false;
+            if (q.panel === el) paintQueue();
+            // A coach-requested write may finish after exit; never remount its old panel.
+            if (faceQueueIsVisible()) q.refresh?.(true);
           }
         };
       };
-      if (s.faceQueue.loaded) { paintQueue(); return; }
-      el.innerHTML = '<div style="padding:28px;text-align:center;font-size:19px;color:#a5abbc;">얼굴 출석 대기 명단을 불러오는 중이에요…</div>';
-      ensureFaceQueueData(true).then(() => { if (classTools.tab === 'facequeue') paintQueue(); }).catch(error => {
-        if (error.code === 401) drawClassToolContent();
-        else { s.faceQueue.error = error.message; paintQueue(); }
+      q.refresh = async (silent = false) => {
+        try {
+          if (await ensureFaceQueueData(true, silent)) paintQueue();
+        } catch (error) {
+          if (q.panel !== el || s.tab !== 'facequeue') return;
+          if (error.code === 401) drawClassToolContent();
+          else if (!silent || !q.loaded) { q.error = error.message; paintQueue(); }
+        } finally {
+          scheduleFaceQueueRefresh();
+        }
+      };
+      let visible = faceQueueIsVisible();
+      q.observer = new MutationObserver(() => {
+        if (!el.isConnected || s.tab !== 'facequeue') { stopFaceQueueRefresh(); return; }
+        const nowVisible = faceQueueIsVisible();
+        if (!nowVisible && visible) pauseFaceQueueRefresh();
+        else if (nowVisible && !visible) q.refresh?.(true);
+        visible = nowVisible;
       });
+      q.observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'style', 'class'] });
+      if (q.loaded) { paintQueue(); scheduleFaceQueueRefresh(); }
+      else {
+        el.innerHTML = '<div style="padding:28px;text-align:center;font-size:19px;color:#a5abbc;">얼굴 출석 대기 명단을 불러오는 중이에요…</div>';
+        q.refresh();
+      }
       break;
     }
 
@@ -559,5 +697,5 @@ function drawClassToolContent() {
   }
 }
 
-window.addEventListener('beforeunload', () => { window.DojangPoomsaeStudio?.stopSpeaking?.(); });
-function stopClassToolSessions() { window.SpecRecords?.close?.(); window.DojangPoomsaeStudio?.stopSpeaking?.(); }
+window.addEventListener('beforeunload', () => { stopClassToolSessions(); });
+function stopClassToolSessions() { stopFaceQueueRefresh(); window.SpecRecords?.close?.(); window.DojangPoomsaeStudio?.stopSpeaking?.(); }
