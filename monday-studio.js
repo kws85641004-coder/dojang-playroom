@@ -13,7 +13,7 @@
     session.abort.abort();
     session = null;
   }
-  function mount(root) {
+  function mount(root, initialMode = 'wheel') {
     close();
     const abort = new AbortController();
     session = { abort, unmount: null, active: null };
@@ -59,7 +59,7 @@
         event.preventDefault();tabs[next].focus();choose(tabs[next].dataset.mdTab);
       }, {signal:abort.signal});
     });
-    choose('wheel');
+    choose(initialMode === 'dice' ? 'dice' : 'wheel');
   }
   window.MondayStudio = Object.freeze({mount,close});
 })();

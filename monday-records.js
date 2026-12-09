@@ -23,6 +23,7 @@
 
   let isRendering = false;
   let lastShown = false;
+  let mountedHost = null;
 
   function todayStr() {
     const d = new Date();
@@ -89,7 +90,7 @@
     const hasJumpCard = text.includes('줄넘기 기록실');
     if (!hasMonday || !hasJumpCard) return false;
 
-    const otherActive = ['인터벌', '타바타', '셔틀런', '달리기 룰렛', '근력운동 주사위'].some(label => {
+    const otherActive = ['인터벌', '타바타', '셔틀런', '달리기 룰렛', '근력 룰렛', '유연성 룰렛', '근력운동 주사위', '줄넘기 기록실', '왕중왕전', '반응 신호', '폭탄 게임', '운명의 판'].some(label => {
       const els = Array.from(mainEl.querySelectorAll('button, [role="tab"], [role="button"], .card, .program-card, .tab, a, div'));
       return els.some(el => {
         if (el.closest('#royJumpRecordsHost')) return false;
@@ -107,7 +108,7 @@
   async function syncSheetData() {
     state.syncing = true;
     state.statusText = '구글 스프레드시트 출석부·기록 불러오는 중...';
-    if (isMondayJumpView()) render(true);
+    if (mountedHost || isMondayJumpView()) render(true);
     try {
       const res = await fetch(`${SHEET_API_URL}?action=all&t=${Date.now()}`, { method: 'GET' });
       const data = await res.json();
@@ -135,7 +136,7 @@
       state.statusText = '오프라인/연결 대기 중 (로컬 캐시 사용 가능)';
     } finally {
       state.syncing = false;
-      if (isMondayJumpView()) render(true);
+      if (mountedHost || isMondayJumpView()) render(true);
     }
   }
 
@@ -230,6 +231,7 @@
   }
 
   function ensureHost() {
+    if (mountedHost) return mountedHost;
     let host = document.getElementById('royJumpRecordsHost');
     if (!host) {
       host = document.createElement('section');
@@ -309,8 +311,8 @@
   function render(force = false) {
     if (isRendering) return;
 
-    const shouldShow = isMondayJumpView();
-    const existingHost = document.getElementById('royJumpRecordsHost');
+    const shouldShow = mountedHost ? true : isMondayJumpView();
+    const existingHost = mountedHost || document.getElementById('royJumpRecordsHost');
 
     if (!force && shouldShow === lastShown) {
       if (!shouldShow) return;
@@ -368,12 +370,12 @@
               <div>
                 <label style="display:block;font-size:12px;opacity:0.8;margin-bottom:4px;">아이 이름</label>
                 <select id="jumpStudentSel" style="width:100%;padding:9px;border-radius:10px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);">
-                  <option value="">출석부 명단에서 선택 (${students.length}명)</option>
+                  <option value="">출석부 명단</option>
                   ${students.map(s => `<option value="${escapeHtml(s.name)}" data-group="${escapeHtml(s.group)}" ${state.selectedStudent === s.name ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
                 </select>
               </div>
 
-              <div>
+              <div id="jumpDateField">
                 <label style="display:block;font-size:12px;opacity:0.8;margin-bottom:4px;">측정일</label>
                 <input id="jumpDateInp" type="date" value="${todayStr()}" style="width:100%;padding:9px;border-radius:10px;background:#191729;color:#fff;border:1px solid rgba(255,255,255,0.18);box-sizing:border-box;" />
               </div>
@@ -555,6 +557,23 @@
     if (onlyInsideHost) return;
     render(false);
   });
+
+  function mount(host) {
+    if (!host || typeof host.replaceChildren !== 'function') throw new TypeError('줄넘기 기록실을 표시할 영역이 필요해요.');
+    if (mountedHost && mountedHost !== host) mountedHost.replaceChildren();
+    mountedHost = host;
+    lastShown = false;
+    render(true);
+    return () => {
+      if (mountedHost !== host) return;
+      mountedHost = null;
+      host.replaceChildren();
+      lastShown = false;
+      render(true);
+    };
+  }
+
+  window.MondayRecords = Object.freeze({ mount });
 
   function init() {
     loadCache();

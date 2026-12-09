@@ -260,6 +260,12 @@ function renderClassTools() {
   r.innerHTML = `
     <h1 class="activity-title" style="font-size:34px;">도구함</h1>
     <p class="activity-intro" style="font-size:16px;color:#94a3b8;">수업에 필요한 출석·스펙·조 편성 도구를 한눈에 사용해요.</p>
+    <nav class="toolbox-shortcuts" aria-label="수업 도구 바로가기">
+      <button type="button" class="toolbox-shortcut" data-tool-launch="timer"><span class="toolbox-icon" aria-hidden="true">⏱</span><span><b>수업 타이머</b><small>기존 타이머 열기</small></span></button>
+      <button type="button" class="toolbox-shortcut" data-tool-launch="stopwatch"><span class="toolbox-icon" aria-hidden="true">◷</span><span><b>스톱워치</b><small>구간 기록 포함</small></span></button>
+      <button type="button" class="toolbox-shortcut" data-tool-launch="dice"><span class="toolbox-icon" aria-hidden="true">🎲</span><span><b>운동 주사위</b><small>기존 주사위 사용</small></span></button>
+      <button type="button" class="toolbox-shortcut" data-tool-launch="random"><span class="toolbox-icon" aria-hidden="true">✦</span><span><b>랜덤 추첨</b><small>출석 명단에서 한 명</small></span></button>
+    </nav>
     <section style="background:#121726;border:1px solid #2a334d;border-radius:22px;padding:20px;">
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px;">
         ${tabs.map(([id, icon, label]) => {
@@ -274,6 +280,19 @@ function renderClassTools() {
       <div id="toolContent"></div>
     </section>
   `;
+
+  r.querySelectorAll('[data-tool-launch]').forEach(button => {
+    button.onclick = () => {
+      const kind = button.dataset.toolLaunch;
+      if (kind === 'random') {
+        classTools.tab = 'teams';
+        renderClassTools();
+        setTimeout(() => $('#teamNames')?.focus(), 0);
+        return;
+      }
+      window.openToolboxUtility?.(kind);
+    };
+  });
 
   r.querySelectorAll('[data-tool-tab]').forEach(b => {
     b.onclick = () => {
@@ -689,7 +708,9 @@ function drawClassToolContent() {
         <div style="display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap;margin:16px 0;">
           <label style="font-size:17px;font-weight:800;">팀 수 <select id="teamCount" style="font-size:17px;padding:9px 14px;"><option>2</option><option>3</option><option>4</option></select></label>
           <button type="button" id="splitTeams" style="padding:11px 22px;border-radius:13px;border:none;background:#fde047;color:#0f172a;font-size:17px;font-weight:800;cursor:pointer;">섞어서 팀 나누기</button>
+          <button type="button" id="drawOneName" style="padding:11px 22px;border-radius:13px;border:1px solid #c38cff;background:linear-gradient(135deg,#3a2b55,#241d37);color:#fff;font-size:17px;font-weight:800;cursor:pointer;">랜덤으로 한 명 뽑기</button>
         </div>
+        <div id="randomNameResult" class="random-name-result" role="status" aria-live="polite">참가자 명단을 입력하거나 출석부에서 불러와 주세요.</div>
         <div id="teamResult" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;"></div>
       `;
 
@@ -727,6 +748,14 @@ function drawClassToolContent() {
         };
       });
 
+      $('#drawOneName').onclick = () => {
+        const names = Array.from(new Set($('#teamNames').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean)));
+        if (!names.length) { toast('먼저 참가자 이름을 입력하거나 출석부에서 불러와 주세요.'); return; }
+        const selected = names[Math.floor(Math.random() * names.length)];
+        $('#randomNameResult').textContent = `오늘 뽑힌 친구 · ${selected}`;
+        window.playGameSound?.('draw');
+      };
+
       $('#splitTeams').onclick = () => {
         const names = $('#teamNames').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
         if (names.length < 2) { toast('두 명 이상 입력해 주세요.'); return; }
@@ -740,7 +769,7 @@ function drawClassToolContent() {
         $('#teamResult').innerHTML = groups.map((g, i) => `
           <article style="padding:16px;border-radius:16px;background:#182035;border:1px solid #2a334d;"><b style="display:block;font-size:21px;color:#fde047;margin-bottom:6px;">팀 ${i + 1} (${g.length}명)</b><span style="font-size:17px;">${g.map(esc).join(' · ')}</span></article>
         `).join('');
-        playGameSound?.('draw');
+        window.playGameSound?.('draw');
       };
       break;
     }
@@ -885,16 +914,11 @@ function stopClassToolSessions() { stopNoiseMeter(); window.DojangPoomsaeStudio?
     stopSpeaking();
     if (!('speechSynthesis' in window) || !poomsaeObj) return;
     const sampleMoves = poomsaeObj.moves.slice(0, 8);
-    const script = sampleMoves.map((m, i) => `${i + 1}번, ${m}`).join('. ');
-    if (typeof window.sayGame === 'function') {
-      window.sayGame('준비');
-      listenSpeechTimer = setTimeout(() => {
-        listenSpeechTimer = null;
-        if (typeof window.sayGame === 'function') window.sayGame(script);
-      }, 3000);
-      return;
-    }
-    const u = new SpeechSynthesisUtterance(script);
+    const counts = ['하나','둘','셋','넷','다섯','여섯','일곱','여덟'];
+    const script = sampleMoves.map((move, index) => `${counts[index]}. ${move}.`).join(' ');
+    // One utterance prevents the first cue from lagging behind later counts and keeps one steady voice/rhythm.
+    if (typeof window.sayGame === 'function') { window.sayGame(`준비. ${script}`); return; }
+    const u = new SpeechSynthesisUtterance(`준비. ${script}`);
     const voiceSettings = window.dojangAudioSettings?.get?.() || {};
     u.lang = 'ko-KR';
     u.rate = voiceSettings.speechRate ?? 0.92;

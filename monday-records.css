@@ -93,3 +93,7 @@
 #jumpRecordsPanel .jump-record-best-actions button{min-height:38px;padding:5px 10px;border:1px solid rgba(255,255,255,.2);border-radius:8px;background:#2c2a44;color:#fff;font:750 14px/1.2 var(--title,sans-serif);cursor:pointer}
 #jumpRecordsPanel .jump-record-best-actions [data-del-id]{border-color:rgba(255,107,107,.4);background:rgba(255,107,107,.16);color:#ffabab}
 @media(max-width:600px){.jump-record-best-row{gap:8px}.jump-record-best-actions{flex-wrap:wrap;justify-content:flex-end}.jump-record-best-actions .jump-record-best-score{width:100%;text-align:right}}
+
+/* Keep all native date segments visible on narrow tablet columns. */
+#jumpRecordsPanel #jumpDateField{grid-column:1/-1;min-width:0}
+#jumpRecordsPanel #jumpDateInp{width:100%;min-width:0;box-sizing:border-box;font-variant-numeric:tabular-nums;color-scheme:dark}

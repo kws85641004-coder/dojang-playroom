@@ -107,7 +107,8 @@ const state={
   comboSeq:[],
   comboIdx:0,
   refCourt:1,
-  visibleCourtsCount:1
+  visibleCourtsCount:1,
+  drillMode:'wheel'
 };
 state.currentPowerId = state.dodgePowers[0]?.id || null;
 state.editingPowerId = state.dodgePowers[0]?.id || null;
@@ -546,8 +547,9 @@ function wireDaySwitcher(rootEl){
 }
 
 function showView(view){
-  if(!['home','week','timer','toolbox','drill','dodge','kick'].includes(view)) view='home';
+  if(!['home','week','timer','stopwatch','toolbox','drill','dodge','kick'].includes(view)) view='home';
   if(state.view==='drill') window.MondayStudio?.close?.();
+  if(state.view==='stopwatch') window.ToolStopwatch?.close?.();
   if(state.view==='week')window.MondayLab?.close?.();
   if(state.view==='dodge'&&typeof leaveDodgeScreen==='function')leaveDodgeScreen();
   if(isKickVisible()) stopKickBoardTimer();
@@ -601,9 +603,11 @@ function showView(view){
     return;
   }
   const fromDay=returnView==='week';
-  main.innerHTML=`<div class="activity-view"><button class="back-link" data-back>← ${fromDay?chosenDay+' 수업':'수업 홈'}으로</button><div id="activityRoot"></div></div>`;
+  const backLabel = returnView==='toolbox' ? '도구함' : fromDay ? chosenDay+' 수업' : '수업 홈';
+  main.innerHTML=`<div class="activity-view"><button class="back-link" data-back>← ${backLabel}으로</button><div id="activityRoot"></div></div>`;
   main.querySelector('[data-back]').onclick=()=>{const destination=returnView;returnView='home';showView(destination)};
   if(view==='dodge'){renderRoyFridayDodge();return;}
+  if(view==='stopwatch'){window.ToolStopwatch?.mount($('#activityRoot'));return;}
   ({timer:drawTimer,drill:drawDrill,kick:drawKick,toolbox:renderClassTools})[view]();
 }
 
@@ -667,7 +671,12 @@ window.addEventListener('beforeunload',()=>pauseClocksForNavigation());
 window.addEventListener('resize',applyScrollLayout,{passive:true});
 window.addEventListener('orientationchange',applyScrollLayout,{passive:true});
 document.addEventListener('fullscreenchange',applyScrollLayout);
-function drawDrill(){window.MondayStudio.mount($('#activityRoot'))}
+function drawDrill(){const mode=state.drillMode;state.drillMode='wheel';window.MondayStudio.mount($('#activityRoot'),mode)}
+window.openToolboxUtility = (kind) => {
+  returnView = 'toolbox';
+  if (kind === 'dice') { state.drillMode = 'dice'; showView('drill'); }
+  else if (kind === 'timer' || kind === 'stopwatch') showView(kind);
+};
 
 /* ===== 금요일 능력 피구 ===== */
 function stopDodgeTimer(){
@@ -1168,7 +1177,7 @@ function renderThursdayStudio(){
                 <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 11px;border-radius:11px;background:#0d1220;"><span>발 몸통</span><b style="color:#38bdf8;font-size:18px;">2점</b></div>
                 <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 11px;border-radius:11px;background:#0d1220;"><span>발 머리</span><b style="color:#38bdf8;font-size:18px;">3점</b></div>
                 <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 11px;border-radius:11px;background:#0d1220;"><span>몸통 회전</span><b style="color:#fde047;font-size:18px;">4점</b></div>
-                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 11px;border-radius:11px;background:#0d1220;border:1px solid #fde047;"><span>머리 회전</span><b style="color:#fde047;font-size:18px;">6점</b></div>
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 11px;border-radius:11px;background:#0d1220;"><span>머리 회전</span><b style="color:#38bdf8;font-size:18px;">6점</b></div>
                 <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 11px;border-radius:11px;background:#0d1220;"><span>상대 감점</span><b style="color:#fb7185;font-size:18px;">1점</b></div>
               </div>
             </div>
@@ -1293,15 +1302,25 @@ function renderThursdayStudio(){
     renderThursdayStudio();
   });
   r.querySelector('#resetAllArenaScoreBtn')?.addEventListener('click', async () => {
-    for(let c=1; c<=visibleCount; c++){
-      if(!state.arenas[c]) state.arenas[c] = makeEmptyArenas()[c];
-      state.arenas[c].blueScore = 0;
-      state.arenas[c].redScore = 0;
-      if(state.session){
-        api(`/api/session/${state.session}/arena-sync`, { court: c, blueScore: 0, redScore: 0 }).catch(()=>{});
+    try {
+      if (state.session) {
+        const responses = await Promise.all(Array.from({ length: visibleCount }, (_, index) =>
+          api(`/api/session/${state.session}/arena-sync`, { court: index + 1, blueScore: 0, redScore: 0 })
+        ));
+        const latest = responses[responses.length - 1]?.arenas;
+        if (latest) state.arenas = latest;
       }
+      for(let c=1; c<=visibleCount; c++){
+        if(!state.arenas[c]) state.arenas[c] = makeEmptyArenas()[c];
+        state.arenas[c].blueScore = 0;
+        state.arenas[c].redScore = 0;
+      }
+      renderThursdayStudio();
+      toast('보이는 경기장 점수를 초기화했어요.');
+    } catch (error) {
+      renderThursdayStudio();
+      toast(error.message || '점수 초기화를 서버에 저장하지 못했어요. 다시 눌러 주세요.');
     }
-    renderThursdayStudio();
   });
 }
 
@@ -1416,7 +1435,7 @@ function drawRefereePad(){
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
             ${scoreButtons.map(pt=>`
-              <button type="button" data-side="blue" data-pt="${pt}" style="padding:14px 4px;border-radius:12px;border:none;background:${pt>0?'#2563eb':'#182035'};color:#fff;font-size:19px;font-weight:900;cursor:pointer;touch-action:manipulation;">
+              <button type="button" data-no-button-sound data-side="blue" data-pt="${pt}" style="padding:14px 4px;border-radius:12px;border:none;background:${pt>0?'#2563eb':'#182035'};color:#fff;font-size:19px;font-weight:900;cursor:pointer;touch-action:manipulation;">
                 ${pt>0?'+'+pt:pt}
               </button>
             `).join('')}
@@ -1430,7 +1449,7 @@ function drawRefereePad(){
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
             ${scoreButtons.map(pt=>`
-              <button type="button" data-side="red" data-pt="${pt}" style="padding:14px 4px;border-radius:12px;border:none;background:${pt>0?'#e11d48':'#182035'};color:#fff;font-size:19px;font-weight:900;cursor:pointer;touch-action:manipulation;">
+              <button type="button" data-no-button-sound data-side="red" data-pt="${pt}" style="padding:14px 4px;border-radius:12px;border:none;background:${pt>0?'#e11d48':'#182035'};color:#fff;font-size:19px;font-weight:900;cursor:pointer;touch-action:manipulation;">
                 ${pt>0?'+'+pt:pt}
               </button>
             `).join('')}

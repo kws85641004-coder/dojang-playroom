@@ -744,6 +744,7 @@
     if (!target || !target.closest) return;
     const button = target.closest('button, input[type="button"], input[type="submit"], input[type="reset"], [role="button"], [role="tab"], [role="menuitem"], [data-view], [data-go], .nav-item, a[href], summary');
     if (!button || button.disabled || button.closest('[disabled], [aria-disabled="true"], [inert]')) return;
+    if (button.closest('[data-no-button-sound]')) return;
     const quietGame = button.closest('[data-suppress-game-speech]');
     if (button.id === 'soundToggle') {
       event.preventDefault();

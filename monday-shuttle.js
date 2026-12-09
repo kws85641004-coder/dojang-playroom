@@ -19,7 +19,7 @@
   function validateSettings(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('설정을 읽을 수 없어요.');
     const { distance, multiplier, startLevel, voice } = value;
-    if (![10,15,20].includes(distance)) throw new Error('편도 거리는 10m, 15m, 20m 중에서 골라 주세요.');
+    if (![3,4,5,6,7,8,9,10,15,20].includes(distance)) throw new Error('편도 거리는 3m~10m, 15m, 20m 중에서 골라 주세요.');
     if (!Number.isFinite(multiplier) || multiplier < 0.5 || multiplier > 1.5 || Math.abs(multiplier * 20 - Math.round(multiplier * 20)) > 0.000001) {
       throw new Error('배속은 0.50~1.50 사이, 0.05 단위로 입력해 주세요.');
     }
@@ -136,7 +136,7 @@
             <div class="ms-speed-panel"><span class="ms-small-label" id="msReference"></span><dl><div><dt>기본 속도</dt><dd id="msBaseSpeed"></dd></div><div><dt>적용 속도</dt><dd id="msEffectiveSpeed"></dd></div></dl><p id="msInterval"></p></div>
             <form class="ms-settings" id="msSettings" novalidate>
               <h3>수업에 맞게 조절</h3>
-              <label for="msDistance">편도 거리<select id="msDistance">${[10,15,20].map(n => `<option value="${n}" ${config.distance === n ? 'selected' : ''}>${n}m${n === 20 ? ' · 기본' : ''}</option>`).join('')}</select></label>
+              <label for="msDistance">편도 거리<select id="msDistance">${[3,4,5,6,7,8,9,10,15,20].map(n => `<option value="${n}" ${config.distance === n ? 'selected' : ''}>${n}m${n === 20 ? ' · 기본' : ''}</option>`).join('')}</select></label>
               <label for="msMultiplier">속도 배속 <span>0.50~1.50 · 0.05 단위</span><input id="msMultiplier" type="number" min="0.5" max="1.5" step="0.05" value="${config.multiplier.toFixed(2)}" inputmode="decimal"></label>
               <label for="msStartLevel">시작 단계<select id="msStartLevel">${LEVELS.map(row => `<option value="${row.level}" ${row.level === config.startLevel ? 'selected' : ''}>${row.level}단계 · ${row.speed.toFixed(1)}km/h</option>`).join('')}</select></label>
               <label for="msVoice">화면·음성 카운트<select id="msVoice"><option value="leg" ${config.voice === 'leg' ? 'selected' : ''}>편도 도착마다 · 하나, 둘, 셋</option><option value="round" ${config.voice === 'round' ? 'selected' : ''}>왕복 도착마다 · 돌아온 뒤</option></select></label>
@@ -146,7 +146,6 @@
             </form>
           </aside>
         </div>
-        <div class="ms-safety"><b>기록보다 안전이 먼저예요.</b> 선택한 편도 거리만큼 장애물 없는 직선 공간과 미끄럽지 않은 바닥을 확보해요. 방향을 바꿀 여유와 충분한 휴식을 주세요. 아프거나 어지럽거나 숨이 많이 차면 즉시 멈추고, 선생님이 언제든 일시정지해요. 끝까지 버티는 활동이 아니에요.</div>
         <details class="ms-details"><summary>진행 방식 · 21단계 전체 표 · 출처</summary>
           <div class="ms-method"><p>기본값은 <b>20m 일반 비프테스트 8.0km/h 시작형</b>이에요. 1단계 7편도 구간을 마치면 2단계가 되고, 이후에도 표의 구간 수를 채울 때만 빨라져요. 고정 시간으로 끝나는 타이머가 아니며, 21단계 마지막 신호에서 <b>표 완료</b>로 끝나요.</p>
           <p>구간 간격(초) = 거리(m) × 3.6 ÷ 기본 속도(km/h) ÷ 배속. 20m·1배속은 <b>기본표준형(참고용)</b>, 거리 또는 배속을 바꾸면 <b>수업용 변형</b>이에요. 공식 PAPS 검사나 공식 체력 등급 판정이 아니며, 실제 이동·도착·개인 체력은 자동 측정하지 않아요.</p>

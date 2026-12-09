@@ -73,3 +73,28 @@ body{font-size:20px;line-height:1.5;background:#161621;background-image:radial-g
     font-size: clamp(23px, 2.1vw, 32px);
   }
 }
+
+/* Requested emphasis: bigger weekday titles and richer, easier-to-read dodge cards. */
+#app .weekday-title{font-size:clamp(32px,3.1vw,50px);line-height:1.12}
+#app .dp-lab{padding:clamp(18px,2.1vw,32px);border:2px solid #8a6de8;border-radius:22px;background:radial-gradient(ellipse at 10% 0%,#623cb755,transparent 43%),linear-gradient(145deg,#171a27,#29233c 62%,#171d2c);box-shadow:0 12px 30px #0607108c}
+#app .dp-pick-header h2{font-size:clamp(34px,3.3vw,52px)}
+#app .dp-pick-header p,#app .dp-pick-toolbar p{font-size:clamp(18px,1.55vw,24px)}
+#app .dp-card{min-height:clamp(310px,34vw,410px);padding:clamp(20px,2vw,30px);border-width:3px;border-radius:22px;background:radial-gradient(ellipse at 85% 8%,color-mix(in srgb,var(--power) 24%,transparent),transparent 38%),linear-gradient(155deg,#303346,#1b202d 68%,#242039);box-shadow:0 9px 0 #090b12,0 16px 30px #07080d88,inset 0 1px #ffffff2a}
+#app .dp-card::before{inset:7px;border-width:2px;border-radius:15px}
+#app .dp-card-title{font-size:clamp(27px,2.7vw,40px);line-height:1.16;margin:19px 0 12px;text-shadow:0 2px 12px #0008}
+#app .dp-card-description{font-size:clamp(18px,1.65vw,25px);line-height:1.5}
+#app .dp-tier-badge{font-size:clamp(15px,1.15vw,18px);min-height:38px;padding:6px 12px;background:#111722e8}
+#app .dp-card-tags span,#app .dp-card-tags strong{font-size:clamp(13px,1vw,16px);padding:6px 10px}
+#app .dp-card-action{font-size:clamp(17px,1.3vw,21px);padding-top:13px}
+@media(max-width:679px){#app .dp-card{min-height:250px;padding:20px}#app .dp-card-title{font-size:30px}#app .dp-card-description{font-size:18px}}
+
+/* Unified day banner: reclaim tablet width and make the inline-sized title/nav legible. */
+#app #royUnifiedBannerWrap{width:100%!important;max-width:none!important;padding-inline:0!important}
+#app #main>div[style*="max-width:1240px"]{width:100%!important;max-width:none!important;padding-inline:0!important}
+#app #royUnifiedDayBanner{width:100%!important;max-width:none!important;padding:clamp(16px,2vw,28px)!important;margin-inline:0!important}
+#app #royUnifiedDayBanner h1{font-size:clamp(40px,4vw,64px)!important;line-height:1.1;letter-spacing:-.04em}
+#app #royUnifiedDayBanner>p{font-size:clamp(19px,1.65vw,26px)!important;line-height:1.45}
+#app #royUnifiedDayBanner [data-switch-day]{min-height:58px;padding:12px 10px!important;font-size:clamp(19px,1.8vw,28px)!important;border-width:2px!important}
+#app #royUnifiedDayBanner #topBackHomeBtn{min-height:48px;padding:10px 17px!important;font-size:clamp(16px,1.25vw,21px)!important}
+#app #royUnifiedDayBanner>div:first-child>span{font-size:clamp(14px,1.05vw,18px)!important}
+@media(max-width:650px){#app #royUnifiedDayBanner{padding:14px!important}#app #royUnifiedDayBanner [data-switch-day]{min-height:48px;font-size:16px!important;padding:9px 4px!important}#app #royUnifiedDayBanner h1{font-size:36px!important}#app #main>div[style*="max-width:1240px"]{padding-inline:0!important}}

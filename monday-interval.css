@@ -11,3 +11,16 @@
 @media(max-width:1000px){.mi-clock{grid-template-columns:minmax(0,1.2fr) minmax(315px,1fr)}.mi-main,.mi-settings{padding:24px 18px}.mi-setting-row{gap:7px}.mi-stepper{gap:4px}.mi-input-unit{min-width:76px}.mi-input-unit input{width:62px;font-size:30px}.mi-setting-row>label{font-size:22px}.mi-progress-line{gap:10px}.mi-total{display:none}.mi-digit{font-size:clamp(85px,11vw,140px)}.mi-ready .mi-digit{font-size:clamp(100px,13vw,165px)}}
 @media(max-width:740px){.mi-clock{grid-template-columns:minmax(0,1fr);border-radius:17px}.mi-main{padding:24px 18px}.mi-settings{border-left:0;border-top:1px solid var(--mi-line);padding:25px 20px}.mi-stage{padding:32px 0 16px}.mi-state b{font-size:40px}.mi-digit{font-size:clamp(94px,22vw,165px)}.mi-ready .mi-digit{font-size:clamp(115px,28vw,185px)}.mi-stage h3{font-size:30px}.mi-stage .mi-preparation{min-height:24px}.mi-heading h2{font-size:27px}.mi-clock .ml-kicker{font-size:11px}.mi-mode-tag{font-size:13px;padding:7px 11px}.mi-progress-line{gap:14px;padding:17px 0}.mi-round-ring{flex-basis:65px}.mi-total{display:flex}.mi-actions{margin-top:18px}.mi-actions button{min-height:60px;padding:12px 18px;font-size:22px}.mi-setting-row>label{font-size:27px}.mi-stepper{gap:10px}.mi-stepper button{width:58px;height:58px}.mi-input-unit{min-width:94px}.mi-input-unit input{width:76px;font-size:35px}.mi-presets button{font-size:17px;min-height:62px}.mi-presets small{font-size:12px}.mi-settings #miTitle,.mi-settings textarea{font-size:19px}.mi-settings #miApply{min-height:60px}.mi-clock>.ml-safety{padding:14px 19px}}
 @media(prefers-reduced-motion:reduce){.mi-clock button{transition:none}}
+
+/* Keep the large interval digits inside their panel at landscape tablet widths. */
+@media (orientation:landscape) and (min-width:900px) {
+  #app .mi-clock { grid-template-columns:minmax(0,1.4fr) minmax(310px,.9fr); }
+  #app .mi-main { padding-inline:clamp(18px,2vw,32px); }
+  #app .mi-digit { max-width:100%; margin-inline:0; font-size:clamp(84px,8.2vw,172px); letter-spacing:-.07em; }
+  #app .mi-ready .mi-digit { font-size:clamp(92px,9.5vw,190px); }
+  #app .mi-settings { padding:clamp(18px,2vw,32px); }
+}
+@media (min-width:900px) and (max-width:1150px) {
+  #app .mi-clock { grid-template-columns:minmax(0,1fr); }
+  #app .mi-settings { border-left:0; border-top:1px solid var(--mi-line); }
+}
