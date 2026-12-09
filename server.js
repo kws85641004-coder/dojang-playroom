@@ -20,7 +20,7 @@ let cachedAccessTokenUntil = 0;
 
 const types = {
   '.wav': 'audio/wav', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8'
+  '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.json': 'application/json; charset=utf-8'
 };
 
 const publicFiles = new Set(['/index.html', '/mark.svg', '/stage-icons.svg']);
@@ -31,6 +31,36 @@ publicFiles.add('/models/mobilefacenet.onnx');
 for (const match of fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/(?:href|src)="(\/[^"#?]+)(?:[?#][^"]*)?"/g)) {
   publicFiles.add(match[1]);
 }
+
+// Register only regular WebP images in this controlled asset tree. Never follow
+// symlinks or expose the source sheets, metadata, or other project files.
+const poomsaeAssetRoot = path.join(root, 'assets', 'poomsae');
+const poomsaePublicFiles = new Set();
+function isWebp(buffer) {
+  return buffer.length >= 16 && buffer.toString('ascii', 0, 4) === 'RIFF'
+    && buffer.readUInt32LE(4) >= 12 && buffer.toString('ascii', 8, 12) === 'WEBP'
+    && ['VP8 ', 'VP8L', 'VP8X'].includes(buffer.toString('ascii', 12, 16));
+}
+function registerPoomsaeImages(directory) {
+  if (!fs.existsSync(directory)) return;
+  const stat = fs.lstatSync(directory);
+  if (!stat.isDirectory() || stat.isSymbolicLink() || fs.realpathSync(directory) !== directory) return;
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const filename = path.join(directory, entry.name);
+    if (entry.isSymbolicLink()) continue;
+    if (entry.isDirectory()) { registerPoomsaeImages(filename); continue; }
+    if (!entry.isFile() || path.extname(entry.name) !== '.webp') continue;
+    const fd = fs.openSync(filename, 'r');
+    const header = Buffer.alloc(16);
+    let length;
+    try { length = fs.readSync(fd, header, 0, header.length, 0); } finally { fs.closeSync(fd); }
+    if (length !== header.length || !isWebp(header)) continue;
+    const publicPath = '/' + path.relative(root, filename).split(path.sep).join('/');
+    publicFiles.add(publicPath);
+    poomsaePublicFiles.add(publicPath);
+  }
+}
+registerPoomsaeImages(poomsaeAssetRoot);
 
 function isValidDateString(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ''))) return false;
@@ -56,7 +86,30 @@ function createInitialArenas() {
 }
 
 function createInitialKickState() {
-  return { running: false, threshold: 18, cooldown: 450, powerScale: 1.0, teamCount: 1, roundId: 0 };
+  return { running: false, threshold: 18, cooldown: 450, powerScale: 1.0, teamCount: 1, roundId: 0, settingsVersion: 0 };
+}
+
+const SENSOR_BOUNDS = { threshold: [1, 150], cooldown: [100, 2000], powerScale: [0.01, 3] };
+function sensorSettings(value) {
+  return Object.fromEntries(Object.keys(SENSOR_BOUNDS).filter(key => Object.hasOwn(value, key)).map(key => [key, value[key]]));
+}
+function validSensorSettings(value, partial = false) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  return Object.entries(SENSOR_BOUNDS).every(([key, [min, max]]) => {
+    if (partial && !Object.hasOwn(value, key)) return true;
+    return typeof value[key] === 'number' && Number.isFinite(value[key]) && value[key] >= min && value[key] <= max;
+  });
+}
+function refreshPersonSettings(session, person) {
+  person.sensorSettings = sensorSettings(person.sensorOverride || session.kickState);
+}
+function applyGlobalSensorSettings(session, settings) {
+  Object.assign(session.kickState, sensorSettings(settings));
+  session.kickState.settingsVersion += 1;
+  for (const person of Object.values(session.people)) {
+    person.sensorOverride = null;
+    refreshPersonSettings(session, person);
+  }
 }
 
 function json(res, status, data) {
@@ -659,7 +712,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 404, { error: 'not_found' });
     }
 
-    const match = url.pathname.match(/^\/api\/session\/([A-Z0-9]+)\/(events|join|leave|heartbeat|participants-reset|kick|kick-sync|kick-reset|arena-sync|arena-score|referee-connect)$/i);
+    const match = url.pathname.match(/^\/api\/session\/([A-Z0-9]+)\/(events|join|leave|heartbeat|participants-reset|kick|kick-sync|kick-settings|kick-reset|arena-sync|arena-score|referee-connect)$/i);
     if (match) {
       const code = match[1].toUpperCase();
       const action = match[2].toLowerCase();
@@ -693,7 +746,8 @@ const server = http.createServer(async (req, res) => {
         const team = existing?.team || requestedTeam || Array.from({ length: session.kickState.teamCount }, (_, i) => i + 1).find(slot => !occupied.has(slot));
         if (!existing && (!team || occupied.has(team))) return json(res, 409, { error: team ? 'team_occupied' : 'teams_full' });
         const participantToken = existingToken || crypto.randomBytes(24).toString('base64url');
-        const person = existing || { id, team, name: `${team}팀`, hits: 0, best: 0, power: 0 };
+        const person = existing || { id, team, name: `${team}팀`, hits: 0, best: 0, power: 0, sensorOverride: null };
+        refreshPersonSettings(session, person);
         session.participantTokens.set(id, participantToken);
         session.participantSeen.set(id, Date.now());
         session.people[id] = person;
@@ -745,19 +799,43 @@ const server = http.createServer(async (req, res) => {
         emit(session, { type: 'kick', person });
         return json(res, 200, { ok: true, person, kickState: session.kickState });
       }
+      if (req.method === 'POST' && action === 'kick-settings') {
+        if (!hasCapability(req, 'x-coach-token', session.coachToken)) return json(res, 403, { error: 'coach_token_required' });
+        const data = await readBody(req);
+        if (!['global', 'participant', 'restore'].includes(data.scope)) return json(res, 400, { error: 'invalid_settings_scope' });
+        if (data.scope !== 'restore' && !validSensorSettings(data)) return json(res, 400, { error: 'invalid_sensor_settings' });
+        if (data.scope === 'global') {
+          applyGlobalSensorSettings(session, data);
+        } else {
+          const id = typeof data.participantId === 'string' ? data.participantId : '';
+          const person = Object.hasOwn(session.people, id) ? session.people[id] : null;
+          if (!person) return json(res, 404, { error: 'participant_not_found' });
+          person.sensorOverride = data.scope === 'restore' ? null : sensorSettings(data);
+          refreshPersonSettings(session, person);
+          session.kickState.settingsVersion += 1;
+        }
+        const snapshot = sessionSnapshot(session, 'kick-settings');
+        emit(session, snapshot);
+        return json(res, 200, snapshot);
+      }
       if (req.method === 'POST' && action === 'kick-sync') {
         if (!hasCapability(req, 'x-coach-token', session.coachToken)) return json(res, 403, { error: 'coach_token_required' });
         const data = await readBody(req);
+        // Older coach clients may explicitly save settings here. Validate the
+        // complete request before changing running/team state, and clear all
+        // overrides just like an explicit global save.
+        if (!validSensorSettings(data, true)) return json(res, 400, { error: 'invalid_sensor_settings' });
+        if (Object.keys(SENSOR_BOUNDS).some(key => Object.hasOwn(data, key))) {
+          applyGlobalSensorSettings(session, { ...session.kickState, ...sensorSettings(data) });
+        }
         if (typeof data.running === 'boolean') session.kickState.running = data.running;
-        if (Number.isFinite(data.threshold)) session.kickState.threshold = Math.max(1, Math.min(150, data.threshold));
-        if (Number.isFinite(data.cooldown)) session.kickState.cooldown = Math.max(100, Math.min(2000, data.cooldown));
-        if (Number.isFinite(data.powerScale)) session.kickState.powerScale = Math.max(0.01, Math.min(3.0, data.powerScale));
         if (Number.isFinite(data.teamCount)) {
           const highestOccupied = Math.max(1, ...Object.values(session.people).map(person => person.team));
           session.kickState.teamCount = Math.max(highestOccupied, Math.max(1, Math.min(10, Math.floor(data.teamCount))));
         }
-        emit(session, { type: 'kick-sync', kickState: session.kickState });
-        return json(res, 200, { kickState: session.kickState });
+        const snapshot = sessionSnapshot(session, 'kick-sync');
+        emit(session, snapshot);
+        return json(res, 200, snapshot);
       }
       if (req.method === 'POST' && action === 'kick-reset') {
         if (!hasCapability(req, 'x-coach-token', session.coachToken)) return json(res, 403, { error: 'coach_token_required' });
@@ -819,10 +897,15 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && url.pathname === '/api/session') {
+      const data = await readBody(req);
+      if (Object.hasOwn(data, 'kickDefaults') && !validSensorSettings(data.kickDefaults)) return json(res, 400, { error: 'invalid_sensor_settings' });
       const code = crypto.randomBytes(6).toString('hex').toUpperCase();
       const coachToken = crypto.randomBytes(32).toString('base64url');
       const refereeTokens = Object.fromEntries(Array.from({ length: 10 }, (_, index) => [index + 1, crypto.randomBytes(24).toString('base64url')]));
       const session = { code, coachToken, refereeTokens, participantTokens: new Map(), participantSeen: new Map(), people: {}, arenas: createInitialArenas(), kickState: createInitialKickState(), clients: new Set(), created: Date.now() };
+      // Defaults are initialized before the session/link is published, so a
+      // late reconnect or incoming participant can never be overwritten.
+      if (data.kickDefaults) Object.assign(session.kickState, sensorSettings(data.kickDefaults));
       sessions.set(code, session);
       setTimeout(() => {
         const value = sessions.get(code);
@@ -840,8 +923,16 @@ const server = http.createServer(async (req, res) => {
       if (!publicFiles.has(file)) return json(res, 404, { error: 'not_found' });
       const resolved = path.resolve(root, `.${file}`);
       if (!resolved.startsWith(root + path.sep)) return json(res, 404, { error: 'not_found' });
+      if (poomsaePublicFiles.has(file)) {
+        try {
+          const stat = fs.lstatSync(resolved);
+          const real = fs.realpathSync(resolved);
+          if (!stat.isFile() || stat.isSymbolicLink() || !real.startsWith(poomsaeAssetRoot + path.sep)) return json(res, 404, { error: 'not_found' });
+        } catch { return json(res, 404, { error: 'not_found' }); }
+      }
       fs.readFile(resolved, (error, buffer) => {
         if (error) return json(res, 404, { error: 'not_found' });
+        if (poomsaePublicFiles.has(file) && !isWebp(buffer)) return json(res, 404, { error: 'not_found' });
         res.writeHead(200, { 'Content-Type': types[path.extname(resolved)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
         res.end(buffer);
       });

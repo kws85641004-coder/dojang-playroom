@@ -49,8 +49,8 @@ test('session capabilities, reconnect persistence, date validation, and static a
   assert.match(html, /도장|DOJANG/i);
   const localAssets = [...html.matchAll(/(?:href|src)="(\/[^"#?]+)(?:[?#][^"]*)?"/g)].map(match => match[1]);
   for (const asset of new Set(localAssets)) assert.equal((await fetch(`${baseUrl}${asset}`)).status, 200, `local asset should be served: ${asset}`);
-  assert.equal((await fetch(`${baseUrl}/playroom.css?v=20261209-room5`)).status, 200);
-  assert.equal((await fetch(`${baseUrl}/app.js?v=20261209-room5`)).status, 200);
+  assert.equal((await fetch(`${baseUrl}/playroom.css?v=20261210-room6`)).status, 200);
+  assert.equal((await fetch(`${baseUrl}/app.js?v=20261210-room6`)).status, 200);
   assert.match(html, /data-room="classroom"/);
   assert.match(html, /추첨·조 편성/);
   for (const removed of ['monday-activities.js', 'monday-studio.js', 'dodgeplus.js', 'dodge-pack.js', 'reference-theme.css', 'classroom-reference.css']) {
@@ -238,16 +238,17 @@ test('face kiosk arrivals are deduplicated and coach batch assignment updates at
   const coachLogin = await fetch(`${baseUrl}/api/spec/auth`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: 'test-pin' }) });
   const coachToken = (await coachLogin.json()).token;
   const coachHeaders = { 'Content-Type': 'application/json', 'x-spec-session': coachToken };
+  const arrivalDate = queueRows[0][1];
   const assign = await fetch(`${baseUrl}/api/spec/face-queue/assign`, {
     method: 'POST', headers: coachHeaders,
-    body: JSON.stringify({ date: new Date().toISOString().slice(0, 10), ids: [arrival.id, secondArrival.id], mark: '3' })
+    body: JSON.stringify({ date: arrivalDate, ids: [arrival.id, secondArrival.id], mark: '3' })
   });
   assert.equal(assign.status, 200, await assign.text());
   assert.equal(attendance['홍길동'], '3');
   assert.equal(attendance['김하나'], '3');
   assert.equal(queueRows[0][4], 'assigned');
   assert.equal(queueRows[0][5], '3');
-  const queueResponse = await fetch(`${baseUrl}/api/spec/face-queue?date=${new Date().toISOString().slice(0, 10)}`, { headers: coachHeaders });
+  const queueResponse = await fetch(`${baseUrl}/api/spec/face-queue?date=${arrivalDate}`, { headers: coachHeaders });
   const listed = await queueResponse.json();
   assert.equal(listed.entries[0].status, 'assigned');
   assert.equal(listed.entries[0].mark, '3');

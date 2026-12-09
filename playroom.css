@@ -22,7 +22,6 @@ body{background:#11111d radial-gradient(#ffffff14 .7px,transparent .9px);backgro
 .room-home .folder-footer{margin-top:24px;font-size:17px}
 .reference-tool-nav [data-reference-tool=signal]{--tab:#ffa654}
 .reference-tool-nav [data-reference-tool=bomb]{--tab:#f28fb7}
-.reference-tool-nav [data-reference-tool=fate]{--tab:#75dce4}
 .operations-nav button{--tab:#80d7ec;min-width:132px}
 @media(max-width:900px){
  .room-home .folder-grid{gap:14px}

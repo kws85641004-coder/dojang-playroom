@@ -31,6 +31,21 @@ const POWER_STORAGE_KEY = 'dojang_arcade_dodge_powers_v3';
 const COMBO_STORAGE_KEY = 'dojang_thursday_combos_v1';
 const DEFAULT_COMBO_ITEMS = ['앞차기', '돌려차기', '옆차기', '내려차기', '뒤차기', '뒤후려차기'];
 
+const KICK_GLOBAL_STORAGE_KEY = 'dojang_kick_global_settings_v1';
+const KICK_SENSOR_KEYS = ['threshold','cooldown','powerScale'];
+const KICK_DEFAULT_SETTINGS = {threshold:18,cooldown:450,powerScale:1};
+function copyKickSettings(value){return Object.fromEntries(KICK_SENSOR_KEYS.map(key=>[key,value[key]]));}
+function sameKickSettings(a,b){return KICK_SENSOR_KEYS.every(key=>a[key]===b[key]);}
+function loadKickGlobalDefaults(){
+  try{
+    const value=JSON.parse(localStorage.getItem(KICK_GLOBAL_STORAGE_KEY)||'null');
+    if(value&&typeof value.threshold==='number'&&Number.isFinite(value.threshold)&&value.threshold>=1&&value.threshold<=150&&typeof value.cooldown==='number'&&Number.isFinite(value.cooldown)&&value.cooldown>=100&&value.cooldown<=2000&&typeof value.powerScale==='number'&&Number.isFinite(value.powerScale)&&value.powerScale>=0.01&&value.powerScale<=3)return copyKickSettings(value);
+  }catch(_){}
+  return {...KICK_DEFAULT_SETTINGS};
+}
+function persistKickGlobalDefaults(value){try{localStorage.setItem(KICK_GLOBAL_STORAGE_KEY,JSON.stringify(copyKickSettings(value)));}catch(_){}}
+const initialKickDefaults=loadKickGlobalDefaults();
+
 function normalizeDodgePower(item, index){
   const source = item && typeof item === 'object' ? item : {};
   return {
@@ -98,8 +113,10 @@ const state={
   session:'',coachToken:'',refereeTokens:{},refereeToken:'',events:null,people:{},arenas:makeEmptyArenas(),
   joinCode:'',joinMode:'kick',joinCourt:1,joinTeam:null,joined:false,hits:0,best:0,lastPower:0,measured:false,lastHit:0,baseline:0,shakeWindow:[],name:'',scoresPosted:0,
   participantToken:'',roundId:0,streamOnline:false,phoneEnded:false,pendingScore:null,
-  kickCfg:{threshold:18,cooldown:450,powerScale:1.0,locked:false},
-  kickTargetId:'__ALL__',
+  kickCfg:{...initialKickDefaults,locked:false},
+  kickGlobalDraft:{...initialKickDefaults},kickGlobalDirty:false,kickPersonDrafts:{},kickSettingsVersion:-1,
+  kickTargetId:'',kickGlobalOpen:false,kickIndividualOpen:false,kickSettingsSaving:false,
+  phoneSensorOverride:null,phoneSettingsVersion:-1,
   kickBoard:{teamCount:1,duration:30,left:30,running:false,preparing:false,handle:null,deadline:0,showQr:false,showRank:false,baseHits:{}},
   showCourtQrs:true,
   thursdayTab:'referee',
@@ -151,9 +168,6 @@ function syncKickStateToServer(){
   if(!state.session) return;
   api(`/api/session/${state.session}/kick-sync`, {
     running: Boolean(state.kickBoard.running),
-    threshold: Number(state.kickCfg.threshold),
-    cooldown: Number(state.kickCfg.cooldown),
-    powerScale: Number(state.kickCfg.powerScale),
     teamCount: Number(state.kickBoard.teamCount)
   }).catch(()=>{});
 }
@@ -250,11 +264,12 @@ async function boot(){
   applyScrollLayout();
   bind(); decorateHome();
   try {
-    const x=await api('/api/session',{});
+    const x=await api('/api/session',{kickDefaults:copyKickSettings(state.kickCfg)});
     state.session=x.code;
     state.coachToken=x.coachToken||'';
     state.refereeTokens=x.refereeTokens||{};
     if(x.arenas) state.arenas=x.arenas;
+    applyCoachKickSnapshot(x);
     connectionLabel=x.code;
     connectEvents();
     if(isKickVisible()) drawKick();
@@ -293,6 +308,10 @@ function paintPhoneScores(){
   const values={lockHits:state.hits,lockPower:state.lastPower,lockBest:state.best};
   for(const [id,value] of Object.entries(values)){const el=document.getElementById(id);if(el)el.textContent=String(value);}
 }
+function paintPhoneSensorSettings(){
+  const label=state.joinMode==='solo'?'측정 설정':`사범님 설정 · ${state.phoneSensorOverride?'개별 적용':'전체 적용'}`;
+  for(const el of document.querySelectorAll('[data-phone-sensor-settings]'))el.textContent=`${label}: ${kickSettingsDescription(state.kickCfg)}`;
+}
 function applyPhoneKickState(kickState,person){
   if(!kickState)return;
   if(Number(kickState.roundId||0)<state.roundId)return;
@@ -301,7 +320,16 @@ function applyPhoneKickState(kickState,person){
   else if(state.kickBoard.running&&!kickState.running&&state.motionPeak)finishMotionPeak();
   state.roundId=Number(kickState.roundId)||0;
   state.kickBoard.running=!!kickState.running;
-  for(const key of ['threshold','cooldown','powerScale'])if(typeof kickState[key]==='number')state.kickCfg[key]=kickState[key];
+  const version=Number(kickState.settingsVersion)||0;
+  if(version>=state.phoneSettingsVersion){
+    if(person&&Object.hasOwn(person,'sensorOverride'))state.phoneSensorOverride=person.sensorOverride?copyKickSettings(person.sensorOverride):null;
+    const effective=person?.sensorSettings||state.phoneSensorOverride||kickState;
+    const settingsChanged=KICK_SENSOR_KEYS.some(key=>typeof effective[key]==='number'&&state.kickCfg[key]!==effective[key]);
+    for(const key of KICK_SENSOR_KEYS)if(typeof effective[key]==='number')state.kickCfg[key]=effective[key];
+    state.phoneSettingsVersion=version;
+    if(settingsChanged)resetMotionPeak();
+    paintPhoneSensorSettings();
+  }
   if(!state.kickBoard.running)resetMotionPeak();
   if(person){
     state.hits=changed?person.hits:Math.max(state.hits,person.hits||0);
@@ -337,7 +365,7 @@ function connectEventsForJoin(code){
     if(state.phoneEnded)return;
     if(d.type==='participants-reset'&&state.joined&&state.joinMode==='kick'){endPhoneSession('사범님이 참가자를 초기화했어요. 다시 참가하려면 QR을 스캔해 주세요.');return;}
     if(d.people&&state.joined&&state.joinMode==='kick'&&!d.people[state.personId]){endPhoneSession('연결이 종료됐어요. 다시 참가하려면 QR을 스캔해 주세요.');return;}
-    if(d.kickState)applyPhoneKickState(d.kickState,d.people?.[state.personId]);
+    if(d.kickState)applyPhoneKickState(d.kickState,d.people?.[state.personId]||(d.person?.id===state.personId?d.person:undefined));
     if(d.arenas){state.arenas=d.arenas;if(state.joinMode==='referee')drawRefereePad();}
   },()=>{if(state.joined&&state.joinMode==='kick')heartbeatParticipant();});
 }
@@ -379,7 +407,7 @@ function bind(){
 
 function connectEvents(){
   openSessionEvents(state.session,d=>{
-      if(d.kickState&&Number.isFinite(d.kickState.teamCount))state.kickBoard.teamCount=d.kickState.teamCount;
+      if(!applyCoachKickSnapshot(d))return;
       if(d.type==='snapshot'||d.type==='participants-reset'){
         state.people=d.people||{};
         if(d.type==='participants-reset'){state.kickBoard.baseHits={};stopKickBoardTimer();}
@@ -394,6 +422,7 @@ function connectEvents(){
         state.kickBoard.baseHits = {};
         if(isKickVisible()) drawKick();
       }
+      if(d.type==='kick-settings'||d.type==='kick-sync'){if(isKickVisible())drawKick();}
       if(d.type==='arena'){
         if(d.arenas) state.arenas=d.arenas;
         if(state.view==='week' && chosenDay==='목요일' && state.thursdayTab==='referee') renderThursdayStudio();
@@ -567,7 +596,7 @@ function drawDrill(){
   state.instrumentCleanup=typeof result==='function'?result:()=>result?.close?.();
 }
 function referenceToolNavHtml(current){
-  return `<nav class="reference-tool-nav" aria-label="장비실"><strong>장비실</strong>${[['timer','타이머'],['stopwatch','스톱워치'],['dice','주사위'],['random','추첨·조 편성'],['signal','반응 신호'],['bomb','폭탄 게임'],['fate','운명의 판']].map(([id,title])=>`<button type="button" data-reference-tool="${id}" aria-pressed="${id===current}">${title}</button>`).join('')}</nav>`;
+  return `<nav class="reference-tool-nav" aria-label="장비실"><strong>장비실</strong>${[['timer','타이머'],['stopwatch','스톱워치'],['dice','주사위'],['random','추첨·조 편성'],['signal','반응 도전'],['bomb','폭탄 게임']].map(([id,title])=>`<button type="button" data-reference-tool="${id}" aria-pressed="${id===current}">${title}</button>`).join('')}</nav>`;
 }
 function bindReferenceToolNav(host){host.querySelectorAll('[data-reference-tool]').forEach(button=>button.onclick=()=>window.openToolboxUtility(button.dataset.referenceTool,{context:'equipment'}));}
 window.referenceToolNavHtml=referenceToolNavHtml;
@@ -581,12 +610,12 @@ window.bindOperationsNav=bindOperationsNav;
 window.openToolboxUtility=(kind,options={})=>{
   if(kind==='interval')return window.openMondayProgram('interval');
   if(kind==='games')kind='signal';
-  if(!['timer','stopwatch','dice','random','signal','bomb','fate'].includes(kind))return;
+  if(!['timer','stopwatch','dice','random','signal','bomb'].includes(kind))return;
   state.navigationContext=options.context||(state.navigationContext==='classroom'&&state.view!=='home'?'classroom':'equipment');
   returnView='home';
   if(kind==='dice')showView('drill');
   else if(kind==='timer'||kind==='stopwatch')showView(kind);
-  else if(['signal','bomb','fate'].includes(kind)){state.instrument=kind;showView('instrument');}
+  else if(['signal','bomb'].includes(kind)){state.instrument=kind;showView('instrument');}
   else if(kind==='random'){classTools.tab='teams';showView('toolbox');classTools.utility='random';}
 };
 window.openClassroomDay=(day)=>{
@@ -618,9 +647,8 @@ const roomCatalog={
   ['스톱워치','시간과 도착 순서를 기록해요.','watch','#4285ff','tool:stopwatch'],
   ['주사위','숫자와 운동을 재미있게 뽑아요.','grid','#2cbe7c','tool:dice'],
   ['추첨·조 편성','한 명 뽑기와 팀 나누기를 한곳에서.','tools','#a871ed','tool:random'],
-  ['반응 신호','초록 신호에 빠르게 반응해요.','star','#ffa654','tool:signal'],
-  ['폭탄 게임','폭탄을 전달하며 즐기는 한 판.','ball','#f28fb7','tool:bomb'],
-  ['운명의 판','오늘의 동작과 미션을 뽑아요.','arcade','#75dce4','tool:fate']]},
+  ['반응 도전','신호와 미션에 맞춰 빠르게 반응해요.','star','#ffa654','tool:signal'],
+  ['폭탄 게임','실물 도구를 옆 친구에게 전달해요. 무작위로 터지면 들고 있는 친구가 미션을 해요.','ball','#f28fb7','tool:bomb']]},
  classroom:{title:'수업 프로그램',subtitle:'오늘의 요일을 고르면 수업이 열려요.',cards:[
   ['월요일','인터벌 · 셔틀런 · 운동 룰렛 · 줄넘기 왕중왕전','shoe','#a871ed','day:월요일'],
   ['화요일','장비실 도구로 만드는 즐거운 수업','watch','#f7be30','day:화요일'],
@@ -748,6 +776,119 @@ function renderRoyFridayDodge(){
 }
 
 /* ===== 타격(발차기) 챌린지 ===== */
+function effectivePersonKickSettings(person){return copyKickSettings(person.sensorSettings||person.sensorOverride||state.kickCfg);}
+function getKickPersonDraft(id){
+  const person=state.people[id];if(!person)return null;
+  let draft=state.kickPersonDrafts[id];
+  const applied=effectivePersonKickSettings(person);
+  if(!draft)draft=state.kickPersonDrafts[id]={values:applied,dirty:false};
+  else if(!draft.dirty)draft.values=applied;
+  return draft;
+}
+function applyCoachKickSnapshot(data){
+  const incoming=data.kickState;
+  if(incoming){
+    const version=Number(incoming.settingsVersion)||0;
+    if(version<state.kickSettingsVersion)return false;
+    for(const key of KICK_SENSOR_KEYS)if(typeof incoming[key]==='number')state.kickCfg[key]=incoming[key];
+    state.kickSettingsVersion=version;
+    if(Number.isFinite(incoming.teamCount))state.kickBoard.teamCount=incoming.teamCount;
+    if(!state.kickGlobalDirty)state.kickGlobalDraft=copyKickSettings(state.kickCfg);
+    state.kickGlobalDirty=!sameKickSettings(state.kickGlobalDraft,state.kickCfg);
+  }
+  if(data.people)state.people=data.people;
+  if(data.type==='participants-reset'){
+    state.kickPersonDrafts={};state.kickTargetId='';
+  }
+  for(const id of Object.keys(state.kickPersonDrafts)){
+    const draft=getKickPersonDraft(id);
+    if(draft)draft.dirty=!sameKickSettings(draft.values,effectivePersonKickSettings(state.people[id]));
+  }
+  return true;
+}
+function kickSettingsDescription(settings){return `감도 ${settings.threshold} · 중복 방지 ${(settings.cooldown/1000).toFixed(2)}초 · 파워 ${settings.powerScale.toFixed(2)}x`;}
+function kickDraftFields(scope,values,disabled=false){
+  const prefix=scope==='global'?'coach':'person';
+  const fields=[['threshold','Threshold','감도 기준 (낮을수록 민감)',1,150,1],['powerScale','Power','파워 배율',0.01,3,0.01],['cooldown','Cooldown','중복 방지 (밀리초)',100,2000,50]];
+  return `<div class="kick-calibration-fields">${fields.map(([key,suffix,label,min,max,step])=>`<label for="${prefix}Rng${suffix}">${label} · <output data-kick-draft-value="${scope}:${key}">${key==='powerScale'?values[key].toFixed(2)+'x':key==='cooldown'?(values[key]/1000).toFixed(2)+'초':values[key]}</output><input id="${prefix}Rng${suffix}" data-kick-sensor="${key}" data-scope="${scope}" type="range" min="${min}" max="${max}" step="${step}" value="${values[key]}" ${disabled?'disabled':''}></label>`).join('')}</div>`;
+}
+function kickSettingsMarkup(){
+  const person=state.people[state.kickTargetId],draft=getKickPersonDraft(state.kickTargetId);
+  const list=Object.values(state.people).sort((a,b)=>a.team-b.team);
+  const unavailable=state.kickTargetId&&!person;
+  return `<details class="kick-calibration" id="kickGlobalSettings" ${state.kickGlobalOpen?'open':''}><summary>전체 센서 감도 · 파워 조정</summary>
+    <p>전체 저장은 현재 모든 참가자에게 적용하고 개별 설정을 해제합니다. 이후 참가자도 이 설정을 사용합니다.</p>
+    <p>적용 중: ${kickSettingsDescription(state.kickCfg)}</p>
+    ${kickDraftFields('global',state.kickGlobalDraft,!!state.kickSettingsSaving)}
+    <div class="kick-actions"><button type="button" id="kickGlobalSaveBtn" ${!state.session||state.kickSettingsSaving?'disabled':''}>전체 저장</button><p id="kickGlobalDraftStatus" role="status"></p></div>
+  </details><details class="kick-calibration" id="kickIndividualSettings" ${state.kickIndividualOpen?'open':''}><summary>개별 센서 감도 · 파워 조정</summary>
+    <label for="kickParticipantSel">참가자 / 팀 선택 <select id="kickParticipantSel" ${state.kickSettingsSaving?'disabled':''}><option value="">${list.length?'참가자 / 팀 선택':'연결된 참가자가 없어요'}</option>${unavailable?`<option value="${esc(state.kickTargetId)}" selected>선택한 참가자 연결 종료</option>`:''}${list.map(p=>`<option value="${esc(p.id)}" ${p.id===state.kickTargetId?'selected':''}>${esc(p.name||p.team+'팀')} · ${p.sensorOverride?'개별 적용':'전체 적용'}</option>`).join('')}</select></label>
+    <p>${person?`${person.sensorOverride?'개별 설정':'전체 설정'} 적용 중: ${kickSettingsDescription(effectivePersonKickSettings(person))}`:'참가자를 선택한 뒤 값을 조정하고 개별 저장을 눌러 주세요.'}</p>
+    ${kickDraftFields('participant',draft?.values||state.kickCfg,!person||!!state.kickSettingsSaving)}
+    <div class="kick-actions"><button type="button" id="kickIndividualSaveBtn" ${!person||!state.session||state.kickSettingsSaving?'disabled':''}>개별 저장</button><button type="button" id="kickIndividualRestoreBtn" ${!person||!state.session||state.kickSettingsSaving?'disabled':''}>전체 설정으로 복원</button><p id="kickIndividualDraftStatus" role="status"></p></div>
+  </details>`;
+}
+function paintKickDraftStatus(){
+  const globalStatus=$('#kickGlobalDraftStatus');
+  if(globalStatus)globalStatus.textContent=state.kickSettingsSaving==='global'?'저장 중…':state.kickGlobalDirty?'저장되지 않은 변경사항 · 전체 저장을 눌러 적용':'저장됨 · 전체 설정 적용 중';
+  const draft=getKickPersonDraft(state.kickTargetId),person=state.people[state.kickTargetId],individualStatus=$('#kickIndividualDraftStatus');
+  if(individualStatus)individualStatus.textContent=state.kickSettingsSaving&&state.kickSettingsSaving!=='global'?'저장 중…':!person?'참가자 선택 대기':draft.dirty?'저장되지 않은 변경사항 · 개별 저장을 눌러 적용':person.sensorOverride?'저장됨 · 개별 설정 적용 중':'전체 설정 적용 중';
+  for(const el of document.querySelectorAll('[data-kick-draft-value]')){
+    const [scope,key]=el.dataset.kickDraftValue.split(':'),values=scope==='global'?state.kickGlobalDraft:draft?.values||state.kickCfg;
+    el.textContent=key==='powerScale'?values[key].toFixed(2)+'x':key==='cooldown'?(values[key]/1000).toFixed(2)+'초':String(values[key]);
+  }
+}
+async function saveCoachKickSettings(scope){
+  if(!state.session||!state.coachToken||state.kickSettingsSaving)return false;
+  const participantId=state.kickTargetId;
+  const draft=scope==='global'?state.kickGlobalDraft:getKickPersonDraft(participantId)?.values;
+  if(scope!=='global'&&!state.people[participantId])return false;
+  const payload={scope,...(scope==='global'?{}:{participantId}),...(scope==='restore'?{}:copyKickSettings(draft))};
+  state.kickSettingsSaving=scope;if(isKickVisible())drawKick();
+  try{
+    const result=await api(`/api/session/${state.session}/kick-settings`,payload);
+    applyCoachKickSnapshot(result);
+    if(scope==='global'){
+      state.kickGlobalDraft=copyKickSettings(state.kickCfg);state.kickGlobalDirty=false;
+      // Persist only a successfully applied GLOBAL save, never drafts or overrides.
+      persistKickGlobalDefaults(result.kickState);
+    }else{
+      const saved=getKickPersonDraft(participantId);
+      if(saved){saved.values=effectivePersonKickSettings(state.people[participantId]);saved.dirty=false;}
+    }
+    toast(scope==='global'?'모두에게 저장했어요. 개별 설정을 해제했어요.':scope==='restore'?'선택한 참가자를 전체 설정으로 복원했어요.':'선택한 참가자에게 저장했어요.');
+    return true;
+  }catch(error){
+    const message=error.message==='invalid_sensor_settings'?'감도 1~150, 중복 방지 100~2000, 파워 배율 0.01~3으로 입력해 주세요.':error.message==='participant_not_found'?'선택한 참가자의 연결이 종료됐어요.':'설정을 저장하지 못했어요. 초안은 유지됩니다. 연결 후 다시 저장해 주세요.';
+    toast(message);return false;
+  }finally{state.kickSettingsSaving=false;if(isKickVisible())drawKick();}
+}
+function bindKickSettings(host){
+  const preservePanel=(details,key)=>{
+    details.ontoggle=e=>{if(e.target.isConnected!==false)state[key]=e.target.open;};
+    details.querySelector?.('summary')?.addEventListener('click',()=>{state[key]=!details.open;});
+  };
+  preservePanel(host.querySelector('#kickGlobalSettings'),'kickGlobalOpen');
+  preservePanel(host.querySelector('#kickIndividualSettings'),'kickIndividualOpen');
+  host.querySelector('#kickParticipantSel').onchange=e=>{state.kickTargetId=e.target.value;getKickPersonDraft(state.kickTargetId);drawKick();};
+  host.querySelectorAll('[data-kick-sensor]').forEach(input=>{
+    const edit=e=>{
+      if(state.kickSettingsSaving)return;
+      const key=e.target.dataset.kickSensor,global=e.target.dataset.scope==='global';
+      const draft=global?null:getKickPersonDraft(state.kickTargetId);if(!global&&!draft)return;
+      const values=global?state.kickGlobalDraft:draft.values;values[key]=Number(e.target.value);
+      if(global)state.kickGlobalDirty=!sameKickSettings(values,state.kickCfg);
+      else draft.dirty=!sameKickSettings(values,effectivePersonKickSettings(state.people[state.kickTargetId]));
+      paintKickDraftStatus();
+    };
+    input.oninput=edit;input.onchange=edit;
+  });
+  host.querySelector('#kickGlobalSaveBtn').onclick=()=>saveCoachKickSettings('global');
+  host.querySelector('#kickIndividualSaveBtn').onclick=()=>saveCoachKickSettings('participant');
+  host.querySelector('#kickIndividualRestoreBtn').onclick=()=>saveCoachKickSettings('restore');
+  paintKickDraftStatus();
+}
+
 function stopKickBoardTimer(){
   const kb=state.kickBoard,active=kb.running||kb.preparing;
   if(kb.running&&kb.deadline)kb.left=Math.max(0,Math.ceil((kb.deadline-Date.now())/1000));
@@ -796,7 +937,7 @@ function startKickBoardTimer(){
 function drawKick(){
   const r = $('#thursdayKickMount') || $('#activityRoot');
   if(!r){if(state.view==='home')return;showView('kick');return;}
-  const kb=state.kickBoard, cfg=state.kickCfg;
+  const kb=state.kickBoard;
   const baseUrl=location.origin+'/join?code='+encodeURIComponent(state.session)+'&mode=kick';
   const kickQrSrc=makeQrDataUrl(baseUrl);
   const highestOccupied=Math.max(1,...Object.values(state.people).map(person=>person.team||1));
@@ -810,7 +951,7 @@ function drawKick(){
   const qrPanelHtml=kb.showQr?`<section class="kick-qr" aria-label="휴대폰 참가 QR"><img alt="빈 팀 자동 배정 QR 코드" src="${kickQrSrc}"><div><h2>휴대폰으로 챌린지 참가</h2><p>이 QR은 가장 앞의 빈 팀에 자동 배정해요.<br>팀 카드의 QR은 해당 팀에 바로 연결돼요.<br>이름 입력 없이 참가 · 연결 코드 <b>${esc(state.session)}</b></p><button type="button" id="hideQrBtn">QR 숨기기</button> <a href="/join?mode=solo" target="_blank" rel="noopener">휴대폰 혼자 측정</a></div></section>`:'';
   r.innerHTML=`<section class="kick-room"><header class="sport-heading"><div><span>휴대폰 센서로 함께하는</span><h2>타격 챌린지</h2><small data-wake-status>${esc(screenWake.message)}</small></div><div class="kick-join-controls"><label class="sr-only" for="kickTeamCountSel">표시할 팀 수</label><select id="kickTeamCountSel">${Array.from({length:10},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===teamCount?'selected':''} ${n<highestOccupied?'disabled':''}>${n}팀</option>`).join('')}</select><button type="button" id="toggleQrBtn" aria-expanded="${kb.showQr}">${kb.showQr?'QR 숨기기':'참가 QR 보기'}</button></div></header>
   <div class="kick-clock-bar"><div class="kick-clock" role="timer">${fmt(kb.left)}</div><div class="kick-clock-controls"><span class="kick-phase">${kb.running?'측정 중':kb.preparing?'준비 중':'시작 대기'}</span><div class="kick-presets">${[10,20,30,60].map(sec=>`<button type="button" data-ksec="${sec}" aria-pressed="${kb.duration===sec}">${sec}초</button>`).join('')}</div><div class="kick-actions"><button type="button" id="kickStartBtn" class="sport-primary">${kb.preparing?`${kb.phase||'준비…'} · 취소`:kb.running?'일시정지':kb.hasStarted?'계속하기':'시작'}</button><button type="button" id="kickResetBtn">라운드 초기화</button><button type="button" id="kickParticipantsResetBtn">참가자 초기화</button><button type="button" id="kickRankBtn">순위 보기</button></div></div></div>
-  ${qrPanelHtml}<details class="kick-calibration"><summary>센서 감도 · 파워 조정 (전체 적용)</summary><div class="kick-calibration-fields"><label>감도 기준 · ${cfg.threshold} (낮을수록 민감)<input id="coachRngThreshold" type="range" min="1" max="150" step="1" value="${cfg.threshold}"></label><label>파워 배율 · ${cfg.powerScale.toFixed(2)}x<input id="coachRngPower" type="range" min="0.01" max="3" step="0.01" value="${cfg.powerScale}"></label><label>중복 방지 · ${(cfg.cooldown/1000).toFixed(2)}초<input id="coachRngCooldown" type="range" min="100" max="2000" step="50" value="${cfg.cooldown}"></label></div></details>
+  ${qrPanelHtml}${kickSettingsMarkup()}
   <div class="kick-teams ${teamCount>4?'kick-many':''}" style="--kick-cols:${cols}">${cardsHtml}</div></section>${rankModalHtml}`;
 
   r.querySelectorAll('[data-ksec]').forEach(b=>b.onclick=()=>{stopKickBoardTimer();kb.hasStarted=false;kb.duration=+b.dataset.ksec;kb.left=kb.duration;kb.showRank=false;drawKick();});
@@ -835,9 +976,7 @@ function drawKick(){
   $('#toggleQrBtn').onclick=()=>{kb.showQr=!kb.showQr;drawKick();};
   $('#hideQrBtn')?.addEventListener('click',()=>{kb.showQr=false;drawKick();});
   $('#closeRankBtn')?.addEventListener('click',()=>{kb.showRank=false;drawKick();});
-  $('#coachRngThreshold').onchange=e=>{cfg.threshold=+e.target.value;drawKick();syncKickStateToServer();};
-  $('#coachRngPower').onchange=e=>{cfg.powerScale=+e.target.value;drawKick();syncKickStateToServer();};
-  $('#coachRngCooldown').onchange=e=>{cfg.cooldown=+e.target.value;drawKick();syncKickStateToServer();};
+  bindKickSettings(r);
   refreshScreenWakeLock();
 }
 
@@ -1017,6 +1156,7 @@ function drawJoin(){
         <p style="margin:0 0 16px;color:#94a3b8;font-size:15px;">${!good?'참여 코드가 없어요. 화면의 QR을 다시 스캔해 주세요.':solo?'휴대폰 센서로 횟수와 0~500점 파워를 측정해요.':state.joined?'이름 입력 없이 팀에 참가했어요. 센서 권한이 나오면 허용해 주세요.':state.joinTeam?`${state.joinTeam}팀에 자동 연결하고 있어요.`:'가장 앞의 빈 팀에 자동 배정하고 있어요.'}</p>
         <button id="joinBtn" ${good?'':'disabled'} style="width:100%;padding:13px;border-radius:14px;border:none;background:#fde047;color:#0f172a;font-size:19px;font-weight:800;cursor:pointer;">${solo?'센서 켜고 혼자 측정':'센서 켜고 터치 잠금'}</button>
         <p data-wake-status>${esc(screenWake.message)}</p><p id="sensorNotice" role="status">${esc(state.sensorNotice||'휴대폰을 단단히 고정하고 주변 공간을 확인해 주세요.')}</p>
+        <p data-phone-sensor-settings style="font-size:13px;color:#cbd5e1"></p>
         ${state.joined?'<button type="button" id="phoneExitBtn">참가 종료</button>':''}
       </div>
     </div>
@@ -1028,6 +1168,7 @@ function drawJoin(){
         </div>
         <div style="font-size:28px;font-weight:900;margin-top:6px;">${esc(state.name||'도전자')}</div>
         <p data-wake-status style="font-size:13px">${esc(screenWake.message)}</p>
+        <p data-phone-sensor-settings style="font-size:12px;color:#cbd5e1"></p>
       </div>
       <div style="text-align:center;">
         <div id="lockHits" style="font-size:110px;font-weight:900;line-height:1;color:#fde047;">${state.hits}</div>
@@ -1051,7 +1192,7 @@ function drawJoin(){
     });
     slider.addEventListener('change',e=>{if(+e.target.value<95) e.target.value=0;});
   }
-  updateJoinKickUiStatus();paintWakeStatus();
+  updateJoinKickUiStatus();paintWakeStatus();paintPhoneSensorSettings();
 }
 
 async function joinAndLock(activateSensors=true){
