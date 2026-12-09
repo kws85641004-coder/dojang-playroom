@@ -28,7 +28,7 @@ publicFiles.add('/face-kiosk.html');
 publicFiles.add('/face-kiosk.js');
 publicFiles.add('/face-kiosk.css');
 publicFiles.add('/models/mobilefacenet.onnx');
-for (const match of fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/(?:href|src)="(\/[^"#?]+)(?:#[^"]*)?"/g)) {
+for (const match of fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/(?:href|src)="(\/[^"#?]+)(?:[?#][^"]*)?"/g)) {
   publicFiles.add(match[1]);
 }
 

@@ -7,13 +7,80 @@
 #app .toolbox-shortcut b{display:block;font-size:clamp(18px,1.6vw,25px);line-height:1.25}
 #app .toolbox-shortcut small{display:block;margin-top:4px;color:#c1c8d6;font-size:clamp(13px,1vw,17px);line-height:1.35}
 #app .toolbox-shortcut:nth-child(1){--tool-accent:#ffd24e}#app .toolbox-shortcut:nth-child(2){--tool-accent:#ff6b75}#app .toolbox-shortcut:nth-child(3){--tool-accent:#54a5ff}#app .toolbox-shortcut:nth-child(4){--tool-accent:#c38cff}
-#app .ts-root{--ts-ink:#f6f3ec;--ts-muted:#bdc1cc;width:100%;min-width:0;padding:clamp(20px,3vw,38px);border:1px solid #41495a;border-radius:22px;background:linear-gradient(145deg,#171b27,#222737);color:var(--ts-ink);text-align:center;box-shadow:0 12px 34px #0004}
-#app .ts-heading{text-align:left}.ts-kicker{color:#62c9f2;font:800 12px/1.5 ui-monospace,monospace;letter-spacing:.13em}
-#app .ts-heading h2{margin:5px 0;font-size:clamp(30px,4vw,52px);line-height:1.1;letter-spacing:-.04em}#app .ts-heading p{margin:0;color:var(--ts-muted);font-size:clamp(16px,1.5vw,22px)}
-#app .ts-clock{margin:clamp(26px,5vw,60px) 0;font-size:clamp(64px,14vw,190px);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.06em;white-space:nowrap}
-#app .ts-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}#app .ts-actions button{min-width:150px;min-height:58px;padding:12px 20px;border:1px solid #545d70;border-radius:13px;background:#2a3040;color:#fff;font-size:clamp(18px,1.6vw,25px);font-weight:800;font-family:inherit;line-height:1.2;cursor:pointer;touch-action:manipulation}
-#app .ts-actions .ts-primary{border-color:#fae19c;background:linear-gradient(135deg,#ffe78a,#e6bc4c);color:#231d10}#app .ts-actions button:disabled{opacity:.45;cursor:not-allowed}#app .ts-actions button:focus-visible{outline:3px solid #80dff0;outline-offset:3px}
-#app .ts-laps{display:grid;gap:8px;max-width:760px;margin:22px auto 0;padding:0;list-style:none;text-align:left}#app .ts-laps li{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:16px;padding:12px 15px;border:1px solid #ffffff18;border-radius:12px;background:#111621;font-size:16px}#app .ts-laps li b{font-variant-numeric:tabular-nums;font-size:19px}#app .ts-laps li small{color:#aeb7ca;font-variant-numeric:tabular-nums}
 @media(max-width:850px){#app .toolbox-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:520px){#app .toolbox-shortcuts{gap:8px}#app .toolbox-shortcut{min-height:76px;padding:11px;gap:9px}#app .toolbox-shortcut .toolbox-icon{width:40px;height:40px;font-size:22px;border-radius:11px}#app .toolbox-shortcut b{font-size:17px}#app .toolbox-shortcut small{font-size:12px}#app .ts-root{padding:16px;border-radius:17px}#app .ts-clock{font-size:clamp(56px,17vw,100px)}#app .ts-actions{display:grid;grid-template-columns:1fr 1fr}#app .ts-actions button{min-width:0;width:100%;min-height:53px;padding:10px 8px;font-size:18px}#app .ts-actions .ts-primary{grid-column:1/-1}}
+@media(max-width:520px){#app .toolbox-shortcuts{gap:8px}#app .toolbox-shortcut{min-height:76px;padding:11px;gap:9px}#app .toolbox-shortcut .toolbox-icon{width:40px;height:40px;font-size:22px;border-radius:11px}#app .toolbox-shortcut b{font-size:17px}#app .toolbox-shortcut small{font-size:12px}}
 @media(prefers-reduced-motion:reduce){#app .toolbox-shortcut{transition:none}}
+
+/* Stopwatch console: the display owns the left 62%, the controls the right 38%. */
+#app .ts-root {
+  --ts-ink: #f3f2e9;
+  --ts-muted: #969ba6;
+  width: 100%; min-width: 0;
+  min-height: clamp(430px, calc(100dvh - 205px), 760px);
+  padding: clamp(18px, 2.1vw, 34px);
+  border: 1px solid #272b35; border-radius: 18px;
+  background: #171a22; color: var(--ts-ink); box-shadow: none;
+  display: flex; flex-direction: column;
+}
+#app .ts-root *, #app .ts-root *::before, #app .ts-root *::after { box-sizing: border-box; }
+#app .ts-heading h2 { margin: 0; color: var(--ts-muted) !important; font-size: 15px; line-height: 1.4; letter-spacing: .02em; }
+#app .ts-layout { display: grid; grid-template-columns: minmax(0, 62fr) minmax(0, 38fr); gap: clamp(20px, 2.4vw, 38px); flex: 1; min-height: 0; align-items: center; }
+#app .ts-display { min-width: 0; position: relative; }
+#app .ts-clock { display: flex; align-items: center; justify-content: center; width: 100%; height: clamp(220px, 41vh, 420px); margin: 0; overflow: hidden; }
+#app .ts-root .ts-digits { display: inline-block; flex: none; font-family: Impact, "Arial Narrow", "Liberation Sans Narrow", sans-serif; font-size: clamp(70px, 18vw, 350px); font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1 !important; letter-spacing: -.035em !important; white-space: nowrap; color: var(--ts-ink) !important; transform: scaleX(.72); transform-origin: center; }
+#app .ts-phase { position: absolute; top: 100%; width: 100%; margin: 4px 0 0; color: var(--ts-muted); text-align: center; font-size: 15px; }
+#app .ts-panel { min-width: 0; padding-block: 22px; }
+#app .ts-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 15px; }
+#app .ts-mode, #app .ts-voice { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 7px; border-radius: 99px; font-size: clamp(12px, 1.2vw, 17px); font-weight: 700; white-space: nowrap; }
+#app .ts-mode { background: var(--ts-ink); color: #191c24; }
+#app .ts-voice { background: #202430; color: #c9cbd2; cursor: pointer; }
+#app .ts-voice input { width: 16px; height: 16px; margin: 0; accent-color: #397bf0; flex: none; }
+#app .ts-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#app .ts-actions button { width: 100%; min-width: 0; min-height: 76px; margin: 0; padding: 14px 10px; border: 0; border-radius: 12px; background: #202330; color: var(--ts-ink); font-family: inherit; font-size: clamp(19px, 1.8vw, 27px); font-weight: 800; line-height: 1.2; cursor: pointer; box-shadow: none; touch-action: manipulation; }
+#app .ts-actions .ts-primary { background: #377bf0; color: #101726; }
+#app .ts-actions .ts-lap { background: #f0c745; color: #211e13; }
+#app .ts-actions .ts-reset { grid-column: 1 / -1; min-height: 56px; font-size: 20px; }
+#app .ts-actions button:disabled { opacity: .42; cursor: not-allowed; }
+#app .ts-actions button:hover:not(:disabled) { filter: brightness(1.1); }
+#app .ts-actions button:focus-visible, #app .ts-voice:focus-within { outline: 3px solid #bcd7ff; outline-offset: 3px; }
+#app .ts-records { margin: 16px 0 0; padding: 15px; border-radius: 12px; background: #0e1118; }
+#app .ts-records h3 { margin: 0 0 10px; color: #aeb3be !important; font-size: 14px; line-height: 1.4; font-weight: 700; }
+#app .ts-records h3 span { font-size: 12px; }
+#app .ts-empty { margin: 16px 0 5px; color: #8e949f; text-align: center; font-size: 12px; line-height: 1.6; }
+#app .ts-empty[hidden] { display: none; }
+#app .ts-laps { display: grid; gap: 0; max-height: clamp(110px, 19vh, 210px); overflow-y: auto; margin: 0; padding: 0; list-style: none; scrollbar-width: thin; }
+#app .ts-laps li { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 8px; padding: 11px 0; border-top: 1px solid #292d37; font-size: 14px; }
+#app .ts-laps li b { color: var(--ts-ink); font-size: 18px; font-variant-numeric: tabular-nums; text-align: right; }
+#app .ts-laps li small { color: #9fa6b3; font-size: 12px; font-variant-numeric: tabular-nums; }
+#app .ts-hint { margin: 16px 0 0; color: #8e949f; font-size: 12px; line-height: 1.6; text-align: center; }
+#app .ts-hint span { padding-inline: 3px; }
+#app .ts-hint kbd { font: 700 12px ui-monospace, monospace; }
+/* The app's Monday theme is injected later and uses !important; keep this instrument flat. */
+#app #main #activityRoot .ts-root { background: #171a22 !important; border-color: #272b35 !important; border-radius: 18px !important; }
+#app #main #activityRoot .ts-root .ts-panel { background: transparent !important; border: 0 !important; border-radius: 0 !important; }
+#app #main #activityRoot .ts-root .ts-records { background: #0e1118 !important; border-radius: 12px !important; }
+#app #main #activityRoot .ts-root .ts-primary { background: #377bf0 !important; color: #101726 !important; border: 0 !important; }
+#app #main #activityRoot .ts-root .ts-lap { background: #f0c745 !important; color: #211e13 !important; border: 0 !important; }
+#app #main #activityRoot .ts-root .ts-reset { background: #202330 !important; color: #f3f2e9 !important; border: 0 !important; }
+#app #main #activityRoot .ts-root .ts-mode { color: #191c24 !important; }
+#app #main #activityRoot .ts-root .ts-digits { color: #f3f2e9 !important; line-height: 1 !important; letter-spacing: -.035em !important; }
+@media (max-width: 700px) {
+  #app .ts-root { min-height: 0; padding: 18px 14px; }
+  #app .ts-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #app .ts-clock { height: clamp(150px, 45vw, 260px); }
+  #app .ts-panel { padding-block: 16px 0; }
+  #app .ts-phase { font-size: 13px; margin-top: -6px; }
+  #app .ts-options { gap: 8px; margin-bottom: 12px; }
+  #app .ts-mode, #app .ts-voice { min-height: 42px; font-size: 13px; }
+  #app .ts-actions button { min-height: 65px; font-size: 21px; }
+  #app .ts-actions .ts-reset { min-height: 50px; }
+  #app .ts-records { padding: 13px; }
+  #app .ts-hint { margin-top: 12px; font-size: 11px; }
+}
+@media (max-height: 650px) and (min-width: 701px) {
+  #app .ts-root { min-height: 340px; padding: 18px; }
+  #app .ts-panel { padding-block: 14px; }
+  #app .ts-clock { height: 250px; }
+  #app .ts-actions button { min-height: 60px; }
+  #app .ts-options { margin-bottom: 10px; }
+}

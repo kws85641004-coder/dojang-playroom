@@ -10,77 +10,469 @@
   ];
   const safeDefaults = ['멋진 기합 외치기', '기본 준비 자세 만들기', '친구에게 엄지 척 칭찬하기', '앞차기 천천히 3회', '균형 잡고 한 발 서기', '도장에 씩씩하게 인사하기', '옆차기 자세 따라 하기', '오늘 가장 잘한 점 말하기'];
   const sound = name => { try { window.playGameSound?.(name); } catch (_) {} };
-  const shuffled = list => { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const shuffled = list => {
+    const result = list.slice();
+    for (let i = result.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [result[i], result[j]] = [result[j], result[i]];
+    }
+    return result;
+  };
+  const lines = value => value.split(/\r?\n/).map(name => name.trim()).filter(Boolean);
+
   function mount(host) {
     close();
-    let disposed = false, activity = '', timer = null, startedAt = 0, matchups = [], round = [], champion = '', turn = 0, bombRunning = false, bombDuration = 0, playerDraft = '', bombDraft = '', fateDraft = null, fateItems = safeDefaults.slice(), drawing = false;
-    const root = document.createElement('section'); root.className = 'mg-root'; root.setAttribute('aria-label', '월요일 미니게임');
-    const nav = document.createElement('nav'); nav.className = 'mg-nav'; nav.setAttribute('role', 'group'); nav.setAttribute('aria-label', '게임 선택');
-    const panel = document.createElement('div'); panel.className = 'mg-panel';
-    root.append(nav, panel); host.replaceChildren(root);
-    activities.forEach(([id, title, sub]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mg-tab'; b.dataset.activity = id; b.setAttribute('aria-pressed', 'false'); const strong = document.createElement('b'); strong.textContent = title; const small = document.createElement('small'); small.textContent = sub; b.append(strong, small); nav.append(b); });
-    const listen = (node, event, fn) => node.addEventListener(event, fn);
-    function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
-    function btn(label, action, cls='mg-button') { const b=el('button',cls,label); b.type='button'; b.dataset.action=action; return b; }
-    function heading(title, note) { const h=el('header','mg-heading'); h.append(el('div','mg-kicker','MONDAY · PLAY'),el('h2','',title),el('p','',note)); return h; }
-    function stopTimer(){ if(timer!==null){clearInterval(timer);timer=null;} }
+    let disposed = false, activity = 'bracket', timer = null, timerEpoch = 0;
+    let matchups = [], champion = '', roundNumber = 0, entrants = 0;
+    let signalState = 'idle', signalMs = 0, signalStartedAt = 0;
+    let bombNames = [], bombRunning = false, bombResult = '', bombExploded = false;
+    let turn = 0, passes = 0, bombStartedAt = 0, bombDuration = 0;
+    let drawing = false, fateResult = '';
+    const drafts = { players: '', 'bomb-players': '', 'fate-items': safeDefaults.join('\n') };
+    const options = { 'signal-delay': 'normal', 'bomb-duration': 'random' };
+    const settingsOpen = { bracket: true, signal: true, bomb: true, fate: true };
+    const warnings = { bracket: '', fate: '' };
+    const root = el('section', 'mg-root');
+    root.setAttribute('aria-label', '월요일 미니게임');
+    const nav = el('nav', 'mg-nav');
+    nav.setAttribute('role', 'group');
+    nav.setAttribute('aria-label', '게임 선택');
+    const panel = el('div', 'mg-panel');
+    root.append(nav, panel);
+    host.replaceChildren(root);
+    activities.forEach(([id, title, sub]) => {
+      const button = el('button', 'mg-tab');
+      button.type = 'button';
+      button.dataset.activity = id;
+      button.setAttribute('aria-pressed', 'false');
+      button.append(el('b', '', title), el('small', '', sub));
+      nav.append(button);
+    });
+
+    function el(tag, cls, text) {
+      const node = document.createElement(tag);
+      if (cls) node.className = cls;
+      if (text != null) node.textContent = text;
+      return node;
+    }
+    function btn(label, action, cls = 'mg-button') {
+      const button = el('button', cls, label);
+      button.type = 'button';
+      button.dataset.action = action;
+      return button;
+    }
+    function captureDrafts() {
+      panel.querySelectorAll('[data-field]').forEach(input => { drafts[input.dataset.field] = input.value; });
+      panel.querySelectorAll('[data-option]').forEach(input => { options[input.dataset.option] = input.value; });
+      const details = panel.querySelector('.mg-settings');
+      if (details) settingsOpen[details.dataset.for] = details.open;
+    }
+    function stopTimer() {
+      timerEpoch++;
+      if (timer !== null) {
+        window.clearTimeout(timer);
+        window.clearInterval(timer);
+        timer = null;
+      }
+    }
+    function schedule(fn, delay, repeating = false) {
+      stopTimer();
+      const epoch = timerEpoch;
+      const run = () => {
+        if (disposed || epoch !== timerEpoch) return;
+        if (!repeating) timer = null;
+        fn();
+      };
+      timer = repeating ? window.setInterval(run, delay) : window.setTimeout(run, delay);
+    }
+    function layout(title, note, leftMetric, rightMetric) {
+      const display = el('section', 'mg-display');
+      display.setAttribute('aria-label', `${title} 화면`);
+      const metrics = el('div', 'mg-metrics');
+      [leftMetric, rightMetric].forEach(([label, value]) => {
+        const item = el('div', 'mg-metric');
+        item.append(el('span', '', label), el('b', '', value));
+        metrics.append(item);
+      });
+      const stage = el('div', 'mg-stage');
+      const footer = el('div', 'mg-display-footer');
+      footer.append(el('div', 'mg-stage-rule'), el('p', 'mg-stage-note', note));
+      display.append(metrics, stage, footer);
+      const controls = el('aside', 'mg-controls');
+      controls.setAttribute('aria-label', `${title} 조작과 설정`);
+      controls.append(el('div', 'mg-kicker', 'MONDAY · PLAYROOM'), el('h2', 'mg-control-title', title));
+      panel.append(display, controls);
+      return { display, stage, controls };
+    }
+    function controlRow(controls, primary, reset) {
+      const row = el('div', 'mg-control-row');
+      row.append(primary, reset);
+      controls.append(row);
+    }
+    function chips(controls, values) {
+      const row = el('div', 'mg-chips');
+      values.forEach(value => row.append(el('span', '', value)));
+      controls.append(row);
+    }
+    function settings(controls, title = '설정') {
+      const details = el('details', 'mg-settings');
+      details.dataset.for = activity;
+      details.open = settingsOpen[activity];
+      const summary = el('summary', '', title);
+      const content = el('div', 'mg-settings-body');
+      details.append(summary, content);
+      controls.append(details);
+      return content;
+    }
+    function textarea(parent, labelText, field, placeholder, rows = 5) {
+      const label = el('label', 'mg-field', labelText);
+      const input = el('textarea', 'mg-input');
+      input.dataset.field = field;
+      input.rows = rows;
+      input.value = drafts[field];
+      input.placeholder = placeholder;
+      input.setAttribute('aria-label', `${labelText} · 한 줄에 하나씩 입력`);
+      input.spellcheck = false;
+      label.append(input);
+      parent.append(label);
+      return input;
+    }
+    function select(parent, labelText, key, values) {
+      const label = el('label', 'mg-field', labelText);
+      const input = el('select', 'mg-select');
+      input.dataset.option = key;
+      values.forEach(([value, text]) => {
+        const option = el('option', '', text);
+        option.value = value;
+        input.append(option);
+      });
+      input.value = options[key];
+      label.append(input);
+      parent.append(label);
+    }
+    function hint(parent, text) { parent.append(el('p', 'mg-hint', text)); }
+    function warning(parent, text) {
+      if (!text) return;
+      const message = el('p', 'mg-warning', text);
+      message.setAttribute('role', 'alert');
+      parent.append(message);
+    }
     function render() {
       if (disposed) return;
-      playerDraft = panel.querySelector('[data-field="players"]')?.value ?? playerDraft;
-      bombDraft = panel.querySelector('[data-field="bomb-players"]')?.value ?? bombDraft;
-      fateDraft = panel.querySelector('[data-field="fate-items"]')?.value ?? fateDraft;
+      const focused = panel.contains(document.activeElement) ? document.activeElement.dataset.action : null;
+      captureDrafts();
       panel.replaceChildren();
-      nav.querySelectorAll('[data-activity]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.activity===activity)));
-      if (!activity) { panel.append(heading('월요일 미니게임','하고 싶은 활동을 골라 오늘의 수련을 시작해요.')); return; }
-      if(activity==='bracket') renderBracket(); else if(activity==='signal') renderSignal(); else if(activity==='bomb') renderBomb(); else renderFate();
-    }
-    function renderBracket(){
-      panel.append(heading('왕중왕전','참가자 이름을 한 줄에 하나씩 적고 대진을 시작해요.'));
-      const form=el('div','mg-form');const label=el('label','','참가자 목록');const input=el('textarea','mg-input');input.dataset.field='players';input.rows=4;input.value=playerDraft;input.placeholder='예:\n하늘\n보람\n도윤';input.setAttribute('aria-label','참가자 이름을 줄바꿈으로 입력');label.append(input);form.append(label,btn('대진 섞기','make-bracket'));panel.append(form);
-      if(matchups.length){const grid=el('div','mg-cards');matchups.forEach((m,i)=>{const card=el('article','mg-card');card.append(el('span','mg-card-label',`대결 ${i+1}`),el('h3','',m.winner?`승자 · ${m.winner}`:`${m.a}  VS  ${m.b}`));if(!m.winner){const choices=el('div','mg-actions');[m.a,m.b].forEach(name=>{const b=btn(`${name} 승리`,'winner');b.dataset.index=i;b.dataset.name=name;choices.append(b);});card.append(choices);}grid.append(card);});panel.append(grid);}
-      if(champion){const win=el('div','mg-champion');win.setAttribute('role','status');win.append(el('span','mg-crown','♛'),el('b','',`${champion} 왕중왕!`));panel.append(win);}
-    }
-    function advanceWinner(index,name){
-      const match=matchups[index];if(!match||match.winner)return;match.winner=name;
-      if(matchups.every(item=>item.winner)){
-        const winners=matchups.map(item=>item.winner);
-        if(winners.length===1){champion=winners[0];matchups=[];}
-        else{
-          const entrants=winners.slice();if(entrants.length%2)entrants.push(null);matchups=[];
-          for(let i=0;i<entrants.length;i+=2){const first=entrants[i],second=entrants[i+1];matchups.push({a:first,b:second||'부전승',winner:second?'':first});}
-          if(matchups.length===1&&matchups[0].winner){champion=matchups[0].winner;matchups=[];}
-        }
+      root.dataset.game = activity;
+      nav.querySelectorAll('[data-activity]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.activity === activity));
+      });
+      if (activity === 'bracket') renderBracket();
+      else if (activity === 'signal') renderSignal();
+      else if (activity === 'bomb') renderBomb();
+      else renderFate();
+      if (focused) {
+        const nextAction = activity === 'signal' && focused === 'signal-start' ? 'react'
+          : activity === 'signal' && focused === 'react' && signalState !== 'wait' && signalState !== 'go' ? 'signal-start'
+          : activity === 'bomb' && focused === 'bomb-start' && bombRunning ? 'bomb-pass' : focused;
+        const next = Array.from(panel.querySelectorAll('[data-action]')).find(button => button.dataset.action === nextAction && !button.disabled);
+        (next || panel.querySelector('.mg-primary:not(:disabled)'))?.focus({ preventScroll: true });
       }
-      sound('choose');render();
     }
-    function renderSignal(){ panel.append(heading('반응 신호','시작을 누르고 기다리세요. 신호가 뜨면 바로 버튼을 눌러요.')); const box=el('div','mg-signal-box'); box.setAttribute('aria-live','assertive'); box.textContent=signalState==='ready'?'준비됐나요?':signalState==='wait'?'초록 신호가 나오면 눌러요!':signalState==='go'?'지금 눌러요!':signalState==='early'?'앗, 너무 빨랐어요. 다시 도전해요!':signalState==='result'?`${signalMs} ms`:'시작을 눌러 도전해요'; panel.append(box); const action=signalState==='wait'||signalState==='go'?btn('반응 버튼','react','mg-button mg-big'):btn(signalState==='early'||signalState==='result'?'다시 도전':'시작','signal-start','mg-button mg-big'); panel.append(action); }
-    let signalState='idle', signalMs=0;
-    function startSignal(){stopTimer();signalState='wait';render();timer=setTimeout(()=>{timer=null;if(disposed)return;signalState='go';startedAt=performance.now();sound('draw');render();},1500+Math.random()*3500);}
-    function reactSignal(){ if(signalState==='wait'){stopTimer();signalState='early';sound('buzzer');}else if(signalState==='go'){signalMs=Math.max(0,Math.round(performance.now()-startedAt));signalState='result';sound('choose');}render(); }
-    function renderBomb(){ panel.append(heading('폭탄 게임','이름을 적고 시작해요. 음악이 멈추면 폭탄을 가진 친구가 나와요!')); const form=el('div','mg-form');const label=el('label','','참가자 목록');const input=el('textarea','mg-input');input.dataset.field='bomb-players';input.rows=3;input.value=bombDraft;input.placeholder='예:\n지우\n민준\n서연';input.setAttribute('aria-label','폭탄 게임 참가자 이름을 줄바꿈으로 입력');label.append(input);form.append(label);panel.append(form); const row=el('div','mg-actions');row.append(btn('시작','bomb-start'),btn('정지','bomb-stop','mg-button mg-secondary'),btn('다시하기','bomb-reset','mg-button mg-secondary'));panel.append(row); const progress=el('div','mg-bomb-meter');progress.setAttribute('aria-hidden','true');const fill=el('span','mg-bomb-fill');if(bombRunning&&bombDuration)fill.style.width=`${Math.min(100,((Date.now()-startedAt)/bombDuration)*100)}%`;progress.append(fill);panel.append(progress);const status=el('div','mg-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.textContent=bombResult|| (bombRunning?`현재 차례: ${bombNames[turn%Math.max(1,bombNames.length)]||'친구'}`:'준비되면 시작을 눌러요.');panel.append(status);const pass=btn('다음 친구에게 전달','bomb-pass','mg-button mg-big');pass.disabled=!bombRunning;panel.append(pass); }
-    let bombNames=[],bombResult='';
-    function startBomb(){
-      const ta=panel.querySelector('[data-field="bomb-players"]');
-      const names=(ta?.value||'').split(/\n/).map(x=>x.trim()).filter(Boolean);
-      if(names.length<2){bombResult='두 명 이상의 이름을 입력해 주세요.';render();return;}
-      bombDraft=names.join('\n');bombNames=names;turn=Math.floor(Math.random()*names.length);bombResult='';bombRunning=true;startedAt=Date.now();bombDuration=8000+Math.random()*27000;stopTimer();
-      timer=setInterval(()=>{
-        if(disposed||!bombRunning)return;
-        const fill=panel.querySelector('.mg-bomb-fill');
-        if(fill)fill.style.width=`${Math.min(100,((Date.now()-startedAt)/bombDuration)*100)}%`;
-        if(Date.now()-startedAt>=bombDuration){stopTimer();bombRunning=false;bombResult=`💥 폭탄이 터졌어요! ${bombNames[turn%bombNames.length]} 친구가 가지고 있었어요.`;sound('buzzer');render();}
-      },100);
-      sound('tap');render();
+
+    function renderBracket() {
+      const { stage, controls } = layout('왕중왕전', champion ? '오늘의 왕중왕에게 큰 박수를 보내요.' : matchups.length ? '승리한 친구를 눌러 다음 대진으로 진행해요.' : '참가자를 적고, 오늘의 왕중왕을 가려보세요.', ['참가자', String(entrants || lines(drafts.players).length)], ['라운드', champion ? '완료' : roundNumber ? String(roundNumber) : '준비']);
+      if (champion) {
+        const result = el('div', 'mg-champion');
+        result.setAttribute('role', 'status');
+        result.append(el('span', 'mg-result-label', '오늘의 왕중왕'), el('b', 'mg-winner-name', champion), el('span', 'mg-result-caption', '왕중왕 등극!'));
+        stage.append(result);
+      } else if (matchups.length) {
+        stage.classList.add('mg-stage-matches');
+        stage.append(el('h3', 'mg-round-title', `ROUND ${roundNumber} · ${matchups.length === 1 ? '결승' : '승자를 선택하세요'}`));
+        const cards = el('div', 'mg-cards');
+        matchups.forEach((match, index) => {
+          const card = el('article', `mg-card${match.winner !== null ? ' is-decided' : ''}`);
+          card.append(el('span', 'mg-card-label', `대결 ${index + 1}${match.b === null ? ' · 부전승' : ''}`));
+          if (match.winner !== null) {
+            card.append(el('h3', '', match.winner), el('p', 'mg-card-status', match.b === null ? '자동으로 다음 라운드 진출' : '승리 · 다음 라운드 진출'));
+          } else {
+            const choices = el('div', 'mg-match-choices');
+            ['a', 'b'].forEach((side, i) => {
+              if (i) choices.append(el('span', 'mg-vs', 'VS'));
+              const choice = btn(match[side], 'winner', 'mg-button mg-player');
+              choice.dataset.index = String(index);
+              choice.dataset.side = side;
+              choice.setAttribute('aria-label', `${match[side]} 승리 선택`);
+              choices.append(choice);
+            });
+            card.append(choices);
+          }
+          cards.append(card);
+        });
+        stage.append(cards);
+      } else {
+        stage.append(el('h3', 'mg-giant mg-bracket-title', '왕중왕전'));
+      }
+      controlRow(controls, btn(matchups.length || champion ? '새 대진 · 다시 시작' : '대진 생성 · 시작', 'make-bracket', 'mg-button mg-primary'), btn('리셋', 'bracket-reset', 'mg-button mg-secondary'));
+      chips(controls, ['무작위 대진', '홀수 인원 부전승', '승자 선택']);
+      const body = settings(controls, '설정 · 참가자');
+      textarea(body, '참가자 목록', 'players', '예:\n하늘\n보람\n도윤');
+      hint(body, '한 줄에 이름 하나씩 입력해요. 두 명부터 시작할 수 있고, 홀수 인원은 자동으로 부전승 처리돼요.');
+      warning(controls, warnings.bracket);
+      hint(controls, '새 대진은 현재 경기를 다시 만들어요. 리셋해도 입력한 이름은 남아 있어요.');
     }
-    function passBomb(){if(!bombRunning)return;turn++;const fill=panel.querySelector('.mg-bomb-fill');if(fill){fill.style.width=`${Math.min(92,12+((Date.now()-startedAt)%11000)/11000*70)}%`;}bombResult='';sound('tap');render();}
-    function renderFate(){panel.append(heading('운명의 판','목록을 직접 바꾸고 섞어서 오늘의 동작을 뽑아요.'));const label=el('label','','동작·칭찬 목록');const textarea=el('textarea','mg-input');textarea.dataset.field='fate-items';textarea.rows=6;textarea.setAttribute('aria-label','운명의 판 항목을 줄바꿈으로 편집');textarea.value=fateDraft ?? fateItems.join('\n');label.append(textarea);panel.append(label);panel.append(el('p','mg-hint','초기 목록은 안전하고 수업에 알맞은 동작과 칭찬으로 구성돼요.'));panel.append(btn(drawing?'섞는 중…':'섞고 뽑기','draw','mg-button mg-big'));const result=el('div','mg-fate-result');result.setAttribute('aria-live','polite');result.textContent=fateResult||'오늘의 행운을 기다리는 중';panel.append(result); }
-    let fateResult='';
-    function drawFate(){const values=(panel.querySelector('[data-field="fate-items"]')?.value||'').split(/\n/).map(x=>x.trim()).filter(Boolean);if(!values.length){fateResult='항목을 한 개 이상 입력해 주세요.';render();return;}fateItems=values;fateDraft=values.join('\n');drawing=true;render();sound('draw');timer=setTimeout(()=>{timer=null;if(disposed)return;fateResult=shuffled(fateItems)[0];drawing=false;sound('choose');render();},650);}
-    function handleClick(event){const target=event.target.closest('button');if(!target||!root.contains(target)||disposed)return;if(target.dataset.activity){stopTimer();if(bombRunning){bombRunning=false;bombResult='화면을 옮겨 게임을 멈췄어요. 다시 시작해요.';}if(signalState==='wait'||signalState==='go'){signalState='idle';signalMs=0;}drawing=false;activity=target.dataset.activity;render();return;}const act=target.dataset.action;if(!act)return;if(act==='make-bracket'){const names=(panel.querySelector('[data-field="players"]')?.value||'').split(/\n/).map(x=>x.trim()).filter(Boolean);champion='';round=[];if(names.length<2){matchups=[];render();panel.prepend(el('p','mg-warning','두 명 이상의 참가자를 입력해 주세요.'));return;}const list=shuffled(names);if(list.length%2)list.push('부전승');matchups=[];for(let i=0;i<list.length;i+=2)matchups.push({a:list[i],b:list[i+1]==='부전승'?'부전승':list[i+1],winner:list[i+1]==='부전승'?list[i]:''});sound('draw');render();}else if(act==='winner')advanceWinner(Number(target.dataset.index),target.dataset.name);else if(act==='signal-start')startSignal();else if(act==='react')reactSignal();else if(act==='bomb-start')startBomb();else if(act==='bomb-stop'){stopTimer();bombRunning=false;bombResult='게임을 멈췄어요. 다시하기를 누르면 초기화돼요.';render();}else if(act==='bomb-reset'){stopTimer();bombRunning=false;bombNames=[];turn=0;bombResult='준비되면 시작을 눌러요.';render();}else if(act==='bomb-pass')passBomb();else if(act==='draw')drawFate();}
-    listen(root,'click',handleClick);
-    function dispose(){if(disposed)return;disposed=true;stopTimer();root.removeEventListener('click',handleClick);root.remove();if(activeClose===dispose)activeClose=null;}
-    activeClose=dispose;render();return dispose;
+    function makeRound(names) {
+      matchups = [];
+      roundNumber++;
+      for (let i = 0; i < names.length; i += 2) {
+        const second = names[i + 1] ?? null;
+        matchups.push({ a: names[i], b: second, winner: second === null ? names[i] : null });
+      }
+      if (matchups.length === 1 && matchups[0].winner !== null) {
+        champion = matchups[0].winner;
+        matchups = [];
+      }
+    }
+    function makeBracket() {
+      captureDrafts();
+      const names = lines(drafts.players);
+      if (names.length < 2) {
+        warnings.bracket = '두 명 이상의 참가자를 입력해 주세요.';
+        render();
+        return;
+      }
+      warnings.bracket = '';
+      champion = '';
+      roundNumber = 0;
+      entrants = names.length;
+      makeRound(shuffled(names));
+      sound('draw');
+      render();
+    }
+    function advanceWinner(index, side) {
+      const match = matchups[index];
+      if (!match || match.winner !== null || !['a', 'b'].includes(side) || match[side] === null) return;
+      match.winner = match[side];
+      if (matchups.every(item => item.winner !== null)) {
+        const winners = matchups.map(item => item.winner);
+        if (winners.length === 1) { champion = winners[0]; matchups = []; }
+        else makeRound(winners);
+      }
+      sound('choose');
+      render();
+    }
+
+    function renderSignal() {
+      const messages = { idle: '준비', wait: '기다려요', go: '지금!', early: '너무 빨라요', result: String(signalMs) };
+      const notes = { idle: '시작을 누르고 초록 신호를 기다리세요.', wait: '아직 누르지 마세요. 초록색으로 바뀌면 바로 눌러요!', go: '초록 신호! 지금 반응 버튼을 누르세요.', early: '초록 신호 전에 눌렀어요. 다시 도전해요.', result: '초록 신호가 뜬 뒤 버튼을 누르기까지의 시간이에요.' };
+      const { display, stage, controls } = layout('반응 신호', notes[signalState], ['상태', signalState === 'go' ? '초록 신호' : signalState === 'wait' ? '대기 중' : '반응 도전'], ['기록', signalState === 'result' ? `${signalMs} ms` : '—']);
+      display.dataset.state = signalState;
+      const result = el('div', 'mg-signal-box');
+      result.setAttribute('role', 'status');
+      result.setAttribute('aria-live', 'assertive');
+      result.append(el('b', 'mg-giant', messages[signalState]));
+      if (signalState === 'result') result.append(el('span', 'mg-result-caption', '밀리초 · ms'));
+      stage.append(result);
+      const reacting = signalState === 'wait' || signalState === 'go';
+      const primary = btn(reacting ? '반응 버튼' : signalState === 'idle' ? '시작' : '다시 도전', reacting ? 'react' : 'signal-start', 'mg-button mg-primary');
+      controlRow(controls, primary, btn('리셋', 'signal-reset', 'mg-button mg-secondary'));
+      chips(controls, ['초록 신호에 반응', 'ms 기록', '무작위 대기']);
+      const body = settings(controls);
+      select(body, '신호 대기 시간', 'signal-delay', [['normal', '기본 · 1.5~5초'], ['quick', '빠르게 · 1~3초'], ['slow', '차분하게 · 3~7초']]);
+      hint(body, '주황색은 대기, 초록색은 출발 신호예요. 너무 일찍 누르면 다시 도전해요.');
+      hint(controls, '버튼에 초점을 두고 Space 또는 Enter로도 반응할 수 있어요.');
+    }
+    function startSignal() {
+      if (signalState === 'wait' || signalState === 'go') return;
+      captureDrafts();
+      signalState = 'wait';
+      signalMs = 0;
+      const delays = { normal: [1500, 3500], quick: [1000, 2000], slow: [3000, 4000] };
+      const [minimum, range] = delays[options['signal-delay']] || delays.normal;
+      render();
+      schedule(() => {
+        if (activity !== 'signal') return;
+        signalState = 'go';
+        render();
+        signalStartedAt = performance.now();
+        sound('draw');
+      }, minimum + Math.random() * range);
+    }
+    function reactSignal() {
+      if (signalState === 'wait') { stopTimer(); signalState = 'early'; sound('buzzer'); }
+      else if (signalState === 'go') { signalMs = Math.max(0, Math.round(performance.now() - signalStartedAt)); signalState = 'result'; sound('choose'); }
+      else return;
+      render();
+    }
+
+    function renderBomb() {
+      const current = bombNames.length ? bombNames[turn % bombNames.length] : '';
+      const { display, stage, controls } = layout('폭탄 게임', bombRunning ? '폭탄을 가진 친구가 버튼을 눌러 다음 친구에게 전달해요.' : bombResult || '이름을 적고 시작해요. 폭탄이 터지면 멈춰요!', ['전달', `${passes}회`], ['라운드', bombRunning ? '진행 중' : bombExploded ? '종료' : '준비']);
+      display.dataset.state = bombExploded ? 'exploded' : bombRunning ? 'running' : 'idle';
+      const status = el('div', 'mg-bomb-status');
+      status.setAttribute('role', 'status');
+      status.append(el('span', 'mg-result-label', bombExploded ? '폭탄이 터졌어요!' : bombRunning ? '지금 폭탄을 가진 친구' : '폭탄을 전달해요'), el('b', `mg-giant${current ? ' mg-name' : ''}`, current || '폭탄 게임'));
+      if (bombExploded) status.append(el('span', 'mg-result-caption', '친구에게 박수! 다시 도전해요.'));
+      stage.append(status);
+      const primary = btn(bombRunning ? '다음 친구에게 전달' : '시작', bombRunning ? 'bomb-pass' : 'bomb-start', 'mg-button mg-primary');
+      controlRow(controls, primary, btn('리셋', 'bomb-reset', 'mg-button mg-secondary'));
+      const stop = btn('정지', 'bomb-stop', 'mg-button mg-secondary mg-stop');
+      stop.disabled = !bombRunning;
+      controls.append(stop);
+      chips(controls, [options['bomb-duration'] === 'random' ? '8~35초 랜덤' : `${options['bomb-duration']}초`, '순서대로 전달', '안전한 놀이']);
+      const body = settings(controls, '설정 · 참가자');
+      textarea(body, '참가자 목록', 'bomb-players', '예:\n지우\n민준\n서연', 4);
+      select(body, '폭탄 시간 · 다음 시작부터 적용', 'bomb-duration', [['random', '랜덤 · 8~35초'], ['10', '10초'], ['20', '20초'], ['30', '30초']]);
+      hint(body, '두 명 이상의 이름을 적어요. 처음 가진 친구는 무작위로 정해져요.');
+      if (bombResult) warning(controls, bombResult);
+      hint(controls, '서로 밀거나 던지지 않아요. 버튼으로만 폭탄을 전달해요.');
+      const meter = display.querySelector('.mg-stage-rule');
+      meter.classList.add('mg-bomb-meter');
+      meter.setAttribute('aria-hidden', 'true');
+      const fill = el('span', 'mg-bomb-fill');
+      meter.append(fill);
+      updateFuse();
+    }
+    function updateFuse() {
+      const fill = panel.querySelector('.mg-bomb-fill');
+      if (fill) fill.style.width = `${bombDuration ? Math.min(100, (performance.now() - bombStartedAt) / bombDuration * 100) : 0}%`;
+    }
+    function startBomb() {
+      if (bombRunning) return;
+      captureDrafts();
+      const names = lines(drafts['bomb-players']);
+      if (names.length < 2) { bombResult = '두 명 이상의 이름을 입력해 주세요.'; render(); return; }
+      bombNames = names;
+      turn = Math.floor(Math.random() * names.length);
+      passes = 0;
+      bombResult = '';
+      bombExploded = false;
+      bombRunning = true;
+      bombStartedAt = performance.now();
+      bombDuration = options['bomb-duration'] === 'random' ? 8000 + Math.random() * 27000 : Number(options['bomb-duration']) * 1000;
+      schedule(() => {
+        if (!bombRunning || activity !== 'bomb') return;
+        updateFuse();
+        if (performance.now() - bombStartedAt >= bombDuration) {
+          stopTimer();
+          bombRunning = false;
+          bombExploded = true;
+          bombResult = `${bombNames[turn % bombNames.length]} 친구가 폭탄을 가지고 있었어요.`;
+          sound('buzzer');
+          render();
+        }
+      }, 100, true);
+      sound('tap');
+      render();
+    }
+    function passBomb() {
+      if (!bombRunning) return;
+      turn++;
+      passes++;
+      sound('tap');
+      render();
+    }
+
+    function renderFate() {
+      const { display, stage, controls } = layout('운명의 판', drawing ? '목록을 섞고 있어요. 잠시만 기다려요.' : fateResult ? '오늘의 동작이 정해졌어요. 편안한 범위에서 도전해요.' : '목록을 바꾸고, 오늘의 동작을 뽑아보세요.', ['항목', `${lines(drafts['fate-items']).length}개`], ['상태', drawing ? '섞는 중' : fateResult ? '선택 완료' : '준비']);
+      display.dataset.state = drawing ? 'drawing' : fateResult ? 'result' : 'idle';
+      const result = el('div', 'mg-fate-result');
+      result.setAttribute('role', 'status');
+      result.append(el('span', 'mg-result-label', drawing ? '운명의 판을 섞는 중' : fateResult ? '오늘의 동작' : '어떤 동작이 나올까요?'), el('b', fateResult && !drawing ? 'mg-fate-choice' : 'mg-question', drawing ? '…' : fateResult || '?'));
+      stage.append(result);
+      const draw = btn(drawing ? '섞는 중…' : fateResult ? '다시 뽑기' : '섞고 뽑기', 'draw', 'mg-button mg-primary');
+      draw.disabled = drawing;
+      controlRow(controls, draw, btn('리셋', 'fate-reset', 'mg-button mg-secondary'));
+      chips(controls, ['무작위 뽑기', '직접 목록 편집', '동작 · 칭찬']);
+      const body = settings(controls, '설정 · 동작 목록');
+      textarea(body, '동작·칭찬 목록', 'fate-items', '예:\n기합 외치기\n친구 칭찬하기', 6);
+      body.append(btn('기본 목록 불러오기', 'fate-defaults', 'mg-button mg-secondary mg-defaults'));
+      hint(body, '한 줄에 항목 하나씩 적어요. 기본 목록은 안전한 동작과 칭찬으로 구성돼요.');
+      warning(controls, warnings.fate);
+      hint(controls, '아프거나 어려운 동작은 무리하지 않아요. 리셋해도 편집한 목록은 남아 있어요.');
+    }
+    function drawFate() {
+      if (drawing) return;
+      captureDrafts();
+      const values = lines(drafts['fate-items']);
+      if (!values.length) { warnings.fate = '항목을 한 개 이상 입력해 주세요.'; render(); return; }
+      warnings.fate = '';
+      drawing = true;
+      fateResult = '';
+      render();
+      sound('draw');
+      schedule(() => {
+        if (activity !== 'fate') return;
+        fateResult = shuffled(values)[0];
+        drawing = false;
+        sound('choose');
+        render();
+      }, 650);
+    }
+    function resetBomb() {
+      stopTimer();
+      bombRunning = false;
+      bombExploded = false;
+      bombNames = [];
+      bombResult = '';
+      turn = 0;
+      passes = 0;
+      bombDuration = 0;
+    }
+    function handleClick(event) {
+      const target = event.target.closest('button');
+      if (!target || !root.contains(target) || disposed || target.disabled) return;
+      if (target.dataset.activity) {
+        if (activity === target.dataset.activity) return;
+        captureDrafts();
+        stopTimer();
+        if (bombRunning) { bombRunning = false; bombResult = '화면을 옮겨 게임을 멈췄어요. 다시 시작해요.'; }
+        if (signalState === 'wait' || signalState === 'go') { signalState = 'idle'; signalMs = 0; }
+        drawing = false;
+        activity = target.dataset.activity;
+        render();
+        return;
+      }
+      const action = target.dataset.action;
+      if (action === 'make-bracket') makeBracket();
+      else if (action === 'winner') advanceWinner(Number(target.dataset.index), target.dataset.side);
+      else if (action === 'bracket-reset') { stopTimer(); matchups = []; champion = ''; roundNumber = 0; entrants = 0; warnings.bracket = ''; render(); }
+      else if (action === 'signal-start') startSignal();
+      else if (action === 'react') reactSignal();
+      else if (action === 'signal-reset') { stopTimer(); signalState = 'idle'; signalMs = 0; render(); }
+      else if (action === 'bomb-start') startBomb();
+      else if (action === 'bomb-pass') passBomb();
+      else if (action === 'bomb-stop') { stopTimer(); bombRunning = false; bombResult = '게임을 멈췄어요. 시작을 누르면 새 라운드를 시작해요.'; render(); }
+      else if (action === 'bomb-reset') { resetBomb(); render(); }
+      else if (action === 'draw') drawFate();
+      else if (action === 'fate-reset' || action === 'fate-defaults') {
+        stopTimer();
+        drawing = false;
+        fateResult = '';
+        warnings.fate = '';
+        if (action === 'fate-defaults') {
+          drafts['fate-items'] = safeDefaults.join('\n');
+          const input = panel.querySelector('[data-field="fate-items"]');
+          if (input) input.value = drafts['fate-items'];
+        }
+        render();
+      }
+    }
+    function dispose() {
+      if (disposed) return;
+      disposed = true;
+      stopTimer();
+      bombRunning = false;
+      drawing = false;
+      root.removeEventListener('click', handleClick);
+      root.remove();
+      if (activeClose === dispose) activeClose = null;
+    }
+    root.addEventListener('click', handleClick);
+    activeClose = dispose;
+    render();
+    return dispose;
   }
-  function close(){const fn=activeClose;activeClose=null;fn?.();}
-  window.MondayGames=Object.freeze({mount,close});
+  function close() { const fn = activeClose; activeClose = null; fn?.(); }
+  window.MondayGames = Object.freeze({ mount, close });
 })();

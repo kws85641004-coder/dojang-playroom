@@ -47,8 +47,10 @@ test('session capabilities, reconnect persistence, date validation, and static a
   assert.equal(rootPage.status, 200);
   const html = await rootPage.text();
   assert.match(html, /도장|DOJANG/i);
-  const localAssets = [...html.matchAll(/(?:href|src)="(\/[^"#?]+)(?:#[^"]*)?"/g)].map(match => match[1]);
+  const localAssets = [...html.matchAll(/(?:href|src)="(\/[^"#?]+)(?:[?#][^"]*)?"/g)].map(match => match[1]);
   for (const asset of new Set(localAssets)) assert.equal((await fetch(`${baseUrl}${asset}`)).status, 200, `local asset should be served: ${asset}`);
+  assert.equal((await fetch(`${baseUrl}/classroom-reference.css?v=20261209-visual2`)).status, 200);
+  assert.equal((await fetch(`${baseUrl}/app.js?v=20261209-visual2`)).status, 200);
   assert.equal((await fetch(`${baseUrl}/server.js`)).status, 404);
   assert.equal((await fetch(`${baseUrl}/qrcode.js`)).status, 200);
   assert.equal((await fetch(`${baseUrl}/face-kiosk`)).status, 200);
@@ -137,6 +139,13 @@ test('session capabilities, reconnect persistence, date validation, and static a
   });
   assert.equal(validRefToken.status, 200);
   assert.equal((await validRefToken.json()).arena.blueScore, 2);
+  const clearedArena = await fetch(`${baseUrl}${pathPrefix}/arena-sync`, {
+    method:'POST',headers:coachHeaders,body:JSON.stringify({court:1,blueScore:0,redScore:0})
+  });
+  assert.equal(clearedArena.status,200);
+  const cleared=(await clearedArena.json()).arenas[1];
+  assert.equal(cleared.blueScore,0,'reset must persist a literal zero, not ignore it');
+  assert.equal(cleared.redScore,0);
 });
 
 test('face kiosk arrivals are deduplicated and coach batch assignment updates attendance and queue', async t => {

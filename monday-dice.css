@@ -161,3 +161,120 @@
   .mdice-count, .mdice-roll { transition: none; }
   .mdice-is-rolling .mdice-body, .mdice-is-rolling .mdice-cube, .mdice-is-rolling .mdice-shadow { will-change: auto; }
 }
+
+/* Classroom dice console. The existing 3D transforms and animation classes stay intact. */
+#app .mdice-layout.md-layout {
+  --mdice-mint: #2bb673;
+  --mdice-ivory: #f3f2e9;
+  display: grid;
+  grid-template-columns: minmax(0, 62fr) minmax(0, 38fr);
+  align-items: center;
+  gap: clamp(20px, 2.4vw, 38px);
+  width: 100%; min-width: 0;
+  min-height: clamp(460px, calc(100dvh - 205px), 740px);
+  padding: clamp(18px, 2.1vw, 34px);
+  border: 1px solid #272b35; border-radius: 18px;
+  background: #171a22; color: var(--mdice-ivory);
+  box-shadow: none;
+}
+#app .mdice-layout .mdice-play, #app .mdice-layout .mdice-settings {
+  min-width: 0; padding: 0; border: 0; border-radius: 0;
+  background: transparent; box-shadow: none;
+}
+#app .mdice-layout .mdice-play { display: flex; flex-direction: column; align-self: stretch; }
+#app .mdice-layout .mdice-displayhead h2 { margin: 0; font-size: 15px; line-height: 1.4; color: #969ba6 !important; }
+#app .mdice-layout .mdice-stage { flex: 1 0 auto; height: clamp(350px, 49vh, 470px); margin: 0; border-radius: 0; background: transparent; }
+#app .mdice-layout .mdice-floor, #app .mdice-layout .mdice-stage-caption { display: none; }
+#app .mdice-layout .mdice-face, #app .mdice-layout .mdice-cube-2 .mdice-face {
+  background: #f3f2e9; border: 1px solid #dfded5;
+  border-radius: 14%; box-shadow: inset 0 0 0 1px #fffffa60;
+}
+#app .mdice-layout .mdice-face::before, #app .mdice-layout .mdice-pip::after { display: none; }
+#app .mdice-layout .mdice-pip, #app .mdice-layout .mdice-cube-2 .mdice-pip { background: #0d1216; border: 0; box-shadow: none; }
+#app .mdice-layout .mdice-shadow { opacity: .25; }
+#app .mdice-layout .mdice-result { min-height: 118px; margin: 0; padding: 4px 8px 12px; background: transparent; border: 0; border-radius: 0; }
+#app .mdice-layout .mdice-total { display: flex; align-items: baseline; justify-content: center; gap: 18px; }
+#app .mdice-layout .mdice-result-label, #app .mdice-layout .mdice-sum { color: #f3f2e9; font-size: clamp(38px, 4.3vw, 65px); font-weight: 900; letter-spacing: -.05em; line-height: 1.1; }
+#app .mdice-layout .mdice-sum { font-variant-numeric: tabular-nums; }
+#app .mdice-layout .mdice-equation { margin: 10px 0 0; color: #969ba6; font-size: 15px; line-height: 1.4; font-weight: 600; }
+#app .mdice-layout .mdice-exercise { margin: 9px 0 0; color: #f3f2e9; font-size: clamp(20px, 2.1vw, 31px); font-weight: 800; line-height: 1.4; }
+#app .mdice-layout .mdice-settings { align-self: center; padding-block: 35px; }
+#app .mdice-layout .mdice-roll { min-height: 70px; padding: 15px; border: 0; border-radius: 12px; background: #2bb673; color: #10251b; font-size: clamp(21px, 1.8vw, 28px); font-weight: 900; box-shadow: none; }
+#app .mdice-layout .mdice-roll svg { display: none; }
+#app .mdice-layout .mdice-roll:hover:not(:disabled) { background: #36c783; box-shadow: none; }
+#app .mdice-layout .mdice-roll:disabled { background: #237f55; color: #e3f7eb; cursor: wait; }
+#app .mdice-layout .mdice-kind { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 17px 0 12px; }
+#app .mdice-layout .mdice-kind > span { padding: 10px 15px; border-radius: 99px; background: #f3f2e9; color: #191c24; font-size: 15px; font-weight: 800; }
+#app .mdice-layout .mdice-kind small { color: #a2a8b2; font-size: 12px; }
+#app .mdice-layout .mdice-countpanel { justify-content: center; gap: 20px; padding: 0; border: 0; border-radius: 0; background: transparent; }
+#app .mdice-layout .mdice-countpanel strong { color: #969ba6; font-size: 15px; font-weight: 600; }
+#app .mdice-layout .mdice-countgroup { gap: 8px; padding: 0; border: 0; border-radius: 0; background: transparent; }
+#app .mdice-layout .mdice-count { min-width: 60px; min-height: 44px; padding: 9px 16px; border: 0; border-radius: 99px; background: #222630; color: #c3c7cf; font-size: 16px; box-shadow: none; }
+#app .mdice-layout .mdice-count[aria-pressed="true"] { background: #f3f2e9; color: #191c24; border: 0; box-shadow: none; }
+#app .mdice-layout .mdice-count:disabled { opacity: .65; }
+#app .mdice-layout .mdice-count-guide { margin: 12px 0 0; text-align: center; color: #969ba6; font-size: 13px; line-height: 1.5; }
+#app .mdice-layout .mdice-status { margin: 8px 0 0; color: #969ba6; font-size: 12px; }
+#app .mdice-layout .mdice-reference { margin-top: 26px; border-top: 1px solid #2b303b; }
+#app .mdice-layout .mdice-reference > summary { min-height: 46px; padding: 13px 3px; color: #a8aeb9; font-size: 14px; font-weight: 700; cursor: pointer; }
+#app .mdice-layout .mdice-reference > summary:focus-visible { outline: 3px solid #c0f8da; outline-offset: 3px; }
+#app .mdice-layout .mdice-reference-body { max-height: 335px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 12px 10px; border-radius: 12px; background: #11151d; }
+#app .mdice-layout .mdice-panelhead { margin-bottom: 12px; background: transparent; }
+#app .mdice-layout .mdice-panelhead h2 { font-size: 19px; }
+#app .mdice-layout .mdice-independent { margin-top: 14px; padding: 10px; font-size: 12px; }
+
+/* Outrank the later injected Monday theme, not unrelated classroom controls. */
+#app #main #activityRoot .mdice-layout.md-layout { background: #171a22 !important; border-color: #272b35 !important; border-radius: 18px !important; }
+#app #main #activityRoot .mdice-layout .mdice-countpanel,
+#app #main #activityRoot .mdice-layout .mdice-panelhead { background: transparent !important; border: 0 !important; border-radius: 0 !important; }
+#app #main #activityRoot .mdice-layout .mdice-roll { background: #2bb673 !important; color: #10251b !important; border: 0 !important; border-radius: 12px !important; font-weight: 900 !important; }
+#app #main #activityRoot .mdice-layout .mdice-roll span { color: inherit !important; }
+#app #main #activityRoot .mdice-layout .mdice-roll:disabled { background: #237f55 !important; color: #e3f7eb !important; }
+#app #main #activityRoot .mdice-layout .mdice-count { background: #222630 !important; color: #c3c7cf !important; border: 0 !important; border-radius: 99px !important; }
+#app #main #activityRoot .mdice-layout .mdice-count[aria-pressed="true"] { background: #f3f2e9 !important; color: #191c24 !important; }
+#app #main #activityRoot .mdice-layout .mdice-kind > span { color: #191c24 !important; }
+#app #main #activityRoot .mdice-layout .mdice-result-label { color: #f3f2e9 !important; line-height: 1.1 !important; letter-spacing: -.05em !important; }
+#app #main #activityRoot .mdice-layout .mdice-editor { background: #1b2323 !important; border-radius: 12px !important; }
+#app #main #activityRoot .mdice-layout .mdice-save { background: #2d4d3f !important; color: #dcfff1 !important; }
+@media (max-width: 700px) {
+  #app .mdice-layout.md-layout { display: flex; flex-direction: column; gap: 0; min-height: 0; padding: 18px 14px; }
+  #app .mdice-layout .mdice-play, #app .mdice-layout .mdice-settings { width: 100%; }
+  #app .mdice-layout .mdice-stage { flex: none; height: 290px; }
+  #app .mdice-layout .mdice-result { min-height: 108px; padding-bottom: 15px; }
+  #app .mdice-layout .mdice-result-label, #app .mdice-layout .mdice-sum { font-size: 42px; }
+  #app .mdice-layout .mdice-exercise { font-size: 22px; }
+  #app .mdice-layout .mdice-settings { padding-block: 12px 0; }
+  #app .mdice-layout .mdice-roll { min-height: 60px; font-size: 22px; }
+  #app .mdice-layout .mdice-kind { margin-block: 14px 10px; }
+  #app .mdice-layout .mdice-reference { margin-top: 18px; }
+  #app .mdice-layout .mdice-reference-body { max-height: 380px; }
+}
+@media (max-height: 650px) and (min-width: 701px) {
+  #app .mdice-layout.md-layout { min-height: 390px; padding: 18px; }
+  #app .mdice-layout .mdice-stage { height: 280px; }
+  #app .mdice-layout .mdice-settings { padding-block: 15px; }
+  #app .mdice-layout .mdice-roll { min-height: 58px; }
+  #app .mdice-layout .mdice-reference { margin-top: 15px; }
+}
+
+/* Keep the existing roulette API/tabs, but remove its duplicate hero on the dice page. */
+#app[data-screen="drill"] .activity-view:has(.mdice-layout) { max-width: none; }
+#app .md-studio[data-mode="dice"] { position: relative; width: 100%; max-width: none; }
+#app .md-studio[data-mode="dice"] > .md-header {
+  position: absolute; right: clamp(18px, 2.1vw, 34px); top: 14px; z-index: 2;
+  width: auto; margin: 0; gap: 0;
+}
+#app .md-studio[data-mode="dice"] .md-lead { display: none; }
+#app .md-studio[data-mode="dice"] .md-switch { padding: 3px; border-color: #2d323d; background: #171a22; box-shadow: none; }
+#app .md-studio[data-mode="dice"] .md-switch button { min-width: 70px; min-height: 34px; padding: 6px 10px; font-size: 13px; border-radius: 8px; }
+#app .md-studio[data-mode="dice"] .md-switch button svg { width: 17px; height: 17px; }
+#app .mdice-layout .mdice-stage { height: clamp(320px, 42vh, 400px); flex: 1 1 auto; }
+#app .mdice-layout .mdice-countpanel { box-shadow: none; }
+@media (max-width: 700px) {
+  #app .md-studio[data-mode="dice"] > .md-header { right: 15px; top: 14px; }
+  #app .md-studio[data-mode="dice"] .md-switch button { min-width: 58px; padding: 5px 7px; font-size: 12px; }
+  #app .mdice-layout .mdice-stage { height: 230px; flex: none; }
+  #app .mdice-layout .mdice-play { padding-top: 10px; }
+}
+@media (max-height: 650px) and (min-width: 701px) {
+  #app .mdice-layout .mdice-stage { height: 260px; }
+}

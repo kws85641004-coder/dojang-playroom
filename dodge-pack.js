@@ -28,6 +28,7 @@
       const tier = tierInfo(card.tier);
       return `<button type="button" class="dp-card dp-power-${tier.className}" data-power-choice="${index}" ${phase !== 'pick' ? 'disabled' : ''}>
         <span class="dp-card-cap"><span class="dp-tier-badge">${tier.icon} ${escape(tier.label)}</span><span class="dp-card-number">NO. ${pad(cards.findIndex(item => item.id === card.id) + 1)}</span></span>
+        <span class="dp-card-art" aria-hidden="true"><span class="dp-art-orbit"></span><svg class="glyph"><use href="/stage-icons.svg#${tier.className==='strategy'?'helm':tier.className==='flip'?'arcade':'ball'}"></use></svg><i>✦</i><i>✧</i></span>
         <span class="dp-card-title">${escape(card.name)}</span>
         <span class="dp-card-description">${escape(card.desc || card.description || '능력 설명을 입력해 주세요.')}</span>
         <span class="dp-card-tags"><span>${escape(window.DodgeDeck.scopeLabel(card.scope))}</span><span>${escape(card.duration || '즉발')}</span>${card.instantWin ? '<strong>즉시 승리 조건</strong>' : ''}</span>

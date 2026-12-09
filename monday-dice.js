@@ -79,7 +79,11 @@
 
   function geometryFor(width, height, count) {
     const lane = width / count;
-    const size = Math.min(count === 2 ? 112 : 126, lane * 0.43);
+    // Keep the larger classroom dice inside their own perspective lanes at every rotation.
+    // The projected bounding sphere also leaves room for the existing bounce paths.
+    const room = Math.max(1, lane / 2 - 10);
+    const safeRadius = room * (PERSPECTIVE - 28) / Math.sqrt(PERSPECTIVE * PERSPECTIVE + room * room);
+    const size = Math.min(count === 2 ? 200 : 230, lane * 0.56, height * 0.52, safeRadius * 2 / Math.sqrt(3));
     const radius = Math.sqrt(3) * size / 2;
     const projectedRadius = radius * PERSPECTIVE / (PERSPECTIVE - 28 - radius);
     return {
@@ -189,13 +193,16 @@
     const motion = typeof win.matchMedia === 'function' ? win.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
     root.innerHTML = `<div class="md-play mdice-play">
-      <div class="md-panelhead mdice-panelhead"><div><span class="md-kicker mdice-kicker">MONDAY · DICE</span><h2>근력운동 주사위</h2></div><span class="md-chip mdice-chip" data-choice-badge></span></div>
-      <div class="md-controls mdice-countpanel"><div><strong>주사위 개수</strong><p data-count-guide></p></div><div class="mdice-countgroup" role="group" aria-label="주사위 개수 선택"><button type="button" class="mdice-count" data-dice-count="1" aria-pressed="false">1개</button><button type="button" class="mdice-count" data-dice-count="2" aria-pressed="false">2개</button></div></div>
-      <div class="mdice-stage" role="img" aria-label="주사위 준비 상태"><div class="mdice-floor" aria-hidden="true"></div><div class="mdice-lanes" aria-hidden="true"></div><span class="mdice-stage-caption" aria-hidden="true">굴리고 · 튀고 · 오늘의 운동</span></div>
-      <div class="md-result mdice-result" role="status" aria-live="polite" aria-atomic="true"><span class="mdice-result-label">오늘의 운동</span><strong class="mdice-equation">어떤 운동이 나올까요?</strong><p class="mdice-exercise">주사위를 굴려 시작해요.</p></div>
+      <div class="mdice-displayhead"><h2>운동 주사위</h2></div>
+      <div class="mdice-stage" role="img" aria-label="주사위 준비 상태"><div class="mdice-floor" aria-hidden="true"></div><div class="mdice-lanes" aria-hidden="true"></div></div>
+      <div class="md-result mdice-result" role="status" aria-live="polite" aria-atomic="true"><div class="mdice-total"><span class="mdice-result-label">눈</span><strong class="mdice-sum">—</strong></div><strong class="mdice-equation">어떤 운동이 나올까요?</strong><p class="mdice-exercise">주사위를 굴려 시작해요.</p></div>
+    </div><aside class="mdice-settings"><div class="mdice-console">
       <button id="rollBtn" type="button" class="md-primary mdice-roll"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="8" cy="8" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="16" cy="16" r="1"/></svg><span>주사위 굴리기</span></button>
+      <div class="mdice-kind"><span>운동 주사위</span><small data-choice-badge></small></div>
+      <div class="md-controls mdice-countpanel"><strong>개수</strong><div class="mdice-countgroup" role="group" aria-label="주사위 개수 선택"><button type="button" class="mdice-count" data-dice-count="1" aria-pressed="false">1개</button><button type="button" class="mdice-count" data-dice-count="2" aria-pressed="false">2개</button></div></div><p class="mdice-count-guide" data-count-guide></p>
       <p class="md-status mdice-status" data-roll-status>개수를 고른 뒤 버튼을 눌러요.</p>
-    </div><aside class="mdice-settings"><div class="md-panelhead mdice-panelhead"><div><span class="md-kicker mdice-kicker">근력운동 대응표</span><h2 data-table-title></h2></div><span class="md-chip mdice-chip">월요일</span></div><p class="mdice-table-guide" data-table-guide></p><table class="mdice-table"><caption class="mdice-sr" data-table-caption></caption><thead><tr><th scope="col" data-number-label></th><th scope="col">운동</th></tr></thead><tbody></tbody></table><details class="mdice-editor"><summary>결과 12개 편집</summary><p class="mdice-editor-help">1개는 눈 1–6, 2개는 합계 2–12를 사용해요. 운동명과 횟수를 바꾼 뒤 결과 저장을 눌러 적용해요. 굴리는 동안은 수정할 수 없어요.</p><fieldset class="mdice-fields"><legend class="mdice-sr">숫자별 근력운동 결과 12개</legend><div class="mdice-edit-list"></div><button type="button" class="mdice-save">결과 저장</button></fieldset><p class="mdice-edit-status" role="status" aria-live="polite"></p></details><p class="mdice-storage" role="status" aria-live="polite"></p><p class="mdice-independent">주사위 전용 목록이에요. 룰렛 목록을 편집해도 바뀌지 않아요.</p><p class="mdice-safety">점프 없이 편안한 범위에서 천천히 해요. 스쿼트는 깊게 앉지 않아도 돼요. 벽·의자는 흔들리지 않는지 확인하고, 균형이 필요하면 벽을 짚어요. 숨을 참지 말고 아프면 멈춰요. 횟수와 강도는 사범님 지도에 맞춰 조절해요.</p></aside>`;
+      <details class="mdice-reference"><summary>운동 대응표 · 결과 편집</summary><div class="mdice-reference-body"><div class="md-panelhead mdice-panelhead"><div><span class="md-kicker mdice-kicker">근력운동 대응표</span><h2 data-table-title></h2></div></div><p class="mdice-table-guide" data-table-guide></p><table class="mdice-table"><caption class="mdice-sr" data-table-caption></caption><thead><tr><th scope="col" data-number-label></th><th scope="col">운동</th></tr></thead><tbody></tbody></table><details class="mdice-editor"><summary>결과 12개 편집</summary><p class="mdice-editor-help">1개는 눈 1–6, 2개는 합계 2–12를 사용해요. 운동명과 횟수를 바꾼 뒤 결과 저장을 눌러 적용해요. 굴리는 동안은 수정할 수 없어요.</p><fieldset class="mdice-fields"><legend class="mdice-sr">숫자별 근력운동 결과 12개</legend><div class="mdice-edit-list"></div><button type="button" class="mdice-save">결과 저장</button></fieldset><p class="mdice-edit-status" role="status" aria-live="polite"></p></details><p class="mdice-storage" role="status" aria-live="polite"></p><p class="mdice-independent">주사위 전용 목록이에요. 룰렛 목록을 편집해도 바뀌지 않아요.</p><p class="mdice-safety">점프 없이 편안한 범위에서 천천히 해요. 스쿼트는 깊게 앉지 않아도 돼요. 벽·의자는 흔들리지 않는지 확인하고, 균형이 필요하면 벽을 짚어요. 숨을 참지 말고 아프면 멈춰요. 횟수와 강도는 사범님 지도에 맞춰 조절해요.</p></div></details>
+    </div></aside>`;
     container.replaceChildren(root);
     const $ = selector => root.querySelector(selector);
     const stage = $('.mdice-stage'), lanes = $('.mdice-lanes');
@@ -326,6 +333,8 @@
       dice.forEach(die => { die.rotor.style.transform = rotationCSS(die.pose); });
       stage.setAttribute('aria-label', `주사위 ${count}개, 준비 상태. 아직 추첨하지 않았어요.`);
       equation.textContent = '어떤 운동이 나올까요?';
+      $('.mdice-result-label').textContent = count === 2 ? '합계' : '눈';
+      $('.mdice-sum').textContent = '—';
       exercise.textContent = '주사위를 굴려 시작해요.';
       status.textContent = '개수를 고른 뒤 버튼을 눌러요.';
       geometry = null;
@@ -347,6 +356,7 @@
       const result = resultFor(run.values);
       lastResultKey = result.key;
       equation.textContent = result.formula;
+      $('.mdice-sum').textContent = String(result.key);
       exercise.textContent = exercises[result.key - 1];
       stage.setAttribute('aria-label', `${run.values.map((value, i) => `${i + 1}번째 주사위 ${value}`).join(', ')}. ${result.formula}.`);
       markResult(result.key);
@@ -367,6 +377,7 @@
       lastResultKey = null;
       markResult(null);
       equation.textContent = '데굴데굴…';
+      $('.mdice-sum').textContent = '…';
       exercise.textContent = count === 2 ? '두 눈을 더해 운동을 고르고 있어요.' : '오늘의 운동을 고르고 있어요.';
       status.textContent = '잠깐만요. 멈춘 뒤 개수와 결과 목록을 바꿀 수 있어요.';
       stage.setAttribute('aria-label', `주사위 ${count}개를 굴리는 중`);

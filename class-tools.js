@@ -248,6 +248,12 @@ function getAttendanceVisual(mark) {
 function renderClassTools() {
   const r = $('#activityRoot');
   if (!r) return;
+  if(classTools.utility==='random'){
+    r.innerHTML=`${window.referenceToolNavHtml('random')}<div id="toolContent" class="reference-random-host"></div>`;
+    window.bindReferenceToolNav(r);
+    drawClassToolContent();
+    return;
+  }
 
   const tabs = [
     ['teams', '🎲', '조 편성'],
@@ -286,8 +292,8 @@ function renderClassTools() {
       const kind = button.dataset.toolLaunch;
       if (kind === 'random') {
         classTools.tab = 'teams';
+        classTools.utility = 'random';
         renderClassTools();
-        setTimeout(() => $('#teamNames')?.focus(), 0);
         return;
       }
       window.openToolboxUtility?.(kind);
@@ -686,11 +692,12 @@ function drawClassToolContent() {
 
     case 'teams':
     default: {
+      const randomView=s.utility==='random';
       el.innerHTML = `
+        ${randomView?`<section class="reference-random"><div class="random-display"><span class="rt-label">랜덤 추첨 · 리스트</span><p class="random-cue">추첨 버튼을 눌러 주세요</p><div id="randomNameResult" class="random-name-result" role="status" aria-live="polite">${safeText(s.teams.drawn||'?')}</div><div id="teamResult" class="random-team-result"></div></div><aside class="random-settings"><div class="random-primary-row"><button type="button" id="drawOneName">추첨!</button><button type="button" id="resetRandomName">처음부터</button></div>`:''}
         <div style="margin-bottom:14px;">
-          <small style="color:#38bdf8;font-weight:800;">FAIR TEAM DRAW</small>
-          <h2 style="margin:2px 0;font-size:28px;">공평하게 조 나누기</h2>
-          <p style="margin:0;color:#94a3b8;font-size:15px;">오늘 출석한 인원을 타임별로 바로 불러와 조를 나눌 수 있어요.</p>
+          <h2 style="margin:2px 0;font-size:28px;">${randomView?'참가자 명단':'공평하게 조 나누기'}</h2>
+          <p style="margin:0;color:#94a3b8;font-size:15px;">${randomView?'한 줄에 한 명씩 적거나 출석부에서 불러와요.':'오늘 출석한 인원을 타임별로 바로 불러와 조를 나눌 수 있어요.'}</p>
         </div>
 
         <!-- 출석부 연동 불러오기 바 -->
@@ -705,16 +712,18 @@ function drawClassToolContent() {
 
         <label for="teamNames" style="display:block;font-size:16px;font-weight:800;margin-bottom:6px;">참가자 명단</label>
         <textarea id="teamNames" style="width:100%;min-height:150px;padding:14px;font-size:17px;box-sizing:border-box;">${safeText(s.teams.text)}</textarea>
+        ${randomView?'<details class="random-team-options"><summary>조 편성도 함께 사용</summary>':''}
         <div style="display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap;margin:16px 0;">
           <label style="font-size:17px;font-weight:800;">팀 수 <select id="teamCount" style="font-size:17px;padding:9px 14px;"><option>2</option><option>3</option><option>4</option></select></label>
           <button type="button" id="splitTeams" style="padding:11px 22px;border-radius:13px;border:none;background:#fde047;color:#0f172a;font-size:17px;font-weight:800;cursor:pointer;">섞어서 팀 나누기</button>
-          <button type="button" id="drawOneName" style="padding:11px 22px;border-radius:13px;border:1px solid #c38cff;background:linear-gradient(135deg,#3a2b55,#241d37);color:#fff;font-size:17px;font-weight:800;cursor:pointer;">랜덤으로 한 명 뽑기</button>
+          ${randomView?'':`<button type="button" id="drawOneName" style="padding:11px 22px;border-radius:13px;border:1px solid #c38cff;background:linear-gradient(135deg,#3a2b55,#241d37);color:#fff;font-size:17px;font-weight:800;cursor:pointer;">랜덤으로 한 명 뽑기</button>`}
         </div>
-        <div id="randomNameResult" class="random-name-result" role="status" aria-live="polite">참가자 명단을 입력하거나 출석부에서 불러와 주세요.</div>
-        <div id="teamResult" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;"></div>
+        ${randomView?'</details>':''}
+        ${randomView?`<label class="random-remove"><input id="randomRemovePicked" type="checkbox" ${s.teams.removePicked?'checked':''}> 뽑힌 친구는 명단에서 빼기</label><p class="rt-audio-note">출석부 · 조 편성 명단을 함께 사용해요.</p></aside></section>`:`<div id="randomNameResult" class="random-name-result" role="status" aria-live="polite">참가자 명단을 입력하거나 출석부에서 불러와 주세요.</div><div id="teamResult" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;"></div>`}
       `;
 
       $('#teamNames').oninput = (e) => { s.teams.text = e.target.value; };
+      if(randomView){$('#resetRandomName').onclick=()=>{s.teams.drawn='';$('#randomNameResult').textContent='?';$('#teamResult').replaceChildren();};$('#randomRemovePicked').onchange=event=>{s.teams.removePicked=event.target.checked;};}
 
       el.querySelectorAll('[data-load-att]').forEach(btn => {
         btn.onclick = async () => {
@@ -752,7 +761,9 @@ function drawClassToolContent() {
         const names = Array.from(new Set($('#teamNames').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean)));
         if (!names.length) { toast('먼저 참가자 이름을 입력하거나 출석부에서 불러와 주세요.'); return; }
         const selected = names[Math.floor(Math.random() * names.length)];
-        $('#randomNameResult').textContent = `오늘 뽑힌 친구 · ${selected}`;
+        s.teams.drawn=selected;
+        $('#randomNameResult').textContent = randomView?selected:`오늘 뽑힌 친구 · ${selected}`;
+        if(randomView&&s.teams.removePicked){s.teams.text=names.filter(name=>name!==selected).join('\n');$('#teamNames').value=s.teams.text;}
         window.playGameSound?.('draw');
       };
 
@@ -1040,12 +1051,12 @@ function stopClassToolSessions() { stopNoiseMeter(); window.DojangPoomsaeStudio?
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
               ${cats.map(c => `<button type="button" data-c="${c}" style="padding:8px 14px;border-radius:999px;border:1px solid #394566;background:${st.cat===c?'#38bdf8':'#182035'};color:${st.cat===c?'#0f172a':'#fff'};font-size:14px;font-weight:800;cursor:pointer;">${c}</button>`).join('')}
             </div>
-            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-bottom:16px;">
+            <div class="poomsae-basic-grid">
               ${items.map(x => `
-                <div style="padding:16px;border-radius:16px;background:#182035;border:1px solid #2a334d;">
-                  <div style="font-size:13px;color:#38bdf8;font-weight:800;">${x.category}</div>
-                  <div style="font-size:21px;font-weight:800;margin:4px 0 6px;">${x.name}</div>
-                  <div style="font-size:15px;color:#cbd5e1;line-height:1.45;margin-bottom:12px;">${x.tip}</div>
+                <div class="poomsae-basic-card">
+                  <div class="poomsae-basic-category">${safeText(x.category)}</div>
+                  <div class="poomsae-basic-name">${safeText(x.name)}</div>
+                  <div class="poomsae-basic-tip">${safeText(x.tip)}</div>
                   <button type="button" data-ed="${x.id}" style="padding:6px 11px;border-radius:9px;border:1px solid #394566;background:#121726;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">수정</button>
                   <button type="button" data-rm="${x.id}" style="padding:6px 11px;border-radius:9px;border:1px solid #f87171;background:#2a1724;color:#fca5a5;font-size:13px;font-weight:700;cursor:pointer;">삭제</button>
                 </div>
@@ -1084,11 +1095,11 @@ function stopClassToolSessions() { stopNoiseMeter(); window.DojangPoomsaeStudio?
                 <button type="button" data-pick-poom="${idx}" style="padding:9px 14px;border-radius:12px;border:1.5px solid ${st.selectedPoomsaeIdx===idx?'#38bdf8':'#2f3a59'};background:${st.selectedPoomsaeIdx===idx?'#38bdf8':'#182035'};color:${st.selectedPoomsaeIdx===idx?'#0f172a':'#fff'};font-size:15px;font-weight:800;cursor:pointer;">${p.name}</button>
               `).join('')}
             </div>
-            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;">
+            <div class="poomsae-move-grid">
               ${cur.moves.map((m, idx) => `
-                <div style="padding:14px 16px;border-radius:14px;background:#182035;border:1px solid #2a334d;display:flex;align-items:center;gap:12px;">
-                  <span style="min-width:34px;height:34px;border-radius:10px;background:#0d1220;color:#fde047;display:grid;place-items:center;font-size:16px;font-weight:900;">${idx + 1}</span>
-                  <span style="font-size:16px;font-weight:700;color:#f8fafc;">${m}</span>
+                <div class="poomsae-move-card">
+                  <span class="poomsae-move-no">${idx + 1}</span>
+                  <span class="poomsae-move-name">${safeText(m)}</span>
                 </div>
               `).join('')}
             </div>

@@ -95,10 +95,14 @@
         <aside class="mi-settings ${dirty ? 'mi-dirty' : ''}" aria-label="시간과 운동 설정"><div class="mi-settings-heading"><span class="ml-kicker">MAKE IT YOURS</span><h3>내 운동 설정</h3><p>시간을 조절하고, 적용한 뒤 시작해요.</p></div>
         <div class="mi-fields">${stepper('prep','준비','초')}${stepper('work','운동','초')}${stepper('rest','휴식','초')}${stepper('rounds','라운드','회')}</div>
         <div class="mi-presets" role="group" aria-label="시간 빠른 설정"><button type="button" data-mi-preset="interval">기본 인터벌 <small>30 / 15 × 4</small></button><button type="button" data-mi-preset="easy">가볍게 <small>15 / 15 × 4</small></button></div>
+        <details class="mi-more"><summary>운동 제목 · 운동 순서 편집</summary>
         <label class="mi-list-label" for="miTitle">운동 제목</label><input id="miTitle" type="text" value="${esc(draft.title)}" maxlength="100">
         <label class="mi-list-label" for="miExercises">운동 순서 · 한 줄에 하나씩</label><textarea id="miExercises" rows="4" spellcheck="false">${esc(draft.exercises)}</textarea><p class="mi-edit-help">위에서부터 순서대로 반복해요. 줄을 옮기면 운동 순서도 바뀌어요.</p>
+        </details>
         <button type="button" id="miApply">${dirty ? '변경 적용·저장' : '설정 적용·저장'}</button><p id="miNotice" class="mi-notice" role="status">${esc(dirty ? '아직 적용되지 않은 변경이 있어요. 적용·저장 후 시작해 주세요.' : notice)}</p><p class="mi-edit-help">진행 중 적용하면 현재 운동을 취소하고 처음으로 돌아가요.</p></aside>
         <p class="ml-safety">운동과 휴식 시간을 수업에 맞게 조절해요. 불편하면 바로 멈추고 충분히 쉬어요. 마지막 라운드의 휴식까지 포함해요.</p></section>`;
+      q('.mi-settings').prepend(q('.mi-actions'));
+      q('.mi-main').insertBefore(q('.mi-progress-line'),q('.mi-stage'));
       q('#miToggle').onclick = toggle;
       q('#miReset').onclick = reset;
       q('#miApply').onclick = applyDraft;

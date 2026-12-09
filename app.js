@@ -157,147 +157,12 @@ function syncKickStateToServer(){
 }
 
 function applyUnifiedAllScreensTheme(){
-  let style=document.getElementById('dojangUnifiedMasterStyle');
-  if(!style){
-    style=document.createElement('style');
-    style.id='dojangUnifiedMasterStyle';
-    document.head.appendChild(style);
-  }
-  style.textContent=`
-    html, body {
-      background: radial-gradient(circle at 85% 6%, rgba(56,189,248,0.12), transparent 36%), #0b0f1c !important;
-      color: #f8fafc !important;
-      font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, -apple-system, sans-serif !important;
-      -webkit-font-smoothing: antialiased;
-      touch-action: manipulation;
-    }
-    button, a, input, select, textarea {
-      touch-action: manipulation;
-      font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, -apple-system, sans-serif !important;
-    }
-    .topbar, .bar-inner {
-      background: #121726 !important;
-      border-color: #2a334d !important;
-      color: #f8fafc !important;
-    }
-    .chrome-btn, .back-link {
-      background: #182035 !important;
-      border: 1px solid #394566 !important;
-      border-radius: 12px !important;
-      color: #f8fafc !important;
-      font-weight: 700 !important;
-    }
-    .lobby-hero, .stage-section, .quick-section, .view-panel, .dojo-tool-wrap, .timer-screen, .quiz-card, .team-result-card, .mission-item {
-      background: #121726 !important;
-      border-color: #2a334d !important;
-      border-radius: 22px !important;
-      color: #f8fafc !important;
-    }
-    .stage-card, .quick-btn, .tool-tab, .mode-toggle button, .timer-presets button, .timer-controls button, .quiz-option {
-      background: #182035 !important;
-      border: 1.5px solid #2f3a59 !important;
-      border-radius: 16px !important;
-      color: #f8fafc !important;
-    }
-    .stage-card:hover, .quick-btn:hover, .tool-tab:hover {
-      border-color: #38bdf8 !important;
-    }
-    .stage-card.is-today {
-      background: #182035 !important;
-      border: 2px solid #38bdf8 !important;
-      color: #f8fafc !important;
-      box-shadow: 0 0 0 1px rgba(56,189,248,0.25), 0 10px 24px rgba(56,189,248,0.12) !important;
-    }
-    .stage-card.is-today .card-day,
-    .stage-card.is-today .stage-bottom,
-    .stage-card.is-today .stage-meta {
-      color: #f8fafc !important;
-    }
-    .stage-card.is-today .stage-state {
-      background: rgba(56,189,248,0.2) !important;
-      color: #7dd3fc !important;
-    }
-    .tool-tab.selected, .mode-toggle button.selected, .timer-presets button.selected, .timer-controls button.primary {
-      background: #38bdf8 !important;
-      border-color: #7dd3fc !important;
-      color: #0f172a !important;
-      font-weight: 800 !important;
-    }
-    h1, h2, h3, .activity-title {
-      font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif !important;
-      font-weight: 800 !important;
-      letter-spacing: -0.02em !important;
-      color: #ffffff !important;
-    }
-    input, select, textarea {
-      background: #0d1220 !important;
-      color: #f8fafc !important;
-      border: 1.5px solid #394566 !important;
-      border-radius: 12px !important;
-      font-weight: 700 !important;
-    }
-    #app[data-stage="1"] #main > *:not(#royUnifiedBannerWrap),
-    #app[data-stage="2"] #main > *:not(#royUnifiedBannerWrap) {
-      max-width: 1240px !important;
-      margin-left: auto !important;
-      margin-right: auto !important;
-      box-sizing: border-box !important;
-    }
-    #app[data-stage="1"] #main section,
-    #app[data-stage="1"] #main article,
-    #app[data-stage="1"] #main [class*="panel"],
-    #app[data-stage="1"] #main [class*="card"],
-    #app[data-stage="1"] #main [class*="box"],
-    #app[data-stage="1"] #main [class*="wrap"],
-    #app[data-stage="1"] #main [class*="console"],
-    #app[data-stage="1"] #main [class*="interval"],
-    #app[data-stage="1"] #main [class*="studio"],
-    #app[data-stage="1"] #main [class*="shuttle"],
-    #app[data-stage="1"] #main [class*="wheel"],
-    #app[data-stage="1"] #main [class*="record"] {
-      background: #121726 !important;
-      background-image: none !important;
-      border-color: #2a334d !important;
-      border-radius: 20px !important;
-      color: #f8fafc !important;
-    }
-    #app[data-stage="1"] #main p,
-    #app[data-stage="1"] #main span,
-    #app[data-stage="1"] #main small,
-    #app[data-stage="1"] #main label {
-      color: #e2e8f0 !important;
-      line-height: 1.45 !important;
-      letter-spacing: -0.01em !important;
-    }
-    #app[data-stage="1"] #main button:not([data-switch-day]):not(#topBackHomeBtn),
-    #app[data-stage="1"] #main [role="button"]:not([data-switch-day]):not(#topBackHomeBtn) {
-      background: #182035 !important;
-      background-image: none !important;
-      border: 1.5px solid #334155 !important;
-      border-radius: 14px !important;
-      color: #ffffff !important;
-      font-weight: 700 !important;
-    }
-    #app[data-stage="1"] #main button.is-active:not([data-switch-day]),
-    #app[data-stage="1"] #main button.active:not([data-switch-day]),
-    #app[data-stage="1"] #main button.selected:not([data-switch-day]),
-    #app[data-stage="1"] #main button.primary:not([data-switch-day]),
-    #app[data-stage="1"] #main [aria-selected="true"]:not([data-switch-day]),
-    #app[data-stage="1"] #main [aria-pressed="true"]:not([data-switch-day]) {
-      background: #1e3a5f !important;
-      background-image: none !important;
-      border: 2px solid #38bdf8 !important;
-      color: #ffffff !important;
-    }
-    #app[data-stage="1"] #main [class*="clock"],
-    #app[data-stage="1"] #main [class*="timer"] {
-      color: #fde047 !important;
-    }
-  `;
+  // Component styles own their colors. Legacy force-blue rules hid reference designs.
+  document.getElementById('dojangUnifiedMasterStyle')?.remove();
 }
 
 function purgeOldDayBanners(rootEl){
-  if(!rootEl) return;
+  if(!rootEl || state.view!=='week') return;
   const dayNames = new Set(['월요일','화요일','수요일','목요일','금요일']);
 
   rootEl.querySelectorAll('.back-link').forEach(b => {
@@ -508,23 +373,22 @@ function connectEvents(){
 
 function dayHeaderShell(activeDay, subtitle){
   return `
-    <div id="royUnifiedDayBanner" style="width:100%;max-width:1240px;margin:0 auto 18px;box-sizing:border-box;background:radial-gradient(circle at 85% 10%,rgba(56,189,248,0.14),transparent 42%),#121726;border:1px solid #2a334d;border-radius:22px;padding:18px 20px;box-shadow:0 14px 32px rgba(5,9,20,0.45);">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
-        <button type="button" id="topBackHomeBtn" style="padding:9px 16px;border-radius:12px;border:1px solid #394566;background:#182035;color:#f8fafc;font-size:15px;font-weight:700;cursor:pointer;">← 수업 홈으로</button>
-        <span style="font-size:12px;font-weight:800;letter-spacing:1.2px;color:#38bdf8;">DOJANG ARCADE · ${esc(activeDay)}</span>
+    <div id="royUnifiedDayBanner" class="reference-day-banner" data-day="${esc(activeDay)}">
+      <div class="reference-day-heading">
+        <button type="button" id="topBackHomeBtn">← 수업 홈으로</button>
+        <h1>${esc(activeDay)}</h1>
+        ${subtitle ? `<p>${esc(subtitle)}</p>` : ''}
       </div>
-      <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:14px;">
+      <div class="reference-day-tabs">
         ${stageDays.map(d => {
           const active = d === activeDay;
           return `
-            <button type="button" data-switch-day="${d}" style="padding:14px 8px;border-radius:15px;border:1.5px solid ${active?'#38bdf8':'#2f3a59'};background:${active?'#38bdf8':'#182035'};color:${active?'#0f172a':'#e2e8f0'};font-size:19px;font-weight:800;cursor:pointer;">
+            <button type="button" data-switch-day="${d}" aria-pressed="${active}">
               ${d}
             </button>
           `;
         }).join('')}
       </div>
-      <h1 style="margin:0;font-size:32px;font-weight:800;color:#fff;">${esc(activeDay)}</h1>
-      ${subtitle ? `<p style="margin:4px 0 0;font-size:15px;color:#94a3b8;">${esc(subtitle)}</p>` : ''}
     </div>
   `;
 }
@@ -604,10 +468,13 @@ function showView(view){
   }
   const fromDay=returnView==='week';
   const backLabel = returnView==='toolbox' ? '도구함' : fromDay ? chosenDay+' 수업' : '수업 홈';
-  main.innerHTML=`<div class="activity-view"><button class="back-link" data-back>← ${backLabel}으로</button><div id="activityRoot"></div></div>`;
+  const utility=['timer','stopwatch','drill'].includes(view);
+  main.innerHTML=`<div class="activity-view${utility?' utility-view':''}"><div class="utility-topline"><button class="back-link" data-back>← ${backLabel}으로</button>${utility?referenceToolNavHtml(view==='drill'?'dice':view):''}</div><div id="activityRoot"></div></div>`;
   main.querySelector('[data-back]').onclick=()=>{const destination=returnView;returnView='home';showView(destination)};
+  bindReferenceToolNav(main);
   if(view==='dodge'){renderRoyFridayDodge();return;}
   if(view==='stopwatch'){window.ToolStopwatch?.mount($('#activityRoot'));return;}
+  if(view==='toolbox')classTools.utility=null;
   ({timer:drawTimer,drill:drawDrill,kick:drawKick,toolbox:renderClassTools})[view]();
 }
 
@@ -622,7 +489,7 @@ function drawTimer(){
   const r=$('#activityRoot');if(!r)return;
   if(state.timer.preparing)stopTimer();
   const elapsed=Math.max(0,state.timer.total-state.timer.left),progress=Math.min(100,elapsed/Math.max(1,state.timer.total)*100);
-  r.innerHTML=`<h1 class="activity-title">수업 타이머</h1><p class="activity-intro">운동과 휴식 시간을 맞추고 다 같이 시작해요.</p><div class="view-panel"><div class="timer-screen"><div class="mode-toggle"><button data-mode="운동" class="${state.timer.mode==='운동'?'selected':''}">운동 시간</button><button data-mode="휴식" class="${state.timer.mode==='휴식'?'selected':''}">휴식 시간</button></div><div class="timer-mode">${state.timer.mode==='운동'?'힘차게 움직여요!':'물 한 모금, 숨 고르기'}</div><div class="timer-value" id="timerValue" style="color:#fde047;">${fmt(state.timer.left)}</div><div class="timer-progress" id="timerProgressTrack" role="progressbar" aria-label="경과 시간" aria-valuemin="0" aria-valuemax="${state.timer.total}" aria-valuenow="${elapsed}"><span id="timerProgress" style="width:${progress}%;background:#38bdf8;"></span></div><div class="timer-progress-caption"><span id="timerElapsed">경과 ${fmt(elapsed)}</span><span>전체 ${fmt(state.timer.total)}</span></div><div class="timer-controls"><button data-action="minus">− 30초</button><button class="primary" data-action="toggle">${state.timer.running?'일시정지':state.timer.left<=0?'다시 시작':state.timer.left<state.timer.total?'계속하기':'시작하기'}</button><button data-action="reset">다시 설정</button><button data-action="plus">+ 30초</button></div><div class="timer-presets">${[10,30,60,120,180,300].map(s=>`<button data-preset="${s}" class="${state.timer.total===s?'selected':''}">${s<60?s+'초':s/60+'분'}</button>`).join('')}</div></div><p class="helper-note">상단 소리를 켜면 준비·시작, 30초·20초 남은 시간과 마지막 10초부터 1초까지의 카운트를 목소리로 안내해요.</p></div>`;
+  r.innerHTML=`<section class="timer-screen reference-timer" aria-label="수업 타이머"><div class="rt-display"><span class="rt-label">수업 타이머 · 카운트다운</span><div class="timer-mode">${state.timer.mode==='운동'?'운동 시간':'휴식 시간'}</div><div class="timer-value" id="timerValue">${fmt(state.timer.left)}</div><div class="timer-progress" id="timerProgressTrack" role="progressbar" aria-label="경과 시간" aria-valuemin="0" aria-valuemax="${state.timer.total}" aria-valuenow="${elapsed}"><span id="timerProgress" style="width:${progress}%"></span></div><div class="timer-progress-caption"><span id="timerElapsed">경과 ${fmt(elapsed)}</span><span>전체 ${fmt(state.timer.total)}</span></div></div><aside class="rt-settings"><div class="timer-controls"><button class="primary" data-action="toggle">${state.timer.running?'일시정지':state.timer.left<=0?'다시 시작':state.timer.left<state.timer.total?'계속하기':'시작'}</button><button data-action="reset">리셋</button></div><div class="timer-presets">${[10,30,60,90,120,180,300].map(s=>`<button data-preset="${s}" class="${state.timer.total===s?'selected':''}">${s===90?'1분 30초':s<60?s+'초':s/60+'분'}</button>`).join('')}</div><div class="rt-adjust"><button data-action="minus">− 30초</button><button data-action="plus">+ 30초</button></div><div class="rt-custom"><label>직접 입력 <span><input id="timerMinutes" type="number" min="0" max="99" value="${Math.floor(state.timer.total/60)}" inputmode="numeric" aria-label="타이머 분"> 분 <input id="timerSeconds" type="number" min="0" max="59" value="${state.timer.total%60}" inputmode="numeric" aria-label="타이머 초"> 초</span></label><button id="timerApply">맞추기</button></div><div class="mode-toggle"><button data-mode="운동" class="${state.timer.mode==='운동'?'selected':''}">운동 시간</button><button data-mode="휴식" class="${state.timer.mode==='휴식'?'selected':''}">휴식 시간</button></div><p class="rt-audio-note">준비 → 시작 · 10초마다 지난 시간 안내<br>끝나면 큰 부저음으로 알려요.</p></aside></section>`;
   r.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{state.timer.mode=b.dataset.mode;drawTimer()});
   state.timer.node=r.querySelector('#timerValue');
   r.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{stopTimer();state.timer.hasStarted=false;state.timer.total=state.timer.left=+b.dataset.preset;drawTimer()});
@@ -630,6 +497,7 @@ function drawTimer(){
   r.querySelector('[data-action="reset"]').onclick=()=>{stopTimer();state.timer.hasStarted=false;state.timer.left=state.timer.total;drawTimer()};
   r.querySelector('[data-action="plus"]').onclick=()=>{state.timer.remainingMs=null;state.timer.left+=30;state.timer.total+=30;if(state.timer.running){state.timer.deadline=Date.now()+state.timer.left*1000;window.clockAudio?.tick(state.timer.left)}drawTimer()};
   r.querySelector('[data-action="minus"]').onclick=()=>{state.timer.remainingMs=null;state.timer.left=Math.max(5,state.timer.left-30);state.timer.total=state.timer.left;if(state.timer.running){state.timer.deadline=Date.now()+state.timer.left*1000;window.clockAudio?.tick(state.timer.left)}drawTimer()};
+  r.querySelector('#timerApply').onclick=()=>{const minutes=Number(r.querySelector('#timerMinutes').value),seconds=Number(r.querySelector('#timerSeconds').value);if(!Number.isInteger(minutes)||minutes<0||minutes>99||!Number.isInteger(seconds)||seconds<0||seconds>59||minutes*60+seconds<1){toast('분은 0~99, 초는 0~59로 입력해 주세요.');return;}stopTimer();state.timer.remainingMs=null;state.timer.hasStarted=false;state.timer.total=state.timer.left=minutes*60+seconds;drawTimer();};
 }
 function fmt(n){n=Math.max(0,Math.floor(Number(n)||0));return `${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`}
 function stopTimer(quiet=false){cancelClockPreparation(state.timer);if(state.timer.running&&state.timer.deadline){state.timer.remainingMs=Math.max(0,state.timer.deadline-Date.now());state.timer.left=Math.ceil(state.timer.remainingMs/1000)}clearInterval(state.timer.handle);state.timer.handle=null;state.timer.running=false;state.timer.deadline=0;if(!quiet)window.clockAudio?.stop()}
@@ -672,10 +540,15 @@ window.addEventListener('resize',applyScrollLayout,{passive:true});
 window.addEventListener('orientationchange',applyScrollLayout,{passive:true});
 document.addEventListener('fullscreenchange',applyScrollLayout);
 function drawDrill(){const mode=state.drillMode;state.drillMode='wheel';window.MondayStudio.mount($('#activityRoot'),mode)}
+function referenceToolNavHtml(current){return `<nav class="reference-tool-nav" aria-label="도구함"><strong>도구함</strong>${[['timer','타이머'],['stopwatch','스톱워치'],['dice','주사위'],['random','랜덤 추첨']].map(([id,title])=>`<button type="button" data-reference-tool="${id}" aria-pressed="${id===current}">${title}</button>`).join('')}</nav>`;}
+function bindReferenceToolNav(host){host.querySelectorAll('[data-reference-tool]').forEach(button=>button.onclick=()=>window.openToolboxUtility(button.dataset.referenceTool));}
+window.referenceToolNavHtml=referenceToolNavHtml;
+window.bindReferenceToolNav=bindReferenceToolNav;
 window.openToolboxUtility = (kind) => {
   returnView = 'toolbox';
   if (kind === 'dice') { state.drillMode = 'dice'; showView('drill'); }
   else if (kind === 'timer' || kind === 'stopwatch') showView(kind);
+  else if(kind==='random'){showView('toolbox');classTools.utility='random';classTools.tab='teams';renderClassTools();}
 };
 
 /* ===== 금요일 능력 피구 ===== */
@@ -805,11 +678,11 @@ function renderRoyFridayDodge(){
   }
 
   r.innerHTML=`
-    <div style="padding:20px;border-radius:22px;background:#121726;border:1px solid #2a334d;margin-bottom:16px;">
+    <div class="roy-friday-dodge dp-lab">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
         <div>
-          <h2 style="margin:0;font-size:28px;font-weight:800;color:#fff;">능력 피구</h2>
-          <p style="margin:4px 0 0;font-size:15px;color:#cbd5e1;">3가지 능력 중 하나를 고르면 이번 한 판 동안 양팀 모두에게 적용됩니다.</p>
+          <h2 class="roy-power-heading">능력 피구</h2>
+          <p class="roy-power-intro">3가지 능력 중 하나를 고르면 이번 한 판 동안 양팀 모두에게 적용됩니다.</p>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <button type="button" id="rerollThreeBtn" style="padding:10px 15px;border-radius:12px;border:1px solid #394566;background:#182035;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">3가지 다시 뽑기</button>
@@ -820,15 +693,17 @@ function renderRoyFridayDodge(){
         </div>
       </div>
 
-      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:16px;">
+      <div class="dp-hand">
         ${threeCards.map(item => {
           const meta = TIER_META[item.tier] || TIER_META.fun;
           const isChosen = item.id === p.id;
           return `
-            <button type="button" data-pick-draft="${esc(item.id)}" style="text-align:left;padding:20px;border-radius:18px;border:2px solid ${isChosen?'#38bdf8':'#2a334d'};background:${isChosen?'rgba(56,189,248,0.14)':'#182035'};color:#fff;cursor:pointer;display:flex;flex-direction:column;gap:8px;">
-              <span style="font-size:13px;font-weight:800;color:${meta.color};">${meta.badge}</span>
-              <strong style="font-size:24px;font-weight:800;color:#fff;">${esc(item.name)}</strong>
-              <span style="font-size:15px;color:#cbd5e1;line-height:1.45;">${esc(item.desc)}</span>
+            <button type="button" class="dp-card dp-power-${esc(item.tier||'fun')}" data-pick-draft="${esc(item.id)}" aria-pressed="${isChosen}">
+              <span class="dp-card-cap"><span class="dp-tier-badge">${meta.badge}</span><span class="dp-card-number">${isChosen?'✓ 선택됨':'능력 카드'}</span></span>
+              <span class="dp-card-art" aria-hidden="true"><span class="dp-art-orbit"></span><svg class="glyph"><use href="/stage-icons.svg#${item.tier==='strategy'?'helm':item.tier==='flip'?'arcade':'ball'}"></use></svg><i>✦</i><i>✧</i></span>
+              <strong class="dp-card-title">${esc(item.name)}</strong>
+              <span class="dp-card-description">${esc(item.desc)}</span>
+              <span class="dp-card-action">${isChosen?'✓ 이번 판의 능력':'이 능력 선택하기 →'}</span>
             </button>
           `;
         }).join('')}
@@ -1261,12 +1136,11 @@ function renderThursdayStudio(){
     renderThursdayStudio();
   });
   r.querySelector('#toggleRoundTimerBtn')?.addEventListener('click', toggleRoundTimer);
-  r.querySelector('#resetRoundTimerBtn')?.addEventListener('click', () => {
+  r.querySelector('#resetRoundTimerBtn')?.addEventListener('click', async () => {
     stopRoundTimer();
     rt.left = rt.seconds;
     rt.hasStarted=false;
-    syncAllVisibleArenas(false);
-    renderThursdayStudio();
+    await resetVisibleScores(true);
   });
 
   r.querySelectorAll('[data-del-combo]').forEach(b => b.onclick = () => {
@@ -1301,11 +1175,11 @@ function renderThursdayStudio(){
     state.showCourtQrs = !state.showCourtQrs;
     renderThursdayStudio();
   });
-  r.querySelector('#resetAllArenaScoreBtn')?.addEventListener('click', async () => {
+  async function resetVisibleScores(stopMatch = false) {
     try {
       if (state.session) {
         const responses = await Promise.all(Array.from({ length: visibleCount }, (_, index) =>
-          api(`/api/session/${state.session}/arena-sync`, { court: index + 1, blueScore: 0, redScore: 0 })
+          api(`/api/session/${state.session}/arena-sync`, { court: index + 1, blueScore: 0, redScore: 0, ...(stopMatch ? {active:false} : {}) })
         ));
         const latest = responses[responses.length - 1]?.arenas;
         if (latest) state.arenas = latest;
@@ -1314,14 +1188,16 @@ function renderThursdayStudio(){
         if(!state.arenas[c]) state.arenas[c] = makeEmptyArenas()[c];
         state.arenas[c].blueScore = 0;
         state.arenas[c].redScore = 0;
+        if(stopMatch)state.arenas[c].active=false;
       }
-      renderThursdayStudio();
-      toast('보이는 경기장 점수를 초기화했어요.');
+      if(state.view==='week'&&chosenDay==='목요일')renderThursdayStudio();
+      toast(stopMatch?'시간과 보이는 경기장 점수를 초기화했어요.':'보이는 경기장 점수를 초기화했어요.');
     } catch (error) {
-      renderThursdayStudio();
+      if(state.view==='week'&&chosenDay==='목요일')renderThursdayStudio();
       toast(error.message || '점수 초기화를 서버에 저장하지 못했어요. 다시 눌러 주세요.');
     }
-  });
+  }
+  r.querySelector('#resetAllArenaScoreBtn')?.addEventListener('click', () => resetVisibleScores(false));
 }
 
 /* ===== 휴대폰 참가 화면 ===== */
