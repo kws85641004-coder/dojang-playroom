@@ -2,14 +2,35 @@
   'use strict';
 
   const STORAGE_KEY = 'dojang-sound';
+  const SETTINGS_KEY = 'dojang-audio-settings-v1';
+  const DEFAULT_SETTINGS = { effectVolume: 300, speechVolume: 100, speechRate: 1, voiceURI: '' };
+  const clamp = (value, min, max, fallback) => {
+    if (value == null || value === '') return fallback;
+    const number = Number(value);
+    return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
+  };
+  function loadSettings() {
+    try {
+      const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+      return {
+        effectVolume: clamp(stored.effectVolume, 0, 300, DEFAULT_SETTINGS.effectVolume),
+        speechVolume: clamp(stored.speechVolume, 0, 100, DEFAULT_SETTINGS.speechVolume),
+        speechRate: clamp(stored.speechRate, 0.6, 1.4, DEFAULT_SETTINGS.speechRate),
+        voiceURI: typeof stored.voiceURI === 'string' ? stored.voiceURI : ''
+      };
+    } catch (_) { return { ...DEFAULT_SETTINGS }; }
+  }
   const PREPARATION_FALLBACK = { ready: 1020, start: 1010 };
   const PREPARATION_GAP = 1000;
   const NATIVE_WATCHDOG = 4000;
   const NATIVE_PREPARATION_WATCHDOG = 8000;
   let enabled = true;
   try { enabled = localStorage.getItem(STORAGE_KEY) !== 'off'; } catch (_) {}
+  let settings = loadSettings();
   let ctx = null;
   let master = null;
+  let effectsCompressor = null;
+  let speechMaster = null;
   let clickContext = null;
   let activeSpeech = null;
   let pendingSpeech = null;
@@ -53,15 +74,31 @@
     if (!ctx || ctx.state === 'closed') {
       ctx = new AudioContext();
       master = ctx.createGain();
-      master.connect(ctx.destination);
+      effectsCompressor = ctx.createDynamicsCompressor();
+      effectsCompressor.threshold.setValueAtTime(-6, ctx.currentTime);
+      effectsCompressor.knee.setValueAtTime(4, ctx.currentTime);
+      effectsCompressor.ratio.setValueAtTime(8, ctx.currentTime);
+      effectsCompressor.attack.setValueAtTime(0.003, ctx.currentTime);
+      effectsCompressor.release.setValueAtTime(0.12, ctx.currentTime);
+      master.connect(effectsCompressor);
+      effectsCompressor.connect(ctx.destination);
+      speechMaster = ctx.createGain();
+      speechMaster.connect(ctx.destination);
       clipBuffers.clear();
     }
-    master.gain.setValueAtTime(enabled ? 1 : 0, ctx.currentTime);
+    applyAudioGains();
     if (ctx.state === 'suspended') {
       const resumed = ctx.resume();
       if (resumed && resumed.catch) resumed.catch(() => {});
     }
     return ctx;
+  }
+
+  function applyAudioGains() {
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    if (master) master.gain.setTargetAtTime(enabled ? settings.effectVolume / 100 : 0, now, 0.025);
+    if (speechMaster) speechMaster.gain.setTargetAtTime(enabled ? settings.speechVolume / 100 : 0, now, 0.025);
   }
 
   function track(node) {
@@ -161,6 +198,12 @@
         master.gain.setValueAtTime(0, ctx.currentTime);
       } catch (_) {}
     }
+    if (speechMaster && ctx) {
+      try {
+        speechMaster.gain.cancelScheduledValues(ctx.currentTime);
+        speechMaster.gain.setValueAtTime(0, ctx.currentTime);
+      } catch (_) {}
+    }
     nodes.forEach(node => {
       try { node.stop(); } catch (_) {}
       try { node.disconnect(); } catch (_) {}
@@ -227,12 +270,13 @@
       if (!synth || !Utterance) { finish(item, true); return; }
       const utterance = new Utterance(item.text);
       utterance.lang = 'ko-KR';
-      utterance.rate = item.kind === 'tick' && item.seconds <= 10 ? 0.92 : 0.82;
+      utterance.rate = settings.speechRate;
       utterance.pitch = 1.05;
-      utterance.volume = 0.95;
+      utterance.volume = settings.speechVolume / 100;
       // Voices can arrive asynchronously: consult the current list for each cue.
       const korean = koreanVoices();
-      const voice = korean.find(v => v.localService) || korean[0];
+      const voice = korean.find(v => v.voiceURI === settings.voiceURI)
+        || korean.find(v => v.localService) || korean[0];
       if (voice) utterance.voice = voice;
       utterance.onend = () => finish(item);
       utterance.onerror = () => finish(item, true);
@@ -281,9 +325,9 @@
         if (!valid(item)) { finish(item, true); return; }
         const source = track(c.createBufferSource());
         source.buffer = buffer;
-        const rate = item.kind === 'preparation' ? 1 : 0.85;
+        const rate = settings.speechRate;
         if (source.playbackRate) source.playbackRate.value = rate;
-        source.connect(master);
+        source.connect(speechMaster);
         item.source = source;
         source.onended = () => finish(item);
         const duration = Number(buffer.duration);
@@ -332,14 +376,14 @@
       Promise.all(item.clipSequence.map(decode)).then(buffers => {
         if (activeSpeech !== item || item.native || !valid(item)) return;
         clearTimeout(item.wait);
-        const rate = 0.9;
+        const rate = settings.speechRate;
         let offset = 0.14; // Keep the short arrival beep distinct from the spoken number.
         item.sources = [];
         buffers.forEach((buffer, index) => {
           const source = track(c.createBufferSource());
           source.buffer = buffer;
           if (source.playbackRate) source.playbackRate.value = rate;
-          source.connect(master);
+          source.connect(speechMaster);
           item.sources.push(source);
           if (!item.source) item.source = source;
           source.onended = index === buffers.length - 1 ? () => finish(item) : () => {
@@ -546,6 +590,127 @@
     syncToggle();
   }
 
+  function setSettings(changes) {
+    settings = {
+      effectVolume: clamp(changes.effectVolume ?? settings.effectVolume, 0, 300, DEFAULT_SETTINGS.effectVolume),
+      speechVolume: clamp(changes.speechVolume ?? settings.speechVolume, 0, 100, DEFAULT_SETTINGS.speechVolume),
+      speechRate: clamp(changes.speechRate ?? settings.speechRate, 0.6, 1.4, DEFAULT_SETTINGS.speechRate),
+      voiceURI: typeof changes.voiceURI === 'string' ? changes.voiceURI : settings.voiceURI
+    };
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (_) {}
+    applyAudioGains();
+    return { ...settings };
+  }
+
+  window.dojangAudioSettings = {
+    get: () => ({ ...settings }),
+    set: setSettings,
+    voices: () => koreanVoices().map(voice => ({
+      voiceURI: voice.voiceURI,
+      name: voice.name,
+      lang: voice.lang,
+      localService: Boolean(voice.localService)
+    })),
+    enabled: () => enabled
+  };
+
+  function initializeSettingsPanel() {
+    const overlay = document.querySelector('#settingsOverlay');
+    const openButton = document.querySelector('#settingsOpenBtn');
+    const closeButton = document.querySelector('#settingsCloseBtn');
+    const effectInput = document.querySelector('#effectVolumeInput');
+    const speechInput = document.querySelector('#speechVolumeInput');
+    const speedInput = document.querySelector('#speechRateInput');
+    const voiceSelect = document.querySelector('#speechVoiceSelect');
+    const textInput = document.querySelector('#textScaleInput');
+    if (!overlay || !openButton || !effectInput || !speechInput || !speedInput || !voiceSelect || !textInput) return;
+
+    const effectOutput = document.querySelector('#effectVolumeValue');
+    const speechOutput = document.querySelector('#speechVolumeValue');
+    const speedOutput = document.querySelector('#speechRateValue');
+    const textOutput = document.querySelector('#textScaleValue');
+    const voiceHint = document.querySelector('#speechVoiceHint');
+    const testVoiceButton = document.querySelector('#testSpeechBtn');
+    let textScale = 100;
+    try { textScale = clamp(localStorage.getItem('dojang-text-scale'), 85, 125, 100); } catch (_) {}
+
+    function renderSettings() {
+      const current = settings;
+      effectInput.value = String(current.effectVolume);
+      speechInput.value = String(current.speechVolume);
+      speedInput.value = String(current.speechRate);
+      textInput.value = String(textScale);
+      if (effectOutput) effectOutput.value = `${current.effectVolume}%${current.effectVolume === 300 ? ' · 3배' : ''}`;
+      if (speechOutput) speechOutput.value = `${current.speechVolume}%`;
+      if (speedOutput) speedOutput.value = `${Math.round(current.speechRate * 100)}%`;
+      if (textOutput) textOutput.value = `${textScale}%`;
+      document.documentElement.style.setProperty('--dojang-ui-scale', String(textScale / 100));
+    }
+
+    function populateVoices() {
+      const choices = window.dojangAudioSettings.voices();
+      const selected = settings.voiceURI;
+      voiceSelect.replaceChildren(new Option('기기 기본 한국어 음성', ''));
+      choices.forEach(voice => {
+        const option = new Option(`${voice.name} · ${voice.lang}${voice.localService ? ' · 기기 내장' : ''}`, voice.voiceURI);
+        voiceSelect.add(option);
+      });
+      voiceSelect.value = choices.some(voice => voice.voiceURI === selected) ? selected : '';
+      if (voiceHint) voiceHint.textContent = choices.length
+        ? '목소리 목록은 사용 중인 기기와 브라우저에 따라 달라요.'
+        : '이 브라우저에서 선택 가능한 한국어 음성이 없어요. 미리 녹음된 안내음은 계속 사용할 수 있어요.';
+      if (testVoiceButton) testVoiceButton.disabled = !window.speechSynthesis || !window.SpeechSynthesisUtterance || !choices.length;
+    }
+
+    function openPanel() {
+      renderSettings();
+      populateVoices();
+      overlay.hidden = false;
+      openButton.setAttribute('aria-expanded', 'true');
+      closeButton?.focus();
+    }
+    function closePanel() {
+      overlay.hidden = true;
+      openButton.setAttribute('aria-expanded', 'false');
+      openButton.focus();
+    }
+
+    renderSettings();
+    populateVoices();
+    openButton.addEventListener('click', openPanel);
+    closeButton?.addEventListener('click', closePanel);
+    overlay.addEventListener('click', event => {
+      if (event.target === overlay || event.target.matches('[data-close-settings]')) closePanel();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !overlay.hidden) closePanel();
+    });
+    effectInput.addEventListener('input', () => { setSettings({ effectVolume: effectInput.value }); renderSettings(); });
+    speechInput.addEventListener('input', () => { setSettings({ speechVolume: speechInput.value }); renderSettings(); });
+    speedInput.addEventListener('input', () => { setSettings({ speechRate: speedInput.value }); renderSettings(); });
+    voiceSelect.addEventListener('change', () => setSettings({ voiceURI: voiceSelect.value }));
+    textInput.addEventListener('input', () => {
+      textScale = clamp(textInput.value, 85, 125, 100);
+      try { localStorage.setItem('dojang-text-scale', String(textScale)); } catch (_) {}
+      renderSettings();
+    });
+    document.querySelector('#testEffectBtn')?.addEventListener('click', () => playSound('draw'));
+    testVoiceButton?.addEventListener('click', () => window.sayGame('안녕하세요. 음성 안내 테스트입니다.'));
+    if (window.speechSynthesis?.addEventListener) window.speechSynthesis.addEventListener('voiceschanged', populateVoices);
+    window.addEventListener('storage', event => {
+      if (event.key === SETTINGS_KEY) {
+        settings = loadSettings();
+        applyAudioGains();
+        renderSettings();
+        populateVoices();
+      }
+      if (event.key === 'dojang-text-scale') {
+        try { textScale = clamp(localStorage.getItem('dojang-text-scale'), 85, 125, 100); } catch (_) {}
+        renderSettings();
+      }
+    });
+  }
+
   document.addEventListener('click', event => {
     // .click()/dispatchEvent() are navigation helpers, not user gestures.
     if (event.isTrusted !== true) return;
@@ -582,12 +747,17 @@
   }, true);
 
   window.addEventListener('storage', event => {
-    if (event.key !== STORAGE_KEY && event.key !== null) return;
+    if (event.key === SETTINGS_KEY || event.key === null) settings = loadSettings();
+    if (event.key !== STORAGE_KEY && event.key !== null) {
+      if (event.key === SETTINGS_KEY || event.key === null) applyAudioGains();
+      return;
+    }
     try { enabled = localStorage.getItem(STORAGE_KEY) !== 'off'; } catch (_) { return; }
-    if (!enabled) muteAudio();
+    if (!enabled) muteAudio(); else applyAudioGains();
     syncToggle();
   });
   window.addEventListener('pagehide', () => window.clockAudio.stop());
   document.addEventListener('DOMContentLoaded', syncToggle);
+  initializeSettingsPanel();
   syncToggle();
 })();

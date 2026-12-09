@@ -792,9 +792,18 @@ function stopClassToolSessions() { stopNoiseMeter(); }
     if (!('speechSynthesis' in window) || !poomsaeObj) return;
     const sampleMoves = poomsaeObj.moves.slice(0, 8);
     const script = sampleMoves.map((m, i) => `${i + 1}번, ${m}`).join('. ');
+    if (typeof window.sayGame === 'function') {
+      window.sayGame(script);
+      return;
+    }
     const u = new SpeechSynthesisUtterance(script);
+    const voiceSettings = window.dojangAudioSettings?.get?.() || {};
     u.lang = 'ko-KR';
-    u.rate = 0.92;
+    u.rate = voiceSettings.speechRate ?? 0.92;
+    u.volume = voiceSettings.speechVolume == null ? 1 : voiceSettings.speechVolume / 100;
+    const voices = window.dojangAudioSettings?.voices?.() || [];
+    const preferred = voices.find(voice => voice.voiceURI === voiceSettings.voiceURI);
+    if (preferred) u.voice = speechSynthesis.getVoices().find(voice => voice.voiceURI === preferred.voiceURI) || null;
     speechSynthesis.speak(u);
   }
 
