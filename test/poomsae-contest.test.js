@@ -422,3 +422,140 @@ test('coach tablet pause/resume flow retains scores while judge phone exposes on
     assert.equal(j.storage.size, 0);
   } finally { coach.destroy(); judge.destroy(); }
 });
+
+async function stageAction(c, action, extra = {}) {
+  const s = await state(c);
+  return call(c, action, { stageEpoch: s.stage.epoch, ...extra });
+}
+test('parallel opt-in creates exactly ten isolated court credentials and honest seeded schedules', async () => {
+  const c = await create(32, 1, { mode: 'parallel' });
+  assert.equal(c.courtCount, 10); assert.equal(c.judges.length, 10); assert.equal(c.judgeTokens.length, 10);
+  assert.equal(new Set(c.judgeTokens).size, 10); assert.equal(c.courts.filter(c => c.matchId).length, 10);
+  for (let slot = 1; slot <= 10; slot++) {
+    const s = await state(c, 'judge', slot); assert.equal(s.court, slot); assert.equal(s.active, null);
+    for (const action of ['startstage', 'endstage', 'nextstage', 'pausestage', 'resumestage', 'reset', 'resolve', 'close']) assert.equal((await call(c, action, { stageEpoch: c.stage.epoch }, 'judge', slot)).status, 403);
+  }
+  const h = clientHarness(); h.storage.set('dojang-poomsae-contest-v1', JSON.stringify({ id: c.id, token: c.coachToken, judgeTokens: c.judgeTokens }));
+  const ui = h.ctx.window.PoomsaeContest.mount(h.host); await ui.ready;
+  assert.equal([...h.host.innerHTML.matchAll(/<img[^>]*전용 참가 QR/g)].length, 10);
+  assert.match(h.host.innerHTML, /준결승은 2코트, 결승은 1코트/); ui.destroy();
+  assert.equal((await call(c, 'startstage', { stageEpoch: -1 })).status, 409);
+  assert.equal((await stageAction(c, 'startstage')).status, 200);
+  const a = (await state(c, 'judge', 1)).active, b = (await state(c, 'judge', 2)).active;
+  assert.notEqual(a.id, b.id);
+  assert.equal((await call(c, 'score', { matchId: b.id, epoch: b.epoch, revision: 0, side: 'red', operation: 'deduct', amount: 3 }, 'judge', 1)).status, 409);
+  assert.equal((await judgeAction(c, 'score', { side: 'red', operation: 'deduct', amount: 3 }, 10)).status, 200);
+  assert.equal((await state(c, 'judge', 10)).active.score.red.accuracy, 3.7);
+  assert.equal((await state(c, 'judge', 1)).active.score.red.accuracy, 4);
+  const before = await state(c);
+  const incomplete = await stageAction(c, 'endstage'); assert.equal(incomplete.status, 409); assert.match(incomplete.value.error, /미제출 코트/);
+  assert.deepEqual((await state(c)).rounds, before.rounds, 'failed stage close is atomic');
+  assert.equal((await stageAction(c, 'nextstage')).status, 409);
+  await sleep(1050);
+  const rotated = await call(c, 'rotate', { slot: 10 }); assert.equal(rotated.status, 200); assert.notEqual(rotated.value.judgeTokens[9], c.judgeTokens[9]);
+  assert.equal((await state(c, 'judge', 1)).court, 1);
+  assert.equal((await call(c, '', undefined, 'judge', 10)).status, 403); c.judgeTokens = rotated.value.judgeTokens;
+  assert.equal((await state(c, 'judge', 10)).active.score.red.accuracy, 3.7);
+});
+
+test('parallel full 32-person tournament runs 10+6, 8, 4, semifinal 2 and final 1; retains all results and QR', async () => {
+  const c = await create(32, 1, { mode: 'parallel' }), originalTokens = [...c.judgeTokens], loaded = [];
+  for (let wave = 0; wave < 6; wave++) {
+    if (wave) await sleep(1050);
+    const ready = await state(c), count = ready.courts.filter(x => x.matchId).length; loaded.push(count);
+    assert.equal((await stageAction(c, 'startstage')).status, 200);
+    for (let slot = 1; slot <= count; slot++) await scoreAndSubmit(c, slot, 5, 4);
+    if (count < 10) for (let slot = count + 1; slot <= 10; slot++) assert.equal((await state(c, 'judge', slot)).active, null);
+    const closed = await stageAction(c, 'endstage'); assert.equal(closed.status, 200); assert.equal(closed.value.stage.status, 'closed');
+    assert.ok(closed.value.courts.filter(x => x.matchId).every(x => closed.value.rounds.flat().find(m => m.id === x.matchId).status === 'final'));
+    const first = closed.value.rounds.flat().find(m => m.id === closed.value.courts[0].matchId);
+    assert.equal((await call(c, 'reset', { matchId: first.id, epoch: first.epoch })).status, 409);
+    if (wave < 5) assert.equal((await stageAction(c, 'nextstage')).status, 200);
+  }
+  assert.deepEqual(loaded, [10, 6, 8, 4, 2, 1]);
+  const final = await state(c); assert.equal(final.rounds.flat().filter(m => m.status === 'final').length, 31); assert.equal(final.podium.third.length, 2);
+  assert.deepEqual(c.judgeTokens, originalTokens); for (let slot = 1; slot <= 10; slot++) assert.equal((await state(c, 'judge', slot)).complete, true);
+  const h = clientHarness(); h.storage.set('dojang-poomsae-contest-v1', JSON.stringify({ id: c.id, token: c.coachToken, judgeTokens: c.judgeTokens }));
+  const ui = h.ctx.window.PoomsaeContest.mount(h.host); await ui.ready; assert.match(h.host.innerHTML, /성적표 · 최종/); assert.match(h.host.innerHTML, /공동 3위/); ui.destroy();
+});
+
+test('parallel semifinals freeze ties, require coach resolution, preserve paused/reset court state and stale epochs', async () => {
+  const c = await create(4, 1, { mode: 'parallel' }); assert.equal(c.courts.filter(x => x.matchId).length, 2);
+  assert.equal((await stageAction(c, 'startstage')).status, 200);
+  await scoreAndSubmit(c, 1, 5, 5); await judgeAction(c, 'score', { side: 'red', operation: 'deduct', amount: 3 }, 2);
+  const old = (await state(c, 'judge', 2)).active;
+  assert.equal((await stageAction(c, 'pausestage')).status, 200);
+  assert.equal((await judgeAction(c, 'score', { side: 'red', operation: 'undo' }, 2)).status, 409);
+  assert.equal((await stageAction(c, 'endstage')).status, 409);
+  assert.equal((await state(c, 'judge', 1)).active.score.submitted, true);
+  assert.equal((await stageAction(c, 'resumestage')).status, 200);
+  assert.equal((await call(c, 'score', { matchId: old.id, epoch: old.epoch, revision: old.score.revision, operation: 'undo', side: 'red' }, 'judge', 2)).status, 409);
+  const fresh = (await state(c, 'judge', 2)).active;
+  assert.equal((await call(c, 'reset', { matchId: fresh.id, epoch: fresh.epoch })).status, 200);
+  assert.equal((await state(c, 'judge', 2)).active.score.red.accuracy, 4); assert.equal((await state(c, 'judge', 1)).active.score.submitted, true);
+  await sleep(1050); await scoreAndSubmit(c, 2);
+  const ended = await stageAction(c, 'endstage'); assert.equal(ended.status, 200);
+  const tied = ended.value.rounds[0].find(m => m.status === 'tie'); assert.ok(tied); assert.equal((await stageAction(c, 'nextstage')).status, 409);
+  assert.equal((await call(c, 'reset', { matchId: tied.id, epoch: tied.epoch })).status, 409);
+  assert.equal((await call(c, 'resolve', { matchId: tied.id, epoch: tied.epoch, winner: 'red' })).status, 200);
+  const next = await stageAction(c, 'nextstage'); assert.equal(next.status, 200); assert.equal(next.value.stage.round, 2); assert.equal(next.value.courts.filter(x => x.matchId).length, 1);
+  assert.equal(next.value.rounds[0][0].result.manual, true);
+});
+
+test('parallel preserves seeded byes, rejects mode/judge mismatch and does not manufacture ten semifinals', async () => {
+  for (const extra of [{ mode: 'unknown' }, { mode: 'parallel', judgeCount: 2 }, { mode: 'solo' }]) assert.equal((await raw(API, { names: ['a', 'b'], judgeCount: 1, ...extra })).status, 400);
+  const c = await create(20, 1, { mode: 'parallel' }); assert.equal(c.rounds[0].filter(m => m.status === 'bye').length, 12); assert.equal(c.courts.filter(x => x.matchId).length, 4);
+});
+
+test('solo practice uses same scorer, tablet coach only, no QR, no ranking and explicit score freeze/retry', async () => {
+  const c = await create(1, 1, { mode: 'solo' }); assert.deepEqual(c.judgeTokens, []); assert.deepEqual(c.judges, []);
+  const m = await start(c); const base = { matchId: m.id, epoch: m.epoch };
+  assert.equal((await call(c, 'finalize', base)).status, 409);
+  assert.equal((await call(c, 'score', { ...base, revision: 0, side: 'blue', operation: 'presentation', value: 5 })).status, 400);
+  assert.equal((await call(c, 'score', { ...base, revision: 0, side: 'red', operation: 'deduct', amount: 3 })).status, 200);
+  assert.equal((await call(c, 'score', { ...base, revision: 1, side: 'red', operation: 'presentation', value: 5.2 })).status, 200);
+  assert.equal((await call(c, 'submit', { ...base, revision: 2 })).status, 200);
+  assert.equal((await call(c, 'score', { ...base, revision: 3, side: 'red', operation: 'undo' })).status, 409);
+  const final = await call(c, 'finalize', base); assert.equal(final.status, 200); assert.equal(final.value.rounds[0][0].result.red, 8.9);
+  const h = clientHarness(); h.storage.set('dojang-poomsae-contest-v1', JSON.stringify({ id: c.id, token: c.coachToken, judgeTokens: [] }));
+  const ui = h.ctx.window.PoomsaeContest.mount(h.host); await ui.ready;
+  assert.match(h.host.innerHTML, /성적표 · 1인 연습/); assert.ok(!h.host.innerHTML.includes('poomsaeJudge=')); assert.ok(!h.host.innerHTML.includes('1위')); ui.destroy();
+  const again = await call(c, 'practiceagain', {}); assert.equal(again.status, 200); assert.equal(again.value.rounds[0][0].status, 'ready'); assert.equal(again.value.rounds[0][0].result, null);
+});
+
+test('coach explicit start waits for shared ready/start completion and cancels safely on navigation', async () => {
+  const c = await create(4, 1, { mode: 'parallel' });
+  const h = clientHarness(); let cue, canceled = 0;
+  h.ctx.window.clockAudio = { prepare: (n, callbacks) => { assert.equal(n, null); cue = callbacks; return () => canceled++; } };
+  h.storage.set('dojang-poomsae-contest-v1', JSON.stringify({ id: c.id, token: c.coachToken, judgeTokens: c.judgeTokens }));
+  const ui = h.ctx.window.PoomsaeContest.mount(h.host); await ui.ready;
+  h.host.contains = () => true;
+  h.handlers.click({ target: { closest: () => ({ disabled: false, dataset: { action: 'startstage' } }) } });
+  await sleep(20); assert.equal((await state(c)).stage.status, 'ready'); assert.equal(typeof cue.onStart, 'function');
+  cue.onStart();
+  for (let i = 0; i < 100 && (await state(c)).stage.status !== 'active'; i++) await sleep(10);
+  assert.equal((await state(c)).stage.status, 'active'); ui.destroy(); assert.equal(canceled, 0);
+  const other = await create(4, 1, { mode: 'parallel' }), h2 = clientHarness(); let cancel2 = 0;
+  h2.ctx.window.clockAudio = { prepare: () => () => cancel2++ };
+  h2.storage.set('dojang-poomsae-contest-v1', JSON.stringify({ id: other.id, token: other.coachToken, judgeTokens: other.judgeTokens }));
+  const ui2 = h2.ctx.window.PoomsaeContest.mount(h2.host); await ui2.ready; h2.host.contains = () => true;
+  h2.handlers.click({ target: { closest: () => ({ disabled: false, dataset: { action: 'startstage' } }) } });
+  await sleep(20); ui2.destroy(); await sleep(20); assert.equal(cancel2, 1); assert.equal((await state(other)).stage.status, 'ready');
+});
+
+test('idle court phone refreshes final completion even when its active match remains null', async () => {
+  const c = await create(2, 1, { mode: 'parallel' }), h = clientHarness();
+  const ui = h.ctx.window.PoomsaeContest.mountJudge(h.host, { id: c.id, slot: 10, token: c.judgeTokens[9] }); await ui.ready;
+  assert.match(h.host.innerHTML, /사범님이 경기를 시작하면/);
+  await stageAction(c, 'startstage'); await scoreAndSubmit(c, 1); await stageAction(c, 'endstage'); await ui.refresh();
+  assert.match(h.host.innerHTML, /대회가 끝났어요/); ui.destroy();
+});
+
+test('judge reset epoch does not restore a focused stale presentation field into cleared scores', async () => {
+  const c = await create(), m = await start(c), h = clientHarness();
+  const ui = h.ctx.window.PoomsaeContest.mountJudge(h.host, { id: c.id, slot: 1, token: c.judgeTokens[0] }); await ui.ready;
+  h.host.contains = () => true; h.ctx.document.activeElement = { dataset: { field: 'red-presentation' }, value: '5.9' };
+  const replacement = { disabled: false, value: '', focus() {} }; h.host.querySelector = () => replacement;
+  await call(c, 'reset', { matchId: m.id, epoch: m.epoch }); await ui.refresh();
+  assert.equal(replacement.value, ''); assert.match(h.host.innerHTML, /data-field="red-presentation" value=""/); ui.destroy();
+});

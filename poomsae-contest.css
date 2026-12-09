@@ -5,3 +5,19 @@
 @media(hover:hover){.pc button:not(:disabled):hover{filter:brightness(1.12);border-color:#b2eff5}.pc a:hover{text-decoration:underline}}
 @media(max-width:600px){.pc{padding:10px;border-radius:12px}.pc-panel{padding:13px}.pc h3{font-size:21px}.pc-scorecards{grid-template-columns:1fr;gap:14px}.pc-scorecard{padding:16px}.pc-heading{align-items:flex-start}.pc-live{font-size:12px}.pc-versus{font-size:21px;gap:10px}.pc-judges{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}.pc-judge-card{padding:9px}.pc-controls{gap:4px}.pc-panel>.pc-danger{margin-top:10px}.pc-bracket>section{min-width:200px}.pc-tie button{width:100%;margin:6px 0}.pc-footer button{width:100%}}
 @media(prefers-reduced-motion:reduce){.pc,.pc *{scroll-behavior:auto!important;transition:none!important}}
+
+/* One bracket, ten stable court/judge capabilities; unused courts stay idle. */
+.pc .pc-mode-help{font-size:14px;color:var(--pc-muted);line-height:1.65;margin:12px 0 20px}
+.pc .pc-court-qr{grid-template-columns:repeat(5,minmax(0,1fr))}
+.pc .pc-courts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:18px}
+.pc .pc-court{min-width:0;padding:14px;border:1px solid #526276;border-radius:12px;background:#172230}
+.pc .pc-court h4{margin:0 0 8px;color:#a2e9f2;font-size:20px}
+.pc .pc-court p{overflow-wrap:anywhere;margin:9px 0;font-size:15px}
+.pc .pc-court b{font-variant-numeric:tabular-nums}
+.pc .pc-court button{display:block;width:100%;margin-top:8px;font-size:14px;min-height:44px}
+.pc .pc-stage-controls{display:flex;flex-wrap:wrap;gap:12px;position:sticky;top:0;z-index:1;padding:10px 0;background:#1c2c3a}
+.pc .pc-report td{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:1000px){.pc .pc-courts,.pc .pc-court-qr{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.pc .pc-courts{grid-template-columns:1fr}.pc .pc-court-qr{grid-template-columns:repeat(2,minmax(0,1fr))}.pc .pc-stage-controls button{flex:1;min-width:140px}.pc .pc-report table{min-width:430px}}
+
+.pc .pc-solo-scorecards{grid-template-columns:1fr;max-width:640px;margin-inline:auto}

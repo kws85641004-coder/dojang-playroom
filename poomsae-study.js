@@ -3,7 +3,31 @@
  */
 (function (global) {
   'use strict';
-  const TABS = [['basic', '기본동작'], ['learn', '품새 배우기'], ['quiz', '품새 퀴즈'], ['listen', '듣고 맞추기'], ['required', '유급자 필수 동작']];
+  const TABS = [['basic', '기본동작'], ['learn', '품새 배우기'], ['quiz', '품새 퀴즈'], ['listen', '듣고 맞추기'], ['required', '유급자 필수 동작'], ['belt', '띠 묶는 법'], ['dobok', '도복 정리 방법']];
+  // Care photos are independent of the original movement/quiz datasets.
+  const CARE = {
+    belt: [
+      ['허리에 감싸기', '띠 가운데를 허리에 대고 감싼 뒤, 양 끝을 앞으로 모아요.'],
+      ['길이 맞추기', '양 끝의 길이를 같게 맞추고 꼬인 부분을 펴요.'],
+      ['겹쳐 올리기', '왼쪽 띠를 위로 겹쳐요. 뒤쪽 띠를 아래에서 위로 넣어 빼요.'],
+      ['위쪽 띠 내리기', '가운데가 꼬이지 않았는지 확인하고 위쪽 띠를 아래로 내려요.'],
+      ['고리 만들기', '아래쪽 띠를 둥글게 구부려 고리를 만들어요.'],
+      ['고리 통과하기', '위쪽 띠 밑으로 고리를 넣어 통과시켜요.'],
+      ['단단히 당기기', '양 끝을 잡고 앞으로 당겨 매듭을 단단하게 만들어요.'],
+      ['도복 정리하기', '구겨진 도복을 펴고 매듭과 양 끝을 단정하게 정리해요.']
+    ],
+    dobok: [
+      ['상의 펼치기', '도복 상의를 펼쳐 놓아요.'],
+      ['소매 접기', '양 소매를 안쪽으로 접어요.'],
+      ['바지 올리기', '도복 바지를 상의 위에 올려 놓아요.'],
+      ['양옆 접기', '상의 양옆을 안쪽으로 접어요.'],
+      ['위아래 접기', '위아래로 반을 접어요.'],
+      ['한 번 더 접기', '접은 도복을 다시 반으로 접어요.'],
+      ['띠 위에 놓기', '띠를 깔고 그 위에 접은 도복을 올려요.'],
+      ['띠로 묶기', '띠로 도복을 감싸 묶어요.'],
+      ['가방에 넣기', '묶은 도복을 가방에 깔끔하게 넣어요.']
+    ]
+  };
   const BASICS = [['basic-stance', '서기'], ['basic-block', '막기 1'], ['basic-hand', '막기 2'], ['basic-kick', '차기'], ['basic-other', '치기·지르기']];
   let active = null;
 
@@ -115,6 +139,12 @@
         b.setAttribute('aria-pressed', String(state.tab === id)); nav.append(b);
       });
       heading.replaceChildren();
+      if (CARE[state.tab]) {
+        heading.className = 'ps-heading';
+        heading.append(node('h2', '', TABS.find(([id]) => id === state.tab)[1]), node('p', '', CARE[state.tab].length + '단계 · 사진을 눌러 크게 보고 순서대로 따라 해요.'));
+        filters.replaceChildren(); filters.hidden = true;
+        return;
+      }
       const title = state.tab === 'basic' ? '기본동작' : state.tab === 'required' ? '유급자 필수 동작' : (currentSet()?.heading || '태극 ' + state.set.split('-')[1] + '장');
       heading.append(node('h2', '', title));
       if (state.tab === 'required') {
@@ -142,6 +172,64 @@
       }
     }
     function empty(message) { body.append(node('p', 'ps-empty', message)); }
+    function renderCare() {
+      const kind = state.tab, steps = CARE[kind];
+      const workspace = node('div', 'ps-care-workspace');
+      const gallery = node('ol', 'ps-care-gallery'); gallery.setAttribute('aria-label', '관리 방법 단계 목록');
+      const detail = node('article', 'ps-care-detail'); detail.setAttribute('aria-label', '선택한 단계 크게 보기');
+      function zoom(image, label) {
+        const dialog = node('dialog', 'ps-care-zoom'); dialog.setAttribute('aria-label', label + ' 사진 확대');
+        const header = node('div', 'ps-care-zoom-header');
+        const dismiss = button('닫기', '', () => dialog.close());
+        header.append(node('strong', '', label), dismiss);
+        dialog.append(header, photo({ image, label }, 'ps-care-zoom-photo'));
+        dialog.addEventListener('close', () => dialog.remove(), { once: true });
+        root.append(dialog); dialog.showModal(); dismiss.focus();
+      }
+      const paths = position => {
+        const count = kind === 'belt' || [5, 7].includes(position) ? 2 : 1;
+        return Array.from({ length: count }, (_, view) => '/assets/poomsae/care/' + kind + '-' + String(position + 1).padStart(2, '0') + '-' + (view + 1) + '.webp');
+      };
+      function select(position, reveal) {
+        state.selected = Math.max(0, Math.min(position, steps.length - 1));
+        gallery.querySelectorAll('[data-ps-care-step]').forEach((b, i) => {
+          b.setAttribute('aria-pressed', String(i === state.selected));
+          if (reveal && i === state.selected) {
+            const item = b.parentNode;
+            if (gallery.scrollWidth > gallery.clientWidth) gallery.scrollLeft = Math.max(0, item.offsetLeft - gallery.offsetLeft - gallery.clientWidth / 2 + item.clientWidth / 2);
+            else gallery.scrollTop = Math.max(0, item.offsetTop - gallery.offsetTop - gallery.clientHeight / 2 + item.clientHeight / 2);
+          }
+        });
+        updateDetail();
+      }
+      steps.forEach(([label], position) => {
+        const item = node('li');
+        const b = button('', 'ps-care-card', () => select(position, false)); b.dataset.psCareStep = String(position + 1);
+        b.setAttribute('aria-label', (position + 1) + '단계 ' + label);
+        b.append(photo({ image: paths(position)[0], label }, 'ps-thumb'), node('span', 'ps-gallery-number', (position + 1) + '단계'), node('strong', 'ps-care-label', label));
+        item.append(b); gallery.append(item);
+      });
+      function updateDetail() {
+        const [label, caption] = steps[state.selected]; detail.replaceChildren();
+        const ordinal = node('strong', 'ps-ordinal', (state.selected + 1) + '단계 · ' + steps.length + '단계 중');
+        const images = node('div', 'ps-care-photos'); images.dataset.views = String(paths(state.selected).length);
+        paths(state.selected).forEach((image, view) => {
+          const imageLabel = (state.selected + 1) + '단계 ' + label + ' · 사진 ' + (view + 1);
+          const enlarge = button('', 'ps-care-photo-button', () => zoom(image, imageLabel));
+          enlarge.setAttribute('aria-label', imageLabel + ' 크게 보기');
+          enlarge.append(photo({ image, label: imageLabel }, 'ps-care-photo'), node('span', 'ps-care-enlarge-label', '크게 보기'));
+          images.append(enlarge);
+        });
+        const captionBox = node('div', 'ps-care-caption'); captionBox.setAttribute('aria-live', 'polite');
+        captionBox.append(node('h3', '', (state.selected + 1) + '. ' + label), node('p', '', caption));
+        const controls = node('div', 'ps-detail-controls');
+        const previous = button('이전 단계', '', () => select(state.selected - 1, true)); previous.disabled = state.selected === 0; previous.dataset.psPrevious = '';
+        const next = button('다음 단계', 'ps-primary', () => select(state.selected + 1, true)); next.disabled = state.selected === steps.length - 1; next.dataset.psNext = '';
+        controls.append(previous, node('span', 'ps-position', (state.selected + 1) + ' / ' + steps.length), next);
+        detail.append(ordinal, images, captionBox, controls);
+      }
+      workspace.append(gallery, detail); body.append(workspace); select(state.selected, false);
+    }
     function renderGallery() {
       const records = cardsForView();
       if (!records.length) { empty('이 자료의 사진과 동작 이름을 준비 중이에요. 다른 종류를 선택해 주세요.'); return; }
@@ -270,7 +358,9 @@
     function render() {
       if (disposed) return;
       renderNavigation(); body.replaceChildren();
-      if (!sets.length) empty('제출된 사진 자료를 불러오는 중이에요.');
+      root.classList.toggle('ps-care-active', !!CARE[state.tab]);
+      if (CARE[state.tab]) renderCare();
+      else if (!sets.length) empty('제출된 사진 자료를 불러오는 중이에요.');
       else if (state.tab === 'quiz') renderQuiz();
       else if (state.tab === 'listen') renderListen();
       else renderGallery();
@@ -309,7 +399,7 @@
     on(global, 'resize', fit); on(global, 'pagehide', close);
     on(doc, 'visibilitychange', () => { if (doc.hidden && state.running) { stopAudio(false); render(); } });
     on(root, 'keydown', event => {
-      if (event.target.matches('input,select,textarea') || !['learn', 'basic', 'required'].includes(state.tab)) return;
+      if (event.target.matches('input,select,textarea') || !['learn', 'basic', 'required', 'belt', 'dobok'].includes(state.tab)) return;
       if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
         const control = root.querySelector(event.key === 'ArrowRight' ? '[data-ps-next]' : '[data-ps-previous]');
         if (control && !control.disabled) { event.preventDefault(); control.click(); }

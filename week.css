@@ -77,3 +77,72 @@
 .sparring-penalty-guide .sparring-penalty-sources{margin-bottom:0;font-size:14px}
 .sparring-penalty-sources a{color:#a8e7fd;text-decoration:underline;text-underline-offset:.2em}
 @media(max-width:560px){.sparring-penalty-grid{grid-template-columns:1fr}.arena-toolbar #togglePenaltyGuideBtn{min-height:44px}}
+
+/* Match overview: keep ten courts on the tablet once referee QR setup is done. */
+@media(min-width:1050px) and (orientation:landscape){
+  .arena-stage-many:not(.has-qr) .arena-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+  .arena-stage-many:not(.has-qr) .arena-card{border-radius:10px}
+  .arena-stage-many:not(.has-qr) .arena-card header{padding:2px 7px;gap:3px}
+  .arena-stage-many:not(.has-qr) .arena-card h3{font-size:16px;white-space:nowrap}
+  .arena-stage-many:not(.has-qr) .arena-card header span{font-size:12px;white-space:nowrap}
+  .arena-stage-many:not(.has-qr) .arena-scores>.arena-blue,.arena-stage-many:not(.has-qr) .arena-scores>.arena-red{min-height:76px;padding:2px 4px 21px;justify-content:flex-start}
+  .arena-stage-many:not(.has-qr) .arena-scores span{font-size:12px;line-height:1}
+  .arena-stage-many:not(.has-qr) .arena-player-name{font-size:13px;margin:1px 0;line-height:1.05}
+  .arena-stage-many:not(.has-qr) .arena-scores strong{font-size:clamp(29px,2.65vw,40px);line-height:.96}
+  .arena-stage-many:not(.has-qr) .arena-scores>.arena-center-clock{bottom:2px;padding:1px 6px;flex-direction:row;gap:4px}
+  .arena-stage-many:not(.has-qr) .arena-center-clock small{font-size:10px;line-height:1}
+  .arena-stage-many:not(.has-qr) .arena-center-clock b{font-size:15px;line-height:1}
+  .arena-stage-many:not(.has-qr) .arena-settings{padding:0 7px}
+  .arena-stage-many:not(.has-qr) .arena-settings summary{min-height:26px;padding:2px 0;font-size:13px;line-height:20px}
+}
+
+/* Kick-only 20-phone board. QR mode may scroll; connected display stays compact. */
+.kick-room .kick-connected-count{align-self:center;color:#a8d0ff;font-size:16px;white-space:nowrap}
+.kick-room .kick-actions{flex-wrap:wrap}
+.kick-room .kick-actions button{min-width:0;overflow-wrap:anywhere}
+.kick-room .kick-slot-qr{width:140px;max-width:100%;height:auto;margin:12px auto;display:block;background:#fff;padding:6px}
+.kick-room-dense{padding:14px}
+.kick-room-dense .sport-heading{gap:12px;margin-bottom:10px}
+.kick-room-dense .sport-heading h2{font-size:27px;margin:3px 0}
+.kick-room-dense .sport-heading>div>span{font-size:14px}
+.kick-room-dense .sport-heading small{font-size:11px}
+.kick-room-dense .kick-join-controls{align-items:center;gap:8px}
+.kick-room-dense .kick-join-controls button,.kick-room-dense .kick-join-controls select{min-height:44px;font-size:16px}
+.kick-room-dense .kick-clock-bar{grid-template-columns:minmax(150px,.35fr) minmax(0,1fr);padding:10px 14px;gap:18px}
+#app .kick-room-dense .kick-clock{font-size:72px}
+.kick-room-dense .kick-phase{font-size:14px}
+.kick-room-dense .kick-presets{margin-top:4px;gap:6px}
+.kick-room-dense .kick-presets button{font-size:15px;min-height:36px;padding:4px 8px}
+.kick-room-dense .kick-actions{margin-top:6px;gap:6px}
+.kick-room-dense .kick-actions button{font-size:15px;min-height:44px;padding:6px 8px;flex:1 1 100px}
+.kick-room-dense .kick-calibration{padding:9px 12px;margin:8px 0}
+.kick-room-dense .kick-calibration summary{font-size:15px;min-height:24px;padding:0;line-height:24px}
+.kick-room-dense .kick-teams{gap:8px}
+.kick-room-dense .kick-team{padding:6px 10px;border-width:1px;border-top-width:4px;border-radius:10px}
+.kick-room-dense .kick-team header{flex-wrap:nowrap;gap:4px}
+.kick-room-dense .kick-team h3{font-size:18px;line-height:1.2}
+.kick-room-dense .kick-team header span{font-size:12px;white-space:nowrap}
+.kick-room-dense .kick-hits{padding:2px 0}
+.kick-room-dense .kick-hits strong{font-size:42px;line-height:1;font-variant-numeric:tabular-nums}
+.kick-room-dense .kick-hits span{font-size:16px;margin-left:4px}
+.kick-room-dense .kick-power{font-size:12px;line-height:1.2;gap:4px;flex-wrap:wrap}
+.kick-room-dense .kick-power b{white-space:nowrap}
+.kick-room-dense .kick-power-bar{height:5px;margin-top:4px}
+.kick-room-dense .kick-qr{padding:12px;margin:10px 0;gap:18px}
+.kick-room-dense .kick-qr h2{font-size:21px;margin-bottom:6px}
+.kick-room-dense .kick-qr p{font-size:15px;margin:6px 0}
+@media(max-width:1050px) and (min-width:851px){.kick-room-dense .kick-teams{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:850px){.kick-room-dense .kick-teams{grid-template-columns:repeat(3,minmax(0,1fr))}.kick-room-dense .kick-clock-bar{grid-template-columns:1fr}.kick-room-dense .sport-heading{flex-wrap:wrap}.kick-room-dense .kick-clock{font-size:80px}}
+@media(max-width:560px){.kick-room-dense .kick-teams{grid-template-columns:repeat(2,minmax(0,1fr))}.kick-room-dense .kick-join-controls{width:100%}.kick-room-dense .kick-join-controls button{flex:1}.kick-room-dense .kick-team header{flex-wrap:wrap}.kick-room-dense .kick-actions button{flex-basis:40%}.kick-room-dense .kick-calibration-fields{grid-template-columns:1fr}}
+
+/* Dense connected mode fits the full 20-team board below tablet app chrome. */
+.kick-room-dense .sport-heading>div:first-child>span{display:none}
+.kick-room-dense .sport-heading>div:first-child{line-height:1.2}
+.kick-room-dense .sport-heading h2{margin:0;font-size:25px}
+.kick-room-dense .sport-heading small{display:block;margin-top:3px}
+.kick-room-dense .kick-hits{display:flex;align-items:baseline;justify-content:center;line-height:1}
+.kick-room-dense .kick-clock-controls .kick-phase{display:block;float:right;line-height:1;font-size:12px}
+.kick-room-dense .kick-clock-controls .kick-presets{clear:both}
+@media(min-width:851px){.kick-room-dense .kick-clock-bar{padding-block:8px}.kick-room-dense .kick-clock-controls .kick-phase{display:none}}
+
+@media(min-width:851px){.kick-room-dense .kick-sensor-panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kick-room-dense .kick-sensor-panels .kick-calibration{min-width:0}.kick-room-dense .kick-sensor-panels .kick-calibration[open]{grid-column:1/-1}.kick-room-dense .kick-sensor-panels .kick-calibration-fields{grid-template-columns:repeat(3,minmax(0,1fr))}}

@@ -33,6 +33,7 @@ const DEFAULT_COMBO_ITEMS = ['앞차기', '돌려차기', '옆차기', '내려�
 
 const KICK_GLOBAL_STORAGE_KEY = 'dojang_kick_global_settings_v1';
 const KICK_SENSOR_KEYS = ['threshold','cooldown','powerScale'];
+const KICK_MAX_TEAMS = 20;
 const KICK_DEFAULT_SETTINGS = {threshold:18,cooldown:450,powerScale:1};
 function copyKickSettings(value){return Object.fromEntries(KICK_SENSOR_KEYS.map(key=>[key,value[key]]));}
 function sameKickSettings(a,b){return KICK_SENSOR_KEYS.every(key=>a[key]===b[key]);}
@@ -118,7 +119,7 @@ const state={
   kickGlobalDraft:{...initialKickDefaults},kickGlobalDirty:false,kickPersonDrafts:{},kickSettingsVersion:-1,
   kickTargetId:'',kickGlobalOpen:false,kickIndividualOpen:false,kickSettingsSaving:false,
   phoneSensorOverride:null,phoneSettingsVersion:-1,
-  kickBoard:{teamCount:1,duration:30,left:30,running:false,preparing:false,handle:null,deadline:0,showQr:false,showRank:false,baseHits:{}},
+  kickBoard:{teamCount:1,duration:60,left:60,running:false,preparing:false,handle:null,deadline:0,showQr:false,showRank:false,baseHits:{}},
   showCourtQrs:true,
   showPenaltyReasons:false,
   thursdayTab:'referee',
@@ -215,9 +216,17 @@ function beginClockMeasurement(clock,initialSecs,{isCurrent,paint,onStart}){
 
 const $=s=>document.querySelector(s); const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(msg){const t=$('#toast');if(!t)return;t.textContent=msg;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),2500)}
+// Reuse QR images across live scoreboard redraws, bounded to the current tab.
+const qrImageCache = new Map();
 function makeQrDataUrl(value){
   if(typeof window.qrcode!=='function') return '';
-  try{const qr=window.qrcode(0,'M');qr.addData(String(value));qr.make();return qr.createDataURL(4,8);}catch(error){console.error('QR generation failed',error);return '';}
+  const text=String(value);
+  if(qrImageCache.has(text))return qrImageCache.get(text);
+  try{
+    const qr=window.qrcode(0,'M');qr.addData(text);qr.make();const image=qr.createDataURL(4,8);
+    if(qrImageCache.size>=64)qrImageCache.delete(qrImageCache.keys().next().value);
+    qrImageCache.set(text,image);return image;
+  }catch(error){console.error('QR generation failed',error);return '';}
 }
 async function api(path,body){
   const headers=body?{'Content-Type':'application/json'}:{};
@@ -356,7 +365,7 @@ function applyPhoneKickState(kickState,person){
   if(person){
     state.hits=changed?person.hits:Math.max(state.hits,person.hits||0);
     state.best=changed?person.best:Math.max(state.best,person.best||0);
-    if(!state.pendingScore)state.lastPower=person.power||0;
+    if(!state.pendingScore&&(person.hits||0)>=state.hits)state.lastPower=person.power||0;
   }
   paintPhoneScores();updateJoinKickUiStatus();
 }
@@ -444,7 +453,10 @@ function connectEvents(){
         if(state.view==='week' && chosenDay==='목요일' && state.thursdayTab!=='kick') renderThursdayStudio();
       }
       if(d.type==='join'){state.people[d.person.id]=d.person;if(isKickVisible())drawKick()}
-      if(d.type==='kick'){state.people[d.person.id]=d.person;if(isKickVisible())drawKick()}
+      if(d.type==='kick'){
+        if(d.roundId!==undefined&&d.roundId<state.roundId)return;
+        state.people[d.person.id]=d.person;if(isKickVisible())paintKickTeamScore(d.person);
+      }
       if(d.type==='kick-reset'){
         state.people = d.people || {};
         state.kickBoard.baseHits = {};
@@ -838,6 +850,8 @@ function getKickPersonDraft(id){
 function applyCoachKickSnapshot(data){
   const incoming=data.kickState;
   if(incoming){
+    if(Number(incoming.roundId||0)<state.roundId)return false;
+    if(incoming.roundId!==undefined)state.roundId=Number(incoming.roundId)||0;
     const version=Number(incoming.settingsVersion)||0;
     if(version<state.kickSettingsVersion)return false;
     for(const key of KICK_SENSOR_KEYS)if(typeof incoming[key]==='number')state.kickCfg[key]=incoming[key];
@@ -984,6 +998,14 @@ function startKickBoardTimer(){
   });
 }
 
+// Score SSE events do not rebuild the QR/settings DOM or disturb coach focus.
+function paintKickTeamScore(person){
+  const card=document.querySelector(`.kick-team[data-team="${person.team}"]`);
+  if(!card||!card.classList.contains('connected')||state.kickBoard.showRank){drawKick();return;}
+  card.querySelector('.kick-hits strong').textContent=String(getRoundHits(person));
+  card.querySelector('.kick-power b').textContent=`${person.best||0} / 500점`;
+  card.querySelector('.kick-power-bar i').style.width=`${Math.min(100,Math.max(0,(person.best||0)/5))}%`;
+}
 function drawKick(){
   const r = $('#thursdayKickMount') || $('#activityRoot');
   if(!r){if(state.view==='home')return;showView('kick');return;}
@@ -991,17 +1013,17 @@ function drawKick(){
   const baseUrl=location.origin+'/join?code='+encodeURIComponent(state.session)+'&mode=kick';
   const kickQrSrc=makeQrDataUrl(baseUrl);
   const highestOccupied=Math.max(1,...Object.values(state.people).map(person=>person.team||1));
-  const teamCount=Math.max(highestOccupied,Math.max(1,Math.min(10,kb.teamCount)));
+  const teamCount=Math.max(highestOccupied,Math.max(1,Math.min(KICK_MAX_TEAMS,kb.teamCount)));
   const joinedList=Object.values(state.people).filter(person=>person.team<=teamCount);
 
   const cols=teamCount===1?1:teamCount<=4?2:teamCount<=8?4:5;
-  const cardsHtml=Array.from({length:teamCount},(_,i)=>{const team=i+1;const person=joinedList.find(person=>person.team===team);const hits=person?getRoundHits(person):0;const power=person?(person.best||0):0;return `<article class="kick-team ${person?'connected':''}" data-team="${team}"><header><h3>${team}팀${person?'':' 대기'}</h3><span>${person?'연결됨':'대기'}</span></header><div class="kick-hits"><strong>${hits}</strong><span>회</span></div><div class="kick-power"><span>최고 파워</span><b>${power} / 500점</b></div><div class="kick-power-bar"><i style="width:${Math.min(100,Math.max(0,power/5))}%"></i></div>${kb.showQr&&!person?`<img class="kick-slot-qr" style="width:140px;max-width:100%;height:auto;margin:12px auto;display:block" src="${makeQrDataUrl(baseUrl+'&team='+team)}" alt="${team}팀 바로 참가 QR">`:''}</article>`;}).join('');
+  const cardsHtml=Array.from({length:teamCount},(_,i)=>{const team=i+1;const person=joinedList.find(person=>person.team===team);const hits=person?getRoundHits(person):0;const power=person?(person.best||0):0;return `<article class="kick-team ${person?'connected':''}" data-team="${team}"><header><h3>${team}팀${person?'':' 대기'}</h3><span>${person?'연결됨':'대기'}</span></header><div class="kick-hits"><strong>${hits}</strong><span>회</span></div><div class="kick-power"><span>최고 파워</span><b>${power} / 500점</b></div><div class="kick-power-bar"><i style="width:${Math.min(100,Math.max(0,power/5))}%"></i></div>${kb.showQr&&!person?`<img class="kick-slot-qr" width="140" height="140" src="${makeQrDataUrl(baseUrl+'&team='+team)}" alt="${team}팀 바로 참가 QR">`:''}</article>`;}).join('');
   const ranked=[...joinedList].sort((a,b)=>getRoundHits(b)-getRoundHits(a)||(b.best||0)-(a.best||0));
   const rankModalHtml=kb.showRank?`<div class="kick-rank-overlay"><section role="dialog" aria-modal="true" aria-label="최종 순위"><header><h2>최종 순위</h2><button type="button" id="closeRankBtn">닫기</button></header>${ranked.map((p,idx)=>`<article><b>${idx+1}위</b><strong>${esc(p.name||'도전자')}</strong><span>${getRoundHits(p)}회 <small>파워 ${p.best||0}점</small></span></article>`).join('')||'<p>아직 연결된 도전자가 없어요.</p>'}</section></div>`:'';
   const qrPanelHtml=kb.showQr?`<section class="kick-qr" aria-label="휴대폰 참가 QR"><img alt="빈 팀 자동 배정 QR 코드" src="${kickQrSrc}"><div><h2>휴대폰으로 챌린지 참가</h2><p>이 QR은 가장 앞의 빈 팀에 자동 배정해요.<br>팀 카드의 QR은 해당 팀에 바로 연결돼요.<br>이름 입력 없이 참가 · 연결 코드 <b>${esc(state.session)}</b></p><button type="button" id="hideQrBtn">QR 숨기기</button> <a href="/join?mode=solo" target="_blank" rel="noopener">휴대폰 혼자 측정</a></div></section>`:'';
-  r.innerHTML=`<section class="kick-room"><header class="sport-heading"><div><span>휴대폰 센서로 함께하는</span><h2>타격 챌린지</h2><small data-wake-status>${esc(screenWake.message)}</small></div><div class="kick-join-controls"><label class="sr-only" for="kickTeamCountSel">표시할 팀 수</label><select id="kickTeamCountSel">${Array.from({length:10},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===teamCount?'selected':''} ${n<highestOccupied?'disabled':''}>${n}팀</option>`).join('')}</select><button type="button" id="toggleQrBtn" aria-expanded="${kb.showQr}">${kb.showQr?'QR 숨기기':'참가 QR 보기'}</button></div></header>
+  r.innerHTML=`<section class="kick-room ${teamCount>10?'kick-room-dense':''} ${kb.showQr?'kick-qr-open':''}"><header class="sport-heading"><div><span>휴대폰 센서로 함께하는</span><h2>타격 챌린지</h2><small data-wake-status>${esc(screenWake.message)}</small></div><div class="kick-join-controls"><span class="kick-connected-count">연결 ${joinedList.length} / ${teamCount}</span><label class="sr-only" for="kickTeamCountSel">표시할 팀 수</label><select id="kickTeamCountSel">${Array.from({length:KICK_MAX_TEAMS},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===teamCount?'selected':''} ${n<highestOccupied?'disabled':''}>${n}팀</option>`).join('')}</select><button type="button" id="toggleQrBtn" aria-expanded="${kb.showQr}">${kb.showQr?'QR 숨기기':'참가 QR 보기'}</button></div></header>
   <div class="kick-clock-bar"><div class="kick-clock" role="timer">${fmt(kb.left)}</div><div class="kick-clock-controls"><span class="kick-phase">${kb.running?'측정 중':kb.preparing?'준비 중':'시작 대기'}</span><div class="kick-presets">${[10,20,30,60].map(sec=>`<button type="button" data-ksec="${sec}" aria-pressed="${kb.duration===sec}">${sec}초</button>`).join('')}</div><div class="kick-actions"><button type="button" id="kickStartBtn" class="sport-primary">${kb.preparing?`${kb.phase||'준비…'} · 취소`:kb.running?'일시정지':kb.hasStarted?'계속하기':'시작'}</button><button type="button" id="kickResetBtn">라운드 초기화</button><button type="button" id="kickParticipantsResetBtn">참가자 초기화</button><button type="button" id="kickRankBtn">순위 보기</button></div></div></div>
-  ${qrPanelHtml}${kickSettingsMarkup()}
+  ${qrPanelHtml}<div class="kick-sensor-panels">${kickSettingsMarkup()}</div>
   <div class="kick-teams ${teamCount>4?'kick-many':''}" style="--kick-cols:${cols}">${cardsHtml}</div></section>${rankModalHtml}`;
 
   r.querySelectorAll('[data-ksec]').forEach(b=>b.onclick=()=>{stopKickBoardTimer();kb.hasStarted=false;kb.duration=+b.dataset.ksec;kb.left=kb.duration;kb.showRank=false;drawKick();});
@@ -1152,7 +1174,7 @@ function renderThursdayStudio(){
     <aside class="score-rules"><h3>겨루기 득점 기준</h3>${[['주먹 몸통',1],['발 몸통',2],['발 머리',3],['몸통 회전',4],['머리 회전',6]].map(([name,score])=>`<div><span>${name}</span><b>${score}점</b></div>`).join('')}<div class="score-rule-penalty"><span>상대 가점</span><b>+1 / +2점</b></div></aside></div>
     <header class="arena-toolbar"><div><h2>실시간 심판 전광판</h2><p>${visibleCount}개 경기장 · 심판 휴대폰과 실시간으로 연결돼요</p></div><div>${visibleCount<10?`<button type="button" id="addCourtBtn">+ 경기장 추가</button>`:''}${visibleCount>1?'<button type="button" id="removeCourtBtn">− 축소</button>':''}<button type="button" id="toggleCourtQrBtn" aria-expanded="${state.showCourtQrs}">${state.showCourtQrs?'심판 QR 숨기기':'심판 QR 보기'}</button><button type="button" id="togglePenaltyGuideBtn" aria-expanded="${state.showPenaltyReasons}" aria-controls="sparringPenaltyGuide">${state.showPenaltyReasons?'감점 사유 숨기기':'감점 사유 보기'}</button><button type="button" id="resetAllArenaScoreBtn">전체 점수 초기화</button></div></header>
     ${renderSparringPenaltyGuide()}
-    <div class="arena-stage ${state.showCourtQrs?'has-qr':''}" style="--qr-cols:${Math.min(visibleCount,2)};--qr-width:${visibleCount>1?350:210}px">    <div class="arena-grid ${courtBig?'arena-large':''}" style="--court-cols:${courtCols}">${Array.from({length:visibleCount},(_,i)=>renderCourtScoreboard(i+1)).join('')}</div>    ${state.showCourtQrs?`<div class="court-qr-grid">${Array.from({length:visibleCount},(_,i)=>i+1).map(c=>{const url=`${location.origin}/join?code=${encodeURIComponent(state.session)}&mode=referee&court=${c}&token=${encodeURIComponent(state.refereeTokens[c]||'')}`;return `<article><h3>${c}경기장 심판 QR</h3><img alt="${c}경기장 QR" src="${makeQrDataUrl(url)}"><p>연결 코드 <b>${esc(state.session)}</b></p></article>`;}).join('')}</div>`:''}
+    <div class="arena-stage ${visibleCount>=7?'arena-stage-many ':''}${state.showCourtQrs?'has-qr':''}" style="--qr-cols:${Math.min(visibleCount,2)};--qr-width:${visibleCount>1?350:210}px">    <div class="arena-grid ${courtBig?'arena-large':''}" style="--court-cols:${courtCols}">${Array.from({length:visibleCount},(_,i)=>renderCourtScoreboard(i+1)).join('')}</div>    ${state.showCourtQrs?`<div class="court-qr-grid">${Array.from({length:visibleCount},(_,i)=>i+1).map(c=>{const url=`${location.origin}/join?code=${encodeURIComponent(state.session)}&mode=referee&court=${c}&token=${encodeURIComponent(state.refereeTokens[c]||'')}`;return `<article><h3>${c}경기장 심판 QR</h3><img alt="${c}경기장 QR" src="${makeQrDataUrl(url)}"><p>연결 코드 <b>${esc(state.session)}</b></p></article>`;}).join('')}</div>`:''}
 </div></section>`}</div>`;
 
   wireDaySwitcher(r);

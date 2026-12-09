@@ -100,6 +100,8 @@ function createInitialArenas() {
   return arenas;
 }
 
+const KICK_MAX_TEAMS = 20;
+
 function createInitialKickState() {
   return { running: false, threshold: 18, cooldown: 450, powerScale: 1.0, teamCount: 1, roundId: 0, settingsVersion: 0 };
 }
@@ -842,10 +844,14 @@ const server = http.createServer(async (req, res) => {
         }
         const hits = Math.max(0, Math.min(9999, Math.floor(Number(data.hits) || 0)));
         const power = Math.max(0, Math.min(500, Math.round(Number(data.power ?? data.best) || 0)));
-        if (hits >= person.hits) person.power = power;
-        person.hits = Math.max(person.hits, hits);
-        person.best = Math.max(person.best, Math.max(0, Math.min(500, Math.round(Number(data.best) || 0))), power);
-        emit(session, { type: 'kick', person });
+        // Cumulative hit count is the sequence: equal retries and older requests
+        // must not replace the latest power or publish duplicate score events.
+        if (hits > person.hits) {
+          person.power = power;
+          person.hits = hits;
+          person.best = Math.max(person.best, Math.max(0, Math.min(500, Math.round(Number(data.best) || 0))), power);
+          emit(session, { type: 'kick', person, roundId: session.kickState.roundId });
+        }
         return json(res, 200, { ok: true, person, kickState: session.kickState });
       }
       if (req.method === 'POST' && action === 'kick-settings') {
@@ -880,7 +886,7 @@ const server = http.createServer(async (req, res) => {
         if (typeof data.running === 'boolean') session.kickState.running = data.running;
         if (Number.isFinite(data.teamCount)) {
           const highestOccupied = Math.max(1, ...Object.values(session.people).map(person => person.team));
-          session.kickState.teamCount = Math.max(highestOccupied, Math.max(1, Math.min(10, Math.floor(data.teamCount))));
+          session.kickState.teamCount = Math.max(highestOccupied, Math.max(1, Math.min(KICK_MAX_TEAMS, Math.floor(data.teamCount))));
         }
         const snapshot = sessionSnapshot(session, 'kick-sync');
         emit(session, snapshot);
