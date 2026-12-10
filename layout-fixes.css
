@@ -1,0 +1,499 @@
+/* =========================================================
+   도장 플레이룸 화면 레이아웃·스크롤 통합 수정 (1~10번)
+   ========================================================= */
+
+/* [공통] 배너·버튼이 위로 넘어가도록 전체 세로 스크롤 허용 */
+html,
+body,
+body.classroom-fit:not(.room-is-open) {
+  height: auto !important;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto !important;
+}
+body.classroom-fit .app-shell,
+.classroom-fit .app-shell {
+  height: auto !important;
+  min-height: 100dvh;
+}
+.classroom-fit .workspace {
+  flex: 1 0 auto;
+  min-height: 0;
+}
+.classroom-fit .main-content {
+  height: auto !important;
+  overflow: visible !important;
+}
+
+/* =========================================================
+   1번 사진: 왕중왕전
+   - 글씨 중앙 메인 / 타이머는 글씨 아래 작게 / 버튼·설정은 맨 아래 가로 나열
+   ========================================================= */
+#app .mg-root[data-mode="rope"] .mg-panel {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  min-height: 0;
+  padding: clamp(18px, 2.4vw, 30px);
+}
+#app .mg-root[data-mode="rope"] .mg-display {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+  gap: 10px;
+}
+#app .mg-root[data-mode="rope"] .mg-stage {
+  order: 1;
+  width: 100%;
+  padding-block: clamp(18px, 3vh, 36px) 8px;
+}
+#app .mg-root[data-mode="rope"] .mg-rope-move {
+  font-size: clamp(48px, 11vw, 130px);
+  line-height: 1.12;
+  text-align: center;
+}
+#app .mg-root[data-mode="rope"] .mg-rope-move.is-idle {
+  font-size: clamp(56px, 12vw, 150px);
+  color: #f3f2e9;
+}
+#app .mg-root[data-mode="rope"] .mg-metrics {
+  order: 2;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  padding-bottom: 6px;
+}
+#app .mg-root[data-mode="rope"] .mg-metric,
+#app .mg-root[data-mode="rope"] .mg-metric:last-child {
+  text-align: center;
+  justify-items: center;
+}
+#app .mg-root[data-mode="rope"] .mg-metric .mg-rope-clock {
+  font-size: clamp(32px, 5vw, 56px);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+#app .mg-root[data-mode="rope"] .mg-display-footer {
+  order: 3;
+  width: 100%;
+  margin-top: 4px;
+}
+#app .mg-root[data-mode="rope"] .mg-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  align-items: start;
+  gap: 12px;
+  width: 100%;
+  padding-top: 14px;
+  border-top: 1px solid #2a2e38;
+}
+#app .mg-root[data-mode="rope"] .mg-controls > .mg-kicker,
+#app .mg-root[data-mode="rope"] .mg-controls > .mg-control-title,
+#app .mg-root[data-mode="rope"] .mg-controls > .mg-chips,
+#app .mg-root[data-mode="rope"] .mg-controls > .mg-warning,
+#app .mg-root[data-mode="rope"] .mg-controls > .mg-hint {
+  grid-column: 1 / -1;
+}
+#app .mg-root[data-mode="rope"] .mg-control-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 8px;
+}
+#app .mg-root[data-mode="rope"] .mg-stop {
+  margin-top: 0;
+  min-height: 60px;
+}
+
+/* =========================================================
+   2번 사진: 타이머들 (스톱워치 · 기본 타이머 · 인터벌 타이머)
+   - 숫자 중앙 크게 / 시작·설정 칸은 아래 가로 나열 (겹침 제거)
+   ========================================================= */
+/* 스톱워치 */
+#app .ts-root {
+  min-height: 0;
+}
+#app .ts-layout {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+#app .ts-display {
+  text-align: center;
+}
+#app .ts-clock {
+  height: auto;
+  min-height: 0;
+  padding-block: clamp(16px, 3vh, 36px);
+  overflow: hidden;
+}
+#app .ts-root .ts-digits {
+  font-size: clamp(56px, 17cqw, 220px);
+  line-height: 1.08;
+}
+#app .ts-phase {
+  position: static;
+  margin-top: 6px;
+}
+#app .ts-panel {
+  padding-block: 14px 0;
+  border-top: 1px solid #272b35;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#app .ts-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+}
+#app .ts-mode,
+#app .ts-voice {
+  flex: 0 1 220px;
+  padding: 0 18px;
+}
+#app .ts-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+#app .ts-actions button,
+#app .ts-actions .ts-reset {
+  grid-column: auto;
+  min-height: 64px;
+}
+#app .ts-records {
+  margin-top: 4px;
+}
+
+/* 기본 타이머 */
+#app .reference-timer {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  gap: 20px;
+  text-align: center;
+}
+#app .reference-timer .timer-value {
+  font-size: clamp(72px, 18cqw, 240px);
+  margin: 14px 0 18px;
+}
+#app .rt-settings {
+  padding-top: 14px;
+  border-top: 1px solid #2b303d;
+  align-items: center;
+  gap: 14px;
+}
+#app .timer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  width: min(600px, 100%);
+}
+#app .timer-controls button {
+  flex: 1 1 160px;
+  min-height: 64px;
+}
+
+/* 인터벌 타이머 */
+#app .mi-clock {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+#app .mi-digit,
+#app .mi-ready .mi-digit {
+  font-size: clamp(72px, 18cqw, 240px);
+}
+#app .mi-settings {
+  padding-top: 14px;
+  border-top: 1px solid #303641;
+}
+#app .mi-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 600px;
+  margin: 0 auto 14px;
+}
+#app .mi-fields {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+
+/* =========================================================
+   3·4·5·6·7번 사진: 품새 배우기 · 기본동작 · 유급자 필수 동작 · 띠 묶는 법 · 도복 정리
+   - 고정 높이 해제(스크롤 가능)
+   - 큰 동작 사진 중앙 확대 + 좌우 흰색/회색 여백 제거
+   - 아래 작은 순서 목록 가로 나열
+   ========================================================= */
+.ps-studio {
+  height: auto !important;
+  min-height: 0;
+  overflow: visible !important;
+  gap: 12px;
+}
+.ps-body {
+  flex: none;
+  overflow: visible !important;
+}
+
+/* 품새 배우기 · 기본동작 · 유급자 필수 동작 */
+.ps-study-workspace {
+  height: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px;
+}
+.ps-detail {
+  order: 1;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+}
+.ps-detail-meta {
+  width: 100%;
+  justify-content: center;
+  gap: 12px;
+}
+.ps-detail-photo {
+  width: auto !important;
+  max-width: 100%;
+  height: clamp(340px, 66dvh, 680px);
+  flex: none;
+  margin-inline: auto;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 12px;
+}
+.ps-detail-photo img {
+  width: auto !important;
+  height: 100% !important;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 12px;
+}
+.ps-caption {
+  width: 100%;
+  text-align: center;
+  overflow: visible;
+}
+.ps-action-label {
+  font-size: clamp(28px, 3vw, 44px);
+}
+.ps-detail-controls {
+  width: min(680px, 100%);
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) !important;
+  gap: 12px;
+  align-items: center;
+}
+.ps-detail-controls .ps-position {
+  grid-column: auto !important;
+  grid-row: auto !important;
+  padding-inline: 10px;
+}
+.ps-gallery {
+  order: 2;
+  display: flex !important;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 10px;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  padding: 6px 4px 12px !important;
+  width: 100%;
+}
+.ps-gallery .ps-gallery-card {
+  flex: 0 0 155px;
+  width: 155px;
+}
+.ps-gallery .ps-thumb {
+  background: transparent !important;
+  border: 0 !important;
+}
+.ps-gallery .ps-thumb img {
+  width: auto !important;
+  max-width: 100%;
+  height: 100%;
+  border-radius: 8px;
+}
+
+/* 6·7번 사진: 띠 묶는 법 · 도복 정리 방법 */
+.ps-care-workspace {
+  height: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px;
+}
+.ps-care-detail {
+  order: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+}
+.ps-care-detail .ps-detail-meta {
+  width: 100%;
+  justify-content: center;
+}
+.ps-care-photos {
+  width: 100%;
+  display: flex !important;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  flex: none;
+  height: clamp(320px, 60dvh, 620px);
+}
+.ps-studio .ps-care-photo-button,
+.ps-care-photo {
+  width: auto !important;
+  max-width: 100%;
+  height: 100%;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  background: transparent !important;
+  border: 0 !important;
+}
+.ps-care-photos[data-views="2"] .ps-care-photo-button,
+.ps-care-photos[data-views="2"] .ps-care-photo {
+  max-width: calc(50% - 7px);
+}
+.ps-care-photo img,
+.ps-care-photo-button img {
+  width: auto !important;
+  height: 100% !important;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 12px;
+}
+.ps-care-caption {
+  width: 100%;
+  text-align: center;
+}
+.ps-care-detail > .ps-detail-controls {
+  width: min(680px, 100%);
+}
+.ps-care-gallery {
+  order: 2;
+  display: flex !important;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 10px;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  padding: 6px 4px 12px !important;
+  width: 100%;
+}
+.ps-care-gallery li {
+  flex: 0 0 155px !important;
+  width: 155px;
+}
+.ps-care-card .ps-thumb {
+  height: 92px;
+  background: transparent !important;
+  border: 0 !important;
+}
+.ps-care-card .ps-thumb img {
+  width: auto !important;
+  max-width: 100%;
+  height: 100%;
+  border-radius: 8px;
+}
+
+/* =========================================================
+   8번 사진: 품새 토너먼트 — 왼쪽 쏠림 및 좌우 여백 제거
+   ========================================================= */
+.pc {
+  width: 100%;
+  padding: clamp(14px, 2vw, 24px);
+}
+.pc-heading {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+}
+.pc-setup {
+  max-width: none !important;
+  width: 100%;
+  margin-inline: auto;
+}
+.pc-setup h3,
+.pc-setup > p,
+.pc-setup .pc-mode-help {
+  text-align: center;
+}
+
+/* =========================================================
+   9번·10번 사진: 듣고 맞추기(글자·숫자 겹침 해결) & 품새 퀴즈(보기 잘림 해결)
+   ========================================================= */
+.ps-question-workspace {
+  height: auto !important;
+  min-height: 460px;
+  overflow: visible !important;
+  align-items: stretch;
+}
+.ps-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: visible;
+}
+.ps-listen-phase {
+  flex: none !important;
+  height: auto !important;
+  min-height: 0;
+  line-height: 1.35;
+  margin: 0;
+  word-break: keep-all;
+}
+.ps-listen-count {
+  flex: none !important;
+  display: block;
+  line-height: 1.15;
+  margin: 4px 0 0;
+}
+.ps-listen-step {
+  flex: none !important;
+  line-height: 1.4;
+}
+.ps-question-photo,
+.ps-listen-photo,
+.ps-hidden-photo {
+  min-height: 220px;
+  max-height: 52dvh;
+}
+.ps-question-photo,
+.ps-listen-photo {
+  width: auto !important;
+  max-width: 100%;
+  margin-inline: auto;
+  background: transparent !important;
+  border: 0 !important;
+}
+.ps-question-photo img,
+.ps-listen-photo img {
+  width: auto !important;
+  height: 100% !important;
+  max-width: 100%;
+  max-height: 52dvh;
+  object-fit: contain;
+  border-radius: 10px;
+}
+.ps-answer-panel {
+  justify-content: flex-start !important;
+  overflow: visible !important;
+  height: auto !important;
+  gap: 12px;
+  padding: 18px;
+}
+.ps-answers {
+  gap: 10px;
+}
+.ps-answers .ps-answer {
+  min-height: 58px;
+}
