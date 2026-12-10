@@ -7,6 +7,250 @@
   <meta name="robots" content="noindex,nofollow">
   <title>얼굴 출석 키오스크 — 도장 플레이룸</title>
   <link rel="stylesheet" href="/face-kiosk.css?v=20261210-room12">
+  <style>
+    /* 전체 레이아웃: 스크롤 없이 한 화면에 큰 카메라와 오른쪽 안내 패널 배치 */
+    html, body {
+      height: auto;
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+    .kiosk-shell {
+      width: min(1560px, 100%);
+      min-height: 100dvh;
+      padding: 12px clamp(12px, 1.8vw, 22px) 16px;
+      gap: 12px;
+    }
+    .kiosk-header {
+      min-height: 46px;
+      gap: 12px;
+    }
+    .kiosk-header small {
+      font-size: 13px;
+    }
+    .kiosk-header h1 {
+      font-size: clamp(24px, 2.6vw, 34px);
+    }
+    .kiosk-header .quiet-btn {
+      min-height: 44px;
+      padding: 8px 14px;
+      font-size: 16px;
+    }
+
+    /* 메인 키오스크 패널: 중앙 대형 카메라 + 오른쪽 슬림 안내 */
+    .kiosk-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: clamp(14px, 1.6vw, 20px);
+    }
+    .kiosk-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 310px;
+      gap: 16px;
+      align-items: stretch;
+    }
+    .camera-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+    }
+    .camera-frame {
+      width: 100%;
+      height: clamp(340px, 67dvh, 660px);
+      aspect-ratio: auto;
+      border-radius: 14px;
+    }
+    .face-guide {
+      width: 34%;
+      height: 70%;
+    }
+    .camera-actions {
+      margin-top: 12px;
+      display: flex;
+      justify-content: center;
+    }
+    .camera-actions .primary-btn {
+      width: min(360px, 100%);
+      min-height: 56px;
+      font-size: 20px;
+    }
+
+    /* 오른쪽 컴팩트 안내 패널 & 상단 설정 버튼 */
+    .result-card {
+      padding: 16px;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .result-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #2d3142;
+    }
+    .status-label {
+      font-size: 16px;
+    }
+    .kiosk-gear-btn {
+      min-height: 42px;
+      padding: 7px 12px;
+      border: 1.5px solid #f7be30;
+      border-radius: 10px;
+      background: #2b2638;
+      color: #ffe48b;
+      font-size: 15px;
+      font-weight: 800;
+      box-shadow: 0 3px 0 #08090f;
+      white-space: nowrap;
+    }
+    .result-card h2 {
+      margin: 10px 0 8px;
+      font-size: clamp(26px, 2.3vw, 34px);
+      line-height: 1.25;
+      letter-spacing: -0.04em;
+    }
+    .result-card p {
+      font-size: 16px;
+      line-height: 1.5;
+    }
+    .pending-arrivals {
+      margin-top: 10px;
+      font-size: 15px;
+    }
+    .match-confirm {
+      margin-top: 12px;
+      padding: 14px 12px;
+    }
+    .match-confirm b {
+      margin-bottom: 12px;
+      font-size: 24px;
+    }
+    .confirm-actions button {
+      min-height: 52px;
+      font-size: 18px;
+      padding: 10px 12px;
+    }
+    .result-bottom {
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid #252938;
+    }
+    .privacy-note {
+      margin-top: 0;
+      padding-top: 0;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .kiosk-footer {
+      margin-top: 6px;
+    }
+    .kiosk-footer .home-link {
+      min-height: 36px;
+      font-size: 15px;
+    }
+
+    /* 사범님 얼굴 등록·수정 플로팅 팝업 */
+    .enroll-panel:not([hidden]) {
+      position: fixed;
+      top: 72px;
+      right: 18px;
+      z-index: 60;
+      width: min(410px, calc(100vw - 28px));
+      max-height: calc(100dvh - 88px);
+      overflow-y: auto;
+      margin: 0;
+      padding: 18px;
+      border: 2px solid #f7be30;
+      border-radius: 18px;
+      background: #1b1c2d;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(247, 190, 48, 0.25);
+    }
+    .enroll-heading {
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .enroll-heading small {
+      font-size: 13px;
+      margin-bottom: 2px;
+    }
+    .enroll-heading h2 {
+      font-size: 24px;
+      margin-bottom: 6px;
+    }
+    .enroll-heading p {
+      font-size: 14px;
+      line-height: 1.45;
+      margin-bottom: 12px;
+    }
+    .enroll-heading .quiet-btn {
+      min-height: 40px;
+      padding: 6px 12px;
+      font-size: 15px;
+    }
+    .enroll-panel .pin-form {
+      flex-direction: column;
+      gap: 8px;
+      max-width: none;
+    }
+    .enroll-panel .pin-form input,
+    .enroll-panel .pin-form button {
+      width: 100%;
+      min-height: 50px;
+      font-size: 17px;
+    }
+    .enroll-panel .message {
+      margin-top: 10px;
+      font-size: 15px;
+      min-height: 22px;
+    }
+    .student-label {
+      margin: 12px 0 6px;
+      font-size: 16px;
+    }
+    .enroll-controls {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+    }
+    .enroll-controls select,
+    .enroll-controls button {
+      width: 100%;
+      min-height: 50px;
+      font-size: 17px;
+    }
+    .small-note {
+      margin-top: 10px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    @media (max-width: 820px) {
+      .kiosk-grid {
+        grid-template-columns: 1fr;
+      }
+      .camera-frame {
+        height: clamp(280px, 50dvh, 460px);
+      }
+      .face-guide {
+        width: 48%;
+        height: 74%;
+      }
+      .enroll-panel:not([hidden]) {
+        top: auto;
+        bottom: 14px;
+        right: 14px;
+        left: 14px;
+        width: auto;
+        max-height: 58dvh;
+      }
+    }
+  </style>
 </head>
 <body>
   <main class="kiosk-shell">
@@ -40,28 +284,46 @@
           </div>
           <div class="camera-actions">
             <button id="cameraBtn" class="primary-btn" type="button">카메라 시작</button>
-            <button id="enrollBtn" class="secondary-btn" type="button">얼굴 등록·수정</button>
           </div>
         </div>
+
         <div class="result-card">
-          <div class="status-label">출석 안내</div>
-          <div class="status-copy" role="status" aria-live="polite" aria-atomic="true"><h2 id="statusTitle">준비됐어요</h2><p id="statusText">화면을 보고 카메라 앞에 서 주세요.</p></div>
-          <div id="pendingArrivals" class="pending-arrivals" role="status" hidden></div>
-          <div id="matchConfirm" class="match-confirm" hidden>
-            <b id="matchName"></b>
-            <div class="confirm-actions">
-              <button id="confirmMatchBtn" class="primary-btn" type="button">네, 맞아요</button>
-              <button id="rejectMatchBtn" class="secondary-btn" type="button">아니에요</button>
+          <div>
+            <div class="result-top-bar">
+              <div class="status-label">출석 안내</div>
+              <button id="enrollBtn" class="kiosk-gear-btn" type="button" aria-label="얼굴 등록 설정 열기">⚙ 등록·설정</button>
+            </div>
+            <div class="status-copy" role="status" aria-live="polite" aria-atomic="true">
+              <h2 id="statusTitle">준비됐어요</h2>
+              <p id="statusText">카메라 앞에 서 주세요.</p>
+            </div>
+            <div id="pendingArrivals" class="pending-arrivals" role="status" hidden></div>
+            <div id="matchConfirm" class="match-confirm" hidden>
+              <b id="matchName"></b>
+              <div class="confirm-actions">
+                <button id="confirmMatchBtn" class="primary-btn" type="button">네, 맞아요</button>
+                <button id="rejectMatchBtn" class="secondary-btn" type="button">아니에요</button>
+              </div>
             </div>
           </div>
-          <div class="privacy-note">얼굴 사진은 저장하거나 서버에 보내지 않습니다. 이 태블릿에 얼굴 특징값만 보관합니다.</div>
-          <div class="kiosk-footer"><a class="home-link" href="/">도장 플레이룸으로</a></div>
+
+          <div class="result-bottom">
+            <div class="privacy-note">사진은 저장·전송되지 않으며, 태블릿에 얼굴 특징값만 보관됩니다.</div>
+            <div class="kiosk-footer"><a class="home-link" href="/">도장 플레이룸으로</a></div>
+          </div>
         </div>
       </div>
     </section>
 
     <section id="enrollPanel" class="panel enroll-panel" aria-labelledby="enrollTitle" hidden>
-      <div class="enroll-heading"><div><small>사범님 전용</small><h2 id="enrollTitle">얼굴 등록·수정</h2><p>사범님 PIN을 확인한 뒤, 학생 한 명씩 화면을 보고 등록해 주세요.</p></div><button id="closeEnrollBtn" class="quiet-btn" type="button">닫기</button></div>
+      <div class="enroll-heading">
+        <div>
+          <small>사범님 전용 설정</small>
+          <h2 id="enrollTitle">얼굴 등록·수정</h2>
+          <p>PIN 확인 후 학생을 선택하고 카메라를 보며 등록하세요.</p>
+        </div>
+        <button id="closeEnrollBtn" class="quiet-btn" type="button">닫기</button>
+      </div>
       <form id="enrollGateForm" class="pin-form">
         <label class="sr-only" for="enrollPinInput">등록용 사범님 PIN 확인</label>
         <input id="enrollPinInput" type="password" inputmode="numeric" autocomplete="current-password" placeholder="사범님 PIN 확인" required>
@@ -75,9 +337,10 @@
           <button id="captureEnrollBtn" class="primary-btn" type="button">얼굴 등록 시작</button>
           <button id="deleteFaceBtn" class="danger-btn" type="button">저장된 얼굴 삭제</button>
         </div>
-        <p class="small-note">얼굴 특징값만 이 태블릿에 저장됩니다. 학생을 바꾸거나 태블릿을 초기화하면 다시 등록해야 합니다.</p>
+        <p class="small-note">얼굴 특징값만 이 태블릿에 저장됩니다.</p>
       </div>
     </section>
+
     <div id="globalMessage" class="global-message" role="status" aria-live="polite"></div>
   </main>
 
