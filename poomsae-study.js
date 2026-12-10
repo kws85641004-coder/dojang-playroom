@@ -87,7 +87,10 @@
       if (typeof value !== 'string' || !value.trim()) return '';
       try {
         const url = new URL(value, doc.baseURI);
-        return /^(https?:|file:)$/.test(url.protocol) && url.origin === new URL(doc.baseURI).origin ? url.href : '';
+        if (!/^(https?:|file:)$/.test(url.protocol) || url.origin !== new URL(doc.baseURI).origin) return '';
+        // Bump this revision when replacing Taegeuk photos without changing their paths.
+        if (/^\/assets\/poomsae\/taegeuk-[1-8]\/step-\d+\.webp$/.test(url.pathname)) url.searchParams.set('v', '20261210-photo-clean-1');
+        return url.href;
       } catch (_) { return ''; }
     }
     function photo(card, cls, concealName) {
@@ -152,7 +155,7 @@
         heading.append(node('p', '', '마지막 제출 자료를 따로 모았어요. 기본동작과 겹치는 사진도 그대로 확인해요.'));
       } else {
         heading.className = 'ps-heading';
-        heading.append(node('p', '', state.tab === 'learn' ? '퀴즈와 듣고 맞추기의 답안지예요. 실제 동작은 1번부터, 연결 동작은 12.1·12.2처럼 묶어서 배워요. 차렷·준비·바로·쉬어는 세지 않아요. 사진 속 원본 번호와 동작 이름은 그대로예요.' : state.tab === 'basic' ? '사진을 누르면 크게 볼 수 있어요. 원본 번호와 동작 이름을 그대로 따라가요.' : state.tab === 'quiz' ? '품새 배우기에서 배운 번호와 동작 이름이 그대로 출제돼요.' : '품새 배우기의 번호와 동작을 순서대로 들어요. 준비 안내 뒤 3초를 기다려요.'));
+        heading.append(node('p', '', state.tab === 'learn' ? '퀴즈와 듣고 맞추기의 답안지예요. 실제 동작은 1번부터, 연결 동작은 12.1·12.2처럼 묶어서 배워요. 차렷·준비·바로·쉬어는 세지 않아요. 사진의 동작 이름은 그대로 유지했어요.' : state.tab === 'basic' ? '사진을 누르면 크게 볼 수 있어요. 원본 번호와 동작 이름을 그대로 따라가요.' : state.tab === 'quiz' ? '품새 배우기에서 배운 번호와 동작 이름이 그대로 출제돼요.' : '품새 배우기의 번호와 동작을 순서대로 들어요. 준비 안내 뒤 3초를 기다려요.'));
       }
       filters.replaceChildren(); filters.hidden = state.tab === 'required';
       if (state.tab === 'basic') {

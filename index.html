@@ -443,7 +443,7 @@
   <script src="/spec-records.js?v=20261210-room14" defer></script>
   <script src="/class-tools.js?v=20261210-room14" defer></script>
   <script src="/poomsae-data.js?v=20261210-room11" defer></script>
-  <script src="/poomsae-study.js?v=20261210-room11" defer></script>
+  <script src="/poomsae-study.js?v=20261210-room15" defer></script>
   <script>
     (function () {
       /* =========================================================
@@ -860,12 +860,12 @@
           const second = group[1];
           detailPhoto.innerHTML = `
             <div class="ps-linked-item">
-              <img src="${first.image}" alt="${first.label || ''}" draggable="false">
+              <img src="${first.image}?v=20261210-photo-clean-1" alt="${first.label || ''}" draggable="false">
               <span class="ps-linked-tag">${first.step} · ${first.label || ''}${first.stance ? ' (' + first.stance + ')' : ''}</span>
             </div>
             <span class="ps-linked-arrow" aria-hidden="true">→</span>
             <div class="ps-linked-item">
-              <img src="${second.image}" alt="${second.label || ''}" draggable="false">
+              <img src="${second.image}?v=20261210-photo-clean-1" alt="${second.label || ''}" draggable="false">
               <span class="ps-linked-tag">${second.step} · ${second.label || ''}${second.stance ? ' (' + second.stance + ')' : ''}</span>
             </div>
           `;
