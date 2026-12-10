@@ -89,7 +89,7 @@
         const url = new URL(value, doc.baseURI);
         if (!/^(https?:|file:)$/.test(url.protocol) || url.origin !== new URL(doc.baseURI).origin) return '';
         // Bump this revision when replacing Taegeuk photos without changing their paths.
-        if (/^\/assets\/poomsae\/taegeuk-[1-8]\/step-\d+\.webp$/.test(url.pathname)) url.searchParams.set('v', '20261210-photo-clean-1');
+        if (/^\/assets\/poomsae\/taegeuk-[1-8]\/step-\d+\.webp$/.test(url.pathname)) url.searchParams.set('v', '20261210-photo-clean-2');
         return url.href;
       } catch (_) { return ''; }
     }

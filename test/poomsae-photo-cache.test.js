@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const root = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'poomsae-study.js'), 'utf8');
-const revision = '20261210-photo-clean-1';
+const revision = '20261210-photo-clean-2';
 
 // Exercise the private URL helper without a DOM dependency or test-only public API.
 // poomsae-numbering.test.js separately covers all rendered learning/quiz/listening mappings.
@@ -24,6 +24,11 @@ test('all eight Taegeuk photo sets get a stable new cache key without mutating s
   const sets = data.sets.filter(set => /^taegeuk-[1-8]$/.test(set.id));
   assert.equal(sets.length, 8);
   for (const set of sets) {
+    const labels = set.cards.map(card => card.label);
+    assert.equal(labels.length >= 4, true, set.id + ' has four bookend cards');
+    assert.equal(labels.slice(0, 2).join('|'), '차렷|준비', set.id + ' opening labels are preserved');
+    assert.equal(labels.slice(-2).join('|'), '바로|쉬어', set.id + ' closing labels are preserved');
+    assert.equal(labels.filter(label => ['차렷', '준비', '바로', '쉬어'].includes(label)).length, 4, set.id + ' has exactly four bookend labels');
     for (const card of set.cards) {
       const oldURL = new URL(card.image, 'https://dojang.example/');
       const nextURL = new URL(safeImage(card.image));
@@ -67,7 +72,8 @@ test('cache revision retains the existing same-origin image safety checks', () =
 
 test('linked-pair photos in the latest application HTML use the same photo cache revision', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.ok(html.includes('/poomsae-study.js?v=20261210-room16'), 'updated helper script bypasses stale browser cache');
   for (const key of ['first', 'second']) {
-    assert.ok(html.includes('src="${' + key + '.image}?v=' + revision + '"'), key + ' linked photo bypasses stale image cache');
+    assert.ok(html.includes('src="${' + key + '.image}?v=20261210-photo-clean-2"'), key + ' linked photo bypasses stale image cache');
   }
 });
