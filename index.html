@@ -190,5 +190,45 @@
   <script src="/class-tools.js?v=20261210-room14" defer></script>
   <script src="/poomsae-data.js?v=20261210-room11" defer></script>
   <script src="/poomsae-study.js?v=20261210-room11" defer></script>
+  <script>
+    (function () {
+      const origScrollIntoView = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function (arg) {
+        const gallery = this.closest && this.closest('.ps-gallery, .ps-care-gallery');
+        if (gallery) {
+          const gRect = gallery.getBoundingClientRect();
+          const elRect = this.getBoundingClientRect();
+          const left = gallery.scrollLeft + (elRect.left - gRect.left) - (gRect.width - elRect.width) / 2;
+          gallery.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+          return;
+        }
+        return origScrollIntoView.call(this, arg);
+      };
+      const origFocus = HTMLElement.prototype.focus;
+      HTMLElement.prototype.focus = function (opts) {
+        if (this.closest && this.closest('.ps-studio')) {
+          return origFocus.call(this, Object.assign({}, opts, { preventScroll: true }));
+        }
+        return origFocus.call(this, opts);
+      };
+      document.addEventListener('click', function (e) {
+        const btn = e.target && e.target.closest && e.target.closest('.ps-detail-controls button, .ps-gallery-card, .ps-care-card');
+        if (!btn) return;
+        const savedY = window.scrollY;
+        const lock = () => {
+          if (Math.abs(window.scrollY - savedY) <= 1) return;
+          const root = document.documentElement;
+          const prev = root.style.scrollBehavior;
+          root.style.scrollBehavior = 'auto';
+          window.scrollTo(window.scrollX, savedY);
+          root.scrollTop = savedY;
+          root.style.scrollBehavior = prev;
+        };
+        Promise.resolve().then(lock);
+        requestAnimationFrame(lock);
+        setTimeout(lock, 60);
+      }, true);
+    })();
+  </script>
 </body>
 </html>
