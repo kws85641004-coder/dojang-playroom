@@ -205,6 +205,7 @@
     .mg-bomb-sound-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
     .mg-bomb-sound-row input[type="range"]{flex:1 1 200px;height:36px;accent-color:#f28fb7;cursor:pointer}
     .mg-bomb-test-btn{min-height:44px;padding:8px 14px;border:1px solid #f28fb7;border-radius:9px;background:#2c1d28;color:#ffd4df;font-size:15px;font-weight:800;white-space:nowrap}
+    .mg-bomb-sound-note{margin:0;font-size:13px;color:#b8b9cd;line-height:1.45}
 
     /* 스톱워치 · 기본 타이머 · 인터벌 */
     #app .ts-root{min-height:0}
@@ -514,10 +515,13 @@
       }, true);
 
       /* =========================================================
-         2. 폭탄 게임: "준비" → "시작!" 음성과 글자 표시 + 강력한 새 폭발음
+         2. 폭탄 게임: "준비" → "시작!" 음성과 글자 표시
+            + 현재의 500%를 기본 100%로 설정한 고출력 폭발음 (0~200% 조절)
          ========================================================= */
-      const BOMB_VOL_KEY = 'dojang_bomb_volume_pct';
+      const BOMB_VOL_KEY = 'dojang_bomb_volume_v2_pct';
       let audioCtx = null;
+      let loudnessCurveCache = null;
+      let loudnessDriveCache = 0;
       let bombPrepTimer1 = null;
       let bombPrepTimer2 = null;
       let bypassBombIntercept = false;
@@ -528,21 +532,41 @@
       }
 
       function getBombVolume() {
-        const saved = Number(localStorage.getItem(BOMB_VOL_KEY));
-        return Number.isFinite(saved) && saved >= 0 && saved <= 200 ? saved : 150;
+        const raw = localStorage.getItem(BOMB_VOL_KEY);
+        if (raw === null || raw === '') return 100;
+        const saved = Number(raw);
+        return Number.isFinite(saved) && saved >= 0 && saved <= 200 ? saved : 100;
+      }
+
+      function formatBombVolumeLabel(pct) {
+        return pct === 100 ? '100% (기본 · 이전 500%)' : pct + '%';
       }
 
       function unlockAudio() {
         try {
           const Ctx = window.AudioContext || window.webkitAudioContext;
           if (!Ctx) return null;
-          if (!audioCtx) audioCtx = new Ctx();
+          if (!audioCtx || audioCtx.state === 'closed') audioCtx = new Ctx();
           if (audioCtx.state === 'suspended') audioCtx.resume();
           return audioCtx;
         } catch (_) { return null; }
       }
 
       document.addEventListener('pointerdown', unlockAudio, { passive: true });
+
+      function getLoudnessCurve(drive) {
+        if (loudnessCurveCache && loudnessDriveCache === drive) return loudnessCurveCache;
+        const n = 44100;
+        const curve = new Float32Array(n);
+        const norm = Math.tanh(drive) || 1;
+        for (let i = 0; i < n; i++) {
+          const x = (i * 2) / n - 1;
+          curve[i] = Math.tanh(x * drive) / norm;
+        }
+        loudnessCurveCache = curve;
+        loudnessDriveCache = drive;
+        return curve;
+      }
 
       function speakKoreanCue(text) {
         const soundBtn = document.getElementById('soundToggle');
@@ -561,7 +585,7 @@
         } catch (_) {}
       }
 
-      // 기존 약한 부저음 대신 폭탄 게임에서는 새 폭발음만 울리도록 처리
+      // 폭탄 게임의 기존 약한 부저음 차단
       window.addEventListener('load', function () {
         const origPlaySound = window.playGameSound;
         if (typeof origPlaySound === 'function') {
@@ -573,7 +597,7 @@
         }
       });
 
-      // 새 폭탄 소리: 태블릿 스피커에서 크고 시원하게 터지는 4중 레이어 폭발음
+      // 100% = 기존 500% 출력, 200% = 기존 1000% 출력 고음압 폭발음
       function playBombExplosion(isTest) {
         const soundBtn = document.getElementById('soundToggle');
         if (!isTest && soundBtn && soundBtn.getAttribute('aria-pressed') === 'false') return;
@@ -582,80 +606,99 @@
         const ctx = unlockAudio();
         if (!ctx) return;
 
-        const now = ctx.currentTime;
-        const gainScale = Math.min(2.8, (pct / 100) * 1.35);
+        const ratio = pct / 100; // 0.0 ~ 2.0 (1.0 = 이전 500%)
+        const now = ctx.currentTime + 0.01;
+
+        // 500% 기준 음압 증폭 체인: preGain -> soft-clipper(WaveShaper) -> Limiter -> masterGain
+        const preGain = ctx.createGain();
+        preGain.gain.setValueAtTime(5.0 * ratio, now);
+
+        const shaper = ctx.createWaveShaper();
+        shaper.curve = getLoudnessCurve(Math.max(1.2, 4.5 * ratio));
+        shaper.oversample = '2x';
+
+        const limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.setValueAtTime(-3, now);
+        limiter.knee.setValueAtTime(2, now);
+        limiter.ratio.setValueAtTime(12, now);
+        limiter.attack.setValueAtTime(0.001, now);
+        limiter.release.setValueAtTime(0.14, now);
 
         const master = ctx.createGain();
-        master.gain.setValueAtTime(gainScale, now);
+        master.gain.setValueAtTime(Math.min(1.8, 0.95 * Math.pow(ratio, 0.7)), now);
+
+        preGain.connect(shaper);
+        shaper.connect(limiter);
+        limiter.connect(master);
         master.connect(ctx.destination);
 
-        // 레이어 1: 고음 급강하 경고 시그널 ("삐-펑!") - 태블릿 스피커에서 매우 크게 들림
+        // 1) 초강력 고음 경고 시그널 ("삐-펑!") - 태블릿 스피커 최대 효율 대역
         const siren = ctx.createOscillator();
         const sirenGain = ctx.createGain();
         siren.type = 'sawtooth';
-        siren.frequency.setValueAtTime(2200, now);
-        siren.frequency.exponentialRampToValueAtTime(320, now + 0.16);
-        sirenGain.gain.setValueAtTime(0.65, now);
-        sirenGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        siren.frequency.setValueAtTime(2400, now);
+        siren.frequency.exponentialRampToValueAtTime(420, now + 0.17);
+        sirenGain.gain.setValueAtTime(0.95, now);
+        sirenGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
         siren.connect(sirenGain);
-        sirenGain.connect(master);
+        sirenGain.connect(preGain);
         siren.start(now);
-        siren.stop(now + 0.23);
+        siren.stop(now + 0.25);
 
-        // 레이어 2: 묵직한 폭발 타격 펀치 ("쾅!")
+        // 2) 강렬한 타격 펀치 ("쾅!!")
         const punch = ctx.createOscillator();
         const punchGain = ctx.createGain();
-        punch.type = 'triangle';
-        punch.frequency.setValueAtTime(260, now + 0.04);
-        punch.frequency.exponentialRampToValueAtTime(42, now + 0.55);
-        punchGain.gain.setValueAtTime(1.15, now + 0.04);
-        punchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+        punch.type = 'square';
+        punch.frequency.setValueAtTime(320, now + 0.03);
+        punch.frequency.exponentialRampToValueAtTime(65, now + 0.52);
+        punchGain.gain.setValueAtTime(1.1, now + 0.03);
+        punchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
         punch.connect(punchGain);
-        punchGain.connect(master);
-        punch.start(now + 0.04);
-        punch.stop(now + 0.68);
+        punchGain.connect(preGain);
+        punch.start(now + 0.03);
+        punch.stop(now + 0.65);
 
-        // 레이어 3: 선명한 중·고음 화약 파열음 ("콰아아앙!!")
-        const duration = 1.45;
+        // 3) 고밀도 화약 폭발음 ("콰아아아앙!!")
+        const duration = 1.5;
         const bufferSize = Math.floor(ctx.sampleRate * duration);
         const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
         const data = buffer.getChannelData(0);
         for (let i = 0; i < bufferSize; i++) {
-          const env = Math.exp(-i / (ctx.sampleRate * 0.38));
-          const crackle = (i % 190 < 45) ? 1.0 : 0.72;
-          data[i] = (Math.random() * 2 - 1) * env * crackle;
+          const env = Math.exp(-i / (ctx.sampleRate * 0.42));
+          const burst = (i % 160 < 55) ? 1.0 : 0.8;
+          data[i] = (Math.random() * 2 - 1) * env * burst;
         }
         const noise = ctx.createBufferSource();
         noise.buffer = buffer;
 
         const band = ctx.createBiquadFilter();
         band.type = 'bandpass';
-        band.frequency.setValueAtTime(1150, now + 0.04);
-        band.frequency.exponentialRampToValueAtTime(340, now + 1.2);
-        band.Q.setValueAtTime(0.65, now + 0.04);
+        band.frequency.setValueAtTime(1400, now + 0.03);
+        band.frequency.exponentialRampToValueAtTime(420, now + 1.25);
+        band.Q.setValueAtTime(0.55, now + 0.03);
 
         const noiseGain = ctx.createGain();
-        noiseGain.gain.setValueAtTime(1.35, now + 0.04);
+        noiseGain.gain.setValueAtTime(1.5, now + 0.03);
         noiseGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
         noise.connect(band);
         band.connect(noiseGain);
-        noiseGain.connect(master);
-        noise.start(now + 0.04);
+        noiseGain.connect(preGain);
+        noise.start(now + 0.03);
         noise.stop(now + duration);
 
-        // 레이어 4: 여운 서브 럼블
+        // 4) 잔향 폭발 울림
         const rumble = ctx.createOscillator();
         const rumbleGain = ctx.createGain();
-        rumble.type = 'square';
-        rumble.frequency.setValueAtTime(95, now + 0.05);
-        rumble.frequency.exponentialRampToValueAtTime(28, now + 1.05);
-        rumbleGain.gain.setValueAtTime(0.32, now + 0.05);
-        rumbleGain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+        rumble.type = 'sawtooth';
+        rumble.frequency.setValueAtTime(135, now + 0.05);
+        rumble.frequency.exponentialRampToValueAtTime(45, now + 1.1);
+        rumbleGain.gain.setValueAtTime(0.75, now + 0.05);
+        rumbleGain.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
         rumble.connect(rumbleGain);
-        rumbleGain.connect(master);
+        rumbleGain.connect(preGain);
         rumble.start(now + 0.05);
-        rumble.stop(now + 1.2);
+        rumble.stop(now + 1.25);
       }
 
       // 폭탄 게임 시작 버튼 클릭 시 "준비" -> "시작!" 글자 및 음성 출력
@@ -668,7 +711,7 @@
           const minVal = minInp ? Number(minInp.value) : 8;
           const maxVal = maxInp ? Number(maxInp.value) : 35;
           if (!Number.isInteger(minVal) || !Number.isInteger(maxVal) || minVal < 1 || maxVal > 600 || minVal >= maxVal) {
-            return; // 유효성 오류는 원래 경고 메시지로 처리
+            return;
           }
           e.preventDefault();
           e.stopPropagation();
@@ -728,12 +771,13 @@
         box.innerHTML = `
           <div class="mg-bomb-sound-head">
             <label for="bombVolumeSlider">폭탄 폭발음 크기</label>
-            <output id="bombVolumeOut">${initPct}%</output>
+            <output id="bombVolumeOut">${formatBombVolumeLabel(initPct)}</output>
           </div>
           <div class="mg-bomb-sound-row">
             <input id="bombVolumeSlider" type="range" min="0" max="200" step="10" value="${initPct}">
             <button type="button" class="mg-bomb-test-btn" id="bombSoundTestBtn" data-suppress-game-speech>🔊 폭탄 소리 들어보기</button>
           </div>
+          <p class="mg-bomb-sound-note">100%가 이전 500% 음량(기본)이며, 0%~200% 사이로 조절할 수 있어요.</p>
         `;
         settingsBody.appendChild(box);
 
@@ -744,7 +788,7 @@
         slider.addEventListener('input', function () {
           const val = Number(slider.value);
           localStorage.setItem(BOMB_VOL_KEY, String(val));
-          out.textContent = val + '%';
+          out.textContent = formatBombVolumeLabel(val);
         });
         testBtn.addEventListener('click', function () {
           playBombExplosion(true);
@@ -756,7 +800,6 @@
          ========================================================= */
       function baseStepKey(step) {
         const s = String(step || '').trim();
-        // 6a/6b, 13.1/13.2, 11-1/11-2 등 기본 번호 추출
         const m = /^(\d+)(?:[.\-]\d+|[a-z])$/i.exec(s);
         return m ? m[1] : '';
       }
@@ -767,7 +810,6 @@
         const dataSets = window.PoomsaePhotoData && window.PoomsaePhotoData.sets;
         if (!Array.isArray(dataSets)) return;
 
-        // 현재 활성화된 탭과 장(1~8장) 파악
         const activeTab = studio.querySelector('.ps-nav .ps-tab[aria-pressed="true"]');
         const tabLabel = activeTab ? activeTab.textContent.trim() : '';
         if (tabLabel !== '품새 배우기') return;
@@ -780,7 +822,6 @@
 
         const cards = setObj.cards;
 
-        // 하단 작은 순서 목록 카드에 '연결 2동작' 배지 표시
         const galleryCards = studio.querySelectorAll('.ps-gallery .ps-gallery-card');
         galleryCards.forEach((btnEl, idx) => {
           const card = cards[idx];
@@ -796,7 +837,6 @@
           }
         });
 
-        // 현재 선택된 동작이 연결 동작이면 큰 사진 영역에 2장 나란히 표시
         const posEl = studio.querySelector('.ps-detail .ps-position');
         const posMatch = posEl && /(\d+)\s*\/\s*(\d+)/.exec(posEl.textContent || '');
         if (!posMatch) return;
@@ -852,7 +892,6 @@
       let lastSignalText = '';
 
       const observer = new MutationObserver(function () {
-        // 반응 게임에서 동작이 바뀔 때 현재 스크롤 위치 유지
         const signalDisplay = document.querySelector('#app .mg-root[data-game="signal"] .mg-display');
         if (signalDisplay) {
           const st = signalDisplay.getAttribute('data-state') || '';
@@ -870,7 +909,6 @@
           lastSignalText = '';
         }
 
-        // 폭탄 게임 설정 삽입 및 폭발음 트리거
         injectBombSoundControl();
         const display = document.querySelector('#app .mg-root[data-game="bomb"] .mg-display');
         if (!display) {
@@ -883,7 +921,6 @@
           lastBombState = st;
         }
 
-        // 품새 배우기 연결 동작 2장 표시
         enhancePoomsaeLinkedPairs();
       });
 
