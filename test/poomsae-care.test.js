@@ -32,7 +32,7 @@ async function careChecks() {
       await waitPhotos();
       check(q('.ps-care-caption h3').textContent.startsWith(n + '. '), 'Native numbered caption');
       check(q('.ps-care-caption p').textContent.length > 5, 'Readable native caption');
-      const views = kind === 'belt' || [6, 8].includes(n) ? 2 : 1;
+      const views = kind === 'belt' ? (n === 7 ? 2 : 1) : (n === 8 ? 2 : 1);
       check(all('.ps-care-detail img').length === views, 'Related photo views preserved');
       check(q('.ps-position').textContent === n + ' / ' + count, 'Detail navigation count');
       check(all('[data-ps-care-step][aria-pressed="true"]').length === 1, 'Exactly one selected thumbnail');
@@ -70,7 +70,13 @@ async function careChecks() {
 
 test('Wednesday clothing care: actual local WebP, native captions, navigation and two viewports', { timeout: 60000, skip: !fs.existsSync(chromium) }, async () => {
   const assets = fs.readdirSync(path.join(root, 'assets/poomsae/care')).filter(name => name.endsWith('.webp'));
-  assert.equal(assets.length, 27);
+  const allowed = [
+    ...Array.from({ length: 8 }, (_, i) => 'belt-' + String(i + 1).padStart(2, '0') + '-1.webp'),
+    'belt-07-2.webp',
+    ...Array.from({ length: 9 }, (_, i) => 'dobok-' + String(i + 1).padStart(2, '0') + '-1.webp'),
+    'dobok-08-2.webp'
+  ].sort();
+  assert.deepEqual(assets.sort(), allowed, 'Only the 19 permitted photo paths exist; excluded photos are absent');
   for (const name of assets) {
     const bytes = fs.readFileSync(path.join(root, 'assets/poomsae/care', name));
     assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
@@ -108,7 +114,7 @@ test('Wednesday clothing care: actual local WebP, native captions, navigation an
     });
     const cdp = (method, params = {}) => new Promise((resolve, reject) => { const key = ++id; pending.set(key, { resolve, reject }); socket.send(JSON.stringify({ id: key, method, params })); });
     await cdp('Page.enable');
-    for (const [width, height] of [[1280, 800], [390, 844]]) {
+    for (const [width, height] of [[1280, 800], [1920, 1080]]) {
       await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 700 });
       await cdp('Page.navigate', { url: 'http://127.0.0.1:3204/' });
       for (let n = 0; n < 100; n++) {

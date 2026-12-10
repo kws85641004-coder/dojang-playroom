@@ -7,25 +7,25 @@
   // Care photos are independent of the original movement/quiz datasets.
   const CARE = {
     belt: [
-      ['허리에 감싸기', '띠 가운데를 허리에 대고 감싼 뒤, 양 끝을 앞으로 모아요.'],
-      ['길이 맞추기', '양 끝의 길이를 같게 맞추고 꼬인 부분을 펴요.'],
-      ['겹쳐 올리기', '왼쪽 띠를 위로 겹쳐요. 뒤쪽 띠를 아래에서 위로 넣어 빼요.'],
-      ['위쪽 띠 내리기', '가운데가 꼬이지 않았는지 확인하고 위쪽 띠를 아래로 내려요.'],
-      ['고리 만들기', '아래쪽 띠를 둥글게 구부려 고리를 만들어요.'],
-      ['고리 통과하기', '위쪽 띠 밑으로 고리를 넣어 통과시켜요.'],
-      ['단단히 당기기', '양 끝을 잡고 앞으로 당겨 매듭을 단단하게 만들어요.'],
-      ['도복 정리하기', '구겨진 도복을 펴고 매듭과 양 끝을 단정하게 정리해요.']
+      ['허리에 띠 감기', '띠 가운데를 허리에 대고 감싼 뒤, 양 끝을 앞으로 가져와요.'],
+      ['양 끝 맞추기', '양 끝의 길이를 맞추고 꼬인 곳을 펴요.'],
+      ['띠 겹쳐 매듭 만들기', '왼쪽 띠 위에 오른쪽 띠를 올려요. 위쪽 띠를 아래에서 위로 넣어 쭉 당겨요.'],
+      ['위쪽 띠 내리기', '가운데 매듭이 꼬이지 않았는지 보고, 위로 올라간 띠를 아래로 내려요.'],
+      ['아래쪽 띠 구부리기', '아래쪽 띠를 둥글게 구부려요.'],
+      ['위쪽 띠 고리에 넣기', '위쪽 띠 끝을 고리에 넣어 통과시켜요.'],
+      ['양 끝 당기기', '양 끝을 옆으로 당겨 매듭을 단단하게 만들어요.', 2],
+      ['도복 정리하기', '구겨진 도복을 가지런히 정리해요.']
     ],
     dobok: [
       ['상의 펼치기', '도복 상의를 펼쳐 놓아요.'],
       ['소매 접기', '양 소매를 안쪽으로 접어요.'],
-      ['바지 올리기', '도복 바지를 상의 위에 올려 놓아요.'],
-      ['양옆 접기', '상의 양옆을 안쪽으로 접어요.'],
-      ['위아래 접기', '위아래로 반을 접어요.'],
+      ['바지 올리기', '도복 바지를 상의 위에 올려요.'],
+      ['상의 양옆 접기', '상의 양옆을 안쪽으로 접어요.'],
+      ['위아래로 반 접기', '도복을 위아래로 반 접어요.'],
       ['한 번 더 접기', '접은 도복을 다시 반으로 접어요.'],
       ['띠 위에 놓기', '띠를 깔고 그 위에 접은 도복을 올려요.'],
-      ['띠로 묶기', '띠로 도복을 감싸 묶어요.'],
-      ['가방에 넣기', '묶은 도복을 가방에 깔끔하게 넣어요.']
+      ['띠로 묶기', '띠로 도복을 묶어요.', 2],
+      ['가방에 넣기', '묶은 도복을 가방에 넣어요.']
     ]
   };
   const BASICS = [['basic-stance', '서기'], ['basic-block', '막기 1'], ['basic-hand', '막기 2'], ['basic-kick', '차기'], ['basic-other', '치기·지르기']];
@@ -90,6 +90,7 @@
         if (!/^(https?:|file:)$/.test(url.protocol) || url.origin !== new URL(doc.baseURI).origin) return '';
         // Bump this revision when replacing Taegeuk photos without changing their paths.
         if (/^\/assets\/poomsae\/taegeuk-[1-8]\/step-\d+\.webp$/.test(url.pathname)) url.searchParams.set('v', '20261210-photo-clean-2');
+        if (/^\/assets\/poomsae\/care\/(?:belt|dobok)-\d{2}-[12]\.webp$/.test(url.pathname)) url.searchParams.set('v', '20261210-care-clean-1');
         return url.href;
       } catch (_) { return ''; }
     }
@@ -190,7 +191,7 @@
         root.append(dialog); dialog.showModal(); dismiss.focus();
       }
       const paths = position => {
-        const count = kind === 'belt' || [5, 7].includes(position) ? 2 : 1;
+        const count = steps[position][2] || 1;
         return Array.from({ length: count }, (_, view) => '/assets/poomsae/care/' + kind + '-' + String(position + 1).padStart(2, '0') + '-' + (view + 1) + '.webp');
       };
       function select(position, reveal) {
