@@ -35,7 +35,9 @@
     .classroom-fit .workspace{flex:1 0 auto;min-height:0}
     .classroom-fit .main-content,.main-content{height:auto!important;overflow:visible!important;padding:12px clamp(6px,1vw,14px) 24px!important}
 
-    /* [줄넘기 기록실] 요약 4칸 삭제 + 기록 입력(상단 가로) + 우리의 최고 기록(하단 가로) */
+    /* =========================================================
+       [줄넘기 기록실] 요약 4칸 삭제 + 기록 입력(상단 가로) + 우리의 최고 기록(하단 가로)
+       ========================================================= */
     .jump-record-room{width:100%!important;max-width:100%!important;margin:0!important;padding:0!important}
     .jump-record-header{margin-bottom:8px!important;flex-wrap:wrap!important;gap:10px!important}
     .jump-record-room .jump-record-status{margin-bottom:12px!important}
@@ -60,7 +62,9 @@
       .jump-record-best-actions{grid-column:auto!important}
     }
 
-    /* [출석 체크 · 얼굴출석 대기 · 스펙쌓기] 날짜 잘림 & 화면 넘침 해결 */
+    /* =========================================================
+       [출석 체크 · 얼굴출석 대기 · 스펙쌓기] 날짜 잘림 & 화면 넘침 해결
+       ========================================================= */
     #app input[type="date"],.spec-shell input[type="date"]{
       width:auto!important;min-width:185px!important;max-width:100%!important;min-height:46px!important;
       padding:8px 10px!important;font-size:16px!important;font-variant-numeric:tabular-nums;letter-spacing:-.02em;flex:0 0 auto
@@ -72,7 +76,9 @@
     #activityRoot,#activityRoot>div{width:100%!important;max-width:100%!important;min-width:0!important;overflow-x:hidden!important}
     #activityRoot [style*="display:flex"],#activityRoot [style*="display: flex"]{flex-wrap:wrap!important;max-width:100%!important}
 
-    /* [스펙쌓기] 여백 없이 가로 세로 순차 배치 + 화려한 순위표 테마 */
+    /* =========================================================
+       [스펙쌓기] 여백 없이 가로 세로 순차 배치 + 화려한 순위표 테마
+       ========================================================= */
     .spec-shell{width:100%!important;max-width:100%!important;margin:0!important;padding:4px 0 0!important;overflow:visible!important}
     .spec-header{margin:0 0 14px!important;padding:4px 4px 0!important;align-items:center!important;flex-wrap:wrap!important;gap:10px!important}
     .spec-header h2{font-size:clamp(26px,2.8vw,36px)!important;line-height:1.25!important;margin:2px 0 4px!important}
@@ -80,8 +86,6 @@
     .spec-layout{display:flex!important;flex-direction:column!important;gap:16px!important;width:100%!important}
     .spec-layout>*{width:100%!important;max-width:100%!important;margin:0!important}
     .spec-panel,.spec-form{padding:16px 14px!important;border-radius:16px!important}
-
-    /* ① 순위표: 최상단 가로 배치 + 화려한 챔피언/메달 테마 */
     .spec-ranking{
       order:1!important;position:relative;
       background:linear-gradient(135deg,#271b42 0%,#18273c 52%,#1b312d 100%)!important;
@@ -105,36 +109,95 @@
     .spec-ranking-list li:nth-child(2) button{border:2px solid #cbd5e1!important;background:linear-gradient(135deg,#2c3545,#222238)!important}
     .spec-ranking-list li:nth-child(3) button{border:2px solid #f59e0b!important;background:linear-gradient(135deg,#3c2920,#232036)!important}
     .spec-ranking-list button[aria-pressed="true"]{border:2px solid #80dfc2!important;background:linear-gradient(135deg,#1f4d44,#1b3244)!important}
-
-    /* ② 상세기록표 */
     .spec-layout>.spec-panel:not(.spec-ranking){order:2!important}
     .spec-filters{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(150px,230px)!important;gap:10px!important}
     .spec-student-row{grid-template-columns:minmax(90px,120px) minmax(0,1fr)!important}
     .spec-stickers{grid-template-columns:repeat(auto-fill,minmax(175px,1fr))!important}
-
-    /* ③ 새로 추가하는 칸 */
     .spec-form{order:3!important}
     .spec-form-fields{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))!important;gap:12px!important;align-items:end!important}
     .spec-form-fields>label{margin:0!important;min-width:0!important}
     .spec-form-fields input[type="date"]{width:100%!important;min-width:185px!important}
     .spec-form-fields>:is(.spec-roster,.spec-batch-progress,.spec-primary,p){grid-column:1/-1!important}
 
-    /* 왕중왕전 · 반응 도전 · 폭탄 게임 */
-    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-panel{grid-template-columns:minmax(0,1fr)!important;gap:18px;min-height:0;padding:clamp(18px,2.4vw,30px)}
-    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-display{display:flex;flex-direction:column;align-items:center;min-height:0;gap:10px}
-    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-stage{order:1;width:100%;padding-block:clamp(18px,3vh,34px) 10px}
+    /* =========================================================
+       [왕중왕전 · 반응 도전 · 폭탄 게임]
+       - 중앙 무대 높이 고정(스크롤 흔들림 방지)
+       - 시작 · 리셋 · 정지 버튼 3칸 동일 크기·글자·간격 통일
+       ========================================================= */
+    #app .mg-root,#app .mg-root *{overflow-anchor:none!important}
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-panel{
+      grid-template-columns:minmax(0,1fr)!important;gap:18px;min-height:0;padding:clamp(18px,2.4vw,30px)
+    }
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-display{
+      display:flex;flex-direction:column;align-items:center;min-height:0;gap:10px
+    }
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-metrics{
+      width:100%;display:flex;justify-content:center;align-items:center;gap:28px;padding-bottom:4px
+    }
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-metric,
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-metric:last-child{
+      text-align:center;justify-items:center;gap:4px
+    }
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-metric span{
+      font-size:16px!important;font-weight:800;letter-spacing:0
+    }
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-metric b{
+      font-size:clamp(26px,3vw,36px)!important;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:-.02em
+    }
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-stage{
+      width:100%;min-height:clamp(220px,34dvh,320px);display:flex;align-items:center;justify-content:center;padding-block:18px
+    }
+    #app .mg-root[data-mode="rope"] .mg-stage{order:1}
+    #app .mg-root[data-mode="rope"] .mg-metrics{order:2}
+    #app .mg-root[data-mode="rope"] .mg-display-footer{order:3}
     #app .mg-root[data-mode="rope"] .mg-rope-move{font-size:clamp(48px,11vw,130px);line-height:1.12;text-align:center}
     #app .mg-root[data-mode="rope"] .mg-rope-move.is-idle{font-size:clamp(56px,12vw,150px);color:#f3f2e9}
-    #app .mg-root:is([data-game="bomb"],[data-game="signal"]) .mg-giant{font-size:clamp(48px,10vw,136px);line-height:1.12;white-space:nowrap;text-align:center}
-    @media (max-width:480px){#app .mg-root:is([data-game="bomb"],[data-game="signal"]) .mg-giant{white-space:normal}}
-    #app .mg-root[data-mode="rope"] .mg-metrics{order:2;width:100%;display:flex;justify-content:center;padding-bottom:6px}
-    #app .mg-root[data-mode="rope"] .mg-metric,#app .mg-root[data-mode="rope"] .mg-metric:last-child{text-align:center;justify-items:center}
     #app .mg-root[data-mode="rope"] .mg-rope-clock{font-size:clamp(32px,5vw,56px)!important;line-height:1.15;letter-spacing:-.03em}
-    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-display-footer{order:3;width:100%;margin-top:4px}
-    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));align-items:start;gap:12px;width:100%;padding-top:14px;border-top:1px solid #2a2e38}
-    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-controls>:is(.mg-kicker,.mg-control-title,.mg-chips,.mg-warning,.mg-hint,.mg-settings){grid-column:1/-1}
-    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-control-row{display:grid;grid-template-columns:2fr 1fr;gap:8px}
-    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-stop{margin-top:0;min-height:70px;font-size:18px}
+    #app .mg-root:is([data-game="bomb"],[data-game="signal"]) .mg-giant{
+      font-size:clamp(48px,10vw,132px);line-height:1.12;white-space:nowrap;text-align:center
+    }
+    #app .mg-root[data-game="signal"] .mg-signal-movement{
+      font-size:clamp(46px,9vw,120px)!important;line-height:1.15;text-align:center
+    }
+    @media (max-width:480px){
+      #app .mg-root:is([data-game="bomb"],[data-game="signal"]) .mg-giant{white-space:normal}
+    }
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-display-footer{width:100%;margin-top:4px}
+
+    /* 시작 · 리셋 · 정지 버튼 3칸 완벽 통일 (크기·높이·글씨·간격 동일) */
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-controls{
+      display:grid!important;
+      grid-template-columns:repeat(3,minmax(0,1fr))!important;
+      align-items:stretch!important;
+      gap:12px!important;
+      width:100%;
+      padding-top:16px;
+      border-top:1px solid #2a2e38
+    }
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-control-row{
+      display:contents!important
+    }
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-controls>:is(.mg-primary,.mg-secondary,.mg-stop),
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-control-row>button{
+      width:100%!important;
+      min-width:0!important;
+      height:68px!important;
+      min-height:68px!important;
+      margin:0!important;
+      padding:0 12px!important;
+      border-radius:12px!important;
+      font-size:clamp(19px,2vw,23px)!important;
+      font-weight:900!important;
+      line-height:1!important;
+      letter-spacing:-.02em!important;
+      white-space:nowrap!important;
+      display:inline-flex!important;
+      align-items:center!important;
+      justify-content:center!important
+    }
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-controls>:is(.mg-kicker,.mg-control-title,.mg-chips,.mg-warning,.mg-hint,.mg-settings,.mg-roster){
+      grid-column:1/-1!important
+    }
     #app .mg-settings-body{max-height:none!important}
     .mg-bomb-sound-box{display:grid;gap:10px;padding:12px;border:1px solid #3a3548;border-radius:10px;background:#171b24}
     .mg-bomb-sound-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;font-weight:800;color:#f3f2e9}
@@ -167,7 +230,9 @@
     #app .mi-actions{grid-template-columns:repeat(2,minmax(0,1fr));max-width:600px;margin:0 auto 14px}
     #app .mi-fields{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
 
-    /* 품새 배우기 · 기본동작 · 유급자 필수 동작 · 띠 묶기 · 도복 정리 */
+    /* =========================================================
+       [품새 배우기 1~8장 연결 동작 2장 보기 · 퀴즈 · 듣고 맞추기]
+       ========================================================= */
     #app .ps-studio,#app .ps-studio *{overflow-anchor:none!important}
     #app .ps-studio{height:auto!important;min-height:560px;overflow:visible!important;gap:12px}
     #app .ps-body{flex:none;min-height:520px;overflow:visible!important}
@@ -176,6 +241,64 @@
     #app .ps-detail-meta,#app .ps-care-detail .ps-detail-meta{width:100%;height:34px;min-height:34px;max-height:34px;flex:none;justify-content:center;gap:12px;overflow:hidden}
     #app .ps-detail-photo{width:auto!important;max-width:100%;height:clamp(280px,52dvh,520px);min-height:280px;flex:none;margin-inline:auto;background:transparent!important;border:0!important;border-radius:12px}
     #app .ps-detail-photo img{width:auto!important;height:100%!important;max-width:100%;max-height:100%;object-fit:contain;border-radius:12px}
+
+    /* 연결 동작 사진 2장 가로 배치 */
+    #app .ps-detail-photo.is-linked-pair{
+      width:100%!important;
+      display:flex!important;
+      flex-direction:row!important;
+      align-items:center!important;
+      justify-content:center!important;
+      gap:14px!important;
+    }
+    .ps-linked-item{
+      flex:1 1 0;
+      min-width:0;
+      height:100%;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      gap:6px;
+    }
+    .ps-linked-item img{
+      width:auto!important;
+      height:calc(100% - 34px)!important;
+      max-width:100%!important;
+      object-fit:contain!important;
+      border-radius:12px!important;
+    }
+    .ps-linked-tag{
+      display:inline-block;
+      padding:4px 12px;
+      border-radius:999px;
+      background:#223849;
+      border:1px solid #71d7e5;
+      color:#b8f3fa;
+      font-size:15px;
+      font-weight:850;
+      white-space:nowrap;
+      max-width:100%;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .ps-linked-arrow{
+      flex:none;
+      font-size:clamp(26px,3vw,38px);
+      font-weight:950;
+      color:#71d7e5;
+    }
+    .ps-gallery-linked-badge{
+      display:inline-block;
+      align-self:flex-start;
+      padding:2px 7px;
+      border-radius:6px;
+      background:#244954;
+      color:#9bedf6;
+      font-size:12px;
+      font-weight:800;
+    }
+
     #app .ps-caption{width:100%;height:116px;min-height:116px;max-height:116px;flex:none;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;overflow:hidden}
     #app .ps-care-caption{width:100%;height:110px;min-height:110px;max-height:110px;flex:none;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;overflow:hidden}
     #app .ps-action-label{font-size:clamp(26px,2.7vw,38px);line-height:1.2}
@@ -193,22 +316,57 @@
     #app .ps-care-photos[data-views="2"] :is(.ps-care-photo-button,.ps-care-photo){max-width:calc(50% - 7px)}
     #app .ps-care-photo img,#app .ps-care-photo-button img{width:auto!important;height:100%!important;max-width:100%;max-height:100%;object-fit:contain;border-radius:12px}
 
-    /* 품새 토너먼트 · 듣고 맞추기 · 품새 퀴즈 */
+    /* 품새 토너먼트 */
     .pc{width:100%;padding:clamp(14px,2vw,24px)}
     .pc-heading{flex-direction:column;align-items:center;text-align:center;gap:6px}
     .pc-setup{max-width:none!important;width:100%;margin-inline:auto}
     .pc-setup h3,.pc-setup>p,.pc-setup .pc-mode-help{text-align:center}
-    .ps-question-workspace{height:auto!important;min-height:460px;overflow:visible!important;align-items:stretch}
-    .ps-prompt{display:flex;flex-direction:column;gap:14px;overflow:visible}
-    .ps-listen-phase{flex:none!important;height:auto!important;min-height:0;line-height:1.35;margin:0;word-break:keep-all}
-    .ps-listen-count{flex:none!important;display:block;line-height:1.15;margin:4px 0 0}
-    .ps-listen-step{flex:none!important;line-height:1.4}
-    .ps-question-photo,.ps-listen-photo,.ps-hidden-photo{min-height:220px;max-height:52dvh}
-    .ps-question-photo,.ps-listen-photo{width:auto!important;max-width:100%;margin-inline:auto;background:transparent!important;border:0!important}
-    .ps-question-photo img,.ps-listen-photo img{width:auto!important;height:100%!important;max-width:100%;max-height:52dvh;object-fit:contain;border-radius:10px}
-    .ps-answer-panel{justify-content:flex-start!important;overflow:visible!important;height:auto!important;gap:12px;padding:18px}
-    .ps-answers{gap:10px}
-    .ps-answers .ps-answer{min-height:58px}
+
+    /* 품새 퀴즈 · 듣고 맞추기 개선 */
+    #app .ps-question-workspace{
+      height:auto!important;
+      min-height:480px;
+      overflow:visible!important;
+      align-items:stretch;
+      grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);
+    }
+    @media (max-width:760px){
+      #app .ps-question-workspace{grid-template-columns:minmax(0,1fr)!important}
+    }
+    #app .ps-prompt{
+      display:flex;flex-direction:column;justify-content:space-between;
+      gap:14px;padding:18px;overflow:visible
+    }
+    #app .ps-listen-phase{
+      flex:none!important;height:auto!important;min-height:0;
+      font-size:clamp(22px,2.5vw,32px);line-height:1.35;margin:0;word-break:keep-all
+    }
+    #app .ps-listen-count{
+      flex:none!important;display:block;
+      font-size:clamp(34px,4.5vw,56px);line-height:1.15;margin:6px 0 0
+    }
+    #app .ps-listen-step{flex:none!important;font-size:21px;line-height:1.4}
+    #app .ps-question-photo,#app .ps-listen-photo,#app .ps-hidden-photo{
+      min-height:240px;max-height:50dvh;flex:1 1 auto
+    }
+    #app .ps-question-photo,#app .ps-listen-photo{
+      width:auto!important;max-width:100%;margin-inline:auto;background:transparent!important;border:0!important
+    }
+    #app .ps-question-photo img,#app .ps-listen-photo img{
+      width:auto!important;height:100%!important;max-width:100%;max-height:50dvh;object-fit:contain;border-radius:12px
+    }
+    #app .ps-listen-controls{
+      display:grid!important;grid-template-columns:1fr 1fr!important;gap:10px!important
+    }
+    #app .ps-listen-controls button{
+      min-height:56px!important;font-size:20px!important;font-weight:900!important
+    }
+    #app .ps-answer-panel{
+      justify-content:flex-start!important;overflow:visible!important;height:auto!important;gap:12px;padding:18px
+    }
+    #app .ps-answers{gap:10px}
+    #app .ps-answers .ps-answer{min-height:60px;font-size:clamp(19px,2vw,24px);padding:11px 14px}
+    #app .ps-next-question{min-height:56px!important;font-size:20px!important;font-weight:900!important}
   </style>
 </head>
 <body>
@@ -287,7 +445,9 @@
   <script src="/poomsae-study.js?v=20261210-room11" defer></script>
   <script>
     (function () {
-      /* 1. 품새 스크롤 위치 고정 */
+      /* =========================================================
+         1. 품새 스튜디오(배우기·퀴즈·듣고 맞추기) & 반응 게임 스크롤 위치 고정
+         ========================================================= */
       let lockUntil = 0;
       let lockedY = 0;
       let rafId = 0;
@@ -310,9 +470,9 @@
         rafId = requestAnimationFrame(enforceScrollLock);
       }
 
-      function startScrollLock() {
+      function startScrollLock(ms) {
         lockedY = window.scrollY;
-        lockUntil = Date.now() + 360;
+        lockUntil = Date.now() + (ms || 420);
         if (!rafId) rafId = requestAnimationFrame(enforceScrollLock);
       }
 
@@ -334,28 +494,38 @@
 
       const origFocus = HTMLElement.prototype.focus;
       HTMLElement.prototype.focus = function (opts) {
-        if (this.closest && this.closest('.ps-studio')) {
+        if (this.closest && (this.closest('.ps-studio') || this.closest('.mg-root'))) {
           return origFocus.call(this, Object.assign({}, opts, { preventScroll: true }));
         }
         return origFocus.call(this, opts);
       };
 
       document.addEventListener('pointerdown', function (e) {
-        if (e.target && e.target.closest && e.target.closest('.ps-detail-controls button, .ps-gallery-card, .ps-care-card')) {
-          startScrollLock();
+        if (e.target && e.target.closest && e.target.closest('.ps-studio button, .mg-root button')) {
+          startScrollLock(450);
         }
       }, true);
 
       document.addEventListener('click', function (e) {
-        if (e.target && e.target.closest && e.target.closest('.ps-detail-controls button, .ps-gallery-card, .ps-care-card')) {
-          if (Date.now() > lockUntil) startScrollLock();
+        if (e.target && e.target.closest && e.target.closest('.ps-studio button, .mg-root button')) {
+          if (Date.now() > lockUntil) startScrollLock(450);
           Promise.resolve().then(enforceScrollLock);
         }
       }, true);
 
-      /* 2. 폭탄 게임 폭발음(큰 소리) 및 음량 조절기 */
+      /* =========================================================
+         2. 폭탄 게임: "준비" → "시작!" 음성과 글자 표시 + 강력한 새 폭발음
+         ========================================================= */
       const BOMB_VOL_KEY = 'dojang_bomb_volume_pct';
       let audioCtx = null;
+      let bombPrepTimer1 = null;
+      let bombPrepTimer2 = null;
+      let bypassBombIntercept = false;
+
+      function clearBombPrep() {
+        if (bombPrepTimer1) { clearTimeout(bombPrepTimer1); bombPrepTimer1 = null; }
+        if (bombPrepTimer2) { clearTimeout(bombPrepTimer2); bombPrepTimer2 = null; }
+      }
 
       function getBombVolume() {
         const saved = Number(localStorage.getItem(BOMB_VOL_KEY));
@@ -374,6 +544,36 @@
 
       document.addEventListener('pointerdown', unlockAudio, { passive: true });
 
+      function speakKoreanCue(text) {
+        const soundBtn = document.getElementById('soundToggle');
+        if (soundBtn && soundBtn.getAttribute('aria-pressed') === 'false') return;
+        try {
+          if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = 'ko-KR';
+          u.rate = 1.0;
+          u.pitch = 1.08;
+          u.volume = 1.0;
+          const voices = window.speechSynthesis.getVoices().filter(v => /^ko/i.test(v.lang || ''));
+          if (voices.length) u.voice = voices.find(v => v.localService) || voices[0];
+          window.speechSynthesis.speak(u);
+        } catch (_) {}
+      }
+
+      // 기존 약한 부저음 대신 폭탄 게임에서는 새 폭발음만 울리도록 처리
+      window.addEventListener('load', function () {
+        const origPlaySound = window.playGameSound;
+        if (typeof origPlaySound === 'function') {
+          window.playGameSound = function (kind) {
+            const bombRoot = document.querySelector('#app .mg-root[data-game="bomb"]');
+            if (bombRoot && kind === 'buzzer') return;
+            return origPlaySound.apply(this, arguments);
+          };
+        }
+      });
+
+      // 새 폭탄 소리: 태블릿 스피커에서 크고 시원하게 터지는 4중 레이어 폭발음
       function playBombExplosion(isTest) {
         const soundBtn = document.getElementById('soundToggle');
         if (!isTest && soundBtn && soundBtn.getAttribute('aria-pressed') === 'false') return;
@@ -383,56 +583,138 @@
         if (!ctx) return;
 
         const now = ctx.currentTime;
+        const gainScale = Math.min(2.8, (pct / 100) * 1.35);
+
         const master = ctx.createGain();
-        const compressor = ctx.createDynamicsCompressor();
-        compressor.threshold.setValueAtTime(-12, now);
-        compressor.knee.setValueAtTime(10, now);
-        compressor.ratio.setValueAtTime(8, now);
-        compressor.attack.setValueAtTime(0.002, now);
-        compressor.release.setValueAtTime(0.25, now);
+        master.gain.setValueAtTime(gainScale, now);
+        master.connect(ctx.destination);
 
-        const level = Math.min(3.2, (pct / 100) * 1.6);
-        master.gain.setValueAtTime(level, now);
-        master.connect(compressor);
-        compressor.connect(ctx.destination);
+        // 레이어 1: 고음 급강하 경고 시그널 ("삐-펑!") - 태블릿 스피커에서 매우 크게 들림
+        const siren = ctx.createOscillator();
+        const sirenGain = ctx.createGain();
+        siren.type = 'sawtooth';
+        siren.frequency.setValueAtTime(2200, now);
+        siren.frequency.exponentialRampToValueAtTime(320, now + 0.16);
+        sirenGain.gain.setValueAtTime(0.65, now);
+        sirenGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        siren.connect(sirenGain);
+        sirenGain.connect(master);
+        siren.start(now);
+        siren.stop(now + 0.23);
 
-        const sub = ctx.createOscillator();
-        const subGain = ctx.createGain();
-        sub.type = 'sawtooth';
-        sub.frequency.setValueAtTime(150, now);
-        sub.frequency.exponentialRampToValueAtTime(24, now + 0.95);
-        subGain.gain.setValueAtTime(1.1, now);
-        subGain.gain.exponentialRampToValueAtTime(0.001, now + 1.35);
-        sub.connect(subGain);
-        subGain.connect(master);
-        sub.start(now);
-        sub.stop(now + 1.4);
+        // 레이어 2: 묵직한 폭발 타격 펀치 ("쾅!")
+        const punch = ctx.createOscillator();
+        const punchGain = ctx.createGain();
+        punch.type = 'triangle';
+        punch.frequency.setValueAtTime(260, now + 0.04);
+        punch.frequency.exponentialRampToValueAtTime(42, now + 0.55);
+        punchGain.gain.setValueAtTime(1.15, now + 0.04);
+        punchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+        punch.connect(punchGain);
+        punchGain.connect(master);
+        punch.start(now + 0.04);
+        punch.stop(now + 0.68);
 
-        const duration = 1.6;
+        // 레이어 3: 선명한 중·고음 화약 파열음 ("콰아아앙!!")
+        const duration = 1.45;
         const bufferSize = Math.floor(ctx.sampleRate * duration);
         const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
         const data = buffer.getChannelData(0);
         for (let i = 0; i < bufferSize; i++) {
-          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.45));
+          const env = Math.exp(-i / (ctx.sampleRate * 0.38));
+          const crackle = (i % 190 < 45) ? 1.0 : 0.72;
+          data[i] = (Math.random() * 2 - 1) * env * crackle;
         }
         const noise = ctx.createBufferSource();
         noise.buffer = buffer;
 
-        const filter = ctx.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(1800, now);
-        filter.frequency.exponentialRampToValueAtTime(120, now + 1.3);
+        const band = ctx.createBiquadFilter();
+        band.type = 'bandpass';
+        band.frequency.setValueAtTime(1150, now + 0.04);
+        band.frequency.exponentialRampToValueAtTime(340, now + 1.2);
+        band.Q.setValueAtTime(0.65, now + 0.04);
 
         const noiseGain = ctx.createGain();
-        noiseGain.gain.setValueAtTime(1.4, now);
+        noiseGain.gain.setValueAtTime(1.35, now + 0.04);
         noiseGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
-        noise.connect(filter);
-        filter.connect(noiseGain);
+        noise.connect(band);
+        band.connect(noiseGain);
         noiseGain.connect(master);
-        noise.start(now);
+        noise.start(now + 0.04);
         noise.stop(now + duration);
+
+        // 레이어 4: 여운 서브 럼블
+        const rumble = ctx.createOscillator();
+        const rumbleGain = ctx.createGain();
+        rumble.type = 'square';
+        rumble.frequency.setValueAtTime(95, now + 0.05);
+        rumble.frequency.exponentialRampToValueAtTime(28, now + 1.05);
+        rumbleGain.gain.setValueAtTime(0.32, now + 0.05);
+        rumbleGain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+        rumble.connect(rumbleGain);
+        rumbleGain.connect(master);
+        rumble.start(now + 0.05);
+        rumble.stop(now + 1.2);
       }
+
+      // 폭탄 게임 시작 버튼 클릭 시 "준비" -> "시작!" 글자 및 음성 출력
+      document.addEventListener('click', function (e) {
+        const startBtn = e.target && e.target.closest && e.target.closest('.mg-root[data-game="bomb"] [data-action="bomb-start"]');
+        if (startBtn && !bypassBombIntercept) {
+          const bombRoot = startBtn.closest('.mg-root[data-game="bomb"]');
+          const minInp = bombRoot && bombRoot.querySelector('[data-option="bomb-min"]');
+          const maxInp = bombRoot && bombRoot.querySelector('[data-option="bomb-max"]');
+          const minVal = minInp ? Number(minInp.value) : 8;
+          const maxVal = maxInp ? Number(maxInp.value) : 35;
+          if (!Number.isInteger(minVal) || !Number.isInteger(maxVal) || minVal < 1 || maxVal > 600 || minVal >= maxVal) {
+            return; // 유효성 오류는 원래 경고 메시지로 처리
+          }
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+
+          clearBombPrep();
+          startBtn.disabled = true;
+          startBtn.textContent = '준비 중...';
+
+          const statusBox = bombRoot.querySelector('.mg-bomb-status');
+          const labelEl = statusBox && statusBox.querySelector('.mg-result-label');
+          const giantEl = statusBox && statusBox.querySelector('.mg-giant');
+          const captionEl = statusBox && statusBox.querySelector('.mg-result-caption');
+          if (captionEl) captionEl.remove();
+
+          if (labelEl) labelEl.textContent = '곧 시작해요!';
+          if (giantEl) {
+            giantEl.textContent = '준비';
+            giantEl.style.color = '#f7be30';
+          }
+          speakKoreanCue('준비');
+
+          bombPrepTimer1 = setTimeout(function () {
+            if (!document.body.contains(bombRoot)) return;
+            if (labelEl) labelEl.textContent = '폭탄 전달 시작!';
+            if (giantEl) {
+              giantEl.textContent = '시작!';
+              giantEl.style.color = '#f28fb7';
+            }
+            speakKoreanCue('시작');
+
+            bombPrepTimer2 = setTimeout(function () {
+              if (!document.body.contains(bombRoot)) return;
+              if (giantEl) giantEl.style.color = '';
+              startBtn.disabled = false;
+              bypassBombIntercept = true;
+              try { startBtn.click(); } finally { bypassBombIntercept = false; }
+            }, 650);
+          }, 1150);
+          return;
+        }
+
+        if (e.target && e.target.closest && e.target.closest('.mg-root[data-game="bomb"] :is([data-action="bomb-reset"], [data-action="bomb-stop"])')) {
+          clearBombPrep();
+        }
+      }, true);
 
       function injectBombSoundControl() {
         const bombRoot = document.querySelector('#app .mg-root[data-game="bomb"]');
@@ -469,21 +751,145 @@
         });
       }
 
+      /* =========================================================
+         3. 품새 배우기 (1장~8장) 연결 동작 사진 2장 표시
+         ========================================================= */
+      function baseStepKey(step) {
+        const s = String(step || '').trim();
+        // 6a/6b, 13.1/13.2, 11-1/11-2 등 기본 번호 추출
+        const m = /^(\d+)(?:[.\-]\d+|[a-z])$/i.exec(s);
+        return m ? m[1] : '';
+      }
+
+      function enhancePoomsaeLinkedPairs() {
+        const studio = document.querySelector('#app .ps-studio');
+        if (!studio) return;
+        const dataSets = window.PoomsaePhotoData && window.PoomsaePhotoData.sets;
+        if (!Array.isArray(dataSets)) return;
+
+        // 현재 활성화된 탭과 장(1~8장) 파악
+        const activeTab = studio.querySelector('.ps-nav .ps-tab[aria-pressed="true"]');
+        const tabLabel = activeTab ? activeTab.textContent.trim() : '';
+        if (tabLabel !== '품새 배우기') return;
+
+        const activeSetTab = studio.querySelector('.ps-filters .ps-set-tab[aria-pressed="true"]');
+        const setNumMatch = activeSetTab && /(\d+)/.exec(activeSetTab.textContent || '');
+        const setId = setNumMatch ? 'taegeuk-' + setNumMatch[1] : 'taegeuk-1';
+        const setObj = dataSets.find(s => s.id === setId);
+        if (!setObj || !Array.isArray(setObj.cards)) return;
+
+        const cards = setObj.cards;
+
+        // 하단 작은 순서 목록 카드에 '연결 2동작' 배지 표시
+        const galleryCards = studio.querySelectorAll('.ps-gallery .ps-gallery-card');
+        galleryCards.forEach((btnEl, idx) => {
+          const card = cards[idx];
+          if (!card) return;
+          const bKey = baseStepKey(card.step);
+          if (!bKey) return;
+          const group = cards.filter(c => baseStepKey(c.step) === bKey);
+          if (group.length >= 2 && !btnEl.querySelector('.ps-gallery-linked-badge')) {
+            const badge = document.createElement('span');
+            badge.className = 'ps-gallery-linked-badge';
+            badge.textContent = '연결 ' + group.length + '동작';
+            btnEl.appendChild(badge);
+          }
+        });
+
+        // 현재 선택된 동작이 연결 동작이면 큰 사진 영역에 2장 나란히 표시
+        const posEl = studio.querySelector('.ps-detail .ps-position');
+        const posMatch = posEl && /(\d+)\s*\/\s*(\d+)/.exec(posEl.textContent || '');
+        if (!posMatch) return;
+        const curIdx = Number(posMatch[1]) - 1;
+        const curCard = cards[curIdx];
+        if (!curCard) return;
+
+        const detailPhoto = studio.querySelector('.ps-detail .ps-detail-photo');
+        if (!detailPhoto) return;
+
+        const bKey = baseStepKey(curCard.step);
+        const group = bKey ? cards.filter(c => baseStepKey(c.step) === bKey) : [];
+
+        if (group.length >= 2) {
+          const pairKey = setId + ':' + bKey + ':' + curIdx;
+          if (detailPhoto.dataset.linkedKey === pairKey) return;
+          detailPhoto.dataset.linkedKey = pairKey;
+          detailPhoto.classList.add('is-linked-pair');
+
+          const first = group[0];
+          const second = group[1];
+          detailPhoto.innerHTML = `
+            <div class="ps-linked-item">
+              <img src="${first.image}" alt="${first.label || ''}" draggable="false">
+              <span class="ps-linked-tag">${first.step} · ${first.label || ''}${first.stance ? ' (' + first.stance + ')' : ''}</span>
+            </div>
+            <span class="ps-linked-arrow" aria-hidden="true">→</span>
+            <div class="ps-linked-item">
+              <img src="${second.image}" alt="${second.label || ''}" draggable="false">
+              <span class="ps-linked-tag">${second.step} · ${second.label || ''}${second.stance ? ' (' + second.stance + ')' : ''}</span>
+            </div>
+          `;
+
+          const actionLabel = studio.querySelector('.ps-detail .ps-action-label');
+          const stanceEl = studio.querySelector('.ps-detail .ps-stance');
+          if (actionLabel) {
+            actionLabel.textContent = `${first.label || ''} → ${second.label || ''}`;
+          }
+          if (stanceEl) {
+            const stances = [first.stance, second.stance].filter(Boolean);
+            stanceEl.textContent = stances.length ? `연결 동작 · ${Array.from(new Set(stances)).join(' → ')}` : '연결 동작 (2장 연속)';
+          }
+        } else {
+          delete detailPhoto.dataset.linkedKey;
+          detailPhoto.classList.remove('is-linked-pair');
+        }
+      }
+
+      /* =========================================================
+         4. 통합 감시자 (반응 게임 스크롤 고정 + 폭탄 폭발 감지 + 품새 연결 동작)
+         ========================================================= */
       let lastBombState = '';
+      let lastSignalText = '';
+
       const observer = new MutationObserver(function () {
+        // 반응 게임에서 동작이 바뀔 때 현재 스크롤 위치 유지
+        const signalDisplay = document.querySelector('#app .mg-root[data-game="signal"] .mg-display');
+        if (signalDisplay) {
+          const st = signalDisplay.getAttribute('data-state') || '';
+          const txt = signalDisplay.textContent || '';
+          if ((st === 'preparing' || st === 'show') && txt !== lastSignalText) {
+            const keepY = window.scrollY;
+            requestAnimationFrame(function () {
+              if (Math.abs(window.scrollY - keepY) > 1) {
+                window.scrollTo(window.scrollX, keepY);
+              }
+            });
+          }
+          lastSignalText = txt;
+        } else {
+          lastSignalText = '';
+        }
+
+        // 폭탄 게임 설정 삽입 및 폭발음 트리거
         injectBombSoundControl();
         const display = document.querySelector('#app .mg-root[data-game="bomb"] .mg-display');
-        if (!display) { lastBombState = ''; return; }
-        const st = display.getAttribute('data-state') || '';
-        if (st === 'exploded' && lastBombState !== 'exploded') {
-          playBombExplosion(false);
+        if (!display) {
+          lastBombState = '';
+        } else {
+          const st = display.getAttribute('data-state') || '';
+          if (st === 'exploded' && lastBombState !== 'exploded') {
+            playBombExplosion(false);
+          }
+          lastBombState = st;
         }
-        lastBombState = st;
+
+        // 품새 배우기 연결 동작 2장 표시
+        enhancePoomsaeLinkedPairs();
       });
 
       const appEl = document.getElementById('app');
       if (appEl) {
-        observer.observe(appEl, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-state', 'data-game'] });
+        observer.observe(appEl, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-state', 'data-game', 'aria-pressed'] });
       }
     })();
   </script>
