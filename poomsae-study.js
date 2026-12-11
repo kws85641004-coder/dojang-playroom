@@ -44,10 +44,6 @@
     for (let i = copy.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [copy[i], copy[j]] = [copy[j], copy[i]]; }
     return copy;
   }
-  function optionNames(entries, answer) {
-    const pool = Array.from(new Set(entries.map(e => text(e.label)).filter(l => l.trim() && l !== answer)));
-    return shuffled([answer, ...shuffled(pool).slice(0, 3)]);
-  }
   function sourceStep(card, pos) { return text(card.step).trim() ? text(card.step) : text(card.index).trim() ? text(card.index) : String(pos + 1); }
   function leadingStepNumber(card, pos) { const m = /^(\d+)/.exec(sourceStep(card, pos).trim()); return m ? m[1] : ''; }
   function combinedLabel(cards) {
@@ -87,12 +83,13 @@
     const state = {
       tab: TABS.some(([id]) => id === options.tab) ? options.tab : 'learn',
       set: 'taegeuk-1', category: 'all', selected: 0,
-      question: null, answer: null, hint: false,
-      beatSeconds: 3, running: false, paused: false, phase: '', cue: -1, sequence: [],
-      listenTarget: 'random', listenSetId: '', listenOptions: [], listenLastSetId: '',
+      quizRange: new Set(TAEGEUK_IDS), quizItem: null, quizRevealed: false,
+      beatSeconds: 3, running: false, paused: false, phase: '', cue: -1, cueWaitNext: false, sequence: [],
+      listenRange: new Set(TAEGEUK_IDS), listenTarget: 'random', listenSetId: '', listenOptions: [], listenLastSetId: '', answer: null,
       lookStarted: false, lookCard: null, lookRevealed: false, lookHistory: [], lookAuto: false, lookSeconds: 3
     };
-    let disposed = false, sets = [], timer = null, dataTimer = null, cancelPrepare = null, generation = 0, galleryScroll = 0;
+    let disposed = false, sets = [], timer = null, speechWatchdog = null, dataTimer = null, cancelPrepare = null, generation = 0, galleryScroll = 0;
+    let activeUtterance = null;
     let lookRevealTimer = null, lookNextTimer = null;
     const groupedCache = new WeakMap();
     let root, body, heading, filters, nav, resizeObserver, detachObserver;
@@ -177,8 +174,14 @@
       root.style.setProperty('--ps-height', Math.max(440, global.innerHeight - Math.max(0, top) - 18) + 'px');
     }
     function clearLookTimers() { clearTimeout(lookRevealTimer); clearTimeout(lookNextTimer); lookRevealTimer = null; lookNextTimer = null; }
+    function cancelActiveSpeech() {
+      clearTimeout(speechWatchdog); speechWatchdog = null;
+      if (activeUtterance) { activeUtterance.onend = null; activeUtterance.onerror = null; activeUtterance = null; }
+      try { global.speechSynthesis?.cancel?.(); } catch (_) {}
+    }
     function stopAudio(quiet) {
       generation++; clearTimeout(timer); timer = null;
+      cancelActiveSpeech();
       if (typeof cancelPrepare === 'function') cancelPrepare(); cancelPrepare = null;
       const wasRunning = state.running;
       state.running = false;
@@ -187,24 +190,44 @@
     }
     function resetListenState() {
       stopAudio(true);
-      state.paused = false; state.cue = -1; state.sequence = []; state.listenSetId = ''; state.listenOptions = []; state.answer = null; state.phase = '';
+      state.paused = false; state.cue = -1; state.cueWaitNext = false; state.sequence = []; state.listenSetId = ''; state.listenOptions = []; state.answer = null; state.phase = '';
     }
     function resetLookState() {
       clearLookTimers();
       state.lookStarted = false; state.lookCard = null; state.lookRevealed = false; state.lookHistory = [];
     }
     function resetExercise() {
-      state.selected = 0; state.question = null; state.answer = null; state.hint = false; galleryScroll = 0;
+      state.selected = 0; state.quizItem = null; state.quizRevealed = false; state.answer = null; galleryScroll = 0;
       resetListenState(); resetLookState();
     }
     function switchTab(tab) { stopAudio(true); clearLookTimers(); state.tab = tab; resetExercise(); render(); }
-    function pickQuestion(entry) {
-      const pool = questionBank();
-      const previous = state.question?.entry;
-      const candidates = pool.filter(item => item !== previous);
-      const chosen = entry || shuffled(candidates.length ? candidates : pool)[0];
-      state.question = chosen ? { entry: chosen, options: optionNames(pool, text(chosen.label)) } : null;
-      state.answer = null; state.hint = false;
+
+    /* 공통 기출 범위 선택 UI (1장~8장 다중 선택 + 전체) */
+    function renderRangeBar(rangeSet, onChanged) {
+      const box = node('div', 'ps-range-bar');
+      box.append(node('span', 'ps-range-label', '기출 범위'));
+      const btns = node('div', 'ps-range-buttons');
+      const allBtn = button('전체', 'ps-range-btn', () => {
+        TAEGEUK_IDS.forEach(id => rangeSet.add(id));
+        onChanged();
+      });
+      allBtn.setAttribute('aria-pressed', String(rangeSet.size === TAEGEUK_IDS.length));
+      btns.append(allBtn);
+      TAEGEUK_IDS.forEach((id, idx) => {
+        const b = button((idx + 1) + '장', 'ps-range-btn', () => {
+          if (rangeSet.has(id)) {
+            if (rangeSet.size <= 1) return; // 최소 1장은 유지
+            rangeSet.delete(id);
+          } else {
+            rangeSet.add(id);
+          }
+          onChanged();
+        });
+        b.setAttribute('aria-pressed', String(rangeSet.has(id)));
+        btns.append(b);
+      });
+      box.append(btns);
+      return box;
     }
 
     function renderNavigation() {
@@ -216,7 +239,13 @@
       heading.replaceChildren();
       if (CARE[state.tab]) {
         heading.className = 'ps-heading';
-        heading.append(node('h2', '', TABS.find(([id]) => id === state.tab)[1]), node('p', '', CARE[state.tab].length + '단계 · 사진을 눌러 크게 보고 순서대로 따라 해요.'));
+        heading.append(node('h2', '', TABS.find(([id]) => id === state.tab)[1]), node('p', '', CARE[state.tab].length + '단계 · 순서대로 따라 해요.'));
+        filters.replaceChildren(); filters.hidden = true;
+        return;
+      }
+      if (state.tab === 'quiz') {
+        heading.className = 'ps-heading';
+        heading.append(node('h2', '', '품새 퀴즈'), node('p', '', '기출 범위 안에서 랜덤 동작이 나와요. 정답 보기를 누르면 사진이 크게 열려요.'));
         filters.replaceChildren(); filters.hidden = true;
         return;
       }
@@ -239,7 +268,7 @@
         heading.append(node('p', '', '마지막 제출 자료를 따로 모았어요. 기본동작과 겹치는 사진도 그대로 확인해요.'));
       } else {
         heading.className = 'ps-heading';
-        heading.append(node('p', '', state.tab === 'learn' ? '실제 동작은 1동작부터 순서대로 세고, 연결 동작은 한 화면에 묶어 보여줘요.' : state.tab === 'basic' ? '사진을 누르면 크게 볼 수 있어요. 원본 번호와 동작 이름을 그대로 따라가요.' : '품새 배우기의 1동작부터 연결 동작까지 그대로 출제돼요.'));
+        heading.append(node('p', '', state.tab === 'learn' ? '실제 동작은 1동작부터 순서대로 세고, 연결 동작은 한 화면에 묶어 보여줘요.' : '사진을 누르면 크게 볼 수 있어요. 원본 번호와 동작 이름을 그대로 따라가요.'));
       }
       filters.replaceChildren(); filters.hidden = state.tab === 'required';
       if (state.tab === 'basic') {
@@ -260,20 +289,12 @@
     }
     function empty(msg) { body.append(node('p', 'ps-empty', msg)); }
 
+    /* ===== 띠 묶는 법 · 도복 정리 방법 (크게보기 버튼 제거, 2장 나란히 최대 크기) ===== */
     function renderCare() {
       const kind = state.tab, steps = CARE[kind];
       const workspace = node('div', 'ps-care-workspace');
       const gallery = node('ol', 'ps-care-gallery'); gallery.setAttribute('aria-label', '관리 방법 단계 목록');
       const detail = node('article', 'ps-care-detail'); detail.setAttribute('aria-label', '선택한 단계 크게 보기');
-      function zoom(image, label) {
-        const dialog = node('dialog', 'ps-care-zoom'); dialog.setAttribute('aria-label', label + ' 사진 확대');
-        const header = node('div', 'ps-care-zoom-header');
-        const dismiss = button('닫기', '', () => dialog.close());
-        header.append(node('strong', '', label), dismiss);
-        dialog.append(header, photo({ image, label }, 'ps-care-zoom-photo'));
-        dialog.addEventListener('close', () => dialog.remove(), { once: true });
-        root.append(dialog); dialog.showModal(); dismiss.focus();
-      }
       const paths = pos => Array.from({ length: steps[pos][2] || 1 }, (_, v) => '/assets/poomsae/care/' + kind + '-' + String(pos + 1).padStart(2, '0') + '-' + (v + 1) + '.webp');
       function select(pos, reveal) {
         state.selected = Math.max(0, Math.min(pos, steps.length - 1));
@@ -297,13 +318,11 @@
       function updateDetail() {
         const [label, caption] = steps[state.selected]; detail.replaceChildren();
         const ordinalEl = node('strong', 'ps-ordinal', (state.selected + 1) + '단계 · ' + steps.length + '단계 중');
-        const images = node('div', 'ps-care-photos'); images.dataset.views = String(paths(state.selected).length);
-        paths(state.selected).forEach((image, v) => {
-          const imgLabel = (state.selected + 1) + '단계 ' + label + ' · 사진 ' + (v + 1);
-          const enlarge = button('', 'ps-care-photo-button', () => zoom(image, imgLabel));
-          enlarge.setAttribute('aria-label', imgLabel + ' 크게 보기');
-          enlarge.append(photo({ image, label: imgLabel }, 'ps-care-photo'), node('span', 'ps-care-enlarge-label', '크게 보기'));
-          images.append(enlarge);
+        const imgList = paths(state.selected);
+        const images = node('div', 'ps-care-photos'); images.dataset.views = String(imgList.length);
+        imgList.forEach((image, v) => {
+          const imgLabel = (state.selected + 1) + '단계 ' + label + (imgList.length > 1 ? ' · 사진 ' + (v + 1) : '');
+          images.append(photo({ image, label: imgLabel }, 'ps-care-photo'));
         });
         const captionBox = node('div', 'ps-care-caption'); captionBox.setAttribute('aria-live', 'polite');
         captionBox.append(node('h3', '', (state.selected + 1) + '. ' + label), node('p', '', caption));
@@ -316,6 +335,7 @@
       workspace.append(gallery, detail); body.append(workspace); select(state.selected, false);
     }
 
+    /* ===== 품새 배우기 · 기본동작 · 유급자 필수 동작 ===== */
     function renderGallery() {
       const entries = entriesForView();
       if (!entries.length) { empty('이 자료의 사진과 동작 이름을 준비 중이에요. 다른 종류를 선택해 주세요.'); return; }
@@ -369,40 +389,110 @@
       gallery.addEventListener('scroll', () => { galleryScroll = gallery.scrollTop; }); updateDetail();
     }
 
-    function renderAnswers(panel, question) {
-      const answers = node('div', 'ps-answers');
-      question.options.forEach((label, pos) => {
-        const b = button('', 'ps-answer', () => { state.answer = label; render(); });
-        b.append(node('span', 'ps-answer-number', pos + 1), node('strong', '', label)); b.dataset.psAnswer = String(pos);
-        b.setAttribute('aria-pressed', String(state.answer === label));
-        if (state.answer != null) { b.disabled = true; if (label === text(question.entry.label)) b.classList.add('is-correct'); else if (label === state.answer) b.classList.add('is-wrong'); }
-        answers.append(b);
+    /* ===== 품새 퀴즈: 기출 범위 내 랜덤 장·동작 -> 중앙 큰 문제 -> 정답 보기 시 사진 크게 + 아래 작은 문제 ===== */
+    function quizPool() {
+      const selectedIds = TAEGEUK_IDS.filter(id => state.quizRange.has(id));
+      const ids = selectedIds.length ? selectedIds : TAEGEUK_IDS;
+      return ids.flatMap(id => {
+        const setObj = findSet(id);
+        return questionBank(setObj).map(entry => ({ setId: id, heading: setTitle(id), entry }));
       });
-      const feedback = node('p', 'ps-feedback'); feedback.setAttribute('role', 'status');
-      if (state.answer != null) feedback.textContent = state.answer === text(question.entry.label) ? '정답이에요! ' + question.entry.actionNumber + '동작 · ' + text(question.entry.label) : '정답은 ‘' + text(question.entry.label) + '’예요.';
-      panel.append(answers, feedback);
     }
-
+    function pickQuizItem() {
+      const pool = quizPool();
+      if (!pool.length) { state.quizItem = null; state.quizRevealed = false; return; }
+      const prev = state.quizItem;
+      const candidates = prev ? pool.filter(item => !(item.setId === prev.setId && item.entry.actionNumber === prev.entry.actionNumber)) : pool;
+      state.quizItem = shuffled(candidates.length ? candidates : pool)[0];
+      state.quizRevealed = false;
+    }
     function renderQuiz() {
-      if (!state.question) pickQuestion();
-      if (!state.question) { empty('준비·바로·종료를 제외한 동작 이름이 아직 없어요. 다른 품새를 선택해 주세요.'); return; }
-      const q = state.question;
-      const workspace = node('div', 'ps-question-workspace');
-      const prompt = node('section', 'ps-prompt');
-      prompt.append(node('span', 'ps-eyebrow', '품새 퀴즈'), node('h3', 'ps-question-title', q.entry.actionNumber + '동작은?' + (q.entry.cards.length > 1 ? ' (연결 ' + q.entry.cards.length + '동작)' : '')));
-      if (state.hint || state.answer != null) prompt.append(photoGroup(q.entry.cards, 'ps-question-photo', state.answer == null));
-      else prompt.append(node('div', 'ps-hidden-photo', '배운 순서를 떠올려 동작 이름을 골라요'));
-      prompt.append(button(state.hint ? '사진 힌트 닫기' : '사진 힌트 보기', 'ps-hint-button', () => { state.hint = !state.hint; render(); }));
-      prompt.append(node('p', 'ps-question-note', '동작을 고른 뒤 사진과 비교할 수 있어요.'));
-      const panel = node('section', 'ps-answer-panel'); panel.append(node('p', 'ps-answer-intro', '알맞은 동작 이름')); renderAnswers(panel, q);
-      panel.append(button('다음 퀴즈', 'ps-primary ps-next-question', () => { pickQuestion(); render(); }));
-      workspace.append(prompt, panel); body.append(workspace);
+      const pool = quizPool();
+      if (!pool.length) { empty('품새 자료를 불러오는 중이에요.'); return; }
+      if (!state.quizItem || !state.quizRange.has(state.quizItem.setId)) pickQuizItem();
+      const item = state.quizItem;
+      const questionText = item.heading + ' ' + item.entry.actionNumber + '동작';
+
+      const stage = node('section', 'ps-quiz-stage');
+      const card = node('div', 'ps-quiz-card');
+      if (!state.quizRevealed) {
+        const promptWrap = node('div', 'ps-quiz-prompt-center');
+        promptWrap.append(node('div', 'ps-quiz-big-question', questionText));
+        card.append(promptWrap);
+      } else {
+        card.append(photoGroup(item.entry.cards, 'ps-quiz-answer-photo', false));
+        const sub = node('div', 'ps-quiz-answer-meta');
+        sub.append(node('span', 'ps-quiz-small-question', questionText));
+        sub.append(node('strong', 'ps-quiz-answer-name', item.entry.label));
+        if (item.entry.stance) sub.append(node('span', 'ps-quiz-answer-stance', item.entry.stance));
+        card.append(sub);
+      }
+      stage.append(card);
+
+      const controls = node('div', 'ps-quiz-controls');
+      const revealBtn = button('정답 보기', state.quizRevealed ? 'ps-quiz-btn' : 'ps-primary ps-quiz-btn', () => {
+        state.quizRevealed = true;
+        render();
+      });
+      revealBtn.disabled = state.quizRevealed;
+      const nextBtn = button('다음 문제', state.quizRevealed ? 'ps-primary ps-quiz-btn' : 'ps-quiz-btn', () => {
+        pickQuizItem();
+        render();
+      });
+      controls.append(revealBtn, nextBtn);
+      stage.append(controls);
+
+      stage.append(renderRangeBar(state.quizRange, () => {
+        if (!state.quizItem || !state.quizRange.has(state.quizItem.setId)) pickQuizItem();
+        render();
+      }));
+      body.append(stage);
     }
 
-    /* ===== 듣고 맞추기: 몇 장인지 숨기고 동작 음성만 들려준 뒤 4지선다로 품새 맞추기 ===== */
+    /* ===== 듣고 맞추기: 동작 음성이 완전히 끝난 뒤 지정 간격(기본 3초, 1~6초) 후 다음 동작 ===== */
+    function speakActionAndWait(spokenText, runGen, onFinished) {
+      cancelActiveSpeech();
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(speechWatchdog); speechWatchdog = null;
+        activeUtterance = null;
+        onFinished();
+      };
+      const audioEnabled = global.dojangAudioSettings?.enabled ? global.dojangAudioSettings.enabled() : true;
+      const synth = global.speechSynthesis;
+      const Utterance = global.SpeechSynthesisUtterance;
+      if (!audioEnabled || !synth || !Utterance) {
+        const estMs = Math.max(900, Math.min(3500, spokenText.length * 140));
+        speechWatchdog = setTimeout(finish, estMs);
+        return;
+      }
+      try {
+        const cfg = global.dojangAudioSettings?.get?.() || { speechVolume: 100, speechRate: 1, voiceURI: '' };
+        const rate = Number(cfg.speechRate) || 1;
+        const u = new Utterance(spokenText);
+        u.lang = 'ko-KR';
+        u.rate = rate;
+        u.pitch = 1.05;
+        u.volume = Math.max(0, Math.min(1, (Number(cfg.speechVolume ?? 100)) / 100));
+        const voices = synth.getVoices().filter(v => /^ko(?:[-_]|$)/i.test(v.lang || ''));
+        const voice = voices.find(v => v.voiceURI === cfg.voiceURI) || voices.find(v => v.localService) || voices[0];
+        if (voice) u.voice = voice;
+        activeUtterance = u;
+        u.onend = finish;
+        u.onerror = finish;
+        const watchdogMs = Math.max(4500, Math.ceil((spokenText.length * 240) / rate) + 1800);
+        speechWatchdog = setTimeout(finish, watchdogMs);
+        synth.speak(u);
+      } catch (_) {
+        speechWatchdog = setTimeout(finish, 1200);
+      }
+    }
+
     function runListenCue(startIndex, runGen) {
       const valid = () => !disposed && state.running && generation === runGen && root.isConnected && state.tab === 'listen';
-      function step(index, deadline) {
+      function step(index) {
         if (!valid()) return;
         if (index >= state.sequence.length) {
           stopAudio(true);
@@ -412,34 +502,57 @@
           return;
         }
         state.cue = index;
+        state.cueWaitNext = false;
         state.phase = (index + 1) + '동작 듣는 중… (' + (index + 1) + ' / ' + state.sequence.length + ')';
         const phaseEl = root.querySelector('[data-ps-listen-phase]');
         if (phaseEl) phaseEl.textContent = state.phase;
-        global.sayGame?.(spokenAction(state.sequence[index]));
-        const intervalMs = state.beatSeconds * 1000;
-        timer = setTimeout(() => step(index + 1, deadline + intervalMs), Math.max(200, deadline + intervalMs - Date.now()));
+
+        speakActionAndWait(spokenAction(state.sequence[index]), runGen, () => {
+          if (!valid()) return;
+          if (index + 1 >= state.sequence.length) {
+            stopAudio(true);
+            state.paused = false;
+            state.phase = '모든 동작을 다 들려드렸어요. 알맞은 품새를 골라 주세요!';
+            render();
+            return;
+          }
+          state.cueWaitNext = true;
+          state.phase = (index + 1) + '동작 안내 완료 · ' + state.beatSeconds + '초 뒤 다음 동작';
+          const pEl = root.querySelector('[data-ps-listen-phase]');
+          if (pEl) pEl.textContent = state.phase;
+          timer = setTimeout(() => {
+            if (!valid()) return;
+            state.cueWaitNext = false;
+            step(index + 1);
+          }, state.beatSeconds * 1000);
+        });
       }
-      step(startIndex, Date.now());
+      step(startIndex);
     }
 
     function startListenQuiz() {
       if (disposed) return;
-      const available = TAEGEUK_IDS.filter(id => questionBank(findSet(id)).length > 0);
-      if (!available.length) { state.phase = '품새 자료를 불러오는 중이에요.'; render(); return; }
-      if (typeof global.sayGame !== 'function') { state.phase = '공용 음성 안내를 불러오지 못했어요. 새로고침해 주세요.'; render(); return; }
+      const rangeIds = TAEGEUK_IDS.filter(id => state.listenRange.has(id) && questionBank(findSet(id)).length > 0);
+      const allAvailable = TAEGEUK_IDS.filter(id => questionBank(findSet(id)).length > 0);
+      const poolIds = rangeIds.length ? rangeIds : allAvailable;
+      if (!poolIds.length) { state.phase = '품새 자료를 불러오는 중이에요.'; render(); return; }
       stopAudio(true);
+
       let chosenId = state.listenTarget;
-      if (chosenId === 'random' || !available.includes(chosenId)) {
-        const candidates = available.filter(id => id !== state.listenLastSetId);
-        chosenId = shuffled(candidates.length ? candidates : available)[0];
+      if (chosenId === 'random' || !allAvailable.includes(chosenId)) {
+        const candidates = poolIds.filter(id => id !== state.listenLastSetId);
+        chosenId = shuffled(candidates.length ? candidates : poolIds)[0];
       }
       state.listenSetId = chosenId;
       state.listenLastSetId = chosenId;
       state.sequence = questionBank(findSet(chosenId));
-      const wrongs = shuffled(TAEGEUK_IDS.filter(id => id !== chosenId)).slice(0, 3);
+      const inRangeWrongs = shuffled(poolIds.filter(id => id !== chosenId));
+      const otherWrongs = shuffled(TAEGEUK_IDS.filter(id => id !== chosenId && !inRangeWrongs.includes(id)));
+      const wrongs = [...inRangeWrongs, ...otherWrongs].slice(0, 3);
       state.listenOptions = shuffled([chosenId, ...wrongs]);
       state.answer = null;
       state.cue = -1;
+      state.cueWaitNext = false;
       state.paused = false;
       state.running = true;
       state.phase = '준비… 곧 동작을 들려드려요';
@@ -471,7 +584,8 @@
       } else if (state.paused && state.sequence.length) {
         state.paused = false;
         state.running = true;
-        const resumeIdx = state.cue >= 0 && state.cue < state.sequence.length ? state.cue : 0;
+        const baseIdx = state.cue >= 0 ? (state.cueWaitNext ? state.cue + 1 : state.cue) : 0;
+        const resumeIdx = Math.min(baseIdx, state.sequence.length - 1);
         const runGen = ++generation;
         render();
         runListenCue(resumeIdx, runGen);
@@ -492,7 +606,6 @@
       }
       stage.append(statusBox);
 
-      // 중앙 큰 4지선다 객관식
       const choices = node('div', 'ps-listen-choices');
       if (state.listenOptions.length) {
         state.listenOptions.forEach((id, idx) => {
@@ -522,7 +635,6 @@
       }
       stage.append(choices);
 
-      // 중앙 아래 가로 조작 바: 랜덤 품새 퀴즈 | 품새 선택 | 일시정지/재시작 | 초기화 | 간격(1~6초, 기본 3초)
       const bar = node('div', 'ps-listen-bar');
       const startBtn = button('랜덤 품새 퀴즈', 'ps-primary ps-listen-start', startListenQuiz);
 
@@ -544,7 +656,7 @@
 
       const paceSelect = node('select', 'ps-listen-select');
       paceSelect.dataset.suppressGameSpeech = '';
-      paceSelect.setAttribute('aria-label', '동작 간격 선택');
+      paceSelect.setAttribute('aria-label', '동작 끝난 뒤 간격 선택');
       [1, 2, 3, 4, 5, 6].forEach(sec => {
         const o = node('option', '', '간격 ' + sec + '초'); o.value = sec; o.selected = sec === state.beatSeconds;
         paceSelect.append(o);
@@ -553,10 +665,11 @@
 
       bar.append(startBtn, targetSelect, pauseBtn, resetBtn, paceSelect);
       stage.append(bar);
+      stage.append(renderRangeBar(state.listenRange, () => render()));
       body.append(stage);
     }
 
-    /* ===== 보고 맞추기: 기본동작 랜덤 사진 퀴즈 (최근 3개 제외, 고정 위치 정답, 자동 넘기기) ===== */
+    /* ===== 보고 맞추기: 큰 사진 + 사진 아래 전용 대형 정답 칸 + 작은 정답/다음/자동 넘기기 버튼 + 자동 전환 효과음 ===== */
     function pickLookCard() {
       const pool = basicPool();
       if (!pool.length) return null;
@@ -567,23 +680,14 @@
       return chosen;
     }
 
-    function updateLookAnswerSlot() {
-      const slot = root.querySelector('[data-ps-look-slot]');
-      if (!slot || !state.lookCard) return;
-      slot.replaceChildren();
-      if (state.lookRevealed) {
-        slot.append(node('div', 'ps-look-answer-text', text(state.lookCard.label)));
-      } else {
-        const revealBtn = button('정답', 'ps-primary ps-look-reveal-btn', () => {
-          state.lookRevealed = true;
-          updateLookAnswerSlot();
-          if (state.lookAuto) {
-            clearLookTimers();
-            lookNextTimer = setTimeout(() => { if (!disposed && state.tab === 'look' && state.lookStarted && state.lookAuto) advanceLookCard(); }, (state.lookSeconds * 1000) / 2);
-          }
-        });
-        slot.append(revealBtn);
+    function paintLookAnswer() {
+      const display = root.querySelector('[data-ps-look-answer]');
+      const revealBtn = root.querySelector('[data-ps-look-reveal]');
+      if (display) {
+        display.textContent = state.lookRevealed && state.lookCard ? text(state.lookCard.label) : '';
+        display.classList.toggle('is-revealed', !!(state.lookRevealed && state.lookCard));
       }
+      if (revealBtn) revealBtn.disabled = !!state.lookRevealed;
     }
 
     function scheduleLookAuto() {
@@ -595,24 +699,25 @@
         lookRevealTimer = setTimeout(() => {
           if (disposed || state.tab !== 'look' || !state.lookStarted) return;
           state.lookRevealed = true;
-          updateLookAnswerSlot();
+          paintLookAnswer();
         }, halfMs);
         lookNextTimer = setTimeout(() => {
           if (disposed || state.tab !== 'look' || !state.lookStarted || !state.lookAuto) return;
-          advanceLookCard();
+          advanceLookCard(true);
         }, totalMs);
       } else {
         lookNextTimer = setTimeout(() => {
           if (disposed || state.tab !== 'look' || !state.lookStarted || !state.lookAuto) return;
-          advanceLookCard();
+          advanceLookCard(true);
         }, halfMs);
       }
     }
 
-    function advanceLookCard() {
+    function advanceLookCard(isAuto) {
       clearLookTimers();
       state.lookCard = pickLookCard();
       state.lookRevealed = false;
+      if (isAuto) global.playGameSound?.('count');
       render();
       scheduleLookAuto();
     }
@@ -626,7 +731,7 @@
         const startBtn = button('시작', 'ps-primary ps-look-start-btn', () => {
           state.lookStarted = true;
           state.lookHistory = [];
-          advanceLookCard();
+          advanceLookCard(false);
         });
         startWrap.append(startBtn);
         stage.append(startWrap);
@@ -635,19 +740,30 @@
       }
 
       if (!state.lookCard) state.lookCard = pickLookCard();
-      const photoFrame = photo(state.lookCard, 'ps-look-photo', true);
-      stage.append(photoFrame);
+      stage.append(photo(state.lookCard, 'ps-look-photo', true));
 
-      // 사진 아래 고정 높이 조작 줄: [정답 버튼 -> 동작 이름] + [다음]
-      const controls = node('div', 'ps-look-controls');
-      const answerSlot = node('div', 'ps-look-answer-slot');
-      answerSlot.dataset.psLookSlot = '';
-      const nextBtn = button('다음', 'ps-look-next-btn', advanceLookCard);
-      controls.append(answerSlot, nextBtn);
-      stage.append(controls);
+      // 사진 바로 아래 고정 높이 대형 정답 영역 (정답이 떠도 사진 위치 변동 없음)
+      const answerBox = node('div', 'ps-look-answer-display');
+      answerBox.dataset.psLookAnswer = '';
+      answerBox.setAttribute('role', 'status');
+      answerBox.setAttribute('aria-live', 'polite');
+      stage.append(answerBox);
 
-      // 자동 넘기기 바: [자동 넘기기 ON/OFF] + [2초~6초 선택 (기본 3초)]
-      const autoBar = node('div', 'ps-look-autobar');
+      // 컴팩트 하단 조작 바: [정답] [다음] [자동 넘기기] [2~6초]
+      const bar = node('div', 'ps-look-bar');
+      const revealBtn = button('정답', 'ps-primary ps-look-btn', () => {
+        if (state.lookRevealed) return;
+        state.lookRevealed = true;
+        paintLookAnswer();
+        if (state.lookAuto) {
+          clearLookTimers();
+          lookNextTimer = setTimeout(() => { if (!disposed && state.tab === 'look' && state.lookStarted && state.lookAuto) advanceLookCard(true); }, (state.lookSeconds * 1000) / 2);
+        }
+      });
+      revealBtn.dataset.psLookReveal = '';
+
+      const nextBtn = button('다음', 'ps-look-btn', () => advanceLookCard(false));
+
       const autoBtn = button(state.lookAuto ? '자동 넘기기: 켜짐' : '자동 넘기기: 꺼짐', 'ps-look-auto-btn', () => {
         state.lookAuto = !state.lookAuto;
         if (state.lookAuto) scheduleLookAuto(); else clearLookTimers();
@@ -670,10 +786,10 @@
         if (state.lookAuto) scheduleLookAuto();
       });
 
-      autoBar.append(autoBtn, secSelect);
-      stage.append(autoBar);
+      bar.append(revealBtn, nextBtn, autoBtn, secSelect);
+      stage.append(bar);
       body.append(stage);
-      updateLookAnswerSlot();
+      paintLookAnswer();
     }
 
     function render() {
