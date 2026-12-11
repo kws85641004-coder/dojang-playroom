@@ -265,6 +265,7 @@ test('Live Chromium E2E: all 10 classroom upgrades on tablet (1280x800) and phon
 
     // 1b. Installed WebApp (PWA) persistent fullscreen manifest & guard
     const manifestCheck = await (await fetch(`${srv.baseUrl}/app.webmanifest`)).json();
+    assert.equal(manifestCheck.id, '/');
     assert.equal(manifestCheck.display, 'fullscreen');
     assert.deepEqual(manifestCheck.display_override, ['fullscreen', 'standalone']);
     const fsGuardCheck = await cdp.evalJs(`(() => {
@@ -273,17 +274,35 @@ test('Live Chromium E2E: all 10 classroom upgrades on tablet (1280x800) and phon
       const defaultKeep = g.shouldKeepFullscreen();
       g.state.stickyFullscreen = true;
       g.state.userExitedFullscreen = false;
+      g.writePref('on');
+      const savedOn = g.readPref();
       const keepWhenSticky = g.shouldKeepFullscreen();
       g.state.userExitedFullscreen = true;
+      g.writePref('off');
+      const savedOff = g.readPref();
       const keepAfterExit = g.shouldKeepFullscreen();
       g.state.stickyFullscreen = false;
       g.state.userExitedFullscreen = false;
-      return { ok: true, defaultKeep, keepWhenSticky, keepAfterExit };
+      g.writePref(null);
+      const wake = window.DojangWakeLock;
+      const wakeBtnText = document.querySelector('#ifirstWakeBtn')?.textContent?.trim() || '';
+      const wakeDefault = wake?.getPref?.();
+      wake?.setPref?.('off');
+      const wakeAfterOff = wake?.getPref?.();
+      wake?.setPref?.('on');
+      const wakeAfterOn = wake?.getPref?.();
+      return { ok: true, defaultKeep, keepWhenSticky, keepAfterExit, savedOn, savedOff, wakeBtnText, wakeDefault, wakeAfterOff, wakeAfterOn };
     })()`);
     assert.equal(fsGuardCheck.ok, true);
     assert.equal(fsGuardCheck.defaultKeep, false);
     assert.equal(fsGuardCheck.keepWhenSticky, true);
     assert.equal(fsGuardCheck.keepAfterExit, false);
+    assert.equal(fsGuardCheck.savedOn, 'on');
+    assert.equal(fsGuardCheck.savedOff, 'off');
+    assert.ok(fsGuardCheck.wakeBtnText.includes('화면 꺼짐 방지'));
+    assert.equal(fsGuardCheck.wakeDefault, 'on');
+    assert.equal(fsGuardCheck.wakeAfterOff, 'off');
+    assert.equal(fsGuardCheck.wakeAfterOn, 'on');
 
     // 2. Kick Challenge 6x3=18 slots, no team selector, no power bar, inline timer voice toggle
     await cdp.evalJs(`window.openClassroomDay('목요일')`);

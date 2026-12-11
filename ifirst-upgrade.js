@@ -132,6 +132,10 @@
      ========================================================= */
   let wakeSentinel = null;
   let wakeRequesting = false;
+  let wakeRetryTimer = null;
+  let wakeWatchdogTimer = null;
+  let wakeFallbackVideo = null;
+  let wakeFallbackActive = false;
   const wakeSupported = () => Boolean(navigator.wakeLock && typeof navigator.wakeLock.request === 'function');
 
   function getWakePref() {
@@ -141,12 +145,69 @@
   function setWakePref(val) {
     const next = val === 'off' ? 'off' : 'on';
     try { localStorage.setItem(WAKE_KEY, next); } catch (_) {}
-    if (next === 'on') acquireWakeLock();
-    else releaseWakeLock();
+    if (next === 'on') {
+      acquireWakeLock();
+    } else {
+      releaseWakeLock();
+      stopWakeFallback();
+    }
     paintWakeUI();
   }
+  function startWakeFallback() {
+    if (wakeFallbackActive || getWakePref() !== 'on' || document.visibilityState !== 'visible') return;
+    try {
+      if (!wakeFallbackVideo) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 2;
+        canvas.height = 2;
+        const ctx2d = canvas.getContext?.('2d');
+        if (ctx2d) { ctx2d.fillStyle = '#000'; ctx2d.fillRect(0, 0, 2, 2); }
+        if (typeof canvas.captureStream !== 'function') return;
+        const stream = canvas.captureStream(1);
+        const v = document.createElement('video');
+        v.muted = true;
+        v.playsInline = true;
+        v.loop = true;
+        v.setAttribute('playsinline', '');
+        v.setAttribute('muted', '');
+        v.setAttribute('aria-hidden', 'true');
+        v.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0.001;pointer-events:none;left:-9999px;top:-9999px;';
+        v.srcObject = stream;
+        document.body?.appendChild(v);
+        wakeFallbackVideo = v;
+      }
+      const p = wakeFallbackVideo.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => { wakeFallbackActive = true; paintWakeUI(); }).catch(() => {});
+      } else {
+        wakeFallbackActive = true;
+        paintWakeUI();
+      }
+    } catch (_) {}
+  }
+  function stopWakeFallback() {
+    wakeFallbackActive = false;
+    if (wakeFallbackVideo) {
+      try { wakeFallbackVideo.pause(); } catch (_) {}
+    }
+  }
+  function scheduleWakeRetry() {
+    if (wakeRetryTimer) clearTimeout(wakeRetryTimer);
+    wakeRetryTimer = setTimeout(() => {
+      wakeRetryTimer = null;
+      if (getWakePref() === 'on' && document.visibilityState === 'visible' && !wakeSentinel) {
+        acquireWakeLock();
+      }
+    }, 800);
+  }
   async function acquireWakeLock() {
-    if (getWakePref() !== 'on' || !wakeSupported() || document.visibilityState !== 'visible' || wakeSentinel || wakeRequesting) return;
+    if (getWakePref() !== 'on' || document.visibilityState !== 'visible') return;
+    if (!wakeSupported()) {
+      startWakeFallback();
+      paintWakeUI();
+      return;
+    }
+    if (wakeSentinel || wakeRequesting) return;
     wakeRequesting = true;
     try {
       const lock = await navigator.wakeLock.request('screen');
@@ -155,20 +216,26 @@
         return;
       }
       wakeSentinel = lock;
+      stopWakeFallback();
       lock.addEventListener('release', () => {
         if (wakeSentinel === lock) {
           wakeSentinel = null;
           paintWakeUI();
+          if (getWakePref() === 'on' && document.visibilityState === 'visible') {
+            scheduleWakeRetry();
+          }
         }
       });
     } catch (_) {
-      // 브라우저 정책으로 사용자 터치 전 거절될 수 있으며 다음 터치 시 자동 재시도합니다.
+      // Wake Lock이 일시 거절된 경우 무음 비디오 폴백 시도 및 다음 터치 시 자동 재시도합니다.
+      startWakeFallback();
     } finally {
       wakeRequesting = false;
       paintWakeUI();
     }
   }
   function releaseWakeLock() {
+    if (wakeRetryTimer) { clearTimeout(wakeRetryTimer); wakeRetryTimer = null; }
     const lock = wakeSentinel;
     wakeSentinel = null;
     if (lock) lock.release().catch(() => {});
@@ -176,7 +243,8 @@
   function paintWakeUI() {
     const pref = getWakePref();
     const supported = wakeSupported();
-    const active = Boolean(wakeSentinel);
+    const active = Boolean(wakeSentinel || wakeFallbackActive);
+    const effectiveSupported = supported || typeof HTMLCanvasElement !== 'undefined';
 
     const actions = document.querySelector('#app .bar-actions');
     if (actions && !actions.querySelector('#ifirstWakeBtn')) {
@@ -185,13 +253,15 @@
       btn.id = 'ifirstWakeBtn';
       btn.className = 'chrome-btn ifirst-wake-btn';
       btn.dataset.suppressGameSpeech = '';
-      btn.innerHTML = '<span aria-hidden="true">☀</span><span data-ifirst-wake-label>화면 유지</span>';
+      btn.innerHTML = '<span aria-hidden="true">☀</span><span data-ifirst-wake-label>화면 꺼짐 방지</span>';
       btn.addEventListener('click', () => {
-        if (!wakeSupported()) {
+        if (!effectiveSupported) {
           showNoticeToast('이 브라우저는 화면 꺼짐 방지를 지원하지 않아요. 기기 디스플레이 설정에서 화면 자동 꺼짐을 늘려 주세요.');
           return;
         }
-        setWakePref(getWakePref() === 'on' ? 'off' : 'on');
+        const next = getWakePref() === 'on' ? 'off' : 'on';
+        setWakePref(next);
+        showNoticeToast(next === 'on' ? '화면 꺼짐 방지가 켜졌어요.' : '화면 꺼짐 방지가 꺼졌어요.');
       });
       const fsBtn = actions.querySelector('#fullscreenBtn');
       if (fsBtn) actions.insertBefore(btn, fsBtn); else actions.appendChild(btn);
@@ -199,11 +269,11 @@
 
     const topBtn = document.getElementById('ifirstWakeBtn');
     if (topBtn) {
-      const on = pref === 'on' && supported;
+      const on = pref === 'on' && effectiveSupported;
       topBtn.setAttribute('aria-pressed', String(on));
-      topBtn.title = !supported ? '화면 꺼짐 방지 미지원' : on ? (active ? '화면 꺼짐 방지 작동 중' : '화면 꺼짐 방지 켜짐') : '화면 꺼짐 방지 꺼짐';
+      topBtn.title = !effectiveSupported ? '화면 꺼짐 방지 미지원' : on ? (active ? '화면 꺼짐 방지 작동 중' : '화면 꺼짐 방지 켜짐') : '화면 꺼짐 방지 꺼짐';
       const lbl = topBtn.querySelector('[data-ifirst-wake-label]');
-      if (lbl) lbl.textContent = !supported ? '화면유지 미지원' : on ? '화면 유지 중' : '화면 유지 꺼짐';
+      if (lbl) lbl.textContent = !effectiveSupported ? '꺼짐방지 미지원' : on ? '화면 꺼짐 방지' : '꺼짐방지 꺼짐';
     }
 
     document.querySelectorAll('[data-ifirst-wake]').forEach(b => {
@@ -211,24 +281,45 @@
     });
     const out = document.getElementById('ifirstWakeStatus');
     if (out) {
-      out.textContent = !supported ? '브라우저 미지원' : pref === 'off' ? '꺼짐' : active ? '작동 중' : '켜짐 (대기)';
+      out.textContent = !effectiveSupported ? '브라우저 미지원' : pref === 'off' ? '꺼짐' : active ? '작동 중' : '켜짐 (대기)';
     }
   }
   function initWakeLock() {
+    const ensureAwake = () => {
+      if (getWakePref() === 'on' && document.visibilityState === 'visible' && !wakeSentinel) {
+        acquireWakeLock();
+      }
+    };
     document.addEventListener('click', e => {
       const b = e.target?.closest?.('[data-ifirst-wake]');
-      if (!b) return;
-      setWakePref(b.dataset.ifirstWake);
+      if (b) { setWakePref(b.dataset.ifirstWake); return; }
+      ensureAwake();
     });
-    document.addEventListener('pointerdown', () => { if (getWakePref() === 'on' && !wakeSentinel) acquireWakeLock(); }, { passive: true });
+    document.addEventListener('pointerdown', ensureAwake, { passive: true });
+    document.addEventListener('touchend', ensureAwake, { passive: true });
+    window.addEventListener('focus', ensureAwake);
+    window.addEventListener('pageshow', ensureAwake);
+    document.addEventListener('resume', ensureAwake);
+    document.addEventListener('fullscreenchange', ensureAwake);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         if (getWakePref() === 'on') acquireWakeLock();
       } else {
         releaseWakeLock();
+        stopWakeFallback();
       }
       paintWakeUI();
     });
+    if (!wakeWatchdogTimer) {
+      wakeWatchdogTimer = setInterval(ensureAwake, 20000);
+    }
+    window.DojangWakeLock = {
+      getPref: getWakePref,
+      setPref: setWakePref,
+      isActive: () => Boolean(wakeSentinel || wakeFallbackActive),
+      acquire: acquireWakeLock,
+      release: () => { releaseWakeLock(); stopWakeFallback(); paintWakeUI(); }
+    };
     paintWakeUI();
     if (getWakePref() === 'on') acquireWakeLock();
   }

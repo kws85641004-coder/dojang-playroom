@@ -320,8 +320,9 @@ async function boot(){
 const screenWake={lock:null,pending:false,message:'화면 켜짐 유지 준비 중'};
 function wantsScreenWakeLock(){
   if(document.visibilityState!=='visible')return false;
+  try{if(localStorage.getItem('ifirst_wake_lock_v1')==='off')return false;}catch{}
   if(location.pathname==='/join')return !state.phoneEnded&&(state.joined||state.joinMode==='solo'&&state.measured);
-  return !!state.session&&(isKickVisible()||state.view==='week'&&chosenDay==='목요일'&&state.thursdayTab==='referee');
+  return true;
 }
 function paintWakeStatus(){
   document.querySelectorAll('[data-wake-status]').forEach(el=>{if(el.textContent!==screenWake.message)el.textContent=screenWake.message;});
@@ -425,12 +426,16 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',()=>{if(wantsScreenWakeLock()&&!screenWake.lock)refreshScreenWakeLock();},{passive:true});
 
 /* PWA(어플 설치) 상시 전체화면 유지 및 다른 앱 전환 복귀 시 자동 복구 */
-const fsGuardState = {
-  stickyFullscreen: false,
-  userExitedFullscreen: false,
-  lastAttemptAt: 0,
-  inFlight: false
-};
+const FULLSCREEN_PREF_KEY = 'ifirst_pwa_keep_fullscreen_v1';
+function readFullscreenPref(){
+  try{ return localStorage.getItem(FULLSCREEN_PREF_KEY); }catch{ return null; }
+}
+function writeFullscreenPref(val){
+  try{
+    if(val===null) localStorage.removeItem(FULLSCREEN_PREF_KEY);
+    else localStorage.setItem(FULLSCREEN_PREF_KEY, val);
+  }catch{}
+}
 function isInstalledWebApp(){
   try{
     return window.matchMedia('(display-mode: fullscreen)').matches
@@ -438,6 +443,13 @@ function isInstalledWebApp(){
       || window.navigator.standalone === true;
   }catch{return false;}
 }
+const savedFsPref = readFullscreenPref();
+const fsGuardState = {
+  stickyFullscreen: savedFsPref === 'on',
+  userExitedFullscreen: savedFsPref === 'off',
+  lastAttemptAt: 0,
+  inFlight: false
+};
 function shouldKeepPersistentFullscreen(){
   if(fsGuardState.userExitedFullscreen) return false;
   return fsGuardState.stickyFullscreen || isInstalledWebApp();
@@ -467,6 +479,11 @@ function tryRestorePersistentFullscreen(){
   if(!shouldKeepPersistentFullscreen()) return false;
   if(document.fullscreenElement || document.webkitFullscreenElement) return true;
   enterImmersiveFullscreen();
+  setTimeout(()=>{
+    if(document.visibilityState==='visible' && shouldKeepPersistentFullscreen() && !(document.fullscreenElement || document.webkitFullscreenElement)){
+      enterImmersiveFullscreen();
+    }
+  }, 180);
   return true;
 }
 function handleFullscreenGestureRestore(event){
@@ -479,16 +496,21 @@ function handleFullscreenGestureRestore(event){
 }
 window.addEventListener('focus', ()=>{ if(document.visibilityState==='visible') tryRestorePersistentFullscreen(); });
 window.addEventListener('pageshow', ()=>{ if(document.visibilityState==='visible') tryRestorePersistentFullscreen(); });
+document.addEventListener('resume', ()=>{ if(document.visibilityState==='visible') tryRestorePersistentFullscreen(); });
+document.addEventListener('pointerup', handleFullscreenGestureRestore, { capture: true, passive: true });
 document.addEventListener('touchend', handleFullscreenGestureRestore, { capture: true, passive: true });
 document.addEventListener('click', handleFullscreenGestureRestore, { capture: true, passive: true });
+document.addEventListener('keydown', handleFullscreenGestureRestore, { capture: true, passive: true });
 window.DojangFullscreenGuard = {
   isInstalledWebApp,
   shouldKeepFullscreen: shouldKeepPersistentFullscreen,
   restore: tryRestorePersistentFullscreen,
   enter: enterImmersiveFullscreen,
+  readPref: readFullscreenPref,
+  writePref: writeFullscreenPref,
   state: fsGuardState
 };
-if(isInstalledWebApp()){
+if(shouldKeepPersistentFullscreen()){
   setTimeout(()=>{ tryRestorePersistentFullscreen(); }, 120);
 }
 
@@ -521,19 +543,23 @@ function bind(){
       if(!(document.fullscreenElement || document.webkitFullscreenElement)){
         fsGuardState.userExitedFullscreen = false;
         fsGuardState.stickyFullscreen = true;
+        writeFullscreenPref('on');
         const ok = await enterImmersiveFullscreen();
         if(!ok) toast('이 브라우저에서는 전체 화면을 사용할 수 없어요.');
       }else{
         fsGuardState.userExitedFullscreen = true;
         fsGuardState.stickyFullscreen = false;
+        writeFullscreenPref('off');
         if(document.exitFullscreen) await document.exitFullscreen();
         else if(document.webkitExitFullscreen) await document.webkitExitFullscreen();
       }
     }catch{toast('이 브라우저에서는 전체 화면을 사용할 수 없어요.');}
   });
   const syncFullscreenBtn = ()=>{
-    const on = !!(document.fullscreenElement || document.webkitFullscreenElement);
-    const label = on ? '전체 화면 종료' : '전체 화면';
+    const jsFull = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    const osFull = (()=>{ try{ return window.matchMedia('(display-mode: fullscreen)').matches; }catch{ return false; } })();
+    const on = jsFull || osFull;
+    const label = jsFull ? '전체 화면 종료' : (osFull ? '전체 화면 중' : '전체 화면');
     full.setAttribute('aria-pressed', String(on));
     full.setAttribute('aria-label', label);
     full.title = label;
@@ -541,6 +567,7 @@ function bind(){
   };
   document.addEventListener('fullscreenchange', syncFullscreenBtn);
   document.addEventListener('webkitfullscreenchange', syncFullscreenBtn);
+  syncFullscreenBtn();
 }
 
 function connectEvents(){
