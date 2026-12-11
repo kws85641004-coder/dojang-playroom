@@ -1,0 +1,18 @@
+{
+  "id": "/qr-phone",
+  "name": "아이퍼스트 QR 휴대폰",
+  "short_name": "아이퍼스트 심판·챌린지",
+  "description": "품새 심판, 겨루기 심판, 발차기 챌린지 QR 휴대폰 화면",
+  "start_url": "/join",
+  "scope": "/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "portrait",
+  "background_color": "#11111d",
+  "theme_color": "#11111d",
+  "icons": [
+    { "src": "/assets/install/icon-192.png?v=20261211-if2", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/install/icon-512.png?v=20261211-if2", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/install/icon-maskable-512.png?v=20261211-if2", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

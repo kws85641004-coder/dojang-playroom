@@ -87,34 +87,15 @@
     }
     function begin() {
       cancelReady();
-      preparing = true; phase = 'ready';
-      const token = preparationToken;
-      const valid = () => !disposed && root.isConnected && preparing && token === preparationToken;
-      const onPhase = next => { if (!valid()) return; phase = next; paintState(); };
-      const onStart = () => {
-        if (!valid()) return;
-        preparing = false; phase = ''; cancelPreparation = null;
-        // countUp primes the shared milestone state without replaying the start cue.
-        window.clockAudio?.countUp?.(elapsed / 1000);
-        lastVoice = Math.floor(elapsed / 10000) * 10;
-        running = true; startedAt = performance.now();
-        ticker = setInterval(paintClock, 40);
-        paintState();
-      };
+      if (disposed || !root.isConnected) return;
+      // Cues run alongside measurement; their duration is not elapsed time.
+      running = true; startedAt = performance.now();
+      stopTicker(); ticker = setInterval(paintClock, 40);
       paintState();
-      if (typeof window.clockAudio?.prepare === 'function') {
-        const cancel = window.clockAudio.prepare(null, { gapMs: 1000, onPhase, onStart });
-        if (valid()) cancelPreparation = cancel;
-      } else {
-        // Same ready / one-second silence / start staging if the audio module is unavailable.
-        fallbackTimer = setTimeout(() => {
-          onPhase('gap');
-          fallbackTimer = setTimeout(() => {
-            onPhase('start');
-            fallbackTimer = setTimeout(onStart, 1000);
-          }, 1000);
-        }, 1000);
-      }
+      window.clockAudio?.[elapsed > 0 ? 'resume' : 'start']?.(null);
+      window.clockAudio?.countUp?.(elapsed / 1000);
+      window.sayGame?.('시작');
+      lastVoice = Math.floor(elapsed / 10000) * 10;
     }
     function act(action) {
       if (disposed) return;

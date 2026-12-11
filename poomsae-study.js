@@ -268,7 +268,7 @@
         heading.append(node('p', '', '마지막 제출 자료를 따로 모았어요. 기본동작과 겹치는 사진도 그대로 확인해요.'));
       } else {
         heading.className = 'ps-heading';
-        heading.append(node('p', '', state.tab === 'learn' ? '실제 동작은 1동작부터 순서대로 세고, 연결 동작은 한 화면에 묶어 보여줘요.' : '사진을 누르면 크게 볼 수 있어요. 원본 번호와 동작 이름을 그대로 따라가요.'));
+        heading.append(node('p', '', state.tab === 'learn' ? '실제 동작은 1번부터 순서대로 세고, 연결 동작은 한 화면에 묶어 보여줘요.' : '사진을 누르면 크게 볼 수 있어요. 원본 번호와 동작 이름을 그대로 따라가요.'));
       }
       filters.replaceChildren(); filters.hidden = state.tab === 'required';
       if (state.tab === 'basic') {
@@ -342,7 +342,7 @@
       const learning = state.tab === 'learn';
       const totalActions = learning ? entries.filter(e => e.isAction).length : entries.length;
       state.selected = Math.max(0, Math.min(state.selected, entries.length - 1));
-      const workspace = node('div', 'ps-study-workspace');
+      const workspace = node('div', 'ps-study-workspace' + (learning ? ' ps-learning-workspace' : ''));
       const bottomBar = node('div', 'ps-bottom-bar');
       const gallery = node('div', 'ps-gallery'); gallery.setAttribute('aria-label', '동작 순서 사진 목록');
       const detail = node('article', 'ps-detail'); detail.setAttribute('aria-label', '선택한 동작 크게 보기');
@@ -359,37 +359,39 @@
       entries.forEach((entry, pos) => {
         const b = button('', 'ps-gallery-card', () => select(pos, false)); b.dataset.psCard = String(pos);
         b.setAttribute('aria-pressed', String(state.selected === pos));
+        const ordinal = learning ? (entry.isAction ? entry.actionNumber + '번' : '') : (entry.step ? entry.step + '번' : '');
+        b.setAttribute('aria-label', [ordinal, entry.label, entry.stance].filter(Boolean).join(' · '));
         b.append(photo(entry.cards[0], 'ps-thumb'));
-        if (learning) { if (entry.isAction) b.append(node('span', 'ps-gallery-number', entry.actionNumber + '동작')); }
-        else if (entry.step) b.append(node('span', 'ps-gallery-number', entry.step + '번'));
-        b.append(node('strong', 'ps-gallery-label', entry.label));
-        if (learning && entry.cards.length > 1) b.append(node('span', 'ps-gallery-linked-badge', '연결 ' + entry.cards.length + '장'));
-        if (state.tab === 'basic') b.append(node('small', 'ps-gallery-category', entry.set?.heading || BASICS.find(([id]) => id === entry.set?.id)?.[1] || ''));
-        if (entry.stance) b.append(node('span', 'ps-gallery-stance', entry.stance));
-        const badge = warning(entry); if (badge) b.append(badge); gallery.append(b);
+        if (ordinal) b.append(node('span', 'ps-gallery-number', ordinal));
+        if (!learning) {
+          b.append(node('strong', 'ps-gallery-label', entry.label));
+          if (state.tab === 'basic') b.append(node('small', 'ps-gallery-category', entry.set?.heading || BASICS.find(([id]) => id === entry.set?.id)?.[1] || ''));
+          if (entry.stance) b.append(node('span', 'ps-gallery-stance', entry.stance));
+          const badge = warning(entry); if (badge) b.append(badge);
+        }
+        gallery.append(b);
       });
       function updateDetail() {
         const entry = entries[state.selected]; detail.replaceChildren();
         prevBtn.disabled = state.selected === 0;
         nextBtn.disabled = state.selected === entries.length - 1;
-        const posLabel = learning ? (entry.isAction ? entry.actionNumber + '동작 / ' + totalActions + '동작' : entry.label) : (entry.step || (state.selected + 1)) + '번 · ' + (state.selected + 1) + ' / ' + entries.length;
+        const posLabel = learning ? (entry.isAction ? entry.actionNumber + '번 / ' + totalActions + '번' : entry.label) : (entry.step || (state.selected + 1)) + '번 / ' + entries.length + '번';
         const topHeader = node('div', 'ps-study-top');
         const topLeft = node('div', 'ps-study-top-left');
-        const ordinalEl = node('span', 'ps-ordinal', learning ? (entry.isAction ? entry.actionNumber + '동작' : entry.label) : (entry.step || (state.selected + 1)) + '번');
+        const ordinalEl = node('span', 'ps-ordinal', learning ? (entry.isAction ? entry.actionNumber + '번' : entry.label) : (entry.step || (state.selected + 1)) + '번');
         ordinalEl.hidden = true;
         topLeft.append(ordinalEl, node('span', 'ps-position ps-top-position', posLabel));
-        if (learning) {
-          if (entry.isAction && entry.cards.length > 1) {
-            topLeft.append(node('span', 'ps-linked-pill', '연결 ' + entry.cards.length + '동작'));
-          }
+        const topRight = node('div', 'ps-study-top-right');
+        if (learning && entry.isAction && entry.cards.length > 1) {
+          topRight.append(node('span', 'ps-linked-pill', '연결 ' + entry.cards.length + '동작'));
         }
-        const badge = warning(entry); if (badge) topLeft.append(badge);
         const caption = node('div', 'ps-caption ps-top-caption');
         caption.append(node('h3', 'ps-action-label', entry.label));
         if (entry.stance) caption.append(node('p', 'ps-stance', entry.stance));
         else if (state.tab === 'basic' && entry.set?.heading) caption.append(node('p', 'ps-stance', entry.set.heading));
-        topHeader.append(topLeft, caption);
+        topHeader.append(topLeft, caption, topRight);
         detail.append(topHeader, photoGroup(entry.cards, 'ps-detail-photo', false));
+        const badge = warning(entry); if (badge) detail.append(badge);
       }
       workspace.append(detail, bottomBar); body.append(workspace); gallery.scrollTop = galleryScroll;
       gallery.addEventListener('scroll', () => { galleryScroll = gallery.scrollTop; }); updateDetail();
@@ -417,7 +419,7 @@
       if (!pool.length) { empty('품새 자료를 불러오는 중이에요.'); return; }
       if (!state.quizItem || !state.quizRange.has(state.quizItem.setId)) pickQuizItem();
       const item = state.quizItem;
-      const questionText = item.heading + ' ' + item.entry.actionNumber + '동작';
+      const questionText = item.heading + ' ' + item.entry.actionNumber + '번';
 
       const stage = node('section', 'ps-quiz-stage');
       const card = node('div', 'ps-quiz-card');
@@ -509,7 +511,7 @@
         }
         state.cue = index;
         state.cueWaitNext = false;
-        state.phase = (index + 1) + '동작 듣는 중… (' + (index + 1) + ' / ' + state.sequence.length + ')';
+        state.phase = (index + 1) + '번 듣는 중… (' + (index + 1) + ' / ' + state.sequence.length + ')';
         const phaseEl = root.querySelector('[data-ps-listen-phase]');
         if (phaseEl) phaseEl.textContent = state.phase;
 
@@ -523,7 +525,7 @@
             return;
           }
           state.cueWaitNext = true;
-          state.phase = (index + 1) + '동작 안내 완료 · ' + state.beatSeconds + '초 뒤 다음 동작';
+          state.phase = (index + 1) + '번 안내 완료 · ' + state.beatSeconds + '초 뒤 다음 동작';
           const pEl = root.querySelector('[data-ps-listen-phase]');
           if (pEl) pEl.textContent = state.phase;
           timer = setTimeout(() => {

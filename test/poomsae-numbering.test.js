@@ -30,16 +30,17 @@ function browserChecks() {
     const cards = all('[data-ps-card]');
     const expectedTotal = expectedActionCounts[n - 1] + 4;
     equal(cards.length, expectedTotal, set.id + ' grouped entry count');
-    const labels = cards.map(c => c.querySelector('.ps-gallery-label').textContent);
-    equal(labels.slice(0, 2), ['차렷', '준비'], set.id + ' opening bookends');
-    equal(labels.slice(-2), ['바로', '쉬어'], set.id + ' closing bookends');
+    const labels = cards.map(c => c.querySelector('.ps-gallery-label')?.textContent || null);
+    equal(labels, Array(expectedTotal).fill(null), set.id + ' thumbnails have no duplicate action descriptions');
+    check(cards[0].getAttribute('aria-label').includes('차렷') && cards[1].getAttribute('aria-label').includes('준비'), set.id + ' opening bookends');
+    check(cards.at(-2).getAttribute('aria-label').includes('바로') && cards.at(-1).getAttribute('aria-label').includes('쉬어'), set.id + ' closing bookends');
     const nums = cards.map(c => c.querySelector('.ps-gallery-number')?.textContent || '');
-    const expectedNums = ['', '', ...Array.from({ length: expectedActionCounts[n - 1] }, (_, i) => (i + 1) + '동작'), '', ''];
+    const expectedNums = ['', '', ...Array.from({ length: expectedActionCounts[n - 1] }, (_, i) => (i + 1) + '번'), '', ''];
     equal(nums, expectedNums, set.id + ' sequential grouped action numbers');
     check(q('[data-ps-previous]').disabled, 'First photo previous disabled');
     cards[2].click();
-    equal(q('.ps-ordinal').textContent, '1동작', set.id + ' first action detail heading');
-    equal(q('.ps-position').textContent, '1동작 / ' + expectedActionCounts[n - 1] + '동작', set.id + ' action position readout');
+    equal(q('.ps-ordinal').textContent, '1번', set.id + ' first action detail heading');
+    equal(q('.ps-position').textContent, '1번 / ' + expectedActionCounts[n - 1] + '번', set.id + ' action position readout');
     cards[cards.length - 1].click();
     check(q('[data-ps-next]').disabled, 'Final photo next disabled');
     click('[data-ps-previous]');
@@ -59,7 +60,7 @@ function browserChecks() {
 
   // Quiz tab (prompt -> reveal photo -> next -> range filter)
   click('[data-ps-tab="quiz"]');
-  check(q('.ps-quiz-big-question')?.textContent.includes('동작'), 'Quiz shows big action prompt');
+  check(q('.ps-quiz-big-question')?.textContent.includes('번') && !q('.ps-quiz-big-question')?.textContent.includes('동작'), 'Quiz shows the requested big 1번-style prompt');
   const revealBtn = all('.ps-quiz-controls button')[0];
   revealBtn.click();
   check(q('.ps-quiz-answer-photo img'), 'Quiz reveals answer photo');

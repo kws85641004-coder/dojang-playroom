@@ -1,4 +1,5 @@
 import { FaceLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/vision_bundle.mjs';
+import { armShutterSound, captureSnapshot } from './face-capture.js';
 
 const $ = selector => document.querySelector(selector);
 const camera = $('#camera');
@@ -38,6 +39,26 @@ const arrivalRequests = new Map();
 let enrollAllowedUntil = 0;
 let activeTab = 'main';
 let faceEncryptionKey = null;
+let rosterNames = new Set();
+let profileRevisions = new Map();
+let templatesVerifiedAt = 0;
+let captureGeneration = 0;
+let captureBusy = false;
+let delegatedCapture = null;
+
+async function refreshTemplates() {
+  const generation = kioskGeneration;
+  const data = await fetchJson('/api/face/profiles');
+  const local = await getAllTemplates();
+  if (generation !== kioskGeneration || delegatedCapture) return;
+  const excluded = new Set(data.excludedNames || []);
+  const merged = new Map(local.filter(item => rosterNames.has(item.studentName) && !excluded.has(item.studentName)).map(item => [item.studentName, item]));
+  for (const item of data.profiles || []) merged.set(item.studentName, item);
+  profileRevisions = new Map((data.profiles || []).map(item => [item.studentName, item.revision]));
+  templates = [...merged.values()].map(item => ({ ...item, vector: normalizeVector(item.vector) }));
+  templatesVerifiedAt = Date.now();
+  if (matchPending && !merged.has(matchPending)) clearMatch();
+}
 
 function showMessage(message, duration = 3500) {
   const el = $('#globalMessage');
@@ -250,10 +271,15 @@ function renderPendingArrivals() {
 
 async function scanFrame() {
   if (!stream || !detector || !session || camera.readyState < 2 || isProcessing) return;
-  if (activeTab !== 'main' || document.hidden || !templates.length) return;
+  if (activeTab !== 'main' || document.hidden || delegatedCapture) return;
   const generation = scanGeneration;
   isProcessing = true;
   try {
+    if (Date.now() - templatesVerifiedAt >= 5000) {
+      try { await refreshTemplates(); }
+      catch (_) { templates = []; clearMatch(); setStatus('얼굴 등록 상태 확인 필요', '연결을 확인해 주세요. 삭제·복원 상태를 확인한 후 다시 인식해요.'); return; }
+    }
+    if (generation !== scanGeneration || activeTab !== 'main' || !templates.length) return;
     const seenAt = performance.now();
     const faces = detector.detectForVideo(camera, seenAt).faceLandmarks || [];
     let name = '';
@@ -296,7 +322,7 @@ async function startCamera() {
     await camera.play();
     $('#cameraPlaceholder').hidden = true;
     $('#cameraBtn').textContent = '카메라 종료';
-    templates = (await getAllTemplates()).map(item => ({ ...item, vector: normalizeVector(item.vector) }));
+    if (!delegatedCapture) await refreshTemplates();
     setStatus('준비됐어요', templates.length ? '화면을 보고 카메라 앞에 서 주세요.' : '등록된 얼굴이 아직 없어요. 사범님이 얼굴을 먼저 등록해 주세요.');
     const startedStream = stream;
     const scan = async () => {
@@ -315,6 +341,7 @@ async function startCamera() {
 function stopCamera() {
   cancelAnimationFrame(loopId);
   scanGeneration += 1;
+  captureGeneration += 1;
   clearMatch();
   stream?.getTracks().forEach(track => track.stop());
   stream = null;
@@ -324,9 +351,10 @@ function stopCamera() {
 }
 
 async function fetchJson(path, options = {}) {
-  const token = sessionStorage.getItem(kioskTokenKey) || '';
+  const token = delegatedCapture?.token || sessionStorage.getItem(kioskTokenKey) || '';
   const response = await fetch(path, {
     ...options,
+    cache: 'no-store',
     headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), 'x-spec-session': token, ...(options.headers || {}) }
   });
   const data = await response.json().catch(() => ({}));
@@ -348,15 +376,29 @@ async function connectWithPin(pin, target = 'kiosk') {
   await unlockTemplateEncryption(pin);
   sessionStorage.setItem(kioskTokenKey, data.token);
   if (target === 'kiosk') await enterKiosk();
+  else await enterEnrollment();
   return data.token;
 }
 
 async function enterKiosk() {
   const roster = await fetchJson(`/api/face/roster?date=${encodeURIComponent(todayIsoDate())}`);
+  rosterNames = new Set(roster.names || []);
   connectPanel.hidden = true;
   mainPanel.hidden = false;
   $('#lockBtn').hidden = false;
+  $('#pinInput').value = '';
   $('#studentSelect').innerHTML = '<option value="">학생을 선택해 주세요</option>' + (roster.names || []).map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+}
+
+async function enterEnrollment() {
+  if (!delegatedCapture) await enterKiosk();
+  enrollAllowedUntil = delegatedCapture?.expiresAt || Date.now() + 120000;
+  $('#enrollGateForm').hidden = true;
+  $('#enrollPinInput').value = '';
+  $('#enrollTools').hidden = false;
+  await startCamera();
+  $('#enrollMessage').textContent = stream ? '학생을 선택하고 동의 확인 후 촬영을 누르세요. 3초 뒤 사진과 얼굴 특징값을 저장해요.' : '카메라 권한을 허용한 뒤 카메라 시작을 눌러 주세요.';
+  $('#studentSelect').focus();
 }
 
 function todayIsoDate() {
@@ -419,17 +461,21 @@ async function handleConfirm() {
 
 function openEnrollPanel() {
   scanGeneration += 1;
+  captureGeneration += 1;
   clearMatch();
   activeTab = 'enroll';
   enrollAllowedUntil = 0;
   mainPanel.hidden = false;
   enrollPanel.hidden = false;
   $('#enrollTools').hidden = true;
+  $('#enrollGateForm').hidden = false;
+  $('#enrollConsent').checked = false;
   $('#enrollPinInput').value = '';
   $('#enrollMessage').textContent = '얼굴 등록을 시작하려면 사범님 PIN을 확인해 주세요.';
 }
 
 function closeEnrollPanel() {
+  captureGeneration += 1;
   activeTab = 'main';
   enrollPanel.hidden = true;
   mainPanel.hidden = false;
@@ -438,30 +484,52 @@ function closeEnrollPanel() {
 }
 
 async function captureEnrollment() {
+  if (captureBusy) return;
   const name = $('#studentSelect').value;
   if (!name) return showMessage('먼저 학생을 선택해 주세요.');
   if (!stream) return showMessage('먼저 카메라를 시작해 주세요.');
   if (Date.now() > enrollAllowedUntil) return showMessage('PIN 확인이 만료됐어요. 다시 확인해 주세요.');
+  if (!$('#enrollConsent').checked) return showMessage('학생·보호자 동의를 먼저 확인해 주세요.');
+  armShutterSound();
+  const generation = ++captureGeneration;
+  const valid = () => generation === captureGeneration && activeTab === 'enroll' && Boolean(stream) && Date.now() <= enrollAllowedUntil && $('#studentSelect').value === name;
   const button = $('#captureEnrollBtn');
+  captureBusy = true;
   button.disabled = true;
+  $('#studentSelect').disabled = true;
+  $('#deleteFaceBtn').disabled = true;
   const samples = [];
   try {
+    const snapshot = await captureSnapshot(camera, $('#captureCountdown'), valid);
     setStatus('얼굴 등록 중', '화면 중앙을 보고 잠시 움직이지 말아 주세요.');
     for (let i = 0; i < EMBEDDING_COUNT; i++) {
       await new Promise(resolve => setTimeout(resolve, 700));
+      if (!valid() || document.hidden) throw new Error('촬영이 취소됐어요. 다시 촬영해 주세요.');
       const result = detector.detectForVideo(camera, performance.now());
       const landmarks = result.faceLandmarks?.[0];
       if (!landmarks) throw new Error('얼굴이 잘 보이지 않아요. 조명과 거리를 확인하고 다시 해 주세요.');
       samples.push(await embeddingFrom(landmarks));
     }
-    await putTemplate(name, averagedEmbedding(samples));
-    templates = (await getAllTemplates()).map(item => ({ ...item, vector: normalizeVector(item.vector) }));
-    setStatus('얼굴 등록 완료', `${name}의 얼굴 특징값을 이 태블릿에 저장했어요.`);
+    if (!valid()) throw new Error('촬영 인증을 다시 확인해 주세요.');
+    const vector = averagedEmbedding(samples);
+    const saved = await fetchJson('/api/face/profiles', { method: 'POST', body: JSON.stringify({ studentName: name, vector: Array.from(vector), snapshot, consent: true, revision: profileRevisions.get(name) || 0 }) });
+    if (generation !== captureGeneration) return;
+    profileRevisions.set(name, saved.profile.revision);
+    if (faceEncryptionKey) {
+      try { await putTemplate(name, vector); }
+      catch (_) { showMessage('서버에 저장했어요. 이 기기의 암호화 저장소는 다시 확인해 주세요.'); }
+    }
+    if (!delegatedCapture) await refreshTemplates();
+    setStatus('얼굴 등록 완료', `${name}의 등록사진과 얼굴 특징값을 안전하게 저장했어요.`);
     $('#enrollMessage').textContent = `${name} 등록이 완료됐어요. 다음 학생을 등록하거나 닫기를 눌러 주세요.`;
+    if (delegatedCapture) window.parent.postMessage({ type: 'dojang-face-enrollment-saved', studentName: name }, location.origin);
   } catch (error) {
-    $('#enrollMessage').textContent = error.message || '등록 중 문제가 생겼어요.';
+    if (generation === captureGeneration) $('#enrollMessage').textContent = error.message || '등록 중 문제가 생겼어요.';
   } finally {
+    captureBusy = false;
     button.disabled = false;
+    $('#studentSelect').disabled = Boolean(delegatedCapture);
+    $('#deleteFaceBtn').disabled = false;
   }
 }
 
@@ -477,22 +545,32 @@ $('#enrollBtn').addEventListener('click', openEnrollPanel);
 $('#closeEnrollBtn').addEventListener('click', closeEnrollPanel);
 $('#enrollGateForm').addEventListener('submit', async event => {
   event.preventDefault();
+  const button = event.submitter;
+  if (button) button.disabled = true;
   try {
     await connectWithPin($('#enrollPinInput').value.trim(), 'enroll');
-    enrollAllowedUntil = Date.now() + 120000;
-    $('#enrollTools').hidden = false;
-    $('#enrollMessage').textContent = '2분 동안 등록·삭제를 할 수 있어요. 완료 후 창을 닫아 주세요.';
   } catch (error) { $('#enrollMessage').textContent = error.message; }
+  finally { if (button) button.disabled = false; }
 });
 $('#captureEnrollBtn').addEventListener('click', captureEnrollment);
 $('#deleteFaceBtn').addEventListener('click', async () => {
   const name = $('#studentSelect').value;
   if (!name) return showMessage('먼저 학생을 선택해 주세요.');
   if (Date.now() > enrollAllowedUntil) return showMessage('PIN 확인이 만료됐어요. 다시 확인해 주세요.');
-  if (!window.confirm(`${name}의 이 태블릿 얼굴 특징값을 삭제할까요?`)) return;
-  await deleteTemplate(name);
-  templates = (await getAllTemplates()).map(item => ({ ...item, vector: normalizeVector(item.vector) }));
-  $('#enrollMessage').textContent = `${name}의 저장값을 삭제했어요.`;
+  if (!window.confirm(`${name}의 얼굴 인식을 중지할까요? 등록사진과 특징값은 보관되며 등록사진 보관함에서 복원할 수 있어요.`)) return;
+  try {
+    // Descriptor-only local registrations are archived before their recognition is disabled.
+    if (!profileRevisions.has(name)) {
+      if (!$('#enrollConsent').checked) return showMessage('기존 얼굴값 보관에 대한 학생·보호자 동의를 확인해 주세요.');
+      const local = (await getAllTemplates()).find(item => item.studentName === name);
+      if (!local) return showMessage('등록된 얼굴이 없어요.');
+      const result = await fetchJson('/api/face/profiles', { method: 'POST', body: JSON.stringify({ studentName: name, vector: local.vector, revision: 0, consent: true }) });
+      profileRevisions.set(name, result.profile.revision);
+    }
+    await fetchJson(`/api/face/profiles/${await faceProfileId(name)}`, { method: 'DELETE', body: JSON.stringify({ studentName: name, revision: profileRevisions.get(name) }) });
+    await refreshTemplates();
+    $('#enrollMessage').textContent = `${name}의 얼굴 인식을 중지했어요. 등록사진 보관함에서 복원할 수 있어요.`;
+  } catch (error) { $('#enrollMessage').textContent = error.message; }
 });
 $('#confirmMatchBtn').addEventListener('click', handleConfirm);
 $('#rejectMatchBtn').addEventListener('click', () => {
@@ -503,6 +581,8 @@ $('#rejectMatchBtn').addEventListener('click', () => {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) return;
   scanGeneration += 1;
+  captureGeneration += 1;
+  templatesVerifiedAt = 0;
   if (matchPending) resetMatchPrompt();
 });
 $('#lockBtn').addEventListener('click', () => {
@@ -522,6 +602,31 @@ $('#lockBtn').addEventListener('click', () => {
   $('#pinInput').value = '';
   $('#connectMessage').textContent = '키오스크가 잠겼어요.';
 });
+
+async function faceProfileId(name) {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(name)));
+  return [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
+}
+
+window.addEventListener('message', async event => {
+  if (window.parent === window || event.source !== window.parent || event.origin !== location.origin || event.data?.type !== 'dojang-face-capture-session' || delegatedCapture) return;
+  const data = event.data;
+  if (typeof data.token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(data.token) || typeof data.studentName !== 'string' || !Number.isFinite(data.expiresAt) || data.expiresAt <= Date.now()) return;
+  delegatedCapture = { token: data.token, expiresAt: data.expiresAt };
+  connectPanel.hidden = true;
+  mainPanel.hidden = false;
+  openEnrollPanel();
+  $('#studentSelect').innerHTML = `<option value="${escapeHtml(data.studentName)}">${escapeHtml(data.studentName)}</option>`;
+  $('#studentSelect').value = data.studentName;
+  $('#studentSelect').disabled = true;
+  $('#deleteFaceBtn').hidden = true;
+  $('#closeEnrollBtn').hidden = true;
+  $('#enrollBtn').hidden = true;
+  $('#lockBtn').hidden = true;
+  profileRevisions.set(data.studentName, data.revision);
+  await enterEnrollment();
+});
+window.addEventListener('pagehide', stopCamera);
 
 (async function init() {
   $('#lockBtn').hidden = true;

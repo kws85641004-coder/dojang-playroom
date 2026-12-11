@@ -84,7 +84,7 @@ function setSpecToken(token) {
   classTools.auth.token = token || '';
   if (token) sessionStorage.setItem('dojo-spec-session', token);
   else sessionStorage.removeItem('dojo-spec-session');
-  if (!token) pauseFaceQueueRefresh();
+  if (!token) { pauseFaceQueueRefresh(); closeFaceGallery(); }
 }
 
 async function specFetch(path, options = {}) {
@@ -107,6 +107,139 @@ async function specFetch(path, options = {}) {
   }
   return data;
 }
+
+let faceGallerySession = null;
+function closeFaceGallery() {
+  const gallery = faceGallerySession;
+  if (!gallery) return;
+  faceGallerySession = null;
+  gallery.controller.abort();
+  gallery.photoController?.abort();
+  if (gallery.photoUrl) URL.revokeObjectURL(gallery.photoUrl);
+  gallery.captureFrame?.remove();
+  gallery.root.remove();
+  window.removeEventListener('message', gallery.onMessage);
+  document.removeEventListener('keydown', gallery.onKey);
+  gallery.returnFocus?.isConnected && gallery.returnFocus.focus();
+}
+
+async function openFaceGallery() {
+  if (!classTools.auth.token) {
+    const panel = $('#toolContent');
+    if (panel) renderPinGate(panel, '등록사진 보관함', '사범님 PIN으로 등록사진 보관함을 열어 주세요.', openFaceGallery);
+    return;
+  }
+  closeFaceGallery();
+  const root = document.createElement('div');
+  root.className = 'face-gallery-overlay';
+  root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', '등록사진 보관함');
+  const gallery = { root, token: classTools.auth.token, profiles: [], index: 0, photoUrl: '', photoVersion: 0, controller: new AbortController(), returnFocus: document.activeElement };
+  faceGallerySession = gallery;
+  const current = () => faceGallerySession === gallery && gallery.token === classTools.auth.token && root.isConnected;
+  const expired = error => {
+    if (error.code === 401 && !classTools.auth.token) { closeFaceGallery(); drawClassToolContent(); return true; }
+    return false;
+  };
+  root.innerHTML = `<section class="face-gallery"><header><div><small>사범님 전용 · 비공개 보관함</small><h2>등록사진 보관함</h2></div><button type="button" id="faceGalleryClose">닫기</button></header><p id="faceGalleryMessage" role="status">명단과 등록사진을 불러오고 있어요…</p><div id="faceGalleryContent"></div></section>`;
+  document.body.append(root);
+  const message = root.querySelector('#faceGalleryMessage');
+  const content = root.querySelector('#faceGalleryContent');
+  root.querySelector('#faceGalleryClose').onclick = closeFaceGallery;
+  const releasePhoto = () => {
+    gallery.photoVersion++;
+    gallery.photoController?.abort();
+    if (gallery.photoUrl) URL.revokeObjectURL(gallery.photoUrl);
+    gallery.photoUrl = '';
+  };
+  const paint = async () => {
+    if (!current()) return;
+    releasePhoto();
+    const profile = gallery.profiles[gallery.index];
+    if (!profile) { content.innerHTML = '<p class="face-gallery-placeholder">현재 출석부에 학생이 없어요.</p>'; return; }
+    const deleted = Boolean(profile.deletedAt);
+    content.innerHTML = `<div class="face-gallery-student"><h3>${safeText(profile.studentName)}</h3><p>${deleted ? '삭제됨 · 얼굴 인식 중지' : profile.registered ? '등록됨' : '아직 등록하지 않았어요'} · ${gallery.index + 1} / ${gallery.profiles.length}</p></div>
+      <div id="faceGalleryPhoto" class="face-gallery-photo"><span class="face-gallery-placeholder">${profile.hasPhoto ? '사진을 불러오고 있어요…' : profile.registered ? '이전 얼굴 등록값에는 사진이 없어요.\n수정을 눌러 사진을 추가할 수 있어요.' : '등록사진이 없어요.\n수정을 눌러 촬영할 수 있어요.'}</span></div>
+      <div class="face-gallery-actions"><button type="button" id="faceGalleryPrevious" ${gallery.index === 0 ? 'disabled' : ''}>이전</button><button type="button" id="faceGalleryNext" ${gallery.index === gallery.profiles.length - 1 ? 'disabled' : ''}>다음</button><button type="button" id="faceGalleryEdit" ${deleted ? 'disabled' : ''}>수정 · 재촬영</button><button type="button" id="faceGalleryDelete" ${!profile.registered || deleted ? 'disabled' : ''}>삭제</button><button type="button" id="faceGalleryRestore" ${!deleted ? 'disabled' : ''}>복원</button></div>
+      <p class="face-gallery-privacy">삭제하면 얼굴 인식에서 제외됩니다. 사진과 얼굴 특징값은 암호화 보관되며 현재 명단의 학생만 복원할 수 있어요. 사진은 다운로드·공유하지 마세요.</p>`;
+    content.querySelector('#faceGalleryPrevious').onclick = () => { gallery.index--; paint(); };
+    content.querySelector('#faceGalleryNext').onclick = () => { gallery.index++; paint(); };
+    const change = async restore => {
+      if (gallery.busy || !current()) return;
+      if (!restore && !window.confirm(`${profile.studentName}의 얼굴 인식을 중지할까요? 사진·특징값은 보존되어 복원할 수 있어요.`)) return;
+      gallery.busy = true;
+      content.querySelectorAll('button').forEach(button => { button.disabled = true; });
+      try {
+        await specFetch(`/api/spec/face-profiles/${profile.id}${restore ? '/restore' : ''}`, { method: restore ? 'POST' : 'DELETE', body: JSON.stringify({ revision: profile.revision }), signal: gallery.controller.signal });
+        if (!current()) return;
+        message.textContent = restore ? '복원했어요. 얼굴 출석을 다시 이용할 수 있어요.' : '삭제했어요. 사진·특징값은 보관 중이며 얼굴 인식은 중지돼요.';
+        await load(profile.id);
+      } catch (error) { if (!expired(error) && current()) { message.textContent = error.message; await load(profile.id); } }
+      finally { gallery.busy = false; }
+    };
+    content.querySelector('#faceGalleryDelete').onclick = () => change(false);
+    content.querySelector('#faceGalleryRestore').onclick = () => change(true);
+    content.querySelector('#faceGalleryEdit').onclick = async () => {
+      if (gallery.busy || !current()) return;
+      gallery.busy = true;
+      try {
+        const session = await specFetch('/api/spec/face-profiles/capture-session', { method: 'POST', body: JSON.stringify({ studentName: profile.studentName }), signal: gallery.controller.signal });
+        if (!current()) return;
+        const capture = document.createElement('div'); capture.className = 'face-gallery-capture';
+        const close = document.createElement('button'); close.type = 'button'; close.textContent = '재촬영 닫기';
+        const frame = document.createElement('iframe'); frame.title = `${profile.studentName} 등록사진 재촬영`; frame.allow = 'camera'; frame.src = '/face-kiosk?gallery=1';
+        gallery.captureFrame = frame; gallery.captureName = profile.studentName;
+        close.onclick = () => { frame.remove(); capture.remove(); gallery.captureFrame = null; gallery.busy = false; };
+        frame.onload = () => { if (current() && gallery.captureFrame === frame) frame.contentWindow.postMessage({ type: 'dojang-face-capture-session', ...session }, location.origin); };
+        capture.append(close, frame); root.append(capture); close.focus();
+      } catch (error) { if (!expired(error) && current()) message.textContent = error.message; gallery.busy = false; }
+    };
+    if (!profile.hasPhoto) return;
+    const version = gallery.photoVersion;
+    const controller = new AbortController(); gallery.photoController = controller;
+    try {
+      const response = await fetch(`/api/spec/face-profiles/${profile.id}/photo`, { headers: { 'x-spec-session': gallery.token }, cache: 'no-store', signal: controller.signal });
+      if (!current() || version !== gallery.photoVersion) return;
+      if (response.status === 401) { setSpecToken(''); drawClassToolContent(); return; }
+      if (!response.ok) throw new Error('등록사진을 불러오지 못했어요.');
+      const blob = await response.blob();
+      if (!current() || version !== gallery.photoVersion) return;
+      if (blob.type !== 'image/jpeg' || blob.size > 128 * 1024) throw new Error('등록사진 형식과 크기를 확인해 주세요.');
+      gallery.photoUrl = URL.createObjectURL(blob);
+      const image = document.createElement('img'); image.alt = `${profile.studentName}의 등록사진`; image.src = gallery.photoUrl;
+      const photo = content.querySelector('#faceGalleryPhoto'); photo.replaceChildren(image);
+    } catch (error) { if (current() && version === gallery.photoVersion && !controller.signal.aborted) message.textContent = error.message; }
+  };
+  const load = async selectedId => {
+    try {
+      const data = await specFetch('/api/spec/face-profiles', { signal: gallery.controller.signal });
+      if (!current()) return;
+      gallery.profiles = data.profiles || [];
+      const index = gallery.profiles.findIndex(profile => profile.id === selectedId);
+      gallery.index = index >= 0 ? index : Math.min(gallery.index, Math.max(0, gallery.profiles.length - 1));
+      await paint();
+    } catch (error) { if (!expired(error) && current()) message.textContent = error.message; }
+  };
+  gallery.onMessage = event => {
+    if (!current() || !gallery.captureFrame || event.origin !== location.origin || event.source !== gallery.captureFrame.contentWindow || event.data?.type !== 'dojang-face-enrollment-saved' || event.data.studentName !== gallery.captureName) return;
+    const id = gallery.profiles[gallery.index]?.id;
+    gallery.captureFrame.parentElement.remove(); gallery.captureFrame = null; gallery.busy = false;
+    message.textContent = '등록사진을 수정했어요.'; load(id);
+  };
+  gallery.onKey = event => {
+    if (event.key === 'Escape') { event.preventDefault(); closeFaceGallery(); }
+    if (event.key !== 'Tab') return;
+    const controls = [...root.querySelectorAll('button:not(:disabled), iframe')];
+    const first = controls[0], last = controls.at(-1);
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+  };
+  window.addEventListener('message', gallery.onMessage); document.addEventListener('keydown', gallery.onKey);
+  root.querySelector('#faceGalleryClose').focus();
+  await load();
+  if (current() && message.textContent.includes('불러오고')) message.textContent = '이전·다음으로 학생을 찾고 사진을 수정·삭제·복원하세요.';
+}
+window.openFaceGallery = openFaceGallery;
+window.addEventListener('pagehide', closeFaceGallery);
 
 function renderPinGate(el, title, subtitle, onUnlocked) {
   el.innerHTML = `
@@ -317,6 +450,7 @@ function renderClassTools() {
 
 function drawClassToolContent() {
   stopFaceQueueRefresh();
+  closeFaceGallery();
   const el = $('#toolContent');
   if (!el) return;
   const s = classTools;
@@ -346,6 +480,8 @@ function drawClassToolContent() {
             </div>
             <b id="attCountBadge" style="padding:10px 16px;border-radius:14px;background:#202032;border:1px solid #38bdf8;color:#38bdf8;font-size:20px;">출석 ${presentCount}/${names.length}명</b>
           </div>
+
+          <button type="button" id="attFaceGalleryBtn" class="face-gallery-entry">등록사진 보러가기</button>
 
           <!-- 타임 선택 바 (2시부 · 3시부 · 4시부 · 5시부 · 휴원) -->
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding:12px;border-radius:16px;background:#202032;border:1px solid #35394a;">
@@ -381,6 +517,7 @@ function drawClassToolContent() {
           </div>
         `;
 
+        $('#attFaceGalleryBtn').onclick = openFaceGallery;
         el.querySelectorAll('[data-att-mode]').forEach(btn => {
           btn.onclick = () => {
             s.attendance.selectedMark = btn.dataset.attMode;
@@ -730,4 +867,4 @@ function drawClassToolContent() {
 }
 
 window.addEventListener('beforeunload', () => { stopClassToolSessions(); });
-function stopClassToolSessions() { stopFaceQueueRefresh(); window.SpecRecords?.close?.(); window.DojangPoomsaeStudio?.stopSpeaking?.(); }
+function stopClassToolSessions() { stopFaceQueueRefresh(); closeFaceGallery(); window.SpecRecords?.close?.(); window.DojangPoomsaeStudio?.stopSpeaking?.(); }

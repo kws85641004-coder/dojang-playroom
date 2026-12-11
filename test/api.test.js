@@ -63,6 +63,11 @@ test('session capabilities, reconnect persistence, date validation, and static a
   assert.equal((await fetch(`${baseUrl}/face-kiosk.js`)).status, 200);
   assert.equal((await fetch(`${baseUrl}/face-kiosk.css`)).status, 200);
   assert.equal((await fetch(`${baseUrl}/models/mobilefacenet.onnx`)).status, 200);
+  for (const privatePath of ['/face-profiles.js', '/.face-private/profiles.enc', '/profiles.enc']) {
+    assert.equal((await fetch(`${baseUrl}${privatePath}`)).status, 404, `biometric storage must never be a public static asset: ${privatePath}`);
+  }
+  assert.equal((await fetch(`${baseUrl}/api/face/profiles`)).status, 401, 'face vectors require an authenticated kiosk session');
+  assert.equal((await fetch(`${baseUrl}/api/spec/face-profiles`)).status, 401, 'gallery metadata requires an authenticated coach session');
 
   const invalidDate = await fetch(`${baseUrl}/api/spec/attendance?date=2026-02-30`);
   assert.equal(invalidDate.status, 401);
@@ -508,7 +513,7 @@ test('phone wake lock re-acquires after visibility return, releases on leave, an
     assert.equal(kind, 'screen'); requests++;
     return { release: async () => { releases++; }, addEventListener() {} };
   } } };
-  const context = vm.createContext({ state, document, navigator, location: { pathname: '/join' } });
+  const context = vm.createContext({ state, document, navigator, window: { DojangPhoneOrientation: null }, location: { pathname: '/join' } });
   vm.runInContext(wakeCode, context);
   await context.refreshScreenWakeLock();
   assert.equal(requests, 1);

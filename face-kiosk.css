@@ -125,3 +125,8 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   .privacy-note { padding-top: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+
+/* Enrollment additions keep the existing 16:10 camera/panel layout. */
+.capture-countdown { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; background: #080b1466; color: #fff7ce; font-size: clamp(90px, 15vw, 180px); font-weight: 950; text-shadow: 0 5px 20px #000; pointer-events: none; }
+.enroll-consent { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; color: #d8deeb; font-size: 15px; line-height: 1.5; }
+.enroll-consent input { flex: none; width: 24px; height: 24px; accent-color: #f7be30; }

@@ -54,3 +54,30 @@
 .team-result-card p{font-size:23px}
 .class-management-nav button{font-size:17px}
 .tool-heading h2{font-size:30px}}
+
+/* Private attendance-photo gallery; no change to the main tablet/TV stage. */
+.face-gallery-entry{min-height:48px;margin:0 0 14px;padding:10px 20px;border:1px solid #a871ed;background:#30233f;color:#f4eaff;font-size:18px;font-weight:850;border-radius:12px}
+.face-gallery-overlay{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:18px;background:#050811e8}
+.face-gallery{width:min(1000px,100%);max-height:calc(100dvh - 36px);overflow:auto;padding:20px 28px;border:2px solid #a871ed;border-radius:18px;background:#171c25;color:#f7f5ed}
+.face-gallery header{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.face-gallery header small{font-size:15px;color:#d7baff}
+.face-gallery h2{margin:4px 0;font-size:28px}
+.face-gallery button,.face-gallery-capture>button{min-height:48px;min-width:88px;padding:10px 16px;border:1px solid #667087;border-radius:12px;background:#292a40;color:#f7f5ed;font-size:18px;font-weight:850;touch-action:manipulation}
+.face-gallery button:disabled{opacity:.4;cursor:not-allowed}
+.face-gallery button:focus-visible,.face-gallery-capture>button:focus-visible{outline:3px solid #f7be30;outline-offset:3px}
+#faceGalleryMessage{min-height:24px;margin:8px 0;color:#f7d694;font-size:16px}
+.face-gallery-student{text-align:center}
+.face-gallery-student h3{margin:2px 0;font-size:clamp(36px,5vw,64px);line-height:1.2;overflow-wrap:anywhere}
+.face-gallery-student p{margin:5px 0 12px;color:#c5cfdf;font-size:18px}
+.face-gallery-photo{display:grid;place-items:center;width:min(420px,100%);height:clamp(180px,39dvh,420px);margin:0 auto 16px;overflow:hidden;border:1px solid #4c546c;border-radius:16px;background:#10141c}
+.face-gallery-photo img{display:block;width:100%;height:100%;object-fit:contain}
+.face-gallery-placeholder{padding:22px;text-align:center;white-space:pre-line;color:#aebcd2;font-size:20px}
+.face-gallery-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+#faceGalleryEdit{background:#a871ed;color:#17111f}
+#faceGalleryDelete{border-color:#fb7185;color:#ffb8c5}
+#faceGalleryRestore{border-color:#76e4ac;color:#a1f3c9}
+.face-gallery-privacy{font-size:14px;color:#aeb9cb;line-height:1.6;text-align:center;margin:14px 0 0}
+.face-gallery-capture{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:10px;background:#11111d}
+.face-gallery-capture>button{align-self:flex-end;background:#40304e}
+.face-gallery-capture iframe{width:100%;flex:1;min-height:0;border:0;border-radius:12px}
+@media(max-width:700px){.face-gallery-overlay{padding:8px}.face-gallery{padding:16px;max-height:calc(100dvh - 16px)}.face-gallery h2{font-size:23px}.face-gallery-actions{gap:6px}.face-gallery button{font-size:16px;padding:10px 12px}.face-gallery-photo{height:32dvh}}

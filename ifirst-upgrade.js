@@ -567,6 +567,8 @@
   function enhanceDodgeball() {
     const cards = findDodgeCards();
     if (!cards.length) { lastDodgeSig = ''; return; }
+    // Printed cards own their geometry, flip/shuffle cues and selection state.
+    if (cards.some(card => card.classList.contains('dp-card'))) { lastDodgeSig = ''; return; }
     const sig = cards.map(c => (c.textContent || '').trim().slice(0, 40)).join('|');
     const isFreshDeal = sig && sig !== lastDodgeSig;
     const anySelected = cards.some(c => !c.classList.contains('is-facedown') && (c.getAttribute('aria-pressed') === 'true' || c.classList.contains('selected') || c.classList.contains('is-selected') || c.classList.contains('active') || c.dataset.selected === 'true'));
@@ -602,12 +604,15 @@
   document.addEventListener('click', e => {
     const card = e.target?.closest?.('.ifirst-dc-card');
     if (card) {
+      if (card.classList.contains('dp-card')) return;
       if (card.classList.contains('is-facedown')) window.playGameSound?.('cardFlip');
       playDodgePickSound(card.dataset.ifirstTier || detectTier(card));
       return;
     }
     const btn = e.target?.closest?.('#app button');
     if (!btn || btn.closest('.dodge-editor, #settingsOverlay, #roomOverlay')) return;
+    // No delayed confirmation overlay: the Dodge start handler enters prep now.
+    if (btn.id === 'dodgeStartBtn' || btn.closest('.roy-friday-dodge, .dodge-match')) return;
     const txt = (btn.textContent || '').trim();
     if (/3가지|다시\s*뽑기/.test(txt) && findDodgeCards().length) {
       lastDodgeSig = 'force-deal-' + Date.now();
@@ -785,9 +790,14 @@
   }
   function saveKickPresets(list) { try { localStorage.setItem(KICK_PRESETS_KEY, JSON.stringify(list)); } catch (_) {} }
 
-  const kc = { open: false, cfg: loadKickCountConfig(), index: 0, count: 0, status: 'idle', timer: null, beatTimer: null, cancelPrep: null, restLeft: 0, host: null };
+  const kc = { open: false, cfg: loadKickCountConfig(), index: 0, count: 0, status: 'idle', timer: null, beatTimer: null, cancelPrep: null, restLeft: 0, deadline: 0, remainingMs: null, pausedPhase: null, host: null };
   function stopKickCountTimers() { clearTimeout(kc.timer); kc.timer = null; clearTimeout(kc.beatTimer); kc.beatTimer = null; if (typeof kc.cancelPrep === 'function') kc.cancelPrep(); kc.cancelPrep = null; }
+  function pauseKickCount() {
+    if (kc.status === 'running' || kc.status === 'resting') { kc.pausedPhase = kc.status; kc.remainingMs = Math.max(0, kc.deadline - performance.now()); }
+    stopKickCountTimers(); kc.status = 'paused'; window.clockAudio?.stop?.(); paintKickCountStage();
+  }
   function closeKickCountPanel() {
+    if (kc.status === 'running' || kc.status === 'resting') pauseKickCount();
     stopKickCountTimers(); kc.open = false;
     if (kc.status === 'running' || kc.status === 'preparing' || kc.status === 'resting') kc.status = 'paused';
     kc.host?.remove(); kc.host = null;
@@ -809,7 +819,7 @@
     else if (kc.status === 'paused') phase = '일시정지 중이에요. 계속하기를 누르면 이어서 카운트해요.';
     else if (kc.status === 'finished') phase = '🎉 모든 발차기 목표를 완료했어요!';
     root.querySelector('[data-kc-phase]').textContent = phase;
-    root.querySelector('[data-kc-toggle]').textContent = kc.status === 'running' || kc.status === 'resting' ? '일시정지' : kc.status === 'preparing' ? '준비 취소' : kc.status === 'paused' ? '계속하기' : kc.status === 'finished' ? '다시 시작' : '준비하고 시작';
+    root.querySelector('[data-kc-toggle]').textContent = kc.status === 'running' || kc.status === 'resting' ? '일시정지' : kc.status === 'paused' ? '계속하기' : kc.status === 'finished' ? '다시 시작' : '시작';
     const skipBtn = root.querySelector('[data-kc-skip]');
     if (skipBtn) skipBtn.disabled = kc.index + 1 >= kc.cfg.items.length;
     root.querySelectorAll('.ifirst-kc-item').forEach((el, i) => el.classList.toggle('is-active', i === kc.index));
@@ -818,6 +828,13 @@
     const stage = kc.host?.querySelector('.ifirst-kc-stage'); if (!stage) return;
     stage.classList.add('is-beat'); clearTimeout(kc.beatTimer); kc.beatTimer = setTimeout(() => stage.classList.remove('is-beat'), 180);
   }
+  function scheduleKickBeat() { kc.timer = setTimeout(doKickBeat, Math.max(0, kc.deadline - performance.now())); }
+  function kickRestTick() {
+    if (!kc.open || !kc.host?.isConnected || kc.status !== 'resting') { stopKickCountTimers(); return; }
+    kc.restLeft = Math.ceil(Math.max(0, kc.deadline - performance.now()) / 1000);
+    if (kc.restLeft <= 0) { kc.index += 1; kc.count = 0; kc.status = 'running'; kc.deadline = performance.now(); doKickBeat(); }
+    else { paintKickCountStage(); kc.timer = setTimeout(kickRestTick, Math.min(100, kc.deadline - performance.now())); }
+  }
   function completeKickStep(autoContinue) {
     stopKickCountTimers();
     playStepCompleteChime();
@@ -825,19 +842,13 @@
       if (!autoContinue) {
         kc.index += 1; kc.count = 0;
         if (kc.status === 'running' || kc.status === 'resting') kc.status = 'paused';
+        kc.pausedPhase = 'running'; kc.remainingMs = kc.cfg.intervalSec * 1000;
         paintKickCountStage();
         return;
       }
       if (kc.cfg.restSec > 0) {
-        kc.status = 'resting'; kc.restLeft = kc.cfg.restSec; paintKickCountStage();
-        const restTick = () => {
-          if (!kc.open || !kc.host?.isConnected || kc.status !== 'resting') { stopKickCountTimers(); return; }
-          kc.restLeft -= 1;
-          if (kc.restLeft <= 0) { kc.index += 1; kc.count = 0; kc.status = 'running'; paintKickCountStage(); doKickBeat(); }
-          else { paintKickCountStage(); kc.timer = setTimeout(restTick, 1000); }
-        };
-        kc.timer = setTimeout(restTick, 1000);
-      } else { kc.index += 1; kc.count = 0; paintKickCountStage(); kc.timer = setTimeout(doKickBeat, kc.cfg.intervalSec * 1000); }
+        kc.status = 'resting'; kc.deadline = performance.now() + kc.cfg.restSec * 1000; kickRestTick();
+      } else { kc.index += 1; kc.count = 0; kc.deadline = performance.now() + kc.cfg.intervalSec * 1000; paintKickCountStage(); scheduleKickBeat(); }
     } else {
       kc.status = 'finished'; window.clockAudio?.end?.('발차기 완료!'); paintKickCountStage();
     }
@@ -847,16 +858,21 @@
     const item = kc.cfg.items[kc.index]; if (!item) { kc.status = 'finished'; paintKickCountStage(); return; }
     kc.count += 1; playKickBuzzer(false); flashKickBeat(); paintKickCountStage();
     if (kc.count >= item.target) { completeKickStep(true); return; }
-    kc.timer = setTimeout(doKickBeat, kc.cfg.intervalSec * 1000);
+    kc.deadline += kc.cfg.intervalSec * 1000;
+    if (kc.deadline <= performance.now()) kc.deadline = performance.now() + kc.cfg.intervalSec * 1000;
+    scheduleKickBeat();
   }
   function startKickCount() {
-    if (!kc.cfg.items.length) return;
+    if (!kc.cfg.items.length || !kc.open || !kc.host?.isConnected) return;
     stopKickCountTimers();
+    const resuming = kc.status === 'paused' && kc.remainingMs != null;
     if (kc.status === 'finished') { kc.index = 0; kc.count = 0; }
-    kc.status = 'preparing'; paintKickCountStage();
-    const begin = () => { if (!kc.open || !kc.host?.isConnected || kc.status !== 'preparing') { stopKickCountTimers(); return; } kc.cancelPrep = null; kc.status = 'running'; paintKickCountStage(); doKickBeat(); };
-    if (typeof window.clockAudio?.prepare === 'function') kc.cancelPrep = window.clockAudio.prepare(null, { gapMs: 1000, onStart: begin });
-    else kc.timer = setTimeout(begin, 1000);
+    kc.status = resuming ? kc.pausedPhase || 'running' : 'running';
+    kc.deadline = performance.now() + (resuming ? kc.remainingMs : 0);
+    paintKickCountStage(); window.clockAudio?.[resuming ? 'resume' : 'start']?.(null);
+    if (kc.status === 'resting') kickRestTick();
+    else if (resuming) scheduleKickBeat();
+    else doKickBeat();
   }
   function renderKickCountPanel(tabsBar) {
     closeKickCountPanel();
@@ -935,7 +951,7 @@
         </div>`;
 
       panel.querySelector('[data-kc-toggle]').onclick = () => {
-        if (kc.status === 'running' || kc.status === 'resting') { stopKickCountTimers(); kc.status = 'paused'; paintKickCountStage(); }
+        if (kc.status === 'running' || kc.status === 'resting') pauseKickCount();
         else if (kc.status === 'preparing') { stopKickCountTimers(); kc.status = 'idle'; paintKickCountStage(); }
         else startKickCount();
       };

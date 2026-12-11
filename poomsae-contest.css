@@ -344,3 +344,10 @@
   .pc-sb-versus { grid-template-columns: 1fr; }
   .pc-sb-vs-mid { display: none; }
 }
+
+/* QR 심판 화면만: 재접속과 나가기를 한 묶음으로 유지한다. */
+.pc-judge-mode .pc-phone-actions { display: flex; flex-wrap: wrap; align-items: stretch; justify-content: center; gap: 8px; }
+.pc-judge-mode .pc-phone-actions button { min-height: 48px; margin-top: 0; }
+.pc-judge-mode .pc-phone-leave { min-width: 90px; }
+.pc-judge-mode [data-phone-orientation-status] { flex-basis: 100%; color: #fde68a; line-height: 1.5; }
+.pc-judge-mode [data-phone-orientation-status]:empty { display: none; }

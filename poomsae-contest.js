@@ -152,7 +152,7 @@
       const connectedCount = state?.judges ? state.judges.filter(j => j.connected).length : 0;
       const totalJudges = state?.judges?.length || 0;
       const topRight = judge
-        ? `<div class="pc-top-actions"><span class="pc-live ${failure ? 'is-err' : 'is-ok'}">${failure ? '연결 끊김' : '실시간 연결'}</span>${button('reconnect', '🔄 다시 접속', 'class="pc-reconnect-btn"')}</div>`
+        ? `<div class="pc-top-actions"><span class="pc-live ${failure ? 'is-err' : 'is-ok'}">${failure ? '연결 끊김' : '실시간 연결'}</span>${judgeConnectionActions('🔄 다시 접속', 'pc-reconnect-btn')}</div>`
         : `<div class="pc-top-actions">
             ${state && state.mode !== 'solo' ? button('qr', `📱 심판 접속 (${connectedCount}/${totalJudges})`, `class="pc-qr-open-btn" aria-expanded="${qrModalOpen}"`) : button('qr-hint', '📱 심판 접속', 'class="pc-qr-open-btn"')}
             ${state ? button('close', '대회 종료', 'class="pc-danger pc-top-close-btn"') : ''}
@@ -171,14 +171,19 @@
         ${!judge && state && state.mode !== 'solo' ? qrModalHtml() : ''}
         ${!judge && state && drawModalMatchId ? drawModalHtml() : ''}
         ${!judge ? `<details class="pc-rules"><summary>채점 · 대진 운영 규칙</summary><p>${esc(state?.mode === 'solo' ? '1인 연습 · 대회와 별개입니다. 정확성 4점에서 감점, 연출성 0~6점.' : RULES)}</p></details>` : ''}
-        <footer class="pc-footer"><span data-pc-wake>${esc(wakeMessage)}</span>${button('wake', '화면 켜짐 유지')}</footer>`;
+        <footer class="pc-footer"><span data-pc-wake>${esc(wakeMessage)}</span>${button('wake', '화면 켜짐 유지')}${judge ? '<small data-phone-orientation-status role="status"></small>' : ''}</footer>`;
 
       paintedMatch = identity;
       if (field) {
         const next = host.querySelector(`[data-field="${field}"]`);
         if (next && !next.disabled) { next.value = fieldValue; next.focus({ preventScroll: true }); }
       }
-      if (busy) host.querySelectorAll('button:not([data-action="wake"]):not([data-action="reconnect"])').forEach(b => b.disabled = true);
+      if (busy) host.querySelectorAll('button:not([data-action="wake"]):not([data-action="reconnect"]):not([data-action="leave"])').forEach(b => b.disabled = true);
+      if (judge) window.DojangPhoneOrientation?.paint();
+    }
+
+    function judgeConnectionActions(label, classes) {
+      return `<div class="pc-phone-actions">${button('reconnect', label, `class="${classes}"`)}${button('leave', '나가기', 'class="pc-danger pc-phone-leave"')}</div>`;
     }
 
     function judgeReconnectBox() {
@@ -186,7 +191,7 @@
         <div class="pc-wait-badge">${failure ? '연결 확인 필요' : '심판 연결 중'}</div>
         <h3>${failure ? '심판 연결이 끊겼어요' : '심판 화면에 접속 중입니다'}</h3>
         <p>${failure ? '아래 다시 접속 버튼을 누르거나 사범님 태블릿의 심판 접속 QR을 다시 스캔해 주세요.' : '대회 QR을 확인하고 있어요. 이름 입력이나 가입은 필요하지 않아요.'}</p>
-        ${button('reconnect', '🔄 다시 접속', 'class="pc-primary pc-reconnect-big"')}
+        ${judgeConnectionActions('🔄 다시 접속', 'pc-primary pc-reconnect-big')}
       </section>`;
     }
 
@@ -446,7 +451,7 @@
           <h3>${state.complete ? '🏆 대회가 종료되었어요' : '경기 시작 대기 중'}</h3>
           <p class="pc-wait-title">${esc(state.title)}</p>
           <p>${state.complete ? '대회가 끝났어요. 수고하셨습니다!' : '사범님이 경기를 시작하면 자동으로 채점 화면이 열려요.'}</p>
-          ${button('reconnect', '🔄 다시 접속 · 상태 새로고침', 'class="pc-primary pc-reconnect-big"')}
+          ${judgeConnectionActions('🔄 다시 접속 · 상태 새로고침', 'pc-primary pc-reconnect-big')}
         </section>`;
       }
 
@@ -544,7 +549,7 @@
         if (old !== next || wasFailure || !host.querySelector('.pc-panel')) render();
       } catch (error) {
         if (!dead && gen === generation) {
-          notice = error.status ? error.message : '연결이 끊겼어요. 다시 접속 버튼을 눌러 주세요.';
+          notice = judge ? '심판 연결을 확인할 수 없어요. 다시 접속하거나 사범님 화면의 QR을 다시 스캔해 주세요.' : error.status ? error.message : '연결이 끊겼어요. 다시 접속 버튼을 눌러 주세요.';
           failure = [403, 404].includes(error.status);
           render();
           if (failure && !judge) { credentials = null; state = null; save(); render(); }
@@ -559,7 +564,7 @@
       queue = queue.then(async () => {
         if (dead) return;
         busy = true; generation++; controller?.abort(); clearTimeout(pollTimer);
-        host.querySelectorAll('button:not([data-action="wake"]):not([data-action="reconnect"])').forEach(b => b.disabled = true);
+        host.querySelectorAll('button:not([data-action="wake"]):not([data-action="reconnect"]):not([data-action="leave"])').forEach(b => b.disabled = true);
         try { await work(); if (!dead) { failure = false; notice = ''; } }
         catch (error) { if (!dead) { notice = error.status ? error.message : '연결에 실패했어요. 다시 접속을 눌러 확인해 주세요.'; failure = [403, 404].includes(error.status); } }
         finally { busy = false; if (!dead) { render(); schedule(); } }
@@ -599,6 +604,7 @@
     }
 
     function click(event) {
+      if (dead) return;
       const overlay = event.target?.dataset?.pcModal;
       if (overlay === 'qr') { qrModalOpen = false; render(); return; }
       if (overlay === 'draw') { drawModalMatchId = null; render(); return; }
@@ -607,7 +613,8 @@
       if (!b || !host.contains(b) || b.disabled) return;
       const a = b.dataset.action;
 
-      if (a === 'wake') { ensureWake(); return; }
+      if (a === 'leave' && judge) { leaveJudge(); return; }
+      if (a === 'wake') { if (judge) window.DojangPhoneOrientation?.enter(); ensureWake(); return; }
       if (a === 'qr') { qrModalOpen = !qrModalOpen; render(); return; }
       if (a === 'qr-close') { qrModalOpen = false; render(); return; }
       if (a === 'qr-hint') { notice = '먼저 아래에서 대회를 만든 뒤 심판 접속 QR을 열 수 있어요.'; render(); return; }
@@ -633,6 +640,10 @@
         return;
       }
       if (a === 'reconnect') {
+        if (judge && (!credentials?.id || !credentials.token || !Number.isInteger(credentials.slot) || credentials.slot < 1 || credentials.slot > 10)) {
+          failure = true; notice = '심판 연결 정보가 없어요. 사범님 화면의 전용 QR을 다시 스캔해 주세요.'; render(); return;
+        }
+        if (judge) window.DojangPhoneOrientation?.enter();
         failure = false;
         notice = '다시 접속하고 있어요…';
         render();
@@ -762,8 +773,18 @@
     }
 
     function visibility() {
+      if (dead) return;
       if (document.visibilityState === 'visible') { ensureWake(); if (!busy) refresh(); }
       else { const lock = wake; wake = null; lock?.release().catch(() => {}); }
+    }
+
+    function leaveJudge() {
+      if (!judge || dead) return;
+      destroy(); credentials = null; state = null; presLocal.clear();
+      try { window.history?.replaceState(null, '', '/join'); } catch {}
+      host.classList.add('pc', 'pc-judge-mode');
+      host.innerHTML = '<section class="pc-panel pc-judge-wait"><h2>나갔어요</h2><p>심판 연결을 종료했어요. 이 탭을 닫아 주세요.</p><a href="/" rel="noreferrer">도장 홈으로</a></section>';
+      try { window.close?.(); } catch {}
     }
 
     function destroy() {
@@ -775,10 +796,11 @@
       const lock = wake; wake = null; lock?.release().catch(() => {});
       observer?.disconnect(); host.classList.remove('pc', 'pc-judge-mode');
       if (host.__poomsaeContest === api) delete host.__poomsaeContest;
+      if (judge) window.DojangPhoneOrientation?.stop();
     }
 
     const observer = typeof MutationObserver === 'function' ? new MutationObserver(() => { if (!host.isConnected) destroy(); }) : null;
-    const api = { destroy, refresh, ready: null };
+    const api = { destroy, refresh, leave: leaveJudge, ready: null };
     host.__poomsaeContest = api;
     host.addEventListener('click', click);
     host.addEventListener('change', change);
@@ -791,6 +813,7 @@
       notice = '심판 연결 정보가 없어요. 사범님 화면의 전용 QR을 다시 스캔해 주세요.';
     }
     render();
+    if (judge) window.DojangPhoneOrientation?.start();
     ensureWake();
     api.ready = credentials?.id && !failure ? refresh() : Promise.resolve();
     return api;

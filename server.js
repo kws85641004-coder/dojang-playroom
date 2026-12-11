@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const { handleContest } = require('./poomsae-contest-api');
 const { handleAnnualFitness } = require('./annual-fitness');
 const { createVehicleTracker } = require('./vehicle-tracker-api');
+const { createFaceStore, profileId, metadata: faceMetadata, faceError, MAX_BODY_BYTES: FACE_BODY_BYTES } = require('./face-profiles');
 
 const root = __dirname;
 const port = Number(process.env.PORT || 3000);
@@ -35,6 +36,7 @@ const publicFiles = new Set([
 publicFiles.add('/face-kiosk.html');
 publicFiles.add('/face-kiosk.js');
 publicFiles.add('/face-kiosk.css');
+publicFiles.add('/face-capture.js');
 publicFiles.add('/vehicle-gps.html');
 publicFiles.add('/vehicle-gps.js');
 publicFiles.add('/vehicle-gps.css');
@@ -739,7 +741,7 @@ function authorizeSpec(req, requiredScope = 'coach') {
     return false;
   }
   if (entry.scope !== requiredScope) return false;
-  entry.expiresAt = Date.now() + 6 * 60 * 60 * 1000;
+  if (!entry.enrollOnly) entry.expiresAt = Date.now() + 6 * 60 * 60 * 1000;
   return true;
 }
 
@@ -762,6 +764,100 @@ function apiError(res, error) {
     return json(res, 400, { error: error.message });
   }
   return json(res, 502, { error: 'Google Sheets 연결을 확인해 주세요. Render의 시트 설정과 권한을 확인해야 합니다.' });
+}
+
+const faceStoreDirectory = path.resolve(process.env.FACE_STORE_DIR || path.join(root, '.face-private'));
+const faceStoreKey = String(process.env.FACE_STORE_KEY || '');
+const hostedRuntime = process.env.NODE_ENV === 'production' || !!process.env.RENDER_SERVICE_ID || !!process.env.RENDER_EXTERNAL_HOSTNAME;
+function faceStoreConfigured() {
+  if (Buffer.byteLength(faceStoreKey) < 32) return false;
+  if (!hostedRuntime) return true;
+  if (!process.env.FACE_STORE_DIR) return false;
+  try {
+    return fs.statSync(faceStoreDirectory).isDirectory() && fs.statSync(faceStoreDirectory).dev !== fs.statSync('/').dev;
+  } catch { return false; }
+}
+const faceStore = createFaceStore({
+  directory: faceStoreDirectory,
+  // Never derive a biometric encryption key from the human-memorable admin PIN.
+  // Hosted deployments must mount a persistent filesystem before the store is enabled.
+  secret: faceStoreConfigured() ? faceStoreKey : ''
+});
+function faceJson(res, status, value) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+  res.end(JSON.stringify(value));
+}
+async function faceBody(req) {
+  try { return await readBody(req, FACE_BODY_BYTES); }
+  catch (error) { throw faceError(error.message === 'body too large' ? 413 : 400, '얼굴 등록 요청 크기와 형식을 확인해 주세요.'); }
+}
+async function currentFaceNames() {
+  const roster = await loadRoster(koreanDate());
+  return new Set(roster.names || []);
+}
+function faceStudent(body, names) {
+  const name = typeof body?.studentName === 'string' ? body.studentName.trim() : '';
+  if (!name || name.length > 80 || !names.has(name)) throw faceError(400, '현재 출석부의 학생을 선택해 주세요.');
+  return name;
+}
+async function handleFaceProfiles(req, res, url, coach = false) {
+  const prefix = coach ? '/api/spec/face-profiles' : '/api/face/profiles';
+  const auth = specAuthSessions.get(String(req.headers['x-spec-session'] || ''));
+  if (url.pathname === prefix && req.method === 'GET') {
+    if (auth?.enrollOnly) return faceJson(res, 403, { error: '촬영 전용 세션이에요.' });
+    const names = await currentFaceNames();
+    const profiles = faceStore.list();
+    if (!coach) return faceJson(res, 200, {
+      profiles: profiles.filter(item => !item.deletedAt && names.has(item.studentName)).map(item => ({ studentName: item.studentName, vector: item.vector, revision: item.revision })),
+      excludedNames: profiles.filter(item => item.deletedAt || !names.has(item.studentName)).map(item => item.studentName)
+    });
+    const byName = new Map(profiles.map(item => [item.studentName, faceMetadata(item)]));
+    for (const name of names) if (!byName.has(name)) byName.set(name, { id: profileId(name), studentName: name, registered: false, hasPhoto: false, deletedAt: '', revision: 0 });
+    return faceJson(res, 200, { profiles: [...byName.values()].sort((a, b) => a.studentName.localeCompare(b.studentName, 'ko')) });
+  }
+  if (!coach && url.pathname === prefix && req.method === 'POST') {
+    if (!auth?.enrollUntil || auth.enrollUntil < Date.now()) return faceJson(res, 403, { error: '촬영 인증이 만료됐어요. PIN을 다시 확인해 주세요.' });
+    const body = await faceBody(req);
+    const name = faceStudent(body, await currentFaceNames());
+    if (auth.studentName && auth.studentName !== name) return faceJson(res, 403, { error: '선택한 학생만 촬영할 수 있어요.' });
+    return faceJson(res, 200, { profile: faceStore.enroll({ ...body, studentName: name }) });
+  }
+  const kioskDelete = !coach && url.pathname.match(/^\/api\/face\/profiles\/([a-f0-9]{64})$/);
+  if (kioskDelete && req.method === 'DELETE') {
+    if (auth?.enrollOnly || !auth?.enrollUntil || auth.enrollUntil < Date.now()) return faceJson(res, 403, { error: 'PIN 확인을 다시 해 주세요.' });
+    const body = await faceBody(req);
+    const name = faceStudent(body, await currentFaceNames());
+    if (profileId(name) !== kioskDelete[1]) throw faceError(400, '학생 선택을 다시 확인해 주세요.');
+    return faceJson(res, 200, { profile: faceStore.change(kioskDelete[1], body?.revision, false) });
+  }
+  if (coach && url.pathname === `${prefix}/capture-session` && req.method === 'POST') {
+    const body = await faceBody(req);
+    const name = faceStudent(body, await currentFaceNames());
+    const profile = faceStore.get(profileId(name));
+    if (profile?.deletedAt) throw faceError(409, '삭제된 얼굴은 먼저 복원해 주세요.');
+    const token = crypto.randomBytes(32).toString('base64url');
+    const expiresAt = Date.now() + 120000;
+    specAuthSessions.set(token, { scope: 'face-kiosk', enrollOnly: true, studentName: name, enrollUntil: expiresAt, expiresAt });
+    return faceJson(res, 200, { token, studentName: name, revision: profile?.revision || 0, expiresAt });
+  }
+  const match = coach && url.pathname.match(/^\/api\/spec\/face-profiles\/([a-f0-9]{64})(?:\/(photo|restore))?$/);
+  if (match) {
+    const [, id, action] = match;
+    const profile = faceStore.get(id);
+    if (!profile) return faceJson(res, 404, { error: '등록된 얼굴을 찾을 수 없어요.' });
+    if (action === 'photo' && req.method === 'GET') {
+      if (!profile.snapshot) return faceJson(res, 404, { error: '이전 등록값에는 사진이 없어요.' });
+      const bytes = Buffer.from(profile.snapshot.slice(23), 'base64');
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': bytes.length, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin' });
+      return res.end(bytes);
+    }
+    if ((!action && req.method === 'DELETE') || (action === 'restore' && req.method === 'POST')) {
+      const body = await faceBody(req);
+      if (action === 'restore') faceStudent({ studentName: profile.studentName }, await currentFaceNames());
+      return faceJson(res, 200, { profile: faceStore.change(id, body?.revision, action === 'restore') });
+    }
+  }
+  return faceJson(res, 404, { error: 'not_found' });
 }
 
 const vehicleTracker = createVehicleTracker({
@@ -802,7 +898,8 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && url.pathname === '/api/spec/auth') {
       if (!isSpecConfigured()) return json(res, 503, { error: 'setup_required' });
-      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+      const forwarded = String(req.headers['x-forwarded-for'] || '').split(',').map(value => value.trim()).filter(Boolean);
+      const ip = forwarded.at(-1) || req.socket.remoteAddress || 'unknown';
       const failure = specLoginFailures.get(ip) || { count: 0, until: 0 };
       if (failure.until > Date.now() && failure.count >= 5) return json(res, 429, { error: 'too_many_attempts' });
       const body = await readBody(req);
@@ -815,12 +912,14 @@ const server = http.createServer(async (req, res) => {
       specLoginFailures.delete(ip);
       const token = crypto.randomBytes(32).toString('base64url');
       const scope = body.scope === 'face-kiosk' ? 'face-kiosk' : 'coach';
-      specAuthSessions.set(token, { scope, expiresAt: Date.now() + 6 * 60 * 60 * 1000 });
+      specAuthSessions.set(token, { scope, expiresAt: Date.now() + 6 * 60 * 60 * 1000, ...(scope === 'face-kiosk' ? { enrollUntil: Date.now() + 120000 } : {}) });
       return json(res, 200, { token, scope });
     }
 
     if (url.pathname.startsWith('/api/face/')) {
       if (!authorizeSpec(req, 'face-kiosk')) return json(res, 401, { error: 'unauthorized' });
+      if (url.pathname === '/api/face/profiles' || url.pathname.startsWith('/api/face/profiles/')) return await handleFaceProfiles(req, res, url);
+      if (specAuthSessions.get(String(req.headers['x-spec-session'] || ''))?.enrollOnly) return faceJson(res, 403, { error: '촬영 전용 세션이에요.' });
       if (req.method === 'GET' && url.pathname === '/api/face/roster') {
         const dateStr = String(url.searchParams.get('date') || '').trim();
         if (dateStr && !isValidDateString(dateStr)) return json(res, 400, { error: '날짜 형식을 확인해 주세요.' });
@@ -828,6 +927,8 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method === 'POST' && url.pathname === '/api/face/arrival') {
         const body = await readBody(req);
+        const studentName = typeof body?.studentName === 'string' ? body.studentName.trim() : '';
+        if (studentName && faceStoreConfigured() && faceStore.get(profileId(studentName))?.deletedAt) return faceJson(res, 409, { error: '삭제된 얼굴은 인식 출석을 할 수 없어요. 사범님께 알려 주세요.' });
         const result = await addFaceArrival(body.studentName, body.date);
         return json(res, result.duplicate ? 200 : 201, result);
       }
@@ -836,6 +937,7 @@ const server = http.createServer(async (req, res) => {
 
     if (url.pathname.startsWith('/api/spec/') && url.pathname !== '/api/spec/status' && url.pathname !== '/api/spec/auth') {
       if (!authorizeSpec(req)) return json(res, 401, { error: 'unauthorized' });
+      if (url.pathname === '/api/spec/face-profiles' || url.pathname.startsWith('/api/spec/face-profiles/')) return await handleFaceProfiles(req, res, url, true);
       const today = koreanDate();
       const activeYear = sheetYear(today);
       if (url.pathname === '/api/spec/fitness' && await handleAnnualFitness(req, res, url, {
@@ -1053,14 +1155,32 @@ const server = http.createServer(async (req, res) => {
         const data = await readBody(req);
         if (!['global', 'participant', 'restore'].includes(data.scope)) return json(res, 400, { error: 'invalid_settings_scope' });
         if (data.scope !== 'restore' && !validSensorSettings(data)) return json(res, 400, { error: 'invalid_sensor_settings' });
+        let targets = [];
+        if (data.scope !== 'global') {
+          const batch = Object.hasOwn(data, 'participantIds');
+          const ids = batch ? data.participantIds : [typeof data.participantId === 'string' ? data.participantId : ''];
+          if (batch && (Object.hasOwn(data, 'participantId') || !Array.isArray(ids) || !ids.length || ids.length > KICK_MAX_TEAMS
+            || ids.some(id => typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,50}$/.test(id)) || new Set(ids).size !== ids.length)) {
+            return json(res, 400, { error: 'invalid_participant_selection' });
+          }
+          // Resolve every connected identity before mutation: a departed team
+          // must never turn a batch into a partial save or target its replacement.
+          targets = ids.map(id => Object.hasOwn(session.people, id) && session.participantTokens.has(id) ? session.people[id] : null);
+          if (targets.some(person => !person)) return json(res, 404, { error: 'participant_not_found' });
+        }
+        if (Object.hasOwn(data, 'expectedSettingsVersion')) {
+          if (!Number.isInteger(data.expectedSettingsVersion) || data.expectedSettingsVersion < 0) return json(res, 400, { error: 'invalid_settings_version' });
+          if (data.expectedSettingsVersion !== session.kickState.settingsVersion) {
+            return json(res, 409, { error: 'settings_changed', ...sessionSnapshot(session, 'kick-settings') });
+          }
+        }
         if (data.scope === 'global') {
           applyGlobalSensorSettings(session, data);
         } else {
-          const id = typeof data.participantId === 'string' ? data.participantId : '';
-          const person = Object.hasOwn(session.people, id) ? session.people[id] : null;
-          if (!person) return json(res, 404, { error: 'participant_not_found' });
-          person.sensorOverride = data.scope === 'restore' ? null : sensorSettings(data);
-          refreshPersonSettings(session, person);
+          for (const person of targets) {
+            person.sensorOverride = data.scope === 'restore' ? null : sensorSettings(data);
+            refreshPersonSettings(session, person);
+          }
           session.kickState.settingsVersion += 1;
         }
         const snapshot = sessionSnapshot(session, 'kick-settings');
@@ -1341,7 +1461,17 @@ const server = http.createServer(async (req, res) => {
     }
     return json(res, 404, { error: 'not_found' });
   } catch (error) {
-    if (url.pathname.startsWith('/api/spec/') || url.pathname.startsWith('/api/face/')) return apiError(res, error);
+    if (error.faceStatus) return faceJson(res, error.faceStatus, { error: error.message });
+    if (url.pathname.startsWith('/api/face/')) {
+      if (error.code === 'SHEET_YEAR_NOT_READY' || error.code === 'SHEET_YEAR_READ_ONLY' || error.code === 'SHEET_TAB_LAYOUT') {
+        return json(res, error.code === 'SHEET_YEAR_NOT_READY' ? 503 : 409, { error: error.message, code: error.code });
+      }
+      if (/^(날짜|아이 |학생|타임|배정|이미 |선택한 대기 항목|내용을 입력)/.test(error?.message || '') || error?.message?.includes('찾을 수 없')) {
+        return json(res, 400, { error: error.message });
+      }
+      return faceJson(res, 503, { error: '얼굴 출석을 처리하지 못했어요. 출석부 연결을 확인해 주세요.' });
+    }
+    if (url.pathname.startsWith('/api/spec/')) return apiError(res, error);
     if (!res.headersSent) return json(res, 400, { error: 'bad_request' });
     return res.end();
   }

@@ -393,7 +393,7 @@ test('Live Chromium E2E: all 10 classroom upgrades on tablet (1280x800) and phon
     assert.equal(psCheck.hasTop, true);
     assert.equal(psCheck.noOverlap, true, 'Top action bar must not overlap photo');
     assert.equal(psCheck.sameRow, true, 'Prev, gallery, and next must align on one horizontal row');
-    assert.match(psCheck.posText, /1동작 \/ 16동작/);
+    assert.match(psCheck.posText, /1번 \/ 16번/);
 
     // 6. Sparring Tablet: fixed 5x2=10 courts, no per-court clock, no per-court undo, 10-QR popup modal, 전체 심판 초기화
     await cdp.evalJs(`window.openClassroomDay('목요일')`);

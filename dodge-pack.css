@@ -3,3 +3,78 @@
 @media(hover:hover){.dp-card:hover{transform:translateY(-3px)}}
 @media(max-width:850px){.dp-lab{padding:18px}.dodge-ready-heading{align-items:flex-start;flex-wrap:wrap}.roy-power-heading{font-size:34px}.roy-power-intro{font-size:19px}.dp-hand{grid-template-columns:1fr;gap:26px;padding:18px 5px 26px}.dp-card{min-height:400px;padding:23px}.dp-card-title{font-size:36px}.dp-card-description{font-size:24px}.dodge-ready-controls{gap:10px}.dodge-ready-controls label{margin-left:0;flex:1}.dodge-ready-controls button{font-size:19px}.dodge-ready-controls #dodgeStartBtn{flex:1;min-width:130px}.dodge-active-power{padding:20px}.dodge-active-power h3{font-size:32px}.dodge-active-power p{font-size:23px}.dodge-match{padding:22px 16px}.dodge-match h2{font-size:30px}.dodge-match-clock{font-size:27cqw}.dodge-chosen-caption b{display:block;margin:5px 0 0}}
 @media(prefers-reduced-motion:reduce){.dp-card{transition:none}}
+
+/* Friday cards keep one upright footprint, including hidden and selected faces. */
+#app .roy-friday-dodge .dp-hand { gap: 18px; padding: 12px 4px 16px; }
+#app .roy-friday-dodge .dp-card {
+  box-sizing: border-box;
+  width: 100%;
+  height: 320px !important;
+  min-height: 320px !important;
+  max-height: 320px;
+  padding: 16px !important;
+  border-width: 2.5px !important;
+  border-radius: 18px !important;
+  transform: none;
+  text-align: center;
+}
+#app .roy-friday-dodge .dp-card:hover,
+#app .roy-friday-dodge .dp-card.is-selected { transform: none !important; }
+#app .roy-friday-dodge .dp-card.is-selected {
+  outline: 3px solid #f7f5ff;
+  outline-offset: 3px;
+  box-shadow: 0 0 24px color-mix(in srgb, var(--power) 45%, transparent);
+}
+#app .roy-friday-dodge .dp-card::after { content: "✦"; inset: auto 8px 7px auto; font-size: 14px; background: none; animation: none; transform: none; }
+#app .roy-friday-dodge .dp-card-title { flex: none; font-size: 29px; line-height: 1.15; margin: 12px 0 8px; max-height: 67px; overflow: auto; }
+#app .roy-friday-dodge .dp-card-description { display: grid; align-items: center; flex: 1 1 auto; min-height: 0; overflow: auto; font-size: 21px; line-height: 1.4; padding-block: 4px; }
+#app .roy-friday-dodge .dp-card-tags { flex: none; justify-content: center; margin: 8px 0; gap: 5px; }
+#app .roy-friday-dodge .dp-card-tags span,
+#app .roy-friday-dodge .dp-card-tags strong { font-size: 13px; padding: 3px 7px; }
+#app .roy-friday-dodge .dp-card-action { flex: none; font-size: 18px; padding-top: 9px; margin-top: 0; }
+#app .roy-friday-dodge .dp-card-back-cta { box-sizing: border-box; padding: 9px; }
+#app .roy-friday-dodge .dp-card-number { font-size: 12px; }
+#app .roy-friday-dodge.dp-lab { padding: 18px; }
+#app .roy-friday-dodge .dodge-ready-heading { margin-bottom: 12px; }
+#app .roy-friday-dodge .dodge-chosen-caption { padding: 12px 16px; text-align: center; }
+#app .roy-friday-dodge .dodge-chosen-caption > span { margin-top: 5px; font-size: 18px; }
+
+/* A quiet blue / rose court, not a card-covering yellow overlay. */
+#app .dodge-match {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 18px 22px;
+  border: 2px solid #65578a;
+  border-top: 5px solid #bd9af3;
+  background: radial-gradient(ellipse at 18% 35%, #38bdf81b, transparent 55%), radial-gradient(ellipse at 82% 35%, #fb71851b, transparent 55%), #121725;
+  box-shadow: inset 0 0 45px #a78bfa15, 0 8px 24px #07091166;
+  transition: border-color .2s, box-shadow .2s;
+}
+#app .dodge-match::before { content: ""; position: absolute; z-index: -1; inset: 9px; border: 1px solid #b5a4e329; border-radius: 12px; pointer-events: none; }
+#app .dodge-match header > span { font-size: 15px; letter-spacing: .08em; color: #cdb7fb; }
+#app .dodge-match h2 { font-size: 30px; margin: 5px 0; }
+#app .dodge-match-status { margin: 8px auto 0; min-height: 25px; color: #c7d6ee; font-size: 18px; font-weight: 800; }
+#app .dodge-match .dodge-match-clock { font-size: clamp(90px, 20cqw, 190px); line-height: 1.04; margin: 8px 0 12px; color: #f7f5ff; }
+#app .dodge-match-progress { max-width: 700px; height: 8px; margin: 0 auto 16px; overflow: hidden; border-radius: 99px; background: #2a3047; }
+#app .dodge-match-progress > span { display: block; height: 100%; width: var(--dodge-progress, 100%); border-radius: inherit; background: linear-gradient(90deg, #67d5f1, #be9cf3, #f6a8c1); transition: width .1s linear; }
+#app .dodge-match .dodge-active-power { max-width: 900px; padding: 14px 20px; margin: 0 auto 16px; background: #252038cc; }
+#app .dodge-active-power > small { display: block; margin-bottom: 5px; font-size: 14px; color: #b8aacd; }
+#app .dodge-match .dodge-active-power h3 { font-size: 30px; margin: 0 0 6px; }
+#app .dodge-match .dodge-active-power p { font-size: 21px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+#app .dodge-match-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
+#app .dodge-match-actions button { min-height: 48px; font-size: 18px; padding: 9px 16px; background: #262b40; color: #e6e3f6; border-color: #71658f; }
+#app .dodge-match-actions #dodgeStartBtn { min-width: 150px; background: #c4a1f4; color: #20152e; border-color: #e5d5ff; font-weight: 900; }
+#app .dodge-match-tools { margin: 10px 0 0; }
+#app .dodge-match[data-state="playing"] { border-color: #69c8e0; box-shadow: inset 0 0 50px #38bdf821, 0 0 24px #38bdf81a; }
+#app .dodge-match[data-state="playing"] .dodge-match-clock { animation: dodgeArenaBeat 1s ease-in-out infinite; }
+#app .dodge-match[data-state="preparing"] .dodge-match-status { color: #d6bcff; animation: dodgeArenaBeat 1.2s ease-in-out infinite; }
+#app .dodge-match[data-state="final"] { border-color: #f69aab; box-shadow: inset 0 0 50px #fb718527, 0 0 26px #fb718529; }
+#app .dodge-match[data-state="final"] .dodge-match-clock { color: #ffb4c3; animation: dodgeArenaBeat 1s ease-in-out infinite; }
+#app .dodge-match[data-state="paused"] .dodge-match-clock { color: #b9b3cc; }
+#app .dodge-match[data-state="ended"] .dodge-match-status { color: #abedcf; }
+@keyframes dodgeArenaBeat { 0%, 100% { opacity: 1; } 50% { opacity: .78; } }
+@media (prefers-reduced-motion: reduce) {
+  #app .dodge-match, #app .dodge-match-progress > span { transition: none; }
+  #app .dodge-match .dodge-match-clock, #app .dodge-match .dodge-match-status { animation: none !important; }
+}

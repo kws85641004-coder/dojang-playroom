@@ -72,10 +72,11 @@
     }
     let status = 'idle', completed = 0, remaining = 0, deadline = 0;
     let timer = null, cancelPreparation = null, token = 0, disposed = false, audioOwned = false;
-    let phaseText = '준비 안내 → 1초 쉬기 → 시작 안내가 끝나면 출발해요.';
+    let phaseText = '시작을 누르면 즉시 출발해요. 신호마다 반대편 선으로 이동해요.';
     let observer = null;
     const q = selector => host.querySelector(selector);
     const live = () => !disposed && host.isConnected;
+    const clockNow = () => root.performance?.now?.() ?? root.Date.now();
     const currentLeg = () => legAt(completed, config.startLevel);
     const duration = () => {
       const leg = currentLeg();
@@ -102,7 +103,7 @@
       } catch (_) { return '이번 화면에는 적용했지만 브라우저 저장은 실패했어요.'; }
     }
     function state() {
-      return Object.freeze({ status, completed, rounds:fullRounds(completed), remaining:status === 'running' ? Math.max(0, deadline - root.Date.now()) : remaining, deadline, settings:Object.freeze({ ...config }), nextLeg:currentLeg() });
+      return Object.freeze({ status, completed, rounds:fullRounds(completed), remaining:status === 'running' ? Math.max(0, deadline - clockNow()) : remaining, deadline, settings:Object.freeze({ ...config }), nextLeg:currentLeg() });
     }
 
     function tableMarkup() {
@@ -128,7 +129,7 @@
               <p class="ms-next" id="msNext"></p>
               <p class="ms-phase" id="msPhase" role="status" aria-live="polite">${esc(phaseText)}</p>
             </div>
-            <div class="ms-actions"><button type="button" class="ms-primary" id="msToggle">준비하고 시작</button><button type="button" id="msReset">처음부터</button></div>
+            <div class="ms-actions"><button type="button" class="ms-primary" id="msToggle">시작</button><button type="button" id="msReset">처음부터</button></div>
             <p class="ms-count-note">큰 숫자와 음성은 선택한 편도 또는 왕복 횟수만 안내해요. 실제 도착 자동 감지 아님</p>
             <p class="ms-definition"><b>1편도 구간</b> = 한쪽 선에서 반대쪽 선까지 · <b>1왕복</b> = 편도 2구간<br>진행 단계는 편도 신호 기준이며, 큰 숫자와 음성은 선택한 방식으로만 세어요.</p>
           </div>
@@ -173,7 +174,7 @@
       if (!live()) { if (!disposed) close(); return; }
       const leg = currentLeg();
       const shown = leg || { ...LEVELS[20], index:LEVELS[20].legs };
-      const ms = status === 'running' ? Math.max(0, deadline - root.Date.now()) : remaining;
+      const ms = status === 'running' ? Math.max(0, deadline - clockNow()) : remaining;
       const progress = status === 'finished' ? 100 : Math.max(0, Math.min(100, (1 - ms / duration()) * 100));
       q('[data-ms-stage]').dataset.state = status;
       q('#msStatus').textContent = ({ idle:'시작 전', preparing:'출발 준비', running:'신호에 맞춰 이동', paused:'일시정지', finished:'표 완료' })[status];
@@ -192,14 +193,14 @@
       const countUnit = config.voice === 'leg' ? '편도' : '왕복';
       q('#msNext').textContent = status === 'finished' ? `${countForMode(completed, config.voice)}${countUnit} 완료 · 수고했어요. 충분히 쉬어요.` : next ? `이 단계 ${shown.legs - shown.index + 1}구간 뒤 → ${next.level}단계 · ${speedText(next.speed * config.multiplier)}km/h` : `마지막 단계 · ${shown.legs - shown.index + 1}구간 뒤 표 완료`;
       q('#msPhase').textContent = phaseText;
-      q('#msToggle').textContent = ({ idle:'준비하고 시작', preparing:'준비 취소', running:'일시정지', paused:'계속하기', finished:'다시 시작' })[status];
+      q('#msToggle').textContent = ({ idle:'시작', preparing:'준비 취소', running:'일시정지', paused:'계속하기', finished:'다시 시작' })[status];
     }
 
     function schedule() {
       clearTimer();
       if (!live()) { close(); return; }
       if (status !== 'running' && status !== 'preparing') return;
-      const delay = status === 'running' ? Math.max(1, Math.min(50, deadline - root.Date.now())) : 100;
+      const delay = status === 'running' ? Math.max(1, Math.min(50, deadline - clockNow())) : 100;
       timer = root.setTimeout(heartbeat, delay);
     }
 
@@ -208,7 +209,7 @@
       if (!live()) { close(); return; }
       if (status !== 'running' && status !== 'preparing') return;
       const wasPreparing = status === 'preparing';
-      const left = status === 'running' ? deadline - root.Date.now() : remaining;
+      const left = status === 'running' ? deadline - clockNow() : remaining;
       cancelPending();
       silence();
       status = wasPreparing ? 'idle' : 'paused';
@@ -234,7 +235,7 @@
       if (!live()) { close(); return; }
       if (status === 'preparing') { schedule(); return; }
       if (status !== 'running') return;
-      const now = root.Date.now();
+      const now = clockNow();
       if (now - deadline > LATE_LIMIT_MS) {
         pause('신호 실행이 1초 넘게 늦어 자동 일시정지했어요. 놓친 횟수는 더하지 않아요. 계속하면 이 편도 구간을 처음부터 진행해요.', true);
         return;
@@ -265,47 +266,19 @@
     function run() {
       if (!live()) { close(); return; }
       if (doc.visibilityState === 'hidden') {
-        pause('화면이 숨겨져 출발하지 않았어요. 화면으로 돌아온 뒤 시작해 주세요.');
+        phaseText = '화면이 숨겨져 출발하지 않았어요. 화면으로 돌아온 뒤 시작해 주세요.';
+        update();
         return;
       }
+      const resuming = status === 'paused';
       status = 'running';
-      deadline = root.Date.now() + remaining;
+      deadline = clockNow() + remaining;
       phaseText = '신호마다 반대편 선으로 이동해요. 무리하지 말고 선생님 안내를 따라요.';
-      update();
-      schedule();
-    }
-
-    function prepareAndRun({gapMs = 1000, resetRemaining = false} = {}) {
-      status = 'preparing';
       audioOwned = true;
-      const current = ++token;
-      phaseText = '준비…';
       update();
       schedule();
-      const onPhase = phase => {
-        if (!live()) { close(); return; }
-        if (current !== token || status !== 'preparing') return;
-        phaseText = phase === 'ready' ? '준비…' : phase === 'gap' ? '1초 쉬고 출발해요.' : '시작! 안내가 끝나면 출발해요.';
-        update();
-      };
-      const onStart = () => {
-        if (!live()) { close(); return; }
-        if (current !== token || status !== 'preparing') return;
-        cancelPreparation = null;
-        if (resetRemaining) remaining = duration();
-        run();
-      };
-      if (typeof root.clockAudio?.prepare === 'function') {
-        const cancel = root.clockAudio.prepare(null, { onPhase, onStart, gapMs });
-        if (status === 'preparing' && current === token) cancelPreparation = cancel;
-      } else {
-        onPhase('ready');
-        const wait = root.setTimeout(() => {
-          onPhase('gap');
-          root.setTimeout(() => { onPhase('start'); root.setTimeout(onStart, 1010); }, gapMs);
-        }, 1020);
-        cancelPreparation = () => root.clearTimeout(wait);
-      }
+      root.clockAudio?.[resuming ? 'resume' : 'start']?.(null);
+      if (!resuming) root.playGameSound?.('shuttle');
     }
 
     function toggle() {
@@ -314,14 +287,15 @@
       if (status === 'preparing') { pause('준비를 취소했어요. 준비하고 시작을 누르면 다시 출발해요.'); return; }
       if (status === 'finished') reset();
       if (status === 'paused') {
-        prepareAndRun({gapMs:1000});
+        run();
         return;
       }
       // Do not call pauseClocksForNavigation/stopClassToolSessions here: they may close this mount.
       if (typeof root.stopTimer === 'function') root.stopTimer(true);
       root.pauseDodgeClock?.(true);
       root.pauseDayClocks?.(true);
-      prepareAndRun({gapMs:1000,resetRemaining:true});
+      remaining = duration();
+      run();
     }
 
     function reset() {
@@ -329,7 +303,7 @@
       cancelPending();
       silence();
       status = 'idle'; completed = 0; deadline = 0; remaining = duration();
-      phaseText = '준비 안내 → 1초 쉬기 → 시작 안내가 끝나면 출발해요.';
+      phaseText = '시작을 누르면 즉시 출발해요. 신호마다 반대편 선으로 이동해요.';
       update();
     }
 
@@ -337,17 +311,17 @@
       if (disposed) return;
       const next = validateSettings({ ...config, ...options });
       const structuralChange = next.distance !== config.distance || next.startLevel !== config.startLevel;
-      if (status === 'running' && root.Date.now() >= deadline) heartbeat();
-      const fraction = duration() ? Math.max(0, Math.min(1, (status === 'running' ? deadline - root.Date.now() : remaining) / duration())) : 1;
+      if (status === 'running' && clockNow() >= deadline) heartbeat();
+      const fraction = duration() ? Math.max(0, Math.min(1, (status === 'running' ? deadline - clockNow() : remaining) / duration())) : 1;
       if (structuralChange) {
         cancelPending(); silence();
         status = 'idle'; completed = 0; deadline = 0;
       }
       config = next;
       remaining = duration() * (structuralChange ? 1 : fraction);
-      if (status === 'running') { deadline = root.Date.now() + remaining; schedule(); }
+      if (status === 'running') { deadline = clockNow() + remaining; schedule(); }
       notice = `${structuralChange ? '거리·시작 단계 변경으로 횟수를 초기화했어요. ' : '남은 구간 비율을 유지해 적용했어요. '}${persist()}`;
-      if (structuralChange) phaseText = '설정을 적용했어요. 준비하고 시작을 눌러 새로 출발해요.';
+      if (structuralChange) phaseText = '설정을 적용했어요. 시작을 눌러 바로 출발해요.';
       render();
     }
 
