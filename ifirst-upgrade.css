@@ -1,0 +1,689 @@
+/* iFirst Taekwondo Upgrade Styles: 16:10 Stage, 4-Branch Switcher, Dodgeball FX, Kick Combo Auto & Kick Count */
+
+/* =========================================================
+   1. 상단 브랜드 로고 이미지
+   ========================================================= */
+.brand-pad.brand-pad-logo {
+  padding: 0 !important;
+  overflow: hidden;
+  background: #11111d !important;
+  border: 2px solid #f7f5ed !important;
+  border-radius: 50% !important;
+  width: 44px !important;
+  height: 44px !important;
+}
+.brand-pad.brand-pad-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* =========================================================
+   2. 16:10 고정 비율 모드 (1280x800 중앙 스케일)
+   ========================================================= */
+html.ifirst-fixed-1610,
+body.ifirst-fixed-1610 {
+  width: 100vw !important;
+  height: 100dvh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  background: #080810 !important;
+  zoom: 1 !important;
+}
+body.ifirst-fixed-1610 #app.app-shell {
+  position: fixed !important;
+  left: 50% !important;
+  top: 50% !important;
+  width: 1280px !important;
+  height: 800px !important;
+  min-height: 800px !important;
+  max-width: none !important;
+  max-height: none !important;
+  transform: translate(-50%, -50%) scale(var(--ifirst-scale, 1)) !important;
+  transform-origin: center center !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  background: #11111d radial-gradient(#ffffff14 .7px, transparent .9px);
+  background-size: 15px 15px;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px #2e3046, 0 24px 80px rgba(0, 0, 0, .75);
+}
+body.ifirst-fixed-1610 #app > .topbar {
+  flex: 0 0 auto !important;
+}
+body.ifirst-fixed-1610 #app .bar-inner {
+  flex-wrap: nowrap !important;
+  padding: 8px 20px !important;
+  min-height: 68px !important;
+}
+body.ifirst-fixed-1610 #app .chrome-btn {
+  width: auto !important;
+  padding: 9px 12px !important;
+}
+body.ifirst-fixed-1610 #app .chrome-btn > span {
+  display: inline !important;
+}
+body.ifirst-fixed-1610 #app > .workspace {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+body.ifirst-fixed-1610 #app .main-content {
+  max-width: 1280px !important;
+  padding: 14px 18px 24px !important;
+}
+body.ifirst-fixed-1610 #app .room-home .folder-grid,
+body.ifirst-fixed-1610 #app .room-choice-grid,
+body.ifirst-fixed-1610 #app .combo-cards,
+body.ifirst-fixed-1610 #app .lesson-tool-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+body.ifirst-fixed-1610 #app .ps-listen-choices {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+body.ifirst-fixed-1610 #app #roomOverlay,
+body.ifirst-fixed-1610 #app #settingsOverlay,
+body.ifirst-fixed-1610 #app .kick-rank-overlay,
+body.ifirst-fixed-1610 #app .ifirst-dc-overlay {
+  position: absolute !important;
+  inset: 0 !important;
+}
+body.ifirst-fixed-1610 #app #settingsOverlay .settings-panel,
+body.ifirst-fixed-1610 #app #roomOverlay .room-dialog {
+  max-height: 740px !important;
+}
+
+/* 설정 창 비율 선택 버튼 */
+.ifirst-aspect-pills {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 8px 0 12px;
+}
+.ifirst-aspect-pills button {
+  min-height: 54px;
+  padding: 10px 12px;
+  border: 1.5px solid #6b6884;
+  border-radius: 11px;
+  background: #141824;
+  color: #dfe2ee;
+  font-size: 16px;
+  font-weight: 850;
+  line-height: 1.3;
+}
+.ifirst-aspect-pills button[aria-pressed="true"] {
+  background: #a871ed;
+  border-color: #f7f5ed;
+  color: #161024;
+  box-shadow: 0 3px 0 #07070d;
+}
+.ifirst-aspect-pills button small {
+  display: block;
+  font-size: 12px;
+  font-weight: 650;
+  opacity: .88;
+  margin-top: 2px;
+}
+
+/* =========================================================
+   3. 4개 관 선택 바 (초등관 · 유아관 · 점프스타 · 플러스)
+   ========================================================= */
+.ifirst-branch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1.5px solid #4d556e;
+  border-left: 6px solid #ff9158;
+  border-radius: 14px;
+  background: #1a1f2e;
+}
+.ifirst-branch-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 900;
+  color: #f7f5ed;
+  white-space: nowrap;
+}
+.ifirst-branch-title small {
+  color: #ffb88c;
+  font-size: 13px;
+  font-weight: 700;
+}
+.ifirst-branch-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 1 1 auto;
+  justify-content: flex-end;
+}
+.ifirst-branch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1.5px solid #4c536a;
+  border-radius: 10px;
+  background: #23283b;
+  color: #d7dced;
+  font-size: 15px;
+  font-weight: 850;
+  white-space: nowrap;
+}
+.ifirst-branch-btn[aria-pressed="true"] {
+  background: #ff9158;
+  border-color: #fff2e6;
+  color: #1a120d;
+  box-shadow: 0 3px 0 #0a0a10;
+}
+.ifirst-branch-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 850;
+  background: rgba(0, 0, 0, .28);
+  color: #9ff0d0;
+}
+.ifirst-branch-btn[aria-pressed="true"] .ifirst-branch-badge {
+  background: rgba(26, 18, 13, .18);
+  color: #1a120d;
+}
+.ifirst-branch-badge.is-pending {
+  color: #c5cbe0;
+}
+.ifirst-branch-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 14px;
+  min-height: 340px;
+  padding: 32px 20px;
+  border: 2px dashed #5d6480;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #1b2030, #141724);
+  color: #f7f5ed;
+}
+.ifirst-branch-placeholder .ifirst-bp-tag {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #2d253e;
+  border: 1px solid #a871ed;
+  color: #dec4ff;
+  font-size: 14px;
+  font-weight: 850;
+}
+.ifirst-branch-placeholder h3 {
+  margin: 0;
+  font-size: clamp(24px, 2.5vw, 34px);
+  font-weight: 950;
+}
+.ifirst-branch-placeholder p {
+  margin: 0;
+  max-width: 560px;
+  color: #b7bed2;
+  font-size: 17px;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+.ifirst-branch-placeholder button {
+  min-height: 52px;
+  padding: 12px 24px;
+  border: 1.5px solid #fff0d8;
+  border-radius: 12px;
+  background: #ff9158;
+  color: #1c120d;
+  font-size: 18px;
+  font-weight: 900;
+}
+.ifirst-branch-hidden {
+  display: none !important;
+}
+
+/* =========================================================
+   4. 금요일 능력 피구: 카드 디자인 · 등장/선택/확정 애니메이션
+   ========================================================= */
+.ifirst-dc-card {
+  position: relative !important;
+  overflow: hidden !important;
+  border-width: 2.5px !important;
+  border-radius: 18px !important;
+  transition: transform .22s cubic-bezier(.22, 1.28, .36, 1), box-shadow .22s ease, opacity .22s ease, filter .22s ease !important;
+  transform-style: preserve-3d;
+}
+.ifirst-dc-card::after {
+  content: "";
+  position: absolute;
+  inset: -40% -80%;
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, .24) 50%, transparent 62%);
+  transform: translateX(-100%) rotate(8deg);
+  pointer-events: none;
+  animation: ifirstSheen 4.4s ease-in-out infinite;
+}
+.ifirst-dc-card[data-ifirst-tier="common"] {
+  border-color: #5eead4 !important;
+  background: linear-gradient(155deg, #1b363a 0%, #172330 60%, #141c27 100%) !important;
+  box-shadow: 0 8px 22px rgba(45, 212, 191, .16), 0 5px 0 #07090f !important;
+}
+.ifirst-dc-card[data-ifirst-tier="rare"] {
+  border-color: #60a5fa !important;
+  background: linear-gradient(155deg, #1a2f52 0%, #18233a 60%, #13192a 100%) !important;
+  box-shadow: 0 8px 24px rgba(59, 130, 246, .24), 0 5px 0 #07090f !important;
+}
+.ifirst-dc-card[data-ifirst-tier="epic"] {
+  border-color: #c084fc !important;
+  background: linear-gradient(155deg, #351d54 0%, #241b3d 58%, #18142b 100%) !important;
+  box-shadow: 0 10px 28px rgba(192, 132, 252, .28), 0 5px 0 #07090f !important;
+}
+.ifirst-dc-card[data-ifirst-tier="legend"] {
+  border-color: #fbbf24 !important;
+  background: linear-gradient(145deg, #4b2d14 0%, #3b1c32 52%, #1e1629 100%) !important;
+  box-shadow: 0 12px 34px rgba(251, 191, 36, .38), inset 0 0 24px rgba(251, 191, 36, .16), 0 5px 0 #07090f !important;
+}
+.ifirst-dc-card:hover:not(:disabled) {
+  transform: translateY(-6px) scale(1.02) !important;
+}
+.ifirst-dc-card.ifirst-dc-selected {
+  transform: translateY(-9px) scale(1.035) !important;
+  border-color: #fff6c2 !important;
+  box-shadow: 0 0 0 3px rgba(255, 232, 128, .85), 0 16px 40px rgba(251, 191, 36, .42), 0 6px 0 #07090f !important;
+  z-index: 2;
+}
+.ifirst-dc-card.ifirst-dc-selected::before {
+  content: "✓ 선택 완료";
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fde047;
+  color: #1f1706;
+  font-size: 13px;
+  font-weight: 950;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .4);
+  animation: ifirstBadgePop .28s cubic-bezier(.22, 1.5, .36, 1);
+}
+.ifirst-dc-card.ifirst-dc-dimmed {
+  opacity: .56 !important;
+  filter: saturate(.65) !important;
+  transform: scale(.97) !important;
+}
+.ifirst-dc-deal {
+  animation: ifirstCardDeal .48s cubic-bezier(.18, 1.22, .32, 1) both;
+  animation-delay: calc(var(--dc-i, 0) * 100ms);
+}
+
+/* 능력 확정 오버레이 */
+.ifirst-dc-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2200;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(circle at center, rgba(251, 191, 36, .28), rgba(8, 8, 18, .92) 70%);
+  backdrop-filter: blur(6px);
+  animation: ifirstFadeIn .18s ease-out;
+  cursor: pointer;
+}
+.ifirst-dc-burst {
+  position: relative;
+  width: min(760px, 100%);
+  padding: 36px 28px;
+  border-radius: 26px;
+  border: 3px solid #fde047;
+  background: linear-gradient(145deg, #2d1d4d, #181e34 55%, #261830);
+  box-shadow: 0 0 60px rgba(251, 191, 36, .48), 0 18px 50px rgba(0, 0, 0, .75);
+  text-align: center;
+  color: #fff;
+  animation: ifirstBurstPop .45s cubic-bezier(.18, 1.32, .32, 1) both;
+}
+.ifirst-dc-burst[data-tier="common"] { border-color: #5eead4; box-shadow: 0 0 55px rgba(94, 234, 212, .45); }
+.ifirst-dc-burst[data-tier="rare"] { border-color: #60a5fa; box-shadow: 0 0 55px rgba(96, 165, 250, .48); }
+.ifirst-dc-burst[data-tier="epic"] { border-color: #d8b4fe; box-shadow: 0 0 60px rgba(192, 132, 252, .52); }
+.ifirst-dc-burst-kicker {
+  display: inline-block;
+  padding: 7px 18px;
+  border-radius: 999px;
+  background: #fde047;
+  color: #1c1304;
+  font-size: 18px;
+  font-weight: 950;
+  letter-spacing: .04em;
+  margin-bottom: 16px;
+}
+.ifirst-dc-burst h2 {
+  margin: 0 0 14px;
+  font-size: clamp(34px, 4.5vw, 56px);
+  font-weight: 950;
+  line-height: 1.18;
+  color: #fff9db;
+  text-shadow: 0 4px 18px rgba(251, 191, 36, .45);
+  word-break: keep-all;
+}
+.ifirst-dc-burst p {
+  margin: 0;
+  font-size: clamp(19px, 2.2vw, 26px);
+  line-height: 1.5;
+  color: #e2e8f0;
+  word-break: keep-all;
+}
+.ifirst-dc-burst small {
+  display: block;
+  margin-top: 18px;
+  color: #a5b4fc;
+  font-size: 14px;
+}
+
+/* =========================================================
+   5. 목요일 발차기 콤보 자동 넘기기 바
+   ========================================================= */
+.ifirst-combo-autobar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1.5px solid #485675;
+  border-radius: 14px;
+  background: #131926;
+}
+.ifirst-combo-autobar button[aria-pressed="true"] {
+  background: #4285ff;
+  border-color: #b8d4ff;
+  color: #fff;
+}
+.ifirst-combo-autobar select {
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 16px;
+  font-weight: 800;
+}
+.ifirst-combo-meter {
+  flex: 1 1 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 160px;
+}
+.ifirst-combo-meter span {
+  font-size: 14px;
+  font-weight: 800;
+  color: #9ec5ff;
+}
+.ifirst-combo-track {
+  height: 8px;
+  border-radius: 999px;
+  background: #232d42;
+  overflow: hidden;
+}
+.ifirst-combo-track i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #4285ff, #80e5ff);
+  transition: width .1s linear;
+}
+
+/* =========================================================
+   6. 목요일 「발차기 카운트」 전용 스튜디오
+   ========================================================= */
+.ifirst-kc-room {
+  padding: 22px;
+  border: 1.5px solid #45526b;
+  border-top: 7px solid #ff9158;
+  border-radius: 18px;
+  background: #161c28;
+  color: #f7f5ed;
+}
+.ifirst-kc-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 24px 20px 22px;
+  border: 2px solid #4f5e7a;
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 20%, rgba(255, 145, 88, .14), #101521 70%);
+  transition: border-color .12s, box-shadow .12s;
+}
+.ifirst-kc-stage.is-beat {
+  border-color: #ffbd69;
+  box-shadow: 0 0 36px rgba(255, 145, 88, .45);
+}
+.ifirst-kc-top {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffb88c;
+}
+.ifirst-kc-name {
+  margin: 8px 0 4px;
+  font-size: clamp(38px, 5vw, 68px);
+  font-weight: 950;
+  line-height: 1.12;
+  color: #fff;
+  letter-spacing: -.04em;
+  word-break: keep-all;
+}
+.ifirst-kc-counter {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 12px;
+  margin: 4px 0 10px;
+  font-variant-numeric: tabular-nums;
+}
+.ifirst-kc-counter strong {
+  font-size: clamp(92px, 12vw, 172px);
+  font-weight: 950;
+  line-height: .96;
+  letter-spacing: -.05em;
+  color: #ffe082;
+}
+.ifirst-kc-counter span {
+  font-size: clamp(24px, 3vw, 40px);
+  font-weight: 850;
+  color: #a9b5cc;
+}
+.ifirst-kc-progress {
+  width: min(760px, 100%);
+  height: 14px;
+  border-radius: 999px;
+  background: #1f2738;
+  border: 1px solid #414d66;
+  overflow: hidden;
+  margin: 4px 0 10px;
+}
+.ifirst-kc-progress i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #ff9158, #ffe082);
+  transition: width .15s ease;
+}
+.ifirst-kc-phase {
+  margin: 2px 0 14px;
+  font-size: 18px;
+  font-weight: 750;
+  color: #c5d1e5;
+  min-height: 28px;
+}
+.ifirst-kc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: min(820px, 100%);
+}
+.ifirst-kc-actions button {
+  flex: 1 1 140px;
+  min-height: 58px;
+  font-size: 20px;
+  font-weight: 900;
+  border-radius: 13px;
+}
+.ifirst-kc-actions .ifirst-kc-primary {
+  flex: 1.6 1 200px;
+  background: #ff9158;
+  border-color: #ffd7c2;
+  color: #1c1008;
+}
+.ifirst-kc-config {
+  display: grid;
+  grid-template-columns: minmax(280px, .9fr) minmax(0, 1.3fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+.ifirst-kc-box {
+  padding: 16px;
+  border: 1px solid #3f4a63;
+  border-radius: 14px;
+  background: #111622;
+}
+.ifirst-kc-box h3 {
+  margin: 0 0 12px;
+  font-size: 20px;
+  font-weight: 900;
+  color: #fff;
+}
+.ifirst-kc-interval-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.ifirst-kc-interval-row input {
+  width: 92px;
+  text-align: center;
+  font-size: 21px;
+  font-weight: 900;
+}
+.ifirst-kc-presets,
+.ifirst-kc-quick-kicks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+.ifirst-kc-presets button,
+.ifirst-kc-quick-kicks button {
+  min-height: 36px;
+  padding: 5px 10px;
+  font-size: 14px;
+  font-weight: 800;
+  border-radius: 999px;
+  background: #20283c;
+}
+.ifirst-kc-presets button[aria-pressed="true"] {
+  background: #ff9158;
+  border-color: #ff9158;
+  color: #1a1009;
+}
+.ifirst-kc-add-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.ifirst-kc-add-form input[type="text"] {
+  flex: 1 1 160px;
+  min-height: 46px;
+  font-size: 17px;
+}
+.ifirst-kc-add-form input[type="number"] {
+  width: 96px;
+  min-height: 46px;
+  font-size: 17px;
+  text-align: center;
+  font-weight: 850;
+}
+.ifirst-kc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  max-height: 230px;
+  overflow-y: auto;
+}
+.ifirst-kc-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid #3c465d;
+  border-radius: 10px;
+  background: #1a2132;
+}
+.ifirst-kc-item.is-active {
+  border-color: #ff9158;
+  background: #29222a;
+}
+.ifirst-kc-item b {
+  flex: 1 1 auto;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.ifirst-kc-item input {
+  width: 78px;
+  padding: 6px;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 850;
+}
+.ifirst-kc-item button {
+  min-height: 36px;
+  padding: 4px 9px;
+  font-size: 14px;
+}
+@media (max-width: 760px) {
+  .ifirst-kc-config { grid-template-columns: 1fr; }
+}
+
+/* 키프레임 */
+@keyframes ifirstSheen {
+  0%, 60% { transform: translateX(-110%) rotate(8deg); }
+  100% { transform: translateX(130%) rotate(8deg); }
+}
+@keyframes ifirstCardDeal {
+  0% { opacity: 0; transform: translateY(24px) rotateY(-22deg) scale(.9); }
+  70% { opacity: 1; transform: translateY(-5px) rotateY(4deg) scale(1.02); }
+  100% { opacity: 1; transform: translateY(0) rotateY(0) scale(1); }
+}
+@keyframes ifirstBadgePop {
+  0% { transform: scale(.4); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes ifirstFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes ifirstBurstPop {
+  0% { transform: scale(.55) translateY(20px); opacity: 0; }
+  70% { transform: scale(1.04) translateY(-4px); opacity: 1; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ifirst-dc-card::after, .ifirst-dc-deal, .ifirst-dc-burst { animation: none !important; }
+}
