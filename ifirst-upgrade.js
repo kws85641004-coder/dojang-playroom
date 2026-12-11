@@ -1,16 +1,23 @@
 /* iFirst Taekwondo All-in-One Upgrade Module:
- * 1) 16:10 Fixed Ratio (1280x800) / Responsive Toggle in Settings (QR phone screens excluded)
- * 2) 4-Branch Selector (초등관 / 유아관 / 점프스타 / 플러스) across Sheets-backed modules
- * 3) Friday Ability Dodgeball Card Design, SFX & Lock-in Animation
- * 4) Thursday Kick Combo Auto-Advance & Interval Control
- * 5) Thursday Kick Count Tab (Multi-kick queue, Target reps, Configurable Buzzer Interval)
+ * 1) Persistent iFirst Branding & Logo enforcement (survives app.js re-renders)
+ * 2) Global Screen Wake Lock (auto-keep screen awake during classes)
+ * 3) 16:10 Fixed Ratio (1280x800) / Responsive Toggle in Settings
+ * 4) 4-Branch Selector (초등관 / 유아관 / 점프스타 / 플러스)
+ * 5) Friday Ability Dodgeball Card Design, SFX & Lock-in Animation
+ * 6) Thursday Kick Combo Auto-Advance & Interval Control
+ * 7) Thursday Kick Count Tab + Custom Presets & Monday Interval Custom Presets
  */
 (() => {
   'use strict';
 
+  const LOGO_URL = '/assets/install/ifirst-logo.png?v=20261211-if2';
   const ASPECT_KEY = 'ifirst_aspect_mode_v1';
+  const WAKE_KEY = 'ifirst_wakelock_v1';
   const BRANCH_KEY = 'ifirst_branch_v1';
   const KICK_COUNT_KEY = 'ifirst_kick_count_v1';
+  const KICK_PRESETS_KEY = 'ifirst_kick_presets_v1';
+  const INTERVAL_PRESETS_KEY = 'ifirst_interval_presets_v1';
+
   const BRANCHES = [
     { id: 'elementary', label: '초등관', connected: true },
     { id: 'toddler', label: '유아관', connected: false },
@@ -19,8 +26,214 @@
   ];
   const QUICK_KICKS = ['앞차기', '앞돌려차기', '돌려차기', '옆차기', '뒤차기', '내려차기', '나래차기', '후려차기'];
 
+  const BUILTIN_KICK_PRESETS = [
+    {
+      id: 'builtin-low', name: '저학년 50회 루틴', builtin: true,
+      cfg: { intervalSec: 2.5, restSec: 3, items: [{ name: '앞차기', target: 50 }, { name: '앞돌려차기', target: 50 }] }
+    },
+    {
+      id: 'builtin-high', name: '고학년 100회 루틴', builtin: true,
+      cfg: { intervalSec: 2, restSec: 3, items: [{ name: '앞차기', target: 100 }, { name: '앞돌려차기', target: 100 }, { name: '뒤차기', target: 100 }] }
+    },
+    {
+      id: 'builtin-exam', name: '심사 대비 4종', builtin: true,
+      cfg: { intervalSec: 2, restSec: 5, items: [{ name: '앞차기', target: 30 }, { name: '돌려차기', target: 30 }, { name: '옆차기', target: 30 }, { name: '뒤차기', target: 30 }] }
+    }
+  ];
+
+  const BUILTIN_INTERVAL_PRESETS = [
+    {
+      id: 'mi-builtin-basic', name: '초등 체력 30/15×4', builtin: true,
+      cfg: { prep: 5, work: 30, rest: 15, rounds: 4, title: '초등 체력 인터벌', exercises: '가볍게 제자리 걷기\n작은 스쿼트\n줄 없이 리듬 점프\n한 발 균형' }
+    },
+    {
+      id: 'mi-builtin-high', name: '고학년 40/20×6', builtin: true,
+      cfg: { prep: 5, work: 40, rest: 20, rounds: 6, title: '고학년 체력 서킷', exercises: '버피 테스트\n점핑잭\n마운틴 클라이머\n제자리 무릎 올리기\n스쿼트 점프\n플랭크 버티기' }
+    },
+    {
+      id: 'mi-builtin-speed', name: '스피드 20/10×8', builtin: true,
+      cfg: { prep: 5, work: 20, rest: 10, rounds: 8, title: '스피드 인터벌', exercises: '빠른 제자리 달리기\n사이드 스텝\n팔 벌려 뛰기\n스쿼트' }
+    }
+  ];
+
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function showNoticeToast(msg) {
+    const t = document.getElementById('toast');
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(showNoticeToast._tm);
+    showNoticeToast._tm = setTimeout(() => t.classList.remove('show'), 3600);
+  }
+
   /* =========================================================
-     공용 오디오 유틸 (전역 음소거 및 효과음 볼륨 준수)
+     0. 아이퍼스트 브랜딩 & 로고 강제 유지 (app.js 재렌더 대응)
+     ========================================================= */
+  let logoMissingWarned = false;
+
+  function enforceTextReplacements(container) {
+    if (!container) return;
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      const v = node.nodeValue;
+      if (!v) continue;
+      let next = v;
+      if (next.includes('도장 플레이룸')) next = next.replace(/도장 플레이룸/g, '아이퍼스트 플레이룸');
+      if (next.includes('DOJANG PLAYROOM')) next = next.replace(/DOJANG PLAYROOM/g, 'IFIRST TAEKWONDO · PLAYROOM');
+      if (next === '수업을 여는 공간') next = '아이퍼스트 태권도 수업 스튜디오';
+      if (next === '오늘의 수업을 열어요') next = '아이퍼스트 오늘의 수업을 열어요';
+      if (next !== v) node.nodeValue = next;
+    }
+  }
+
+  function enforceBranding() {
+    if (document.title && document.title.includes('도장 플레이룸')) {
+      document.title = document.title.replace(/도장 플레이룸/g, '아이퍼스트 플레이룸');
+    }
+    const brand = document.querySelector('#app .arcade-brand');
+    if (brand) {
+      if (brand.getAttribute('aria-label') !== '아이퍼스트 플레이룸 홈') {
+        brand.setAttribute('aria-label', '아이퍼스트 플레이룸 홈');
+      }
+      const pad = brand.querySelector('.brand-pad');
+      if (pad && !pad.querySelector('img[data-ifirst-logo]') && !pad.querySelector('.ifirst-logo-fallback')) {
+        pad.classList.add('brand-pad-logo');
+        const img = document.createElement('img');
+        img.dataset.ifirstLogo = '1';
+        img.alt = '아이퍼스트 태권도';
+        img.src = LOGO_URL;
+        img.addEventListener('error', () => {
+          img.remove();
+          if (!pad.querySelector('.ifirst-logo-fallback')) {
+            const fb = document.createElement('span');
+            fb.className = 'ifirst-logo-fallback';
+            fb.textContent = 'IF';
+            pad.appendChild(fb);
+          }
+          if (!logoMissingWarned) {
+            logoMissingWarned = true;
+            showNoticeToast('로고 파일을 찾지 못했어요. 깃허브 assets/install/ifirst-logo.png 경로를 확인해 주세요.');
+          }
+        }, { once: true });
+        pad.replaceChildren(img);
+      }
+      enforceTextReplacements(brand);
+    }
+    enforceTextReplacements(document.querySelector('#app .room-home'));
+    enforceTextReplacements(document.getElementById('settingsOverlay'));
+    enforceTextReplacements(document.getElementById('installHelp'));
+  }
+
+  /* =========================================================
+     0-B. 전역 화면 꺼짐 방지 (Wake Lock)
+     ========================================================= */
+  let wakeSentinel = null;
+  let wakeRequesting = false;
+  const wakeSupported = () => Boolean(navigator.wakeLock && typeof navigator.wakeLock.request === 'function');
+
+  function getWakePref() {
+    try { return localStorage.getItem(WAKE_KEY) === 'off' ? 'off' : 'on'; }
+    catch (_) { return 'on'; }
+  }
+  function setWakePref(val) {
+    const next = val === 'off' ? 'off' : 'on';
+    try { localStorage.setItem(WAKE_KEY, next); } catch (_) {}
+    if (next === 'on') acquireWakeLock();
+    else releaseWakeLock();
+    paintWakeUI();
+  }
+  async function acquireWakeLock() {
+    if (getWakePref() !== 'on' || !wakeSupported() || document.visibilityState !== 'visible' || wakeSentinel || wakeRequesting) return;
+    wakeRequesting = true;
+    try {
+      const lock = await navigator.wakeLock.request('screen');
+      if (getWakePref() !== 'on' || document.visibilityState !== 'visible') {
+        await lock.release().catch(() => {});
+        return;
+      }
+      wakeSentinel = lock;
+      lock.addEventListener('release', () => {
+        if (wakeSentinel === lock) {
+          wakeSentinel = null;
+          paintWakeUI();
+        }
+      });
+    } catch (_) {
+      // 브라우저 정책으로 사용자 터치 전 거절될 수 있으며 다음 터치 시 자동 재시도합니다.
+    } finally {
+      wakeRequesting = false;
+      paintWakeUI();
+    }
+  }
+  function releaseWakeLock() {
+    const lock = wakeSentinel;
+    wakeSentinel = null;
+    if (lock) lock.release().catch(() => {});
+  }
+  function paintWakeUI() {
+    const pref = getWakePref();
+    const supported = wakeSupported();
+    const active = Boolean(wakeSentinel);
+
+    const actions = document.querySelector('#app .bar-actions');
+    if (actions && !actions.querySelector('#ifirstWakeBtn')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'ifirstWakeBtn';
+      btn.className = 'chrome-btn ifirst-wake-btn';
+      btn.dataset.suppressGameSpeech = '';
+      btn.innerHTML = '<span aria-hidden="true">☀</span><span data-ifirst-wake-label>화면 유지</span>';
+      btn.addEventListener('click', () => {
+        if (!wakeSupported()) {
+          showNoticeToast('이 브라우저는 화면 꺼짐 방지를 지원하지 않아요. 기기 디스플레이 설정에서 화면 자동 꺼짐을 늘려 주세요.');
+          return;
+        }
+        setWakePref(getWakePref() === 'on' ? 'off' : 'on');
+      });
+      const fsBtn = actions.querySelector('#fullscreenBtn');
+      if (fsBtn) actions.insertBefore(btn, fsBtn); else actions.appendChild(btn);
+    }
+
+    const topBtn = document.getElementById('ifirstWakeBtn');
+    if (topBtn) {
+      const on = pref === 'on' && supported;
+      topBtn.setAttribute('aria-pressed', String(on));
+      topBtn.title = !supported ? '화면 꺼짐 방지 미지원' : on ? (active ? '화면 꺼짐 방지 작동 중' : '화면 꺼짐 방지 켜짐') : '화면 꺼짐 방지 꺼짐';
+      const lbl = topBtn.querySelector('[data-ifirst-wake-label]');
+      if (lbl) lbl.textContent = !supported ? '화면유지 미지원' : on ? '화면 유지 중' : '화면 유지 꺼짐';
+    }
+
+    document.querySelectorAll('[data-ifirst-wake]').forEach(b => {
+      b.setAttribute('aria-pressed', String(b.dataset.ifirstWake === pref));
+    });
+    const out = document.getElementById('ifirstWakeStatus');
+    if (out) {
+      out.textContent = !supported ? '브라우저 미지원' : pref === 'off' ? '꺼짐' : active ? '작동 중' : '켜짐 (대기)';
+    }
+  }
+  function initWakeLock() {
+    document.addEventListener('click', e => {
+      const b = e.target?.closest?.('[data-ifirst-wake]');
+      if (!b) return;
+      setWakePref(b.dataset.ifirstWake);
+    });
+    document.addEventListener('pointerdown', () => { if (getWakePref() === 'on' && !wakeSentinel) acquireWakeLock(); }, { passive: true });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        if (getWakePref() === 'on') acquireWakeLock();
+      } else {
+        releaseWakeLock();
+      }
+      paintWakeUI();
+    });
+    paintWakeUI();
+    if (getWakePref() === 'on') acquireWakeLock();
+  }
+
+  /* =========================================================
+     공용 오디오 유틸
      ========================================================= */
   let fxCtx = null;
   function audioAllowed() {
@@ -45,8 +258,7 @@
   document.addEventListener('pointerdown', getCtx, { passive: true });
 
   function tone(ctx, type, freqStart, freqEnd, startAt, dur, vol) {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
+    const osc = ctx.createOscillator(), g = ctx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freqStart, startAt);
     if (freqEnd && freqEnd !== freqStart) osc.frequency.exponentialRampToValueAtTime(freqEnd, startAt + dur);
@@ -56,39 +268,29 @@
     osc.connect(g); g.connect(ctx.destination);
     osc.start(startAt); osc.stop(startAt + dur + 0.02);
   }
-
   function playKickBuzzer(force) {
     if (!force && !audioAllowed()) return;
     const ctx = getCtx(); if (!ctx) return;
-    const v = 0.45 * Math.max(0.5, fxGainScale());
-    const t = ctx.currentTime + 0.005;
+    const v = 0.45 * Math.max(0.5, fxGainScale()), t = ctx.currentTime + 0.005;
     tone(ctx, 'square', 1760, 1720, t, 0.13, v);
     tone(ctx, 'sawtooth', 880, 860, t, 0.13, v * 0.55);
   }
-
   function playStepCompleteChime() {
     if (!audioAllowed()) return;
     const ctx = getCtx(); if (!ctx) return;
-    const v = 0.35 * Math.max(0.5, fxGainScale());
-    const t = ctx.currentTime + 0.01;
+    const v = 0.35 * Math.max(0.5, fxGainScale()), t = ctx.currentTime + 0.01;
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(ctx, 'triangle', f, f, t + i * 0.09, 0.24, v));
   }
-
   function playDodgeDealSound() {
     if (!audioAllowed()) return;
     const ctx = getCtx(); if (!ctx) return;
-    const v = 0.28 * Math.max(0.5, fxGainScale());
-    const t = ctx.currentTime + 0.01;
-    [0, 0.1, 0.2].forEach((offset, i) => {
-      tone(ctx, 'triangle', 360 + i * 110, 740 + i * 140, t + offset, 0.11, v);
-    });
+    const v = 0.28 * Math.max(0.5, fxGainScale()), t = ctx.currentTime + 0.01;
+    [0, 0.1, 0.2].forEach((offset, i) => tone(ctx, 'triangle', 360 + i * 110, 740 + i * 140, t + offset, 0.11, v));
   }
-
   function playDodgePickSound(tier) {
     if (!audioAllowed()) return;
     const ctx = getCtx(); if (!ctx) return;
-    const v = 0.34 * Math.max(0.5, fxGainScale());
-    const t = ctx.currentTime + 0.005;
+    const v = 0.34 * Math.max(0.5, fxGainScale()), t = ctx.currentTime + 0.005;
     if (tier === 'legend') {
       tone(ctx, 'sawtooth', 140, 70, t, 0.28, v * 0.85);
       [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(ctx, 'triangle', f, f * 1.01, t + i * 0.055, 0.32, v));
@@ -98,12 +300,10 @@
       [523.25, 659.25, 783.99].forEach((f, i) => tone(ctx, 'sine', f, f, t + i * 0.045, 0.18, v));
     }
   }
-
   function playDodgeConfirmSound(tier) {
     if (!audioAllowed()) return;
     const ctx = getCtx(); if (!ctx) return;
-    const v = 0.42 * Math.max(0.5, fxGainScale());
-    const t = ctx.currentTime + 0.01;
+    const v = 0.42 * Math.max(0.5, fxGainScale()), t = ctx.currentTime + 0.01;
     tone(ctx, 'square', 160, 58, t, 0.34, v * 0.8);
     const notes = tier === 'legend' ? [523.25, 659.25, 783.99, 1046.5, 1567.98] : [440, 554.37, 659.25, 880];
     notes.forEach((f, i) => tone(ctx, 'triangle', f, f, t + 0.05 + i * 0.075, 0.45, v));
@@ -124,8 +324,7 @@
     paintAspectSettings();
   }
   function isPhoneJoinRoute() {
-    const p = location.pathname;
-    const qs = new URLSearchParams(location.search);
+    const p = location.pathname, qs = new URLSearchParams(location.search);
     if (p === '/join' || qs.has('poomsaeJudge') || qs.has('code')) return true;
     const join = document.getElementById('joinScreen');
     return !!(join && !join.classList.contains('hidden'));
@@ -133,16 +332,13 @@
   function updateViewportMeta(useFixed) {
     const meta = document.querySelector('meta[name="viewport"]');
     if (!meta) return;
-    const desired = useFixed
-      ? 'width=1280, viewport-fit=cover'
-      : 'width=device-width, initial-scale=1, viewport-fit=cover';
+    const desired = useFixed ? 'width=1280, viewport-fit=cover' : 'width=device-width, initial-scale=1, viewport-fit=cover';
     if (meta.getAttribute('content') !== desired) meta.setAttribute('content', desired);
   }
   function applyAspectMode() {
     const useFixed = getAspectMode() === 'fixed' && !isPhoneJoinRoute();
-    const html = document.documentElement, body = document.body;
-    html.classList.toggle('ifirst-fixed-1610', useFixed);
-    body.classList.toggle('ifirst-fixed-1610', useFixed);
+    document.documentElement.classList.toggle('ifirst-fixed-1610', useFixed);
+    document.body.classList.toggle('ifirst-fixed-1610', useFixed);
     updateViewportMeta(useFixed);
     const scaleInput = document.getElementById('textScaleInput');
     if (scaleInput) {
@@ -150,19 +346,18 @@
       const hint = scaleInput.closest('.settings-group')?.querySelector('p');
       if (hint) {
         if (!hint.dataset.origText) hint.dataset.origText = hint.textContent;
-        hint.textContent = useFixed
+        const msg = useFixed
           ? '16:10 고정 비율 모드에서는 글씨·화면 크기가 100%로 고정됩니다. 기기 맞춤 모드에서 조절할 수 있어요.'
           : hint.dataset.origText;
+        if (hint.textContent !== msg) hint.textContent = msg;
       }
     }
-    if (!useFixed) {
-      document.documentElement.style.removeProperty('--ifirst-scale');
-      return;
+    if (!useFixed) { document.documentElement.style.removeProperty('--ifirst-scale'); return; }
+    const vw = window.innerWidth || FIXED_W, vh = window.innerHeight || FIXED_H;
+    const scale = String(Number(Math.max(0.2, Math.min(vw / FIXED_W, vh / FIXED_H)).toFixed(4)));
+    if (document.documentElement.style.getPropertyValue('--ifirst-scale') !== scale) {
+      document.documentElement.style.setProperty('--ifirst-scale', scale);
     }
-    const vw = window.innerWidth || FIXED_W;
-    const vh = window.innerHeight || FIXED_H;
-    const scale = Math.max(0.2, Math.min(vw / FIXED_W, vh / FIXED_H));
-    document.documentElement.style.setProperty('--ifirst-scale', String(Number(scale.toFixed(4))));
   }
   function paintAspectSettings() {
     const mode = getAspectMode();
@@ -188,10 +383,8 @@
      2. 4개 관 선택 (초등관 · 유아관 · 점프스타 · 플러스)
      ========================================================= */
   function getBranch() {
-    try {
-      const saved = localStorage.getItem(BRANCH_KEY);
-      return BRANCHES.some(b => b.id === saved) ? saved : 'elementary';
-    } catch (_) { return 'elementary'; }
+    try { const s = localStorage.getItem(BRANCH_KEY); return BRANCHES.some(b => b.id === s) ? s : 'elementary'; }
+    catch (_) { return 'elementary'; }
   }
   function setBranch(id) {
     if (!BRANCHES.some(b => b.id === id)) return;
@@ -199,22 +392,19 @@
     syncBranchUI();
   }
   function branchInfo(id) { return BRANCHES.find(b => b.id === id) || BRANCHES[0]; }
-
   function findOperationsHost() {
     const spec = document.querySelector('#app .spec-shell');
-    if (spec) return { container: spec, anchorBefore: spec.firstElementChild, label: '스펙쌓기' };
+    if (spec) return { container: spec, label: '스펙쌓기' };
     const jump = document.querySelector('#app .jump-record-room');
-    if (jump) return { container: jump, anchorBefore: jump.firstElementChild, label: '줄넘기 기록실' };
+    if (jump) return { container: jump, label: '줄넘기 기록실' };
     const opsNav = document.querySelector('#app .operations-nav');
     const actRoot = document.getElementById('activityRoot');
     if (opsNav && actRoot) {
-      const pressed = opsNav.querySelector('[aria-pressed="true"]');
-      const txt = pressed?.textContent || '';
-      if (/출석|얼굴/.test(txt)) return { container: actRoot, anchorBefore: actRoot.firstElementChild, label: txt.trim() || '출석 관리' };
+      const txt = opsNav.querySelector('[aria-pressed="true"]')?.textContent || '';
+      if (/출석|얼굴/.test(txt)) return { container: actRoot, label: txt.trim() || '출석 관리' };
     }
     return null;
   }
-
   function syncBranchUI() {
     const host = findOperationsHost();
     if (!host) return;
@@ -231,9 +421,9 @@
       container.prepend(bar);
     }
     bar.querySelectorAll('[data-ifirst-branch]').forEach(btn => {
-      btn.setAttribute('aria-pressed', String(btn.dataset.ifirstBranch === current.id));
+      const want = String(btn.dataset.ifirstBranch === current.id);
+      if (btn.getAttribute('aria-pressed') !== want) btn.setAttribute('aria-pressed', want);
     });
-
     let placeholder = container.querySelector(':scope > .ifirst-branch-placeholder');
     const siblings = Array.from(container.children).filter(el => el !== bar && el !== placeholder);
     if (current.connected) {
@@ -246,22 +436,21 @@
         placeholder.className = 'ifirst-branch-placeholder';
         bar.after(placeholder);
       }
-      placeholder.innerHTML = `<span class="ifirst-bp-tag">아이퍼스트 태권도 · ${current.label}</span><h3>${current.label} ${label} 연결 준비 중</h3><p>현재는 <strong>초등관</strong> 구글 스프레드시트만 연결되어 있어요.<br>${current.label} 스프레드시트를 연결하면 이 화면에서 바로 명단과 기록을 관리할 수 있어요.</p><button type="button" data-ifirst-branch="elementary">초등관으로 전환하기</button>`;
+      if (placeholder.dataset.branchKey !== `${current.id}:${label}`) {
+        placeholder.dataset.branchKey = `${current.id}:${label}`;
+        placeholder.innerHTML = `<span class="ifirst-bp-tag">아이퍼스트 태권도 · ${current.label}</span><h3>${current.label} ${esc(label)} 연결 준비 중</h3><p>현재는 <strong>초등관</strong> 구글 스프레드시트만 연결되어 있어요.<br>${current.label} 스프레드시트를 연결하면 이 화면에서 바로 명단과 기록을 관리할 수 있어요.</p><button type="button" data-ifirst-branch="elementary">초등관으로 전환하기</button>`;
+      }
     }
   }
-
   document.addEventListener('click', e => {
     const btn = e.target?.closest?.('[data-ifirst-branch]');
-    if (!btn) return;
-    setBranch(btn.dataset.ifirstBranch);
+    if (btn) setBranch(btn.dataset.ifirstBranch);
   });
 
   /* =========================================================
      3. 금요일 능력 피구: 카드 디자인 · 효과음 · 등장/확정 애니메이션
      ========================================================= */
-  let lastDodgeSig = '';
-  let bypassDodgeConfirm = false;
-
+  let lastDodgeSig = '', bypassDodgeConfirm = false;
   function detectTier(el) {
     const raw = ((el.className || '') + ' ' + (el.dataset.tier || '') + ' ' + (el.dataset.rarity || '') + ' ' + (el.textContent || '')).toLowerCase();
     if (/전설|판\s*뒤집기|legend/.test(raw)) return 'legend';
@@ -269,31 +458,26 @@
     if (/레어|rare/.test(raw)) return 'rare';
     return 'common';
   }
-
   function findDodgeCards() {
-    const direct = Array.from(document.querySelectorAll('#app .dodge-card, #app .dp-card, #app .ability-card, #app [data-dodge-card], #app [data-pick-index], #app [data-card-index], #app .dodge-pick-grid > button, #app .dodge-cards > button'));
-    const validDirect = direct.filter(el => !el.closest('.dodge-editor, #settingsOverlay, #roomOverlay'));
-    if (validDirect.length >= 2 && validDirect.length <= 4) return validDirect;
-
+    const direct = Array.from(document.querySelectorAll('#app .dodge-card, #app .dp-card, #app .ability-card, #app [data-dodge-card], #app [data-pick-index], #app [data-card-index], #app .dodge-pick-grid > button, #app .dodge-cards > button'))
+      .filter(el => !el.closest('.dodge-editor, #settingsOverlay, #roomOverlay'));
+    if (direct.length >= 2 && direct.length <= 4) return direct;
     const redrawBtn = Array.from(document.querySelectorAll('#app button')).find(b => /3가지|다시\s*뽑기/.test(b.textContent || '') && !b.closest('.dodge-editor'));
     if (!redrawBtn) return [];
     const scope = redrawBtn.closest('section, .view-panel, .activity-view, #activityRoot') || document.getElementById('app');
-    const grids = Array.from(scope.querySelectorAll('div, ul, section'));
-    for (const g of grids) {
+    for (const g of scope.querySelectorAll('div, ul, section')) {
       if (g.closest('.dodge-editor')) continue;
       const kids = Array.from(g.children).filter(c => (c.tagName === 'BUTTON' || c.getAttribute('role') === 'button') && (c.textContent || '').trim().length > 8);
       if (kids.length === 3) return kids;
     }
     return [];
   }
-
   function enhanceDodgeball() {
     const cards = findDodgeCards();
     if (!cards.length) { lastDodgeSig = ''; return; }
     const sig = cards.map(c => (c.textContent || '').trim().slice(0, 40)).join('|');
     const isFreshDeal = sig && sig !== lastDodgeSig;
     const anySelected = cards.some(c => c.getAttribute('aria-pressed') === 'true' || c.classList.contains('selected') || c.classList.contains('is-selected') || c.classList.contains('active') || c.dataset.selected === 'true');
-
     cards.forEach((card, idx) => {
       card.classList.add('ifirst-dc-card');
       card.dataset.ifirstTier = detectTier(card);
@@ -301,18 +485,10 @@
       const isSel = card.getAttribute('aria-pressed') === 'true' || card.classList.contains('selected') || card.classList.contains('is-selected') || card.classList.contains('active') || card.dataset.selected === 'true';
       card.classList.toggle('ifirst-dc-selected', isSel);
       card.classList.toggle('ifirst-dc-dimmed', anySelected && !isSel);
-      if (isFreshDeal) {
-        card.classList.remove('ifirst-dc-deal');
-        void card.offsetWidth;
-        card.classList.add('ifirst-dc-deal');
-      }
+      if (isFreshDeal) { card.classList.remove('ifirst-dc-deal'); void card.offsetWidth; card.classList.add('ifirst-dc-deal'); }
     });
-    if (isFreshDeal) {
-      if (lastDodgeSig !== '') playDodgeDealSound();
-      lastDodgeSig = sig;
-    }
+    if (isFreshDeal) { if (lastDodgeSig !== '') playDodgeDealSound(); lastDodgeSig = sig; }
   }
-
   function showDodgeConfirmOverlay(card, onDone) {
     const app = document.getElementById('app') || document.body;
     app.querySelector('.ifirst-dc-overlay')?.remove();
@@ -320,88 +496,126 @@
     const lines = (card.innerText || card.textContent || '').split(/\n+/).map(s => s.trim()).filter(Boolean);
     const title = lines.find(l => !/^(보통|레어|에픽|전설|재미|전략|판 뒤집기|선택 완료|✓)/.test(l)) || lines[0] || '능력 확정!';
     const desc = lines.filter(l => l !== title && !/^(보통|레어|에픽|전설|재미|전략|판 뒤집기|선택 완료|✓)/.test(l)).slice(0, 2).join(' · ');
-
     const overlay = document.createElement('div');
     overlay.className = 'ifirst-dc-overlay';
-    overlay.innerHTML = `<div class="ifirst-dc-burst" data-tier="${tier}"><span class="ifirst-dc-burst-kicker">⚡ 능력 발동! ⚡</span><h2>${title.replace(/[<>&]/g, '')}</h2>${desc ? `<p>${desc.replace(/[<>&]/g, '')}</p>` : ''}<small>화면을 누르면 바로 시작해요</small></div>`;
+    overlay.innerHTML = `<div class="ifirst-dc-burst" data-tier="${tier}"><span class="ifirst-dc-burst-kicker">⚡ 능력 발동! ⚡</span><h2>${esc(title)}</h2>${desc ? `<p>${esc(desc)}</p>` : ''}<small>화면을 누르면 바로 시작해요</small></div>`;
     app.appendChild(overlay);
     playDodgeConfirmSound(tier);
-
     let finished = false;
-    const finish = () => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(timer);
-      overlay.remove();
-      onDone();
-    };
+    const finish = () => { if (finished) return; finished = true; clearTimeout(timer); overlay.remove(); onDone(); };
     overlay.addEventListener('click', finish, { once: true });
     const timer = setTimeout(finish, 1200);
   }
-
   document.addEventListener('click', e => {
     const card = e.target?.closest?.('.ifirst-dc-card');
-    if (card) {
-      playDodgePickSound(card.dataset.ifirstTier || detectTier(card));
-      return;
-    }
+    if (card) { playDodgePickSound(card.dataset.ifirstTier || detectTier(card)); return; }
     const btn = e.target?.closest?.('#app button');
     if (!btn || btn.closest('.dodge-editor, #settingsOverlay, #roomOverlay')) return;
     const txt = (btn.textContent || '').trim();
-    if (/3가지|다시\s*뽑기/.test(txt) && findDodgeCards().length) {
-      lastDodgeSig = 'force-deal-' + Date.now();
-      return;
-    }
+    if (/3가지|다시\s*뽑기/.test(txt) && findDodgeCards().length) { lastDodgeSig = 'force-deal-' + Date.now(); return; }
     if (!bypassDodgeConfirm && /피구\s*시작|능력\s*확정|이\s*능력으로/.test(txt)) {
       const selected = findDodgeCards().find(c => c.classList.contains('ifirst-dc-selected') || c.getAttribute('aria-pressed') === 'true');
       if (selected) {
-        e.preventDefault();
-        e.stopPropagation();
-        e.stopImmediatePropagation();
-        showDodgeConfirmOverlay(selected, () => {
-          bypassDodgeConfirm = true;
-          try { btn.click(); } finally { bypassDodgeConfirm = false; }
-        });
+        e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+        showDodgeConfirmOverlay(selected, () => { bypassDodgeConfirm = true; try { btn.click(); } finally { bypassDodgeConfirm = false; } });
       }
     }
   }, true);
 
   /* =========================================================
-     4. 목요일 발차기 콤보 자동 넘기기
+     4. 월요일 인터벌 프리셋 저장 · 불러오기
+     ========================================================= */
+  function loadIntervalPresets() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(INTERVAL_PRESETS_KEY) || '[]');
+      return Array.isArray(arr) ? arr.filter(p => p && p.id && p.name && p.cfg) : [];
+    } catch (_) { return []; }
+  }
+  function saveIntervalPresets(list) {
+    try { localStorage.setItem(INTERVAL_PRESETS_KEY, JSON.stringify(list)); } catch (_) {}
+  }
+  function applyIntervalPreset(settingsEl, cfg) {
+    const map = { '#miPrep': cfg.prep, '#miWork': cfg.work, '#miRest': cfg.rest, '#miRounds': cfg.rounds, '#miTitle': cfg.title, '#miExercises': cfg.exercises };
+    for (const [sel, val] of Object.entries(map)) {
+      const el = settingsEl.querySelector(sel);
+      if (el && val !== undefined) {
+        el.value = String(val);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }
+    settingsEl.querySelector('#miApply')?.click();
+  }
+  function enhanceIntervalPresets() {
+    const settings = document.querySelector('#app .mi-settings');
+    if (!settings || settings.querySelector('.ifirst-mi-presets')) return;
+    const panel = document.createElement('div');
+    panel.className = 'ifirst-preset-panel ifirst-mi-presets';
+    panel.dataset.suppressGameSpeech = '';
+    const paint = () => {
+      const customs = loadIntervalPresets();
+      const all = [...BUILTIN_INTERVAL_PRESETS, ...customs];
+      panel.innerHTML = `<div class="ifirst-preset-head"><h4>수업 인터벌 프리셋</h4><small>누르면 바로 적용·저장돼요</small></div>
+        <div class="ifirst-preset-chips">${all.map(p => `<span class="ifirst-preset-chip">
+          <button type="button" data-mi-load="${esc(p.id)}">${esc(p.name)}<small>${p.cfg.work}/${p.cfg.rest}×${p.cfg.rounds}</small></button>
+          ${p.builtin ? '' : `<button type="button" class="ifirst-preset-del" data-mi-del="${esc(p.id)}" aria-label="${esc(p.name)} 삭제">×</button>`}
+        </span>`).join('')}</div>
+        <form class="ifirst-preset-save" data-mi-save-form>
+          <input type="text" name="presetName" maxlength="24" placeholder="프리셋 이름 (예: 월요 5시부 루틴)" required>
+          <button type="submit">현재 설정 저장</button>
+        </form>`;
+      panel.querySelectorAll('[data-mi-load]').forEach(b => b.onclick = () => {
+        const found = all.find(p => p.id === b.dataset.miLoad);
+        if (found) { applyIntervalPreset(settings, found.cfg); showNoticeToast(`‘${found.name}’ 인터벌을 불러왔어요.`); }
+      });
+      panel.querySelectorAll('[data-mi-del]').forEach(b => b.onclick = () => {
+        saveIntervalPresets(loadIntervalPresets().filter(p => p.id !== b.dataset.miDel));
+        paint();
+      });
+      panel.querySelector('[data-mi-save-form]').onsubmit = e => {
+        e.preventDefault();
+        const name = String(new FormData(e.currentTarget).get('presetName') || '').trim();
+        if (!name) return;
+        const cfg = {
+          prep: Number(settings.querySelector('#miPrep')?.value) || 5,
+          work: Number(settings.querySelector('#miWork')?.value) || 30,
+          rest: Number(settings.querySelector('#miRest')?.value) || 15,
+          rounds: Number(settings.querySelector('#miRounds')?.value) || 4,
+          title: settings.querySelector('#miTitle')?.value || name,
+          exercises: settings.querySelector('#miExercises')?.value || '가볍게 제자리 걷기'
+        };
+        const next = loadIntervalPresets().filter(p => p.name !== name);
+        next.push({ id: 'mi-' + Date.now(), name, cfg });
+        saveIntervalPresets(next);
+        paint();
+        showNoticeToast(`‘${name}’ 프리셋을 저장했어요.`);
+      };
+    };
+    const anchor = settings.querySelector('.mi-presets');
+    if (anchor) anchor.after(panel); else settings.appendChild(panel);
+    paint();
+  }
+
+  /* =========================================================
+     5. 목요일 발차기 콤보 자동 넘기기
      ========================================================= */
   const comboAuto = { enabled: false, seconds: 4, tickTimer: null, nextAt: 0 };
-  function stopComboAuto() {
-    clearInterval(comboAuto.tickTimer);
-    comboAuto.tickTimer = null;
-    comboAuto.enabled = false;
-    comboAuto.nextAt = 0;
-  }
+  function stopComboAuto() { clearInterval(comboAuto.tickTimer); comboAuto.tickTimer = null; comboAuto.enabled = false; comboAuto.nextAt = 0; }
   function triggerComboDraw(room) {
     const btn = room.querySelector('.sport-heading button') || Array.from(room.querySelectorAll('button')).find(b => /뽑기|새\s*콤보|다음/.test(b.textContent || '') && !b.closest('.ifirst-combo-autobar'));
-    if (btn && !btn.disabled) {
-      btn.click();
-      window.playGameSound?.('count');
-    }
+    if (btn && !btn.disabled) { btn.click(); window.playGameSound?.('count'); }
   }
   function startComboAuto(room) {
     stopComboAuto();
     comboAuto.enabled = true;
     comboAuto.nextAt = Date.now() + comboAuto.seconds * 1000;
-    const hasCards = room.querySelectorAll('.combo-cards article').length > 0;
-    if (!hasCards) triggerComboDraw(room);
+    if (!room.querySelectorAll('.combo-cards article').length) triggerComboDraw(room);
     comboAuto.tickTimer = setInterval(() => {
       if (!room.isConnected || document.hidden) { stopComboAuto(); return; }
-      const now = Date.now();
-      const left = Math.max(0, comboAuto.nextAt - now);
-      const total = comboAuto.seconds * 1000;
-      const fill = room.querySelector('.ifirst-combo-track i');
-      const label = room.querySelector('.ifirst-combo-meter span');
+      const left = Math.max(0, comboAuto.nextAt - Date.now()), total = comboAuto.seconds * 1000;
+      const fill = room.querySelector('.ifirst-combo-track i'), label = room.querySelector('.ifirst-combo-meter span');
       if (fill) fill.style.width = `${Math.min(100, Math.max(0, (1 - left / total) * 100))}%`;
       if (label) label.textContent = `다음 콤보까지 ${(left / 1000).toFixed(1)}초`;
-      if (left <= 0) {
-        triggerComboDraw(room);
-        comboAuto.nextAt = Date.now() + total;
-      }
+      if (left <= 0) { triggerComboDraw(room); comboAuto.nextAt = Date.now() + total; }
     }, 100);
   }
   function enhanceComboRoom() {
@@ -414,89 +628,52 @@
     bar.innerHTML = `<button type="button" data-kc-auto-toggle aria-pressed="${comboAuto.enabled}">${comboAuto.enabled ? '자동 넘기기: 켜짐' : '자동 넘기기: 꺼짐'}</button><label style="display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:800">간격<select data-kc-auto-sec>${[2, 3, 4, 5, 6, 8, 10].map(s => `<option value="${s}" ${s === comboAuto.seconds ? 'selected' : ''}>${s}초</option>`).join('')}</select></label><div class="ifirst-combo-meter"><span>${comboAuto.enabled ? '자동 넘기기 진행 중' : '자동 넘기기를 켜면 설정한 초마다 새 콤보가 나와요.'}</span><div class="ifirst-combo-track"><i></i></div></div>`;
     const cards = room.querySelector('.combo-cards');
     if (cards) room.insertBefore(bar, cards); else room.appendChild(bar);
-
-    const toggleBtn = bar.querySelector('[data-kc-auto-toggle]');
-    const secSel = bar.querySelector('[data-kc-auto-sec]');
+    const toggleBtn = bar.querySelector('[data-kc-auto-toggle]'), secSel = bar.querySelector('[data-kc-auto-sec]');
     toggleBtn.addEventListener('click', () => {
       if (comboAuto.enabled) {
-        stopComboAuto();
-        toggleBtn.setAttribute('aria-pressed', 'false');
-        toggleBtn.textContent = '자동 넘기기: 꺼짐';
-        const label = bar.querySelector('.ifirst-combo-meter span');
-        const fill = bar.querySelector('.ifirst-combo-track i');
-        if (label) label.textContent = '자동 넘기기가 멈췄어요.';
-        if (fill) fill.style.width = '0%';
-      } else {
-        startComboAuto(room);
-        toggleBtn.setAttribute('aria-pressed', 'true');
-        toggleBtn.textContent = '자동 넘기기: 켜짐';
-      }
+        stopComboAuto(); toggleBtn.setAttribute('aria-pressed', 'false'); toggleBtn.textContent = '자동 넘기기: 꺼짐';
+        const l = bar.querySelector('.ifirst-combo-meter span'), f = bar.querySelector('.ifirst-combo-track i');
+        if (l) l.textContent = '자동 넘기기가 멈췄어요.'; if (f) f.style.width = '0%';
+      } else { startComboAuto(room); toggleBtn.setAttribute('aria-pressed', 'true'); toggleBtn.textContent = '자동 넘기기: 켜짐'; }
     });
-    secSel.addEventListener('change', () => {
-      comboAuto.seconds = Number(secSel.value) || 4;
-      if (comboAuto.enabled) startComboAuto(room);
-    });
+    secSel.addEventListener('change', () => { comboAuto.seconds = Number(secSel.value) || 4; if (comboAuto.enabled) startComboAuto(room); });
   }
 
   /* =========================================================
-     5. 목요일 「발차기 카운트」 탭 신설
+     6. 목요일 「발차기 카운트」 탭 + 프리셋 저장·불러오기
      ========================================================= */
+  function cloneKickCfg(cfg) {
+    return {
+      intervalSec: Math.max(0.5, Math.min(10, Number(cfg.intervalSec) || 2)),
+      restSec: [0, 3, 5, 10].includes(Number(cfg.restSec)) ? Number(cfg.restSec) : 3,
+      items: (cfg.items || []).map(it => ({ name: String(it.name || '앞차기').slice(0, 30), target: Math.max(1, Math.min(999, Math.round(Number(it.target) || 100))) }))
+    };
+  }
   function loadKickCountConfig() {
     try {
       const saved = JSON.parse(localStorage.getItem(KICK_COUNT_KEY) || 'null');
-      if (saved && Array.isArray(saved.items) && saved.items.length) {
-        return {
-          intervalSec: Math.max(0.5, Math.min(10, Number(saved.intervalSec) || 2)),
-          restSec: [0, 3, 5, 10].includes(Number(saved.restSec)) ? Number(saved.restSec) : 3,
-          items: saved.items.map(it => ({ name: String(it.name || '앞차기').slice(0, 30), target: Math.max(1, Math.min(999, Math.round(Number(it.target) || 100))) }))
-        };
-      }
+      if (saved && Array.isArray(saved.items) && saved.items.length) return cloneKickCfg(saved);
     } catch (_) {}
-    return {
-      intervalSec: 2,
-      restSec: 3,
-      items: [
-        { name: '앞차기', target: 100 },
-        { name: '앞돌려차기', target: 100 },
-        { name: '뒤차기', target: 100 }
-      ]
-    };
+    return cloneKickCfg(BUILTIN_KICK_PRESETS[1].cfg);
   }
-  function saveKickCountConfig(cfg) {
-    try { localStorage.setItem(KICK_COUNT_KEY, JSON.stringify(cfg)); } catch (_) {}
+  function saveKickCountConfig(cfg) { try { localStorage.setItem(KICK_COUNT_KEY, JSON.stringify(cfg)); } catch (_) {} }
+  function loadKickPresets() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(KICK_PRESETS_KEY) || '[]');
+      return Array.isArray(arr) ? arr.filter(p => p && p.id && p.name && p.cfg?.items?.length) : [];
+    } catch (_) { return []; }
   }
+  function saveKickPresets(list) { try { localStorage.setItem(KICK_PRESETS_KEY, JSON.stringify(list)); } catch (_) {} }
 
-  const kc = {
-    open: false,
-    cfg: loadKickCountConfig(),
-    index: 0,
-    count: 0,
-    status: 'idle', // idle | preparing | running | resting | paused | finished
-    timer: null,
-    beatTimer: null,
-    cancelPrep: null,
-    restLeft: 0,
-    host: null
-  };
-
-  function stopKickCountTimers() {
-    clearTimeout(kc.timer); kc.timer = null;
-    clearTimeout(kc.beatTimer); kc.beatTimer = null;
-    if (typeof kc.cancelPrep === 'function') kc.cancelPrep();
-    kc.cancelPrep = null;
-  }
-
+  const kc = { open: false, cfg: loadKickCountConfig(), index: 0, count: 0, status: 'idle', timer: null, beatTimer: null, cancelPrep: null, restLeft: 0, host: null };
+  function stopKickCountTimers() { clearTimeout(kc.timer); kc.timer = null; clearTimeout(kc.beatTimer); kc.beatTimer = null; if (typeof kc.cancelPrep === 'function') kc.cancelPrep(); kc.cancelPrep = null; }
   function closeKickCountPanel() {
-    stopKickCountTimers();
-    kc.open = false;
+    stopKickCountTimers(); kc.open = false;
     if (kc.status === 'running' || kc.status === 'preparing' || kc.status === 'resting') kc.status = 'paused';
-    kc.host?.remove();
-    kc.host = null;
+    kc.host?.remove(); kc.host = null;
   }
-
   function paintKickCountStage() {
-    const root = kc.host;
-    if (!root || !root.isConnected) return;
+    const root = kc.host; if (!root || !root.isConnected) return;
     const item = kc.cfg.items[kc.index] || { name: '발차기를 추가해 주세요', target: 0 };
     const nextItem = kc.cfg.items[kc.index + 1];
     root.querySelector('[data-kc-order]').textContent = kc.cfg.items.length ? `${kc.index + 1} / ${kc.cfg.items.length} 종목` : '종목 없음';
@@ -504,9 +681,7 @@
     root.querySelector('[data-kc-name]').textContent = item.name;
     root.querySelector('[data-kc-count]').textContent = String(kc.count);
     root.querySelector('[data-kc-target]').textContent = `/ ${item.target}회`;
-    const pct = item.target > 0 ? Math.min(100, (kc.count / item.target) * 100) : 0;
-    root.querySelector('[data-kc-bar]').style.width = `${pct}%`;
-
+    root.querySelector('[data-kc-bar]').style.width = `${item.target > 0 ? Math.min(100, (kc.count / item.target) * 100) : 0}%`;
     let phase = `삐! 신호음에 맞춰 힘차게 발차기! (${kc.cfg.intervalSec.toFixed(1)}초 간격)`;
     if (kc.status === 'preparing') phase = '준비… 곧 신호음이 울립니다!';
     else if (kc.status === 'running') phase = `신호음 진행 중 · ${kc.cfg.intervalSec.toFixed(1)}초마다 삐!`;
@@ -514,103 +689,55 @@
     else if (kc.status === 'paused') phase = '일시정지 중이에요. 계속하기를 누르면 이어서 카운트해요.';
     else if (kc.status === 'finished') phase = '🎉 모든 발차기 목표를 완료했어요!';
     root.querySelector('[data-kc-phase]').textContent = phase;
-
-    const toggle = root.querySelector('[data-kc-toggle]');
-    toggle.textContent = kc.status === 'running' || kc.status === 'resting' ? '일시정지'
-      : kc.status === 'preparing' ? '준비 취소'
-      : kc.status === 'paused' ? '계속하기'
-      : kc.status === 'finished' ? '다시 시작' : '준비하고 시작';
-
+    root.querySelector('[data-kc-toggle]').textContent = kc.status === 'running' || kc.status === 'resting' ? '일시정지' : kc.status === 'preparing' ? '준비 취소' : kc.status === 'paused' ? '계속하기' : kc.status === 'finished' ? '다시 시작' : '준비하고 시작';
     root.querySelectorAll('.ifirst-kc-item').forEach((el, i) => el.classList.toggle('is-active', i === kc.index));
   }
-
   function flashKickBeat() {
-    const stage = kc.host?.querySelector('.ifirst-kc-stage');
-    if (!stage) return;
-    stage.classList.add('is-beat');
-    clearTimeout(kc.beatTimer);
-    kc.beatTimer = setTimeout(() => stage.classList.remove('is-beat'), 180);
+    const stage = kc.host?.querySelector('.ifirst-kc-stage'); if (!stage) return;
+    stage.classList.add('is-beat'); clearTimeout(kc.beatTimer); kc.beatTimer = setTimeout(() => stage.classList.remove('is-beat'), 180);
   }
-
   function doKickBeat() {
     if (!kc.open || kc.status !== 'running') return;
-    const item = kc.cfg.items[kc.index];
-    if (!item) { kc.status = 'finished'; paintKickCountStage(); return; }
-    kc.count += 1;
-    playKickBuzzer(false);
-    flashKickBeat();
-    paintKickCountStage();
-
+    const item = kc.cfg.items[kc.index]; if (!item) { kc.status = 'finished'; paintKickCountStage(); return; }
+    kc.count += 1; playKickBuzzer(false); flashKickBeat(); paintKickCountStage();
     if (kc.count >= item.target) {
       playStepCompleteChime();
       if (kc.index + 1 < kc.cfg.items.length) {
         if (kc.cfg.restSec > 0) {
-          kc.status = 'resting';
-          kc.restLeft = kc.cfg.restSec;
-          paintKickCountStage();
+          kc.status = 'resting'; kc.restLeft = kc.cfg.restSec; paintKickCountStage();
           const restTick = () => {
             if (!kc.open || kc.status !== 'resting') return;
             kc.restLeft -= 1;
-            if (kc.restLeft <= 0) {
-              kc.index += 1; kc.count = 0; kc.status = 'running';
-              paintKickCountStage();
-              doKickBeat();
-            } else {
-              paintKickCountStage();
-              kc.timer = setTimeout(restTick, 1000);
-            }
+            if (kc.restLeft <= 0) { kc.index += 1; kc.count = 0; kc.status = 'running'; paintKickCountStage(); doKickBeat(); }
+            else { paintKickCountStage(); kc.timer = setTimeout(restTick, 1000); }
           };
           kc.timer = setTimeout(restTick, 1000);
-        } else {
-          kc.index += 1; kc.count = 0;
-          paintKickCountStage();
-          kc.timer = setTimeout(doKickBeat, kc.cfg.intervalSec * 1000);
-        }
-      } else {
-        kc.status = 'finished';
-        window.clockAudio?.end?.('발차기 완료!');
-        paintKickCountStage();
-      }
+        } else { kc.index += 1; kc.count = 0; paintKickCountStage(); kc.timer = setTimeout(doKickBeat, kc.cfg.intervalSec * 1000); }
+      } else { kc.status = 'finished'; window.clockAudio?.end?.('발차기 완료!'); paintKickCountStage(); }
       return;
     }
     kc.timer = setTimeout(doKickBeat, kc.cfg.intervalSec * 1000);
   }
-
   function startKickCount() {
     if (!kc.cfg.items.length) return;
     stopKickCountTimers();
     if (kc.status === 'finished') { kc.index = 0; kc.count = 0; }
-    kc.status = 'preparing';
-    paintKickCountStage();
-    const begin = () => {
-      if (!kc.open || kc.status !== 'preparing') return;
-      kc.cancelPrep = null;
-      kc.status = 'running';
-      paintKickCountStage();
-      doKickBeat();
-    };
-    if (typeof window.clockAudio?.prepare === 'function') {
-      kc.cancelPrep = window.clockAudio.prepare(null, { gapMs: 1000, onStart: begin });
-    } else {
-      kc.timer = setTimeout(begin, 1000);
-    }
+    kc.status = 'preparing'; paintKickCountStage();
+    const begin = () => { if (!kc.open || kc.status !== 'preparing') return; kc.cancelPrep = null; kc.status = 'running'; paintKickCountStage(); doKickBeat(); };
+    if (typeof window.clockAudio?.prepare === 'function') kc.cancelPrep = window.clockAudio.prepare(null, { gapMs: 1000, onStart: begin });
+    else kc.timer = setTimeout(begin, 1000);
   }
-
   function renderKickCountPanel(tabsBar) {
     closeKickCountPanel();
     kc.open = true;
-    const parent = tabsBar.parentElement;
-    Array.from(parent.children).forEach(el => {
-      if (el !== tabsBar) el.classList.add('ifirst-branch-hidden');
-    });
-
+    Array.from(tabsBar.parentElement.children).forEach(el => { if (el !== tabsBar) el.classList.add('ifirst-branch-hidden'); });
     const panel = document.createElement('section');
     panel.className = 'ifirst-kc-room';
     panel.dataset.suppressGameSpeech = '';
     kc.host = panel;
 
     const rebuild = () => {
-      const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const allPresets = [...BUILTIN_KICK_PRESETS, ...loadKickPresets()];
       panel.innerHTML = `
         <div class="ifirst-kc-stage">
           <div class="ifirst-kc-top"><span data-kc-order></span><span data-kc-next></span></div>
@@ -625,6 +752,17 @@
             <button type="button" data-kc-reset>처음부터</button>
           </div>
         </div>
+        <div class="ifirst-preset-panel">
+          <div class="ifirst-preset-head"><h4>발차기 루틴 프리셋</h4><small>자주 쓰는 발차기 구성을 저장하고 바로 불러와요</small></div>
+          <div class="ifirst-preset-chips">${allPresets.map(p => `<span class="ifirst-preset-chip">
+            <button type="button" data-kc-preset-load="${esc(p.id)}">${esc(p.name)}<small>${p.cfg.items.length}종 · ${p.cfg.intervalSec}초</small></button>
+            ${p.builtin ? '' : `<button type="button" class="ifirst-preset-del" data-kc-preset-del="${esc(p.id)}" aria-label="${esc(p.name)} 삭제">×</button>`}
+          </span>`).join('')}</div>
+          <form class="ifirst-preset-save" data-kc-preset-save>
+            <input type="text" name="presetName" maxlength="24" placeholder="프리셋 이름 (예: 목요 4시부 발차기)" required>
+            <button type="submit">현재 설정 프리셋 저장</button>
+          </form>
+        </div>
         <div class="ifirst-kc-config">
           <div class="ifirst-kc-box">
             <h3>신호음(부저) 설정</h3>
@@ -634,9 +772,7 @@
               <span>초 간격</span>
               <button type="button" data-kc-step="0.5">+0.5초</button>
             </div>
-            <div class="ifirst-kc-presets">
-              ${[1, 1.5, 2, 3, 4, 5].map(v => `<button type="button" data-kc-preset="${v}" aria-pressed="${kc.cfg.intervalSec === v}">${v}초</button>`).join('')}
-            </div>
+            <div class="ifirst-kc-presets">${[1, 1.5, 2, 3, 4, 5].map(v => `<button type="button" data-kc-preset="${v}" aria-pressed="${kc.cfg.intervalSec === v}">${v}초</button>`).join('')}</div>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px">
               <label style="display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:750">종목 전환 휴식
                 <select data-kc-rest>${[0, 3, 5, 10].map(s => `<option value="${s}" ${kc.cfg.restSec === s ? 'selected' : ''}>${s === 0 ? '바로 전환' : s + '초 휴식'}</option>`).join('')}</select>
@@ -651,19 +787,15 @@
               <input type="number" name="kickTarget" min="1" max="999" value="100" required>
               <button type="submit" class="primary">+ 발차기 추가</button>
             </form>
-            <div class="ifirst-kc-quick-kicks">
-              ${QUICK_KICKS.map(k => `<button type="button" data-kc-quick="${k}">+ ${k}</button>`).join('')}
-            </div>
-            <ul class="ifirst-kc-list">
-              ${kc.cfg.items.map((it, idx) => `<li class="ifirst-kc-item" data-kc-idx="${idx}">
-                <b>${idx + 1}. ${esc(it.name)}</b>
-                <input type="number" min="1" max="999" value="${it.target}" data-kc-edit-target="${idx}" aria-label="${esc(it.name)} 목표 횟수">
-                <span>회</span>
-                <button type="button" data-kc-move="-1" data-kc-i="${idx}" ${idx === 0 ? 'disabled' : ''}>↑</button>
-                <button type="button" data-kc-move="1" data-kc-i="${idx}" ${idx === kc.cfg.items.length - 1 ? 'disabled' : ''}>↓</button>
-                <button type="button" data-kc-del="${idx}" ${kc.cfg.items.length <= 1 ? 'disabled' : ''}>×</button>
-              </li>`).join('')}
-            </ul>
+            <div class="ifirst-kc-quick-kicks">${QUICK_KICKS.map(k => `<button type="button" data-kc-quick="${k}">+ ${k}</button>`).join('')}</div>
+            <ul class="ifirst-kc-list">${kc.cfg.items.map((it, idx) => `<li class="ifirst-kc-item" data-kc-idx="${idx}">
+              <b>${idx + 1}. ${esc(it.name)}</b>
+              <input type="number" min="1" max="999" value="${it.target}" data-kc-edit-target="${idx}" aria-label="${esc(it.name)} 목표 횟수">
+              <span>회</span>
+              <button type="button" data-kc-move="-1" data-kc-i="${idx}" ${idx === 0 ? 'disabled' : ''}>↑</button>
+              <button type="button" data-kc-move="1" data-kc-i="${idx}" ${idx === kc.cfg.items.length - 1 ? 'disabled' : ''}>↓</button>
+              <button type="button" data-kc-del="${idx}" ${kc.cfg.items.length <= 1 ? 'disabled' : ''}>×</button>
+            </li>`).join('')}</ul>
           </div>
         </div>`;
 
@@ -674,91 +806,82 @@
       };
       panel.querySelector('[data-kc-plus]').onclick = () => {
         const item = kc.cfg.items[kc.index]; if (!item) return;
-        kc.count = Math.min(item.target, kc.count + 1);
-        playKickBuzzer(false); flashKickBeat(); paintKickCountStage();
+        kc.count = Math.min(item.target, kc.count + 1); playKickBuzzer(false); flashKickBeat(); paintKickCountStage();
       };
       panel.querySelector('[data-kc-skip]').onclick = () => {
         if (kc.index + 1 >= kc.cfg.items.length) return;
-        stopKickCountTimers(); kc.index += 1; kc.count = 0;
-        if (kc.status !== 'idle') kc.status = 'paused';
-        paintKickCountStage();
+        stopKickCountTimers(); kc.index += 1; kc.count = 0; if (kc.status !== 'idle') kc.status = 'paused'; paintKickCountStage();
       };
-      panel.querySelector('[data-kc-reset]').onclick = () => {
-        stopKickCountTimers(); kc.index = 0; kc.count = 0; kc.status = 'idle'; paintKickCountStage();
-      };
+      panel.querySelector('[data-kc-reset]').onclick = () => { stopKickCountTimers(); kc.index = 0; kc.count = 0; kc.status = 'idle'; paintKickCountStage(); };
       panel.querySelector('[data-kc-test-buzz]').onclick = () => playKickBuzzer(true);
 
-      const applyInterval = val => {
-        const next = Math.max(0.5, Math.min(10, Math.round(Number(val) * 2) / 2 || 2));
-        kc.cfg.intervalSec = next; saveKickCountConfig(kc.cfg); rebuild();
+      panel.querySelectorAll('[data-kc-preset-load]').forEach(b => b.onclick = () => {
+        const found = allPresets.find(p => p.id === b.dataset.kcPresetLoad); if (!found) return;
+        stopKickCountTimers(); kc.cfg = cloneKickCfg(found.cfg); kc.index = 0; kc.count = 0; kc.status = 'idle';
+        saveKickCountConfig(kc.cfg); rebuild(); showNoticeToast(`‘${found.name}’ 루틴을 불러왔어요.`);
+      });
+      panel.querySelectorAll('[data-kc-preset-del]').forEach(b => b.onclick = () => {
+        saveKickPresets(loadKickPresets().filter(p => p.id !== b.dataset.kcPresetDel)); rebuild();
+      });
+      panel.querySelector('[data-kc-preset-save]').onsubmit = e => {
+        e.preventDefault();
+        const name = String(new FormData(e.currentTarget).get('presetName') || '').trim();
+        if (!name || !kc.cfg.items.length) return;
+        const next = loadKickPresets().filter(p => p.name !== name);
+        next.push({ id: 'kc-' + Date.now(), name, cfg: cloneKickCfg(kc.cfg) });
+        saveKickPresets(next); rebuild(); showNoticeToast(`‘${name}’ 프리셋을 저장했어요.`);
       };
+
+      const applyInterval = val => { kc.cfg.intervalSec = Math.max(0.5, Math.min(10, Math.round(Number(val) * 2) / 2 || 2)); saveKickCountConfig(kc.cfg); rebuild(); };
       panel.querySelector('[data-kc-interval]').onchange = e => applyInterval(e.target.value);
       panel.querySelectorAll('[data-kc-step]').forEach(b => b.onclick = () => applyInterval(kc.cfg.intervalSec + Number(b.dataset.kcStep)));
       panel.querySelectorAll('[data-kc-preset]').forEach(b => b.onclick = () => applyInterval(b.dataset.kcPreset));
       panel.querySelector('[data-kc-rest]').onchange = e => { kc.cfg.restSec = Number(e.target.value) || 0; saveKickCountConfig(kc.cfg); };
-
       panel.querySelector('[data-kc-add-form]').onsubmit = e => {
         e.preventDefault();
-        const fd = new FormData(e.currentTarget);
-        const name = String(fd.get('kickName') || '').trim();
+        const fd = new FormData(e.currentTarget), name = String(fd.get('kickName') || '').trim();
         const target = Math.max(1, Math.min(999, Math.round(Number(fd.get('kickTarget')) || 100)));
         if (!name) return;
         kc.cfg.items.push({ name, target }); saveKickCountConfig(kc.cfg); rebuild();
       };
-      panel.querySelectorAll('[data-kc-quick]').forEach(b => b.onclick = () => {
-        const inp = panel.querySelector('[name="kickName"]');
-        if (inp) { inp.value = b.dataset.kcQuick; inp.focus(); }
-      });
+      panel.querySelectorAll('[data-kc-quick]').forEach(b => b.onclick = () => { const inp = panel.querySelector('[name="kickName"]'); if (inp) { inp.value = b.dataset.kcQuick; inp.focus(); } });
       panel.querySelectorAll('[data-kc-edit-target]').forEach(inp => inp.onchange = e => {
-        const i = Number(inp.dataset.kcEditTarget);
-        kc.cfg.items[i].target = Math.max(1, Math.min(999, Math.round(Number(e.target.value) || 100)));
+        kc.cfg.items[Number(inp.dataset.kcEditTarget)].target = Math.max(1, Math.min(999, Math.round(Number(e.target.value) || 100)));
         saveKickCountConfig(kc.cfg); paintKickCountStage();
       });
       panel.querySelectorAll('[data-kc-move]').forEach(b => b.onclick = () => {
-        const i = Number(b.dataset.kcI), d = Number(b.dataset.kcMove), j = i + d;
+        const i = Number(b.dataset.kcI), j = i + Number(b.dataset.kcMove);
         if (j < 0 || j >= kc.cfg.items.length) return;
         [kc.cfg.items[i], kc.cfg.items[j]] = [kc.cfg.items[j], kc.cfg.items[i]];
         saveKickCountConfig(kc.cfg); rebuild();
       });
       panel.querySelectorAll('[data-kc-del]').forEach(b => b.onclick = () => {
         if (kc.cfg.items.length <= 1) return;
-        kc.cfg.items.splice(Number(b.dataset.kcDel), 1);
-        kc.index = Math.min(kc.index, kc.cfg.items.length - 1); kc.count = 0;
+        kc.cfg.items.splice(Number(b.dataset.kcDel), 1); kc.index = Math.min(kc.index, kc.cfg.items.length - 1); kc.count = 0;
         saveKickCountConfig(kc.cfg); rebuild();
       });
       paintKickCountStage();
     };
-
     tabsBar.after(panel);
     rebuild();
   }
-
   function enhanceThursdayTabs() {
     const tabsBar = document.querySelector('#app .sparring-tabs');
     if (!tabsBar) { if (kc.open) closeKickCountPanel(); return; }
     if (tabsBar.querySelector('[data-ifirst-kick-count-tab]')) return;
-
     const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.dataset.ifirstKickCountTab = '1';
-    btn.setAttribute('aria-pressed', 'false');
-    btn.style.setProperty('--tab', '#ff9158');
-    btn.textContent = '발차기 카운트';
+    btn.type = 'button'; btn.dataset.ifirstKickCountTab = '1'; btn.setAttribute('aria-pressed', 'false');
+    btn.style.setProperty('--tab', '#ff9158'); btn.textContent = '발차기 카운트';
     tabsBar.appendChild(btn);
-
     btn.addEventListener('click', () => {
       tabsBar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
       renderKickCountPanel(tabsBar);
     });
-
     tabsBar.addEventListener('click', e => {
       const other = e.target?.closest?.('button');
       if (!other || other === btn) return;
       btn.setAttribute('aria-pressed', 'false');
-      if (kc.open) {
-        closeKickCountPanel();
-        Array.from(tabsBar.parentElement.children).forEach(el => el.classList.remove('ifirst-branch-hidden'));
-      }
+      if (kc.open) { closeKickCountPanel(); Array.from(tabsBar.parentElement.children).forEach(el => el.classList.remove('ifirst-branch-hidden')); }
     }, true);
   }
 
@@ -768,9 +891,12 @@
   let rafQueued = false;
   function runEnhancements() {
     rafQueued = false;
+    enforceBranding();
+    paintWakeUI();
     applyAspectMode();
     syncBranchUI();
     enhanceDodgeball();
+    enhanceIntervalPresets();
     enhanceComboRoom();
     enhanceThursdayTabs();
   }
@@ -779,14 +905,15 @@
     rafQueued = true;
     requestAnimationFrame(runEnhancements);
   }
-
   function boot() {
     initAspectSettings();
+    initWakeLock();
     runEnhancements();
-    const target = document.body;
-    if (target) {
-      new MutationObserver(scheduleRun).observe(target, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'aria-pressed', 'hidden'] });
+    if (document.body) {
+      new MutationObserver(scheduleRun).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'aria-pressed', 'hidden'] });
     }
+    const titleEl = document.querySelector('title');
+    if (titleEl) new MutationObserver(enforceBranding).observe(titleEl, { childList: true, characterData: true, subtree: true });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         if (comboAuto.enabled) stopComboAuto();
@@ -796,7 +923,6 @@
       }
     });
   }
-
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 })();
