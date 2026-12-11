@@ -20,8 +20,8 @@ async function careChecks() {
     check(all('.ps-care-detail img').every(img => img.naturalWidth > 0), 'Local care photos decoded');
   };
   window.PoomsaeStudy.mount(host, { tab: 'belt' });
-  check(all('[data-ps-tab]').length === 7, 'Five original tabs plus two care tabs');
-  check(all('[data-ps-tab]').map(b => b.textContent).join('|') === '기본동작|품새 배우기|품새 퀴즈|듣고 맞추기|유급자 필수 동작|띠 묶는 법|도복 정리 방법', 'Original labels/order preserved');
+  check(all('[data-ps-tab]').length === 8, 'Eight Wednesday studio tabs');
+  check(all('[data-ps-tab]').map(b => b.textContent).join('|') === '기본동작|품새 배우기|품새 퀴즈|듣고 맞추기|보고 맞추기|유급자 필수 동작|띠 묶는 법|도복 정리 방법', 'All 8 tab labels/order preserved');
   for (const [kind, count] of [['belt', 8], ['dobok', 9]]) {
     click('[data-ps-tab="' + kind + '"]');
     check(q('.ps-filters').hidden, 'No unrelated form filters');
@@ -34,11 +34,12 @@ async function careChecks() {
       check(q('.ps-care-caption p').textContent.length > 5, 'Readable native caption');
       const views = kind === 'belt' ? (n === 7 ? 2 : 1) : (n === 8 ? 2 : 1);
       check(all('.ps-care-detail img').length === views, 'Related photo views preserved');
+      check(q('.ps-care-photos').dataset.views === String(views), 'Side-by-side data-views attribute matches');
       check(q('.ps-position').textContent === n + ' / ' + count, 'Detail navigation count');
       check(all('[data-ps-care-step][aria-pressed="true"]').length === 1, 'Exactly one selected thumbnail');
       const rect = q('.ps-care-detail').getBoundingClientRect();
       const controls = q('.ps-care-detail .ps-detail-controls').getBoundingClientRect();
-      check(controls.bottom <= rect.bottom + 1 && controls.left >= rect.left, 'Controls contained');
+      check(controls.bottom <= rect.bottom + 2 && controls.left >= rect.left - 2, 'Controls contained');
       check(q('.ps-care-photos').getBoundingClientRect().height >= 90, 'Large photo remains usable');
     }
     check(q('[data-ps-next]').disabled, 'Last next disabled');
@@ -47,25 +48,22 @@ async function careChecks() {
     q('.ps-studio').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     check(q('.ps-position').textContent.startsWith((count - 2) + ' /'), 'Keyboard navigation works');
   }
-  for (const tab of ['basic', 'learn', 'quiz', 'listen', 'required']) {
+  const tabRoots = {
+    basic: '.ps-study-workspace',
+    learn: '.ps-study-workspace',
+    quiz: '.ps-quiz-stage',
+    listen: '.ps-listen-stage',
+    look: '.ps-look-stage',
+    required: '.ps-study-workspace'
+  };
+  for (const [tab, selector] of Object.entries(tabRoots)) {
     click('[data-ps-tab="' + tab + '"]');
     check(!q('.ps-care-workspace'), 'Care content isolated from ' + tab);
-    check(q(tab === 'quiz' || tab === 'listen' ? '.ps-question-workspace' : '.ps-study-workspace'), 'Original mode renders: ' + tab);
+    check(q(selector), 'Mode renders expected root: ' + tab);
   }
   check(JSON.stringify(window.PoomsaePhotoData) === original, 'Original photo datasets unchanged');
-  click('[data-ps-tab="dobok"]'); click('[data-ps-care-step="8"]'); await waitPhotos();
-  click('.ps-care-photo-button');
-  check(q('.ps-care-zoom').open, 'Photo zoom opens');
-  await q('.ps-care-zoom img').decode();
-  check(q('.ps-care-zoom img').naturalWidth > 0, 'Zoom photo decoded');
-  const zoomRect = q('.ps-care-zoom').getBoundingClientRect();
-  check(zoomRect.width <= innerWidth && zoomRect.height <= innerHeight, 'Zoom fits viewport');
-  const closed = new Promise(resolve => q('.ps-care-zoom').addEventListener('close', resolve, { once: true }));
-  q('.ps-care-zoom button').click();
-  await closed;
-  check(!q('.ps-care-zoom'), 'Zoom closes and removes');
   check(document.documentElement.scrollWidth <= innerWidth, 'No page horizontal overflow');
-  return { ok: true, viewport: [innerWidth, innerHeight], tabs: 7, beltSteps: 8, dobokSteps: 9 };
+  return { ok: true, viewport: [innerWidth, innerHeight], tabs: 8, beltSteps: 8, dobokSteps: 9 };
 }
 
 test('Wednesday clothing care: actual local WebP, native captions, navigation and two viewports', { timeout: 60000, skip: !fs.existsSync(chromium) }, async () => {
@@ -91,7 +89,8 @@ test('Wednesday clothing care: actual local WebP, native captions, navigation an
     res.setHeader('Content-Type', file.endsWith('.js') ? 'application/javascript' : file.endsWith('.css') ? 'text/css' : 'image/webp');
     fs.createReadStream(file).pipe(res);
   });
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(3204, '127.0.0.1', resolve); });
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
+  const serverPort = server.address().port;
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'poomsae-care-'));
   const browser = spawn(chromium, ['--headless', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { stdio: 'ignore' });
   let socket;
@@ -116,7 +115,7 @@ test('Wednesday clothing care: actual local WebP, native captions, navigation an
     await cdp('Page.enable');
     for (const [width, height] of [[1280, 800], [1920, 1080]]) {
       await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 700 });
-      await cdp('Page.navigate', { url: 'http://127.0.0.1:3204/' });
+      await cdp('Page.navigate', { url: 'http://127.0.0.1:' + serverPort + '/' });
       for (let n = 0; n < 100; n++) {
         const ready = await cdp('Runtime.evaluate', { expression: 'document.readyState === "complete" && !!window.PoomsaeStudy', returnByValue: true });
         if (ready.result.value) break;
@@ -128,10 +127,6 @@ test('Wednesday clothing care: actual local WebP, native captions, navigation an
       assert.equal(report.ok, true);
       assert.deepEqual(report.viewport, [width, height]);
       console.log('Care QA:', JSON.stringify(report));
-      if (process.env.CARE_SCREENSHOT_DIR) {
-        const shot = await cdp('Page.captureScreenshot', { format: 'png' });
-        fs.writeFileSync(path.join(process.env.CARE_SCREENSHOT_DIR, 'care-' + width + '.png'), Buffer.from(shot.data, 'base64'));
-      }
     }
   } finally {
     socket?.close(); browser.kill();

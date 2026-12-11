@@ -4,6 +4,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { handleContest } = require('./poomsae-contest-api');
 const { handleAnnualFitness } = require('./annual-fitness');
+const { createVehicleTracker } = require('./vehicle-tracker-api');
 
 const root = __dirname;
 const port = Number(process.env.PORT || 3000);
@@ -28,12 +29,15 @@ const types = {
 
 const publicFiles = new Set([
   '/index.html', '/mark.svg', '/stage-icons.svg', '/sw.js', '/offline.html',
-  '/assets/install/icon-512.png', '/assets/install/icon-maskable-512.png',
+  '/assets/install/icon-192.png', '/assets/install/icon-512.png', '/assets/install/icon-maskable-512.png',
   '/assets/audio/ready.wav', '/assets/audio/go.wav', '/assets/audio/end.wav'
 ]);
 publicFiles.add('/face-kiosk.html');
 publicFiles.add('/face-kiosk.js');
 publicFiles.add('/face-kiosk.css');
+publicFiles.add('/vehicle-gps.html');
+publicFiles.add('/vehicle-gps.js');
+publicFiles.add('/vehicle-gps.css');
 publicFiles.add('/models/mobilefacenet.onnx');
 for (const match of fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/(?:href|src)="(\/[^"#?]+)(?:[?#][^"]*)?"/g)) {
   publicFiles.add(match[1]);
@@ -750,16 +754,33 @@ function apiError(res, error) {
   return json(res, 502, { error: 'Google Sheets 연결을 확인해 주세요. Render의 시트 설정과 권한을 확인해야 합니다.' });
 }
 
+const vehicleTracker = createVehicleTracker({
+  json,
+  readBody,
+  isSheetsAvailable: () => Boolean(configuredSheets().size && hasGoogleCredentials()),
+  resolveActiveSpreadsheetId: () => {
+    try { return resolveSpreadsheetId(koreanDate()); }
+    catch { return [...configuredSheets().values()][0] || ''; }
+  },
+  getSheetMetadata,
+  ensureDataTab,
+  readValues,
+  writeValues,
+  sheetsRequest,
+  spreadsheetEndpoint
+});
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (req.method === 'OPTIONS') {
-    res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,X-Spec-Session,X-Coach-Token,X-Participant-Token,X-Referee-Token' });
+    res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,X-Spec-Session,X-Coach-Token,X-Participant-Token,X-Referee-Token,X-Vehicle-Token' });
     return res.end();
   }
 
   try {
     if (req.method === 'GET' && url.pathname === '/_app/health') return json(res, 200, { ok: true });
     if (url.pathname.startsWith('/api/poomsae-contest') && await handleContest(req, res, url)) return;
+    if (url.pathname.startsWith('/api/vehicles') && await vehicleTracker.handleRequest(req, res, url)) return;
 
     if (req.method === 'GET' && url.pathname === '/api/spec/status') {
       const today = koreanDate();
@@ -1214,7 +1235,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET') {
-      let file = decodeURIComponent(url.pathname === '/join' ? '/index.html' : url.pathname === '/face-kiosk' ? '/face-kiosk.html' : url.pathname);
+      let file = decodeURIComponent(url.pathname === '/join' ? '/index.html' : url.pathname === '/face-kiosk' ? '/face-kiosk.html' : url.pathname === '/vehicle-gps' ? '/vehicle-gps.html' : url.pathname);
       if (file === '/') file = '/index.html';
       if (!publicFiles.has(file)) return json(res, 404, { error: 'not_found' });
       const resolved = path.resolve(root, `.${file}`);

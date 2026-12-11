@@ -122,6 +122,7 @@
       enforceTextReplacements(brand);
     }
     enforceTextReplacements(document.querySelector('#app .room-home'));
+    enforceTextReplacements(document.getElementById('roomOverlay'));
     enforceTextReplacements(document.getElementById('settingsOverlay'));
     enforceTextReplacements(document.getElementById('installHelp'));
   }
@@ -690,32 +691,43 @@
     else if (kc.status === 'finished') phase = '🎉 모든 발차기 목표를 완료했어요!';
     root.querySelector('[data-kc-phase]').textContent = phase;
     root.querySelector('[data-kc-toggle]').textContent = kc.status === 'running' || kc.status === 'resting' ? '일시정지' : kc.status === 'preparing' ? '준비 취소' : kc.status === 'paused' ? '계속하기' : kc.status === 'finished' ? '다시 시작' : '준비하고 시작';
+    const skipBtn = root.querySelector('[data-kc-skip]');
+    if (skipBtn) skipBtn.disabled = kc.index + 1 >= kc.cfg.items.length;
     root.querySelectorAll('.ifirst-kc-item').forEach((el, i) => el.classList.toggle('is-active', i === kc.index));
   }
   function flashKickBeat() {
     const stage = kc.host?.querySelector('.ifirst-kc-stage'); if (!stage) return;
     stage.classList.add('is-beat'); clearTimeout(kc.beatTimer); kc.beatTimer = setTimeout(() => stage.classList.remove('is-beat'), 180);
   }
+  function completeKickStep(autoContinue) {
+    stopKickCountTimers();
+    playStepCompleteChime();
+    if (kc.index + 1 < kc.cfg.items.length) {
+      if (!autoContinue) {
+        kc.index += 1; kc.count = 0;
+        if (kc.status === 'running' || kc.status === 'resting') kc.status = 'paused';
+        paintKickCountStage();
+        return;
+      }
+      if (kc.cfg.restSec > 0) {
+        kc.status = 'resting'; kc.restLeft = kc.cfg.restSec; paintKickCountStage();
+        const restTick = () => {
+          if (!kc.open || !kc.host?.isConnected || kc.status !== 'resting') { stopKickCountTimers(); return; }
+          kc.restLeft -= 1;
+          if (kc.restLeft <= 0) { kc.index += 1; kc.count = 0; kc.status = 'running'; paintKickCountStage(); doKickBeat(); }
+          else { paintKickCountStage(); kc.timer = setTimeout(restTick, 1000); }
+        };
+        kc.timer = setTimeout(restTick, 1000);
+      } else { kc.index += 1; kc.count = 0; paintKickCountStage(); kc.timer = setTimeout(doKickBeat, kc.cfg.intervalSec * 1000); }
+    } else {
+      kc.status = 'finished'; window.clockAudio?.end?.('발차기 완료!'); paintKickCountStage();
+    }
+  }
   function doKickBeat() {
-    if (!kc.open || kc.status !== 'running') return;
+    if (!kc.open || !kc.host?.isConnected || kc.status !== 'running') { stopKickCountTimers(); return; }
     const item = kc.cfg.items[kc.index]; if (!item) { kc.status = 'finished'; paintKickCountStage(); return; }
     kc.count += 1; playKickBuzzer(false); flashKickBeat(); paintKickCountStage();
-    if (kc.count >= item.target) {
-      playStepCompleteChime();
-      if (kc.index + 1 < kc.cfg.items.length) {
-        if (kc.cfg.restSec > 0) {
-          kc.status = 'resting'; kc.restLeft = kc.cfg.restSec; paintKickCountStage();
-          const restTick = () => {
-            if (!kc.open || kc.status !== 'resting') return;
-            kc.restLeft -= 1;
-            if (kc.restLeft <= 0) { kc.index += 1; kc.count = 0; kc.status = 'running'; paintKickCountStage(); doKickBeat(); }
-            else { paintKickCountStage(); kc.timer = setTimeout(restTick, 1000); }
-          };
-          kc.timer = setTimeout(restTick, 1000);
-        } else { kc.index += 1; kc.count = 0; paintKickCountStage(); kc.timer = setTimeout(doKickBeat, kc.cfg.intervalSec * 1000); }
-      } else { kc.status = 'finished'; window.clockAudio?.end?.('발차기 완료!'); paintKickCountStage(); }
-      return;
-    }
+    if (kc.count >= item.target) { completeKickStep(true); return; }
     kc.timer = setTimeout(doKickBeat, kc.cfg.intervalSec * 1000);
   }
   function startKickCount() {
@@ -723,14 +735,18 @@
     stopKickCountTimers();
     if (kc.status === 'finished') { kc.index = 0; kc.count = 0; }
     kc.status = 'preparing'; paintKickCountStage();
-    const begin = () => { if (!kc.open || kc.status !== 'preparing') return; kc.cancelPrep = null; kc.status = 'running'; paintKickCountStage(); doKickBeat(); };
+    const begin = () => { if (!kc.open || !kc.host?.isConnected || kc.status !== 'preparing') { stopKickCountTimers(); return; } kc.cancelPrep = null; kc.status = 'running'; paintKickCountStage(); doKickBeat(); };
     if (typeof window.clockAudio?.prepare === 'function') kc.cancelPrep = window.clockAudio.prepare(null, { gapMs: 1000, onStart: begin });
     else kc.timer = setTimeout(begin, 1000);
   }
   function renderKickCountPanel(tabsBar) {
     closeKickCountPanel();
     kc.open = true;
-    Array.from(tabsBar.parentElement.children).forEach(el => { if (el !== tabsBar) el.classList.add('ifirst-branch-hidden'); });
+    Array.from(tabsBar.parentElement.children).forEach(el => {
+      if (el !== tabsBar && !el.matches('header.reference-day-banner, .reference-day-banner, .program-header-wrap')) {
+        el.classList.add('ifirst-branch-hidden');
+      }
+    });
     const panel = document.createElement('section');
     panel.className = 'ifirst-kc-room';
     panel.dataset.suppressGameSpeech = '';
@@ -806,7 +822,11 @@
       };
       panel.querySelector('[data-kc-plus]').onclick = () => {
         const item = kc.cfg.items[kc.index]; if (!item) return;
-        kc.count = Math.min(item.target, kc.count + 1); playKickBuzzer(false); flashKickBeat(); paintKickCountStage();
+        if (kc.status === 'finished') { kc.index = 0; kc.count = 0; kc.status = 'idle'; }
+        const activeItem = kc.cfg.items[kc.index]; if (!activeItem) return;
+        kc.count = Math.min(activeItem.target, kc.count + 1);
+        playKickBuzzer(false); flashKickBeat(); paintKickCountStage();
+        if (kc.count >= activeItem.target) completeKickStep(kc.status === 'running');
       };
       panel.querySelector('[data-kc-skip]').onclick = () => {
         if (kc.index + 1 >= kc.cfg.items.length) return;
@@ -852,12 +872,18 @@
       panel.querySelectorAll('[data-kc-move]').forEach(b => b.onclick = () => {
         const i = Number(b.dataset.kcI), j = i + Number(b.dataset.kcMove);
         if (j < 0 || j >= kc.cfg.items.length) return;
+        if (kc.status === 'running' || kc.status === 'preparing' || kc.status === 'resting') { stopKickCountTimers(); kc.status = 'paused'; }
         [kc.cfg.items[i], kc.cfg.items[j]] = [kc.cfg.items[j], kc.cfg.items[i]];
+        if (kc.index === i) kc.index = j; else if (kc.index === j) kc.index = i;
         saveKickCountConfig(kc.cfg); rebuild();
       });
       panel.querySelectorAll('[data-kc-del]').forEach(b => b.onclick = () => {
         if (kc.cfg.items.length <= 1) return;
-        kc.cfg.items.splice(Number(b.dataset.kcDel), 1); kc.index = Math.min(kc.index, kc.cfg.items.length - 1); kc.count = 0;
+        const delIdx = Number(b.dataset.kcDel);
+        if (kc.status === 'running' || kc.status === 'preparing' || kc.status === 'resting') { stopKickCountTimers(); kc.status = 'paused'; }
+        kc.cfg.items.splice(delIdx, 1);
+        if (delIdx < kc.index) kc.index -= 1;
+        else if (delIdx === kc.index) { kc.index = Math.min(kc.index, kc.cfg.items.length - 1); kc.count = 0; }
         saveKickCountConfig(kc.cfg); rebuild();
       });
       paintKickCountStage();

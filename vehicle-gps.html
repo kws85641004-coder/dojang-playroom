@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#120e10">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>아이퍼스트 플레이룸 — 차량 GPS 송신기</title>
+  <link rel="icon" href="/assets/install/icon-192.png?v=20261211-if3" type="image/png">
+  <link rel="apple-touch-icon" href="/assets/install/icon-192.png?v=20261211-if3">
+  <link rel="stylesheet" href="/vehicle-gps.css?v=20261211-if3">
+</head>
+<body>
+  <main class="vg-shell" id="vgApp">
+    <header class="vg-header">
+      <div class="vg-brand">
+        <img src="/assets/install/icon-192.png?v=20261211-if3" alt="아이퍼스트 태권도">
+        <div>
+          <small>IFIRST PLAYROOM · GPS</small>
+          <h1>아이퍼스트 차량 송신기</h1>
+        </div>
+      </div>
+      <span class="vg-conn-pill" id="vgConnPill" data-state="idle">연결 대기</span>
+    </header>
+
+    <section class="vg-card vg-vehicle-banner" id="vgVehicleCard">
+      <div class="vg-vehicle-row">
+        <span class="vg-color-dot" id="vgColorDot"></span>
+        <div class="vg-vehicle-text">
+          <h2 id="vgVehicleName">차량 정보 확인 중…</h2>
+          <p id="vgVehicleMemo">장비실 QR 코드로 연결하고 있어요.</p>
+        </div>
+      </div>
+      <div class="vg-metrics">
+        <div class="vg-metric"><span>현재 속도</span><b id="vgSpeed">—</b></div>
+        <div class="vg-metric"><span>도장까지</span><b id="vgDist">—</b></div>
+        <div class="vg-metric"><span>GPS 정확도</span><b id="vgAcc">—</b></div>
+        <div class="vg-metric"><span>배터리</span><b id="vgBattery">—</b></div>
+      </div>
+    </section>
+
+    <section class="vg-card vg-control-card" id="vgControlCard">
+      <button type="button" class="vg-main-btn" id="vgToggleBtn" disabled>
+        <span class="vg-main-dot" aria-hidden="true"></span>
+        <span id="vgToggleText">차량 연결 중…</span>
+      </button>
+
+      <div class="vg-status-section">
+        <label class="vg-section-label">운행 상태 태그 (도장 지도에 바로 표시)</label>
+        <div class="vg-tag-grid" id="vgTagGrid" role="group" aria-label="운행 상태 선택">
+          <button type="button" data-vg-tag="등원 픽업" aria-pressed="false">등원 픽업</button>
+          <button type="button" data-vg-tag="하원 운행" aria-pressed="false">하원 운행</button>
+          <button type="button" data-vg-tag="운행 중" aria-pressed="true">운행 중</button>
+          <button type="button" data-vg-tag="잠시 정차" aria-pressed="false">잠시 정차</button>
+          <button type="button" data-vg-tag="도장 복귀" aria-pressed="false">도장 복귀</button>
+        </div>
+      </div>
+
+      <div class="vg-sub-actions">
+        <button type="button" class="vg-sub-btn" id="vgDimBtn" disabled>절전 화면 켜기</button>
+        <button type="button" class="vg-sub-btn" id="vgSendNowBtn" disabled>지금 1회 전송</button>
+      </div>
+    </section>
+
+    <section class="vg-card vg-log-card">
+      <div class="vg-log-row"><span>송신 횟수</span><b id="vgPingCount">0회</b></div>
+      <div class="vg-log-row"><span>마지막 전송</span><b id="vgLastSent">아직 전송 전</b></div>
+      <div class="vg-log-row"><span>화면 꺼짐 방지</span><b id="vgWakeText">송신 시작 시 자동 켜짐</b></div>
+      <div class="vg-log-row"><span>현재 좌표</span><b id="vgCoords">—</b></div>
+      <p class="vg-hint" id="vgHint">차량 대시보드에 거치하고 충전 케이블을 꽂아 두면 가장 안정적으로 실시간 위치가 전송돼요.</p>
+    </section>
+
+    <section class="vg-card vg-error-card" id="vgErrorCard" hidden>
+      <h2>차량 연결 정보가 필요해요</h2>
+      <p id="vgErrorMsg">장비실의 차량 위치 추적 화면에서 해당 차량의 QR 코드를 스캔해 열어 주세요.</p>
+      <a class="vg-back-link" href="/">아이퍼스트 플레이룸으로 이동</a>
+    </section>
+  </main>
+
+  <div class="vg-dim-overlay" id="vgDimOverlay" hidden>
+    <div class="vg-dim-inner">
+      <span class="vg-dim-live">● 실시간 송신 중</span>
+      <strong id="vgDimName">차량</strong>
+      <div class="vg-dim-speed" id="vgDimSpeed">0 km/h</div>
+      <p id="vgDimMeta">절전 모드 · 화면을 두 번 터치하면 복귀해요</p>
+    </div>
+  </div>
+
+  <script src="/vehicle-gps.js?v=20261211-if3" defer></script>
+</body>
+</html>

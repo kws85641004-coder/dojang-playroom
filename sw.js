@@ -1,7 +1,7 @@
 'use strict';
 // Keep the application network-first. Never store rosters, QR sessions, or scores.
 const OFFLINE_PAGE = '/offline.html';
-const CACHE = 'dojang-playroom-offline-v1';
+const CACHE = 'dojang-playroom-offline-v2';
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.add(new Request(OFFLINE_PAGE, { cache: 'reload' }))).then(() => self.skipWaiting()));
 });

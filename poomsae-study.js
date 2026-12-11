@@ -636,7 +636,8 @@
       stage.append(choices);
 
       const bar = node('div', 'ps-listen-bar');
-      const startBtn = button('랜덤 품새 퀴즈', 'ps-primary ps-listen-start', startListenQuiz);
+      const startLabel = () => state.listenTarget === 'random' ? '랜덤 품새 퀴즈' : setTitle(state.listenTarget) + ' 듣기 시작';
+      const startBtn = button(startLabel(), 'ps-primary ps-listen-start', startListenQuiz);
 
       const targetSelect = node('select', 'ps-listen-select');
       targetSelect.dataset.suppressGameSpeech = '';
@@ -647,7 +648,7 @@
         const o = node('option', '', (idx + 1) + '장 직접 선택'); o.value = id; o.selected = state.listenTarget === id;
         targetSelect.append(o);
       });
-      targetSelect.addEventListener('change', () => { state.listenTarget = targetSelect.value; });
+      targetSelect.addEventListener('change', () => { state.listenTarget = targetSelect.value; startBtn.textContent = startLabel(); });
 
       const pauseBtn = button(state.paused ? '재시작' : '일시정지', 'ps-listen-btn', toggleListenPause);
       pauseBtn.disabled = (!state.running && !state.paused) || state.answer != null;
@@ -766,7 +767,7 @@
 
       const autoBtn = button(state.lookAuto ? '자동 넘기기: 켜짐' : '자동 넘기기: 꺼짐', 'ps-look-auto-btn', () => {
         state.lookAuto = !state.lookAuto;
-        if (state.lookAuto) scheduleLookAuto(); else clearLookTimers();
+        clearLookTimers();
         render();
         if (state.lookAuto) scheduleLookAuto();
       });

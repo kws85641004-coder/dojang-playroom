@@ -111,6 +111,8 @@ const state={
   dodgeTimerLeft: 90,
   dodgeTimerRunning: false,
   dodgeTimerHandle: null,
+  fridayActivity: 'hub',
+  fridayCleanup: null,
   session:'',coachToken:'',refereeTokens:{},refereeToken:'',events:null,people:{},arenas:makeEmptyArenas(),
   refereeCredential:'',refereeSeat:0,refereeBusy:false,refereeFeedback:'',
   joinCode:'',joinMode:'kick',joinCourt:1,joinTeam:null,joined:false,hits:0,best:0,lastPower:0,measured:false,lastHit:0,baseline:0,shakeWindow:[],name:'',scoresPosted:0,
@@ -432,7 +434,7 @@ function bind(){
       chosenDay=el.dataset.openDay;
       if(chosenDay==='목요일'){ thursdaySection='menu'; state.thursdayTab='referee'; }
       if(chosenDay==='수요일') window.DojangPoomsaeStudio?.resetMode?.();
-      if(chosenDay==='금요일'){ state.dodgeEditorOpen=false; state.dodgePlaying=false; rollThreeChoices(); }
+      if(chosenDay==='금요일'){ state.fridayActivity='hub'; state.dodgeEditorOpen=false; state.dodgePlaying=false; rollThreeChoices(); }
       returnView='home';
       showView('week');
     } else {returnView='home';showView(el.dataset.go);}
@@ -472,7 +474,7 @@ function connectEvents(){
 }
 
 function dayHeaderShell(activeDay, subtitle){
-  const names={'월요일':'체력 수업','화요일':'도구 수업','수요일':'품새 수련','목요일':'겨루기 대회','금요일':'능력 피구'};
+  const names={'월요일':'체력 수업','화요일':'도구 수업','수요일':'품새 수련','목요일':'겨루기 대회','금요일':'금요일 게임'};
   return `<header id="royUnifiedDayBanner" class="reference-day-banner" data-day="${esc(activeDay)}"><div class="reference-day-heading"><button type="button" id="topBackHomeBtn" aria-label="수업 프로그램 선택">← 프로그램</button><h1>${esc(names[activeDay]||activeDay)}</h1><p>${subtitle?esc(subtitle):''}</p></div><nav class="reference-day-tabs" aria-label="요일별 수업">${stageDays.map(d=>`<button type="button" data-switch-day="${d}" aria-pressed="${d===activeDay}">${d}</button>`).join('')}</nav></header>`;
 }
 
@@ -487,7 +489,7 @@ function wireDaySwitcher(rootEl){
       chosenDay = targetDay;
       if(targetDay==='목요일'){ thursdaySection='menu'; state.thursdayTab='referee'; }
       if(targetDay==='수요일') window.DojangPoomsaeStudio?.resetMode?.();
-      if(targetDay==='금요일'){ state.dodgeEditorOpen=false; state.dodgePlaying=false; rollThreeChoices(); }
+      if(targetDay==='금요일'){ state.fridayActivity='hub'; state.dodgeEditorOpen=false; state.dodgePlaying=false; rollThreeChoices(); }
       showView('week');
     };
   });
@@ -496,6 +498,7 @@ function wireDaySwitcher(rootEl){
 function showView(view){
   closeRoom();
   if(state.instrumentCleanup){state.instrumentCleanup();state.instrumentCleanup=null;}
+  if(state.fridayCleanup){state.fridayCleanup();state.fridayCleanup=null;}
   if(!['home','week','timer','stopwatch','toolbox','drill','dodge','kick','instrument'].includes(view)) view='home';
   if(state.view==='drill') window.MondayDice?.close?.();
   if(state.view==='stopwatch') window.ToolStopwatch?.close?.();
@@ -525,9 +528,9 @@ function showView(view){
     }
     if(chosenDay==='금요일'){
       if(!state.draftChoiceIds.length) rollThreeChoices();
-      main.innerHTML=`<div class="program-view">${dayHeaderShell('금요일','한 판 능력 선택과 대형 타이머')}<div id="activityRoot"></div></div>`;
+      main.innerHTML=`<div class="program-view">${dayHeaderShell('금요일','능력 피구 · 몸으로 말해요')}<div id="activityRoot"></div></div>`;
       wireDaySwitcher(main);
-      renderRoyFridayDodge();
+      renderFridaySection();
       applyScrollLayout();
       return;
     }
@@ -587,6 +590,11 @@ function showView(view){
   if(view==='dodge'){renderRoyFridayDodge();return;}
   if(view==='stopwatch'){window.ToolStopwatch?.mount($('#activityRoot'));return;}
   if(view==='instrument'){
+    if(state.instrument==='vehicle'){
+      const cleanup=window.DojangVehicleTracker?.mount($('#activityRoot'));
+      state.instrumentCleanup=typeof cleanup==='function'?cleanup:()=>cleanup?.close?.();
+      return;
+    }
     const records=state.instrument==='records';
     const result=records?window.MondayRecords?.mount($('#activityRoot')):window.MondayGames?.mount($('#activityRoot'),{mode:'equipment',equipment:true,tab:state.instrument});
     state.instrumentCleanup=typeof result==='function'?result:()=>result?.close?.();return;
@@ -658,7 +666,7 @@ function drawDrill(){
   state.instrumentCleanup=typeof result==='function'?result:()=>result?.close?.();
 }
 function referenceToolNavHtml(current){
-  return `<nav class="reference-tool-nav" aria-label="장비실"><strong>장비실</strong>${[['timer','타이머'],['stopwatch','스톱워치'],['dice','주사위'],['random','추첨·조 편성'],['signal','반응 도전'],['bomb','폭탄 게임']].map(([id,title])=>`<button type="button" data-reference-tool="${id}" aria-pressed="${id===current}">${title}</button>`).join('')}</nav>`;
+  return `<nav class="reference-tool-nav" aria-label="장비실"><strong>장비실</strong>${[['timer','타이머'],['stopwatch','스톱워치'],['dice','주사위'],['random','추첨·조 편성'],['signal','반응 도전'],['bomb','폭탄 게임'],['vehicle','차량 추적']].map(([id,title])=>`<button type="button" data-reference-tool="${id}" aria-pressed="${id===current}">${title}</button>`).join('')}</nav>`;
 }
 function bindReferenceToolNav(host){host.querySelectorAll('[data-reference-tool]').forEach(button=>button.onclick=()=>window.openToolboxUtility(button.dataset.referenceTool,{context:'equipment'}));}
 window.referenceToolNavHtml=referenceToolNavHtml;
@@ -672,12 +680,12 @@ window.bindOperationsNav=bindOperationsNav;
 window.openToolboxUtility=(kind,options={})=>{
   if(kind==='interval')return window.openMondayProgram('interval');
   if(kind==='games')kind='signal';
-  if(!['timer','stopwatch','dice','random','signal','bomb'].includes(kind))return;
+  if(!['timer','stopwatch','dice','random','signal','bomb','vehicle'].includes(kind))return;
   state.navigationContext=options.context||(state.navigationContext==='classroom'&&state.view!=='home'?'classroom':'equipment');
   returnView='home';
   if(kind==='dice')showView('drill');
   else if(kind==='timer'||kind==='stopwatch')showView(kind);
-  else if(['signal','bomb'].includes(kind)){state.instrument=kind;showView('instrument');}
+  else if(['signal','bomb','vehicle'].includes(kind)){state.instrument=kind;showView('instrument');}
   else if(kind==='random'){classTools.tab='teams';showView('toolbox');classTools.utility='random';}
 };
 window.openClassroomDay=(day)=>{
@@ -685,7 +693,7 @@ window.openClassroomDay=(day)=>{
   chosenDay=day;returnView='home';
   if(day==='목요일')state.thursdayTab='referee';
   if(day==='수요일')window.DojangPoomsaeStudio?.resetMode?.();
-  if(day==='금요일'){state.dodgeEditorOpen=false;state.dodgePlaying=false;rollThreeChoices();}
+  if(day==='금요일'){state.fridayActivity='hub';state.dodgeEditorOpen=false;state.dodgePlaying=false;rollThreeChoices();}
   showView('week');
 };
 window.openClassTool=(tab)=>{
@@ -710,13 +718,14 @@ const roomCatalog={
   ['주사위','숫자와 운동을 재미있게 뽑아요.','grid','#2cbe7c','tool:dice'],
   ['추첨·조 편성','한 명 뽑기와 팀 나누기를 한곳에서.','tools','#a871ed','tool:random'],
   ['반응 도전','신호와 미션에 맞춰 빠르게 반응해요.','star','#ffa654','tool:signal'],
-  ['폭탄 게임','실물 도구를 옆 친구에게 전달해요. 무작위로 터지면 들고 있는 친구가 미션을 해요.','ball','#f28fb7','tool:bomb']]},
+  ['폭탄 게임','실물 도구를 옆 친구에게 전달해요. 무작위로 터지면 들고 있는 친구가 미션을 해요.','ball','#f28fb7','tool:bomb'],
+  ['차량 위치 추적','등록된 차량을 선택해 큰 지도에서 실시간 위치와 거리를 확인해요.','bus','#34d399','tool:vehicle']]},
  classroom:{title:'수업 프로그램',subtitle:'오늘의 요일을 고르면 수업이 열려요.',cards:[
   ['월요일','인터벌 · 셔틀런 · 운동 룰렛 · 줄넘기 왕중왕전','shoe','#a871ed','day:월요일'],
   ['화요일','장비실 도구로 만드는 즐거운 수업','watch','#f7be30','day:화요일'],
   ['수요일','기본 동작 · 품새 배우기 · 듣고 맞추기','gi','#55c9e8','day:수요일'],
   ['목요일','실시간 전광판 · 콤보 · 타격 챌린지','helm','#ff9158','day:목요일'],
-  ['금요일','능력 카드 선택과 한 판 피구','ball','#ee8cb4','day:금요일']]},
+  ['금요일','능력 피구 · 몸으로 말해요','ball','#f97316','day:금요일']]},
  operations:{title:'출석 기록',subtitle:'같은 명단으로 출석과 성장을 함께 관리해요.',cards:[
   ['출석 체크','출석부를 불러오고 수업 타임별로 체크해요.','tools','#ff9158','class:attendance'],
   ['얼굴출석 대기','입구에서 도착한 친구들을 수업부에 배정해요.','grid','#55c9e8','class:facequeue'],
@@ -732,7 +741,7 @@ function closeRoom(){
 function openRoom(id){
  const room=roomCatalog[id],overlay=document.getElementById('roomOverlay');if(!room||!overlay)return;
  roomReturnFocus=document.activeElement;
- overlay.innerHTML=`<div class="room-backdrop" data-room-close></div><section class="room-dialog" role="dialog" aria-modal="true" aria-labelledby="roomDialogTitle" tabindex="-1"><header class="room-dialog-heading"><div><span class="room-eyebrow">도장 플레이룸</span><h2 id="roomDialogTitle">${esc(room.title)}</h2><p>${esc(room.subtitle)}</p></div><button type="button" class="room-close" data-room-close aria-label="폴더 닫기">닫기 ×</button></header><div class="room-choice-grid">${room.cards.map(([title,desc,icon,color,action])=>`<button type="button" class="folder-card room-choice" data-room-action="${esc(action)}" style="--folder-accent:${color}"><span class="folder-card-head"><span class="folder-icon"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#${icon}"></use></svg></span><span class="folder-open-dot" aria-hidden="true">→</span></span><strong>${esc(title)}</strong><span class="folder-description">${esc(desc)}</span><span class="folder-footer"><span>열기</span><i aria-hidden="true">→</i></span></button>`).join('')}</div></section>`;
+ overlay.innerHTML=`<div class="room-backdrop" data-room-close></div><section class="room-dialog" role="dialog" aria-modal="true" aria-labelledby="roomDialogTitle" tabindex="-1"><header class="room-dialog-heading"><div><span class="room-eyebrow">아이퍼스트 플레이룸</span><h2 id="roomDialogTitle">${esc(room.title)}</h2><p>${esc(room.subtitle)}</p></div><button type="button" class="room-close" data-room-close aria-label="폴더 닫기">닫기 ×</button></header><div class="room-choice-grid">${room.cards.map(([title,desc,icon,color,action])=>`<button type="button" class="folder-card room-choice" data-room-action="${esc(action)}" style="--folder-accent:${color}"><span class="folder-card-head"><span class="folder-icon"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#${icon}"></use></svg></span><span class="folder-open-dot" aria-hidden="true">→</span></span><strong>${esc(title)}</strong><span class="folder-description">${esc(desc)}</span><span class="folder-footer"><span>열기</span><i aria-hidden="true">→</i></span></button>`).join('')}</div></section>`;
  overlay.hidden=false;document.body.classList.add('room-is-open');overlay.querySelector('.room-dialog').focus();
  overlay.querySelectorAll('[data-room-close]').forEach(b=>b.onclick=closeRoom);
  overlay.querySelectorAll('[data-room-action]').forEach(b=>b.onclick=()=>{
@@ -756,6 +765,72 @@ document.addEventListener('keydown',event=>{
 });
 
 /* ===== 금요일 능력 피구 ===== */
+/* ===== 금요일 활동 선택 배너 (능력 피구 · 몸으로 말해요) ===== */
+function fridaySubbarHtml(active){
+  return `<div class="friday-subbar"><button type="button" class="friday-back-btn" data-friday-back>← 금요일 활동 선택</button><div class="friday-switch-pills" role="tablist" aria-label="금요일 게임 전환"><button type="button" data-friday-switch="dodge" aria-pressed="${active==='dodge'}">🏐 능력 피구</button><button type="button" data-friday-switch="charades" aria-pressed="${active==='charades'}">🎭 몸으로 말해요</button></div></div>`;
+}
+function wireFridaySubbar(container){
+  container.querySelector('[data-friday-back]')?.addEventListener('click',()=>{
+    stopDodgeTimer();state.dodgePlaying=false;state.dodgeEditorOpen=false;
+    state.fridayActivity='hub';renderFridaySection();
+  });
+  container.querySelectorAll('[data-friday-switch]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const target=btn.dataset.fridaySwitch;
+      if(target===state.fridayActivity)return;
+      stopDodgeTimer();state.dodgePlaying=false;state.dodgeEditorOpen=false;
+      state.fridayActivity=target;renderFridaySection();
+    });
+  });
+}
+function renderFridaySection(){
+  if(state.fridayCleanup){state.fridayCleanup();state.fridayCleanup=null;}
+  const r=$('#activityRoot');if(!r)return;
+  if(state.fridayActivity==='dodge'){
+    renderRoyFridayDodge();
+    return;
+  }
+  if(state.fridayActivity==='charades'){
+    r.innerHTML=`${fridaySubbarHtml('charades')}<div id="fridayCharadesMount"></div>`;
+    wireFridaySubbar(r);
+    const mountEl=r.querySelector('#fridayCharadesMount');
+    if(window.DojangCharades) state.fridayCleanup=window.DojangCharades.mount(mountEl);
+    else mountEl.textContent='몸으로 말해요 화면을 불러오지 못했어요. 새로고침해 주세요.';
+    return;
+  }
+  r.innerHTML=`<section class="friday-hub" aria-label="금요일 활동 선택">
+    <div class="friday-hub-head"><div><small>FRIDAY PLAYROOM · 게임 선택</small><h2>오늘 금요일은 어떤 게임을 할까요?</h2><p>원하는 게임 배너를 눌러 바로 시작해요.</p></div></div>
+    <div class="friday-banner-grid">
+      <button type="button" class="friday-banner-card" data-friday-choice="dodge">
+        <div class="friday-banner-top"><span class="friday-banner-badge">FRIDAY GAME 01</span><span class="friday-banner-icon" aria-hidden="true">🏐</span></div>
+        <div class="friday-banner-body">
+          <h3>능력 피구</h3>
+          <p>3장의 카드 중 오늘 한 판의 능력을 골라 양팀이 함께 겨루는 박진감 넘치는 도장 피구예요.</p>
+          <div class="friday-banner-tags"><span>능력 카드 추첨</span><span>대형 경기 타이머</span><span>능력 편집</span></div>
+        </div>
+        <div class="friday-banner-cta"><span>능력 피구 열기</span><i aria-hidden="true">→</i></div>
+      </button>
+      <button type="button" class="friday-banner-card" data-friday-choice="charades">
+        <div class="friday-banner-top"><span class="friday-banner-badge">FRIDAY GAME 02</span><span class="friday-banner-icon" aria-hidden="true">🎭</span></div>
+        <div class="friday-banner-body">
+          <h3>몸으로 말해요</h3>
+          <p>말 대신 온몸으로 설명하고 맞춰요! 3초 카운트 후 대형 문제 화면과 신나는 효과음으로 진행해요.</p>
+          <div class="friday-banner-tags"><span>큰 화면 · 폰 머리 모드</span><span>주제 직접 추가</span><span>정답·패스 연출</span></div>
+        </div>
+        <div class="friday-banner-cta"><span>몸으로 말해요 열기</span><i aria-hidden="true">→</i></div>
+      </button>
+    </div>
+  </section>`;
+  r.querySelectorAll('[data-friday-choice]').forEach(btn=>{
+    btn.onclick=()=>{
+      window.playGameSound?.('tap');
+      state.fridayActivity=btn.dataset.fridayChoice;
+      if(state.fridayActivity==='dodge'){state.dodgeEditorOpen=false;state.dodgePlaying=false;rollThreeChoices();}
+      renderFridaySection();
+    };
+  });
+}
+
 function stopDodgeTimer(){
   clearInterval(state.dodgeTimerHandle);
   state.dodgeTimerHandle=null;
@@ -797,7 +872,9 @@ function getActiveDodgePower(){
 }
 
 function renderRoyFridayDodgeEditor(r){
-  r.innerHTML='<div id="powerEditorMount"></div>';
+  const showBar=state.view==='week'&&chosenDay==='금요일';
+  r.innerHTML=`${showBar?fridaySubbarHtml('dodge'):''}<div id="powerEditorMount"></div>`;
+  if(showBar) wireFridaySubbar(r);
   const finish=()=>{state.dodgeEditorOpen=false;state.draftChoiceIds=[];renderRoyFridayDodge();};
   window.DodgeEditor.mount(r.querySelector('#powerEditorMount'),{
     cards:window.DodgePowerStore.list(),
@@ -819,14 +896,18 @@ function renderRoyFridayDodge(){
     .filter(Boolean);
 
   if(state.dodgePlaying){
-    r.innerHTML=`<section class="dodge-match"><header><span>한 판 능력 · 양팀 공통</span><h2>능력 피구</h2></header><div class="dodge-match-clock" role="timer">${fmt(state.dodgeTimerLeft)}</div><article class="dodge-active-power" style="--power:${tm.border}"><h3>${esc(p.name)}</h3><p>${esc(p.desc)}</p></article><button type="button" id="dodgeStopMatchBtn">경기 종료 · 능력 다시 고르기</button></section>`;
+    const showBar=state.view==='week'&&chosenDay==='금요일';
+    r.innerHTML=`${showBar?fridaySubbarHtml('dodge'):''}<section class="dodge-match"><header><span>한 판 능력 · 양팀 공통</span><h2>능력 피구</h2></header><div class="dodge-match-clock" role="timer">${fmt(state.dodgeTimerLeft)}</div><article class="dodge-active-power" style="--power:${tm.border}"><h3>${esc(p.name)}</h3><p>${esc(p.desc)}</p></article><button type="button" id="dodgeStopMatchBtn">경기 종료 · 능력 다시 고르기</button></section>`;
+    if(showBar) wireFridaySubbar(r);
     $('#dodgeStopMatchBtn').onclick=()=>{stopDodgeTimer();state.dodgePlaying=false;renderRoyFridayDodge();};
     return;
   }
-  r.innerHTML=`<section class="roy-friday-dodge dp-lab"><header class="dodge-ready-heading"><div><h2 class="roy-power-heading">능력 피구</h2><p class="roy-power-intro">카드 하나를 골라요. 이번 한 판은 양팀 모두 같은 능력!</p></div><button type="button" id="openPowerEditorBtn">능력 편집</button></header>
+  const showBar=state.view==='week'&&chosenDay==='금요일';
+  r.innerHTML=`${showBar?fridaySubbarHtml('dodge'):''}<section class="roy-friday-dodge dp-lab"><header class="dodge-ready-heading"><div><h2 class="roy-power-heading">능력 피구</h2><p class="roy-power-intro">카드 하나를 골라요. 이번 한 판은 양팀 모두 같은 능력!</p></div><button type="button" id="openPowerEditorBtn">능력 편집</button></header>
     <div class="dodge-ready-controls"><button type="button" id="rerollThreeBtn">3가지 다시 뽑기</button><label for="dodgeSecInput">경기 시간 <span><input id="dodgeSecInput" type="number" min="5" max="999" value="${state.dodgeTimerSec}"> 초</span></label><button type="button" id="dodgeStartBtn">피구 시작 →</button></div>
     <div class="dp-hand">${threeCards.map((item,i)=>window.DodgeCardFace.powerCard(item,i,{selected:item.id===p.id,choiceAttribute:'data-pick-draft',choiceValue:item.id,scopeLabel:'양팀 공통',number:item.id===p.id?'✓ 선택됨':'능력 카드'})).join('')}</div>
     <p class="dodge-chosen-caption">이번 판의 능력 <b>${esc(p.name)}</b><span>${esc(p.desc)}</span></p></section>`;
+  if(showBar) wireFridaySubbar(r);
 
   $('#rerollThreeBtn').onclick=()=>{rollThreeChoices();renderRoyFridayDodge();};
   $('#dodgeSecInput').onchange=e=>{state.dodgeTimerSec=Math.max(5,Math.min(999,Number(e.target.value)||90));};

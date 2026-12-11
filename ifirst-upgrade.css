@@ -36,12 +36,14 @@
    2. 16:10 고정 비율 모드 (1280x800 중앙 스케일)
    ========================================================= */
 html.ifirst-fixed-1610,
-body.ifirst-fixed-1610 {
+body.ifirst-fixed-1610,
+body.classroom-fit.ifirst-fixed-1610:not(.room-is-open) {
   width: 100vw !important;
   height: 100dvh !important;
   margin: 0 !important;
   padding: 0 !important;
   overflow: hidden !important;
+  overflow-y: hidden !important;
   background: #080810 !important;
   zoom: 1 !important;
 }
@@ -67,7 +69,11 @@ body.ifirst-fixed-1610 #app.app-shell {
 body.ifirst-fixed-1610 #app > .topbar { flex: 0 0 auto !important; }
 body.ifirst-fixed-1610 #app .bar-inner { flex-wrap: nowrap !important; padding: 8px 20px !important; min-height: 68px !important; }
 body.ifirst-fixed-1610 #app .chrome-btn { width: auto !important; padding: 9px 12px !important; }
-body.ifirst-fixed-1610 #app .chrome-btn > span { display: inline !important; }
+body.ifirst-fixed-1610 #app .chrome-btn > span:not(.audio-on):not(.audio-off) { display: inline !important; }
+body.ifirst-fixed-1610 #app .chrome-btn[aria-pressed="true"] > .audio-on,
+body.ifirst-fixed-1610 #app .chrome-btn[aria-pressed="false"] > .audio-off { display: inline !important; }
+body.ifirst-fixed-1610 #app .chrome-btn[aria-pressed="true"] > .audio-off,
+body.ifirst-fixed-1610 #app .chrome-btn[aria-pressed="false"] > .audio-on { display: none !important; }
 body.ifirst-fixed-1610 #app > .workspace {
   flex: 1 1 auto !important;
   min-height: 0 !important;
@@ -85,9 +91,15 @@ body.ifirst-fixed-1610 #app .ps-listen-choices { grid-template-columns: repeat(2
 body.ifirst-fixed-1610 #app #roomOverlay,
 body.ifirst-fixed-1610 #app #settingsOverlay,
 body.ifirst-fixed-1610 #app .kick-rank-overlay,
-body.ifirst-fixed-1610 #app .ifirst-dc-overlay { position: absolute !important; inset: 0 !important; }
+body.ifirst-fixed-1610 #app .ifirst-dc-overlay,
+body.ifirst-fixed-1610 #app .vt-fullscreen-overlay,
+body.ifirst-fixed-1610 #app .vt-modal-overlay,
+body.ifirst-fixed-1610 #app .ch-stage-overlay,
+body.ifirst-fixed-1610 #app .ch-modal-overlay { position: absolute !important; inset: 0 !important; }
 body.ifirst-fixed-1610 #app #settingsOverlay .settings-panel,
 body.ifirst-fixed-1610 #app #roomOverlay .room-dialog { max-height: 740px !important; }
+body.ifirst-fixed-1610 #app #roomOverlay .room-choice { min-height: 190px !important; padding: 17px 17px 12px !important; }
+.reference-tool-nav [data-reference-tool="vehicle"] { --tab: #34d399; }
 
 /* 설정 창 선택 버튼 (비율 · 화면 유지) */
 .ifirst-aspect-pills {
@@ -365,3 +377,252 @@ body.ifirst-fixed-1610 #app #roomOverlay .room-dialog { max-height: 740px !impor
 @keyframes ifirstFadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ifirstBurstPop { 0% { transform: scale(.55) translateY(20px); opacity: 0; } 70% { transform: scale(1.04) translateY(-4px); opacity: 1; } 100% { transform: scale(1) translateY(0); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ifirst-dc-card::after, .ifirst-dc-deal, .ifirst-dc-burst { animation: none !important; } }
+
+/* =========================================================
+   7. 아이퍼스트 플레이룸 통합 테마 (ifirst-logo.png 기반)
+      Crimson #B91C1C/#DC2626 · Flame Orange #F97316 · Gold #FBBF24 · Warm Obsidian #120E10
+   ========================================================= */
+:root {
+  --if-crimson: #dc2626;
+  --if-crimson-deep: #991b1b;
+  --if-orange: #f97316;
+  --if-gold: #fbbf24;
+  --if-gold-soft: #fde68a;
+  --if-obsidian: #120e10;
+  --if-surface: #1a1317;
+  --if-surface-2: #241a20;
+  --if-border: #3d2c33;
+  --if-cream: #faf5ef;
+  --if-muted: #cbbab4;
+}
+
+html, body {
+  background-color: var(--if-obsidian) !important;
+  color: var(--if-cream);
+}
+
+html.ifirst-fixed-1610,
+body.ifirst-fixed-1610,
+body.classroom-fit.ifirst-fixed-1610:not(.room-is-open) {
+  background: radial-gradient(circle at 50% 0%, #241317 0%, #090608 75%) !important;
+}
+
+#app.app-shell,
+body.ifirst-fixed-1610 #app.app-shell {
+  background:
+    radial-gradient(circle at 12% 0%, rgba(220, 38, 38, 0.2), transparent 36%),
+    radial-gradient(circle at 88% 6%, rgba(249, 115, 22, 0.16), transparent 34%),
+    radial-gradient(circle at 50% 100%, rgba(251, 191, 36, 0.08), transparent 45%),
+    radial-gradient(rgba(255, 240, 225, 0.065) 0.75px, transparent 0.95px),
+    var(--if-obsidian) !important;
+  background-size: auto, auto, auto, 16px 16px, auto !important;
+  box-shadow: 0 0 0 1px rgba(249, 115, 22, 0.28), 0 28px 90px rgba(0, 0, 0, 0.82) !important;
+}
+
+/* 상단 바 */
+#app > .topbar {
+  background: linear-gradient(180deg, rgba(28, 19, 23, 0.97) 0%, rgba(20, 14, 17, 0.96) 100%) !important;
+  border-bottom: 1.5px solid rgba(249, 115, 22, 0.34) !important;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.42);
+}
+#app > .topbar::after {
+  content: "";
+  display: block;
+  height: 3px;
+  width: 100%;
+  background: linear-gradient(90deg, #b91c1c 0%, #dc2626 32%, #f97316 68%, #fbbf24 100%);
+}
+#app .arcade-brand {
+  color: var(--if-cream) !important;
+}
+#app .arcade-brand small {
+  color: #fdba74 !important;
+  font-weight: 750;
+}
+#app .brand-pad.brand-pad-logo {
+  border: 2.5px solid var(--if-gold) !important;
+  background: #ffffff !important;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.35), 0 4px 14px rgba(249, 115, 22, 0.32);
+}
+#app .chrome-btn {
+  background: linear-gradient(180deg, #271b21 0%, #1c1418 100%) !important;
+  border: 1.5px solid #4d3740 !important;
+  color: var(--if-cream) !important;
+  box-shadow: 0 3px 0 #090608 !important;
+}
+#app .chrome-btn:hover {
+  border-color: var(--if-orange) !important;
+  color: #fff !important;
+}
+#app .ifirst-wake-btn[aria-pressed="true"] {
+  border-color: var(--if-gold) !important;
+  color: var(--if-gold-soft) !important;
+  background: linear-gradient(180deg, #352319 0%, #241812 100%) !important;
+}
+
+/* 홈 히어로 & 폴더 카드 */
+#app .room-home-heading .room-eyebrow {
+  color: #fb923c !important;
+  letter-spacing: 0.14em;
+}
+#app .room-home-heading h1 {
+  color: #fff !important;
+  text-shadow: 0 4px 20px rgba(220, 38, 38, 0.24);
+}
+#app .room-home-heading p {
+  color: var(--if-muted) !important;
+}
+#app .folder-card {
+  background: linear-gradient(160deg, rgba(35, 24, 30, 0.96) 0%, rgba(22, 16, 20, 0.98) 100%) !important;
+  border: 1.5px solid #48333c !important;
+  border-top: 6px solid var(--folder-accent, #dc2626) !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42), 0 5px 0 #090608 !important;
+  transition: transform 0.18s cubic-bezier(0.22, 1.25, 0.36, 1), border-color 0.18s ease, box-shadow 0.18s ease !important;
+}
+#app .folder-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--folder-accent, #f97316) !important;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.54), 0 0 24px rgba(249, 115, 22, 0.2), 0 6px 0 #090608 !important;
+}
+#app .folder-card .folder-icon {
+  background: rgba(18, 14, 16, 0.72) !important;
+  border: 1.5px solid var(--folder-accent, #f97316) !important;
+  color: var(--folder-accent, #fbbf24) !important;
+}
+#app .folder-card strong { color: #fff !important; }
+#app .folder-card .folder-eyebrow { color: #fdba74 !important; }
+#app .folder-card .folder-description { color: #d6c7c1 !important; }
+#app .folder-card .folder-footer {
+  border-top-color: rgba(255, 255, 255, 0.09) !important;
+  color: var(--if-gold-soft) !important;
+}
+#app .room-foot {
+  border-top: 1px solid #3c2a31 !important;
+  color: var(--if-muted) !important;
+}
+#app .room-foot b { color: var(--if-gold) !important; }
+#app .install-app-button {
+  background: linear-gradient(135deg, #dc2626 0%, #f97316 100%) !important;
+  border: 1.5px solid #fdba74 !important;
+  color: #fff !important;
+  font-weight: 900 !important;
+  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.34);
+}
+
+/* 폴더 오버레이 다이얼로그 */
+#app .room-overlay .room-backdrop,
+#app .settings-overlay .settings-backdrop {
+  background: rgba(8, 5, 7, 0.8) !important;
+  backdrop-filter: blur(6px);
+}
+#app .room-dialog,
+#app .settings-panel {
+  background: linear-gradient(165deg, #21161c 0%, #150f13 100%) !important;
+  border: 2px solid rgba(249, 115, 22, 0.45) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78) !important;
+}
+#app .room-dialog-heading .room-eyebrow,
+#app .settings-heading small {
+  color: #fb923c !important;
+}
+#app .room-close,
+#app .settings-close {
+  background: #2b1d23 !important;
+  border: 1.5px solid #593d47 !important;
+  color: var(--if-cream) !important;
+}
+#app .room-close:hover,
+#app .settings-close:hover {
+  border-color: var(--if-gold) !important;
+  color: var(--if-gold-soft) !important;
+}
+
+/* 설정 창 내부 */
+#app .settings-group {
+  background: rgba(16, 11, 14, 0.72) !important;
+  border: 1px solid #3f2d34 !important;
+  border-radius: 14px;
+}
+#app .ifirst-aspect-pills button {
+  border-color: #553d46;
+  background: #1a1216;
+  color: #e6d8d3;
+}
+#app .ifirst-aspect-pills button[aria-pressed="true"] {
+  background: linear-gradient(135deg, #dc2626 0%, #f97316 100%);
+  border-color: #fde68a;
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.34), 0 3px 0 #090608;
+}
+#app .settings-panel input[type="range"] {
+  accent-color: #f97316;
+}
+#app .settings-test {
+  background: #2a1c22 !important;
+  border: 1.5px solid #f97316 !important;
+  color: #fde68a !important;
+}
+
+/* 요일 배너 & 장비실/운영 상단 탭 */
+#app .reference-day-banner {
+  background: linear-gradient(135deg, rgba(35, 22, 28, 0.96) 0%, rgba(22, 15, 19, 0.98) 100%) !important;
+  border: 1.5px solid #4b343e !important;
+  border-left: 6px solid #dc2626 !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
+}
+#app .reference-day-tabs button[aria-pressed="true"] {
+  background: linear-gradient(135deg, #dc2626 0%, #f97316 100%) !important;
+  border-color: #fde68a !important;
+  color: #fff !important;
+}
+#app #topBackHomeBtn,
+#app .back-link {
+  background: #271b21 !important;
+  border-color: #543b44 !important;
+  color: var(--if-cream) !important;
+}
+#app #topBackHomeBtn:hover,
+#app .back-link:hover {
+  border-color: var(--if-gold) !important;
+  color: var(--if-gold-soft) !important;
+}
+#app .reference-tool-nav {
+  background: rgba(26, 18, 22, 0.92) !important;
+  border-color: #46313a !important;
+}
+#app .reference-tool-nav button[aria-pressed="true"] {
+  border-color: var(--tab, #fbbf24) !important;
+}
+
+/* 4개 관 선택 바 & 프리셋 패널 조화 */
+#app .ifirst-branch-bar {
+  background: linear-gradient(135deg, #25191f, #191216) !important;
+  border-color: #4f3741 !important;
+  border-left-color: #f97316 !important;
+}
+#app .ifirst-branch-btn[aria-pressed="true"] {
+  background: linear-gradient(135deg, #dc2626 0%, #f97316 100%) !important;
+  border-color: #fde68a !important;
+  color: #fff !important;
+}
+#app .ifirst-branch-btn[aria-pressed="true"] .ifirst-branch-badge {
+  background: rgba(0, 0, 0, 0.25) !important;
+  color: #fde68a !important;
+}
+#app .ifirst-preset-panel {
+  background: #181115 !important;
+  border-color: #4b353e !important;
+  border-left-color: #fbbf24 !important;
+}
+#app .ifirst-preset-head h4 { color: #fde68a !important; }
+#app .ifirst-preset-save button {
+  background: linear-gradient(135deg, #dc2626, #f97316) !important;
+  border-color: #fdba74 !important;
+  color: #fff !important;
+}
+#app .toast {
+  background: linear-gradient(135deg, #2c1a20, #1c1216) !important;
+  border: 1.5px solid #f97316 !important;
+  color: #fff !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+}
