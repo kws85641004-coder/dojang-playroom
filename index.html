@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#13131b">
-  <meta name="description" content="우리 도장의 요일별 수련과 게임, 수업 타이머를 한 곳에서 시작해요.">
-  <title>도장 플레이룸 — 태권도 수업 스튜디오</title>
-  <link rel="icon" href="/mark.svg" type="image/svg+xml">
-  <link rel="manifest" href="/app.webmanifest">
-  <link rel="apple-touch-icon" href="/assets/install/icon-192.png">
+  <meta name="description" content="아이퍼스트 태권도의 요일별 수련과 게임, 수업 타이머, 출석·기록을 한 곳에서 시작해요.">
+  <title>아이퍼스트 플레이룸 — 태권도 수업 스튜디오</title>
+  <link rel="icon" href="/assets/install/ifirst-logo.png?v=20261211" type="image/png">
+  <link rel="manifest" href="/app.webmanifest?v=20261211">
+  <link rel="apple-touch-icon" href="/assets/install/ifirst-logo.png?v=20261211">
   <link rel="stylesheet" href="/styles.css?v=20261210-room11">
   <link rel="stylesheet" href="/week.css?v=20261210-room11">
   <link rel="stylesheet" href="/class-tools.css?v=20261210-room11">
@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="/poomsae-study.css?v=20261210-room11">
   <link rel="stylesheet" href="/poomsae-contest.css?v=20261210-room11">
   <link rel="stylesheet" href="/install-app.css?v=20261210-room11">
+  <link rel="stylesheet" href="/ifirst-upgrade.css?v=20261211-if1">
   <style>
     html,body,body.classroom-fit:not(.room-is-open){height:auto!important;min-height:100dvh;overflow-x:hidden;overflow-y:auto!important}
     body.classroom-fit .app-shell,.classroom-fit .app-shell{height:auto!important;min-height:100dvh}
@@ -174,11 +175,6 @@
     .ps-linked-frame img{width:auto!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;border-radius:12px!important}
     .ps-linked-tag{display:inline-block;padding:4px 10px;border-radius:999px;background:#223849;border:1px solid #71d7e5;color:#b8f3fa;font-size:clamp(12px,1.2vw,15px);font-weight:850;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
     .ps-linked-arrow{flex:none;font-size:clamp(18px,2.2vw,30px);font-weight:950;color:#71d7e5}
-    @media (max-width:640px){
-      #app .ps-photo-group[data-count="3"],#app .ps-photo-group[data-count="4"],#app .ps-photo-group[data-count="5"]{flex-wrap:wrap!important;height:auto!important}
-      #app .ps-photo-group[data-count="3"] .ps-linked-item,#app .ps-photo-group[data-count="4"] .ps-linked-item,#app .ps-photo-group[data-count="5"] .ps-linked-item{flex:1 1 42%;height:190px}
-      #app .ps-photo-group[data-count="3"] .ps-linked-arrow,#app .ps-photo-group[data-count="4"] .ps-linked-arrow,#app .ps-photo-group[data-count="5"] .ps-linked-arrow{display:none}
-    }
     .ps-gallery-linked-badge{display:inline-block;align-self:flex-start;padding:2px 7px;border-radius:6px;background:#244954;color:#9bedf6;font-size:12px;font-weight:800}
     #app .ps-caption{width:100%;height:116px;min-height:116px;max-height:116px;flex:none;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;overflow:hidden}
     #app .ps-action-label{font-size:clamp(22px,2.4vw,36px);line-height:1.22}
@@ -192,22 +188,19 @@
     #app .ps-care-card .ps-thumb{height:92px}
     #app .ps-gallery .ps-thumb img,#app .ps-care-card .ps-thumb img{width:auto!important;max-width:100%;height:100%;border-radius:8px}
 
-    /* 띠 묶는 법 · 도복 정리 방법 (크게보기 제거 + 1장/2장 최대 크기 표시) */
+    /* 띠 묶는 법 · 도복 정리 방법 */
     #app .ps-care-photos{width:100%!important;display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important;flex:none;height:clamp(340px,60dvh,640px)!important;min-height:320px!important;align-items:stretch!important;justify-items:stretch!important}
     #app .ps-care-photos[data-views="2"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
     #app .ps-care-photo{width:100%!important;max-width:100%!important;height:100%!important;display:flex!important;align-items:center!important;justify-content:center!important;background:transparent!important;border:0!important;border-radius:12px!important;overflow:hidden}
     #app .ps-care-photo img{width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;border-radius:12px!important}
     #app .ps-care-caption{width:100%;height:auto;min-height:82px;flex:none;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
-    @media (max-width:560px){#app .ps-care-photos[data-views="2"]{height:clamp(240px,46dvh,420px)!important}}
 
-    /* 공통 기출 범위 바 (품새 퀴즈 · 듣고 맞추기) */
+    /* 기출 범위 · 품새 퀴즈 · 듣고 맞추기 · 보고 맞추기 */
     .ps-range-bar{width:min(1040px,100%);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding-top:12px;border-top:1px solid #35495d}
     .ps-range-label{font-size:16px;font-weight:850;color:#9bedf6;margin-right:4px;white-space:nowrap}
     .ps-range-buttons{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
     #app .ps-studio .ps-range-btn{min-height:42px!important;min-width:56px;padding:6px 12px!important;font-size:15px!important;font-weight:850!important;border-radius:9px!important;background:#1d2b3a;border:1.5px solid #485d73;color:#c7d6e4}
     #app .ps-studio .ps-range-btn[aria-pressed="true"]{background:#295768!important;border-color:#71d7e5!important;color:#fff!important}
-
-    /* 품새 퀴즈 (중앙 큰 문제 -> 정답 보기 시 사진 크게 + 아래 작은 문제) */
     .ps-quiz-stage{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:16px;min-height:520px;padding:clamp(14px,2vw,24px);border:1px solid #465a70;border-radius:16px;background:#182534}
     .ps-quiz-card{width:100%;flex:1 1 auto;min-height:clamp(320px,52dvh,540px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
     .ps-quiz-prompt-center{width:100%;flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px 12px}
@@ -220,8 +213,6 @@
     .ps-quiz-answer-stance{font-size:17px;color:#b8d0df}
     .ps-quiz-controls{width:min(640px,100%);display:grid;grid-template-columns:1fr 1fr;gap:12px}
     #app .ps-studio .ps-quiz-btn{min-height:60px!important;font-size:clamp(19px,2.1vw,25px)!important;font-weight:900!important;border-radius:13px!important}
-
-    /* 듣고 맞추기 (중앙 대형 4지선다 + 하단 가로 조작 바 + 기출 범위) */
     .ps-listen-stage{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:18px;min-height:480px;padding:clamp(16px,2.2vw,28px);border:1px solid #465a70;border-radius:16px;background:#182534}
     .ps-listen-status-box{text-align:center;min-height:76px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px}
     .ps-listen-phase-big{font-size:clamp(24px,2.8vw,38px);font-weight:900;color:#fff;line-height:1.3;word-break:keep-all}
@@ -238,9 +229,6 @@
     .ps-listen-bar>*{flex:1 1 150px;min-height:56px!important;font-size:18px!important;font-weight:850!important;border-radius:12px!important}
     .ps-listen-bar .ps-listen-start{flex:1.5 1 200px;font-size:20px!important;font-weight:950!important}
     .ps-listen-select{background:#1b2a3a;color:#f6f7fb;border:1px solid #526276;padding:8px 12px;font-family:inherit;cursor:pointer}
-    @media (max-width:600px){.ps-listen-choices{grid-template-columns:1fr}}
-
-    /* 보고 맞추기 (큰 사진 + 사진 아래 전용 대형 정답 칸 + 컴팩트 버튼 줄) */
     .ps-look-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:520px;padding:16px;border:1px solid #465a70;border-radius:16px;background:#182534}
     .ps-look-idle{flex:1;width:100%;min-height:440px;display:flex;align-items:center;justify-content:center}
     .ps-look-start-btn{min-width:min(320px,82%);min-height:92px!important;font-size:clamp(30px,4vw,46px)!important;font-weight:950!important;border-radius:18px!important}
@@ -252,8 +240,6 @@
     #app .ps-studio .ps-look-btn{flex:0 1 130px;min-width:110px;min-height:50px!important;padding:8px 14px!important;font-size:18px!important;font-weight:900!important;border-radius:11px!important}
     #app .ps-studio .ps-look-auto-btn{flex:1 1 180px;min-height:50px!important;font-size:17px!important;font-weight:850!important;border-radius:11px!important}
     .ps-look-sec-select{flex:1 1 190px;min-height:50px;padding:8px 12px;border-radius:11px;border:1px solid #526276;background:#1b2a3a;color:#f6f7fb;font-family:inherit;font-size:17px;font-weight:750;cursor:pointer}
-
-    /* 품새 토너먼트 */
     .pc{width:100%;padding:clamp(14px,2vw,24px)}
     .pc-heading{flex-direction:column;align-items:center;text-align:center;gap:6px}
     .pc-setup{max-width:none!important;width:100%;margin-inline:auto}
@@ -263,23 +249,31 @@
 <body>
   <div id="app" class="app-shell" data-screen="home">
     <header class="topbar"><div class="bar-inner">
-      <a class="arcade-brand" href="/" data-go="home" aria-label="도장 플레이룸 홈"><span class="brand-pad"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#arcade"></use></svg></span><span>도장 플레이룸<small>수업을 여는 공간</small></span></a>
+      <a class="arcade-brand" href="/" data-go="home" aria-label="아이퍼스트 플레이룸 홈"><span class="brand-pad brand-pad-logo"><img src="/assets/install/ifirst-logo.png?v=20261211" alt="아이퍼스트 태권도"></span><span>아이퍼스트 플레이룸<small>아이퍼스트 태권도 수업 스튜디오</small></span></a>
       <div class="bar-actions"><button type="button" class="chrome-btn" id="soundToggle" aria-label="소리 끄기" aria-pressed="true" title="소리 끄기"><svg class="glyph sound-on" aria-hidden="true"><use href="/stage-icons.svg#speaker"></use></svg><svg class="glyph sound-off" aria-hidden="true"><use href="/stage-icons.svg#mute"></use></svg><span class="audio-on">소리 켜짐</span><span class="audio-off">소리 꺼짐</span></button><button type="button" class="chrome-btn settings-open-btn" id="settingsOpenBtn" aria-label="설정 열기" aria-expanded="false" aria-controls="settingsOverlay" title="설정" data-suppress-game-speech><span aria-hidden="true">⚙</span><span>설정</span></button><button type="button" class="chrome-btn" id="fullscreenBtn" aria-label="전체 화면" aria-pressed="false" title="전체 화면"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#expand"></use></svg><span>전체 화면</span></button></div>
     </div></header>
     <div class="workspace"><main id="main" class="main-content"><div class="room-home">
-      <header class="room-home-heading"><span class="room-eyebrow">DOJANG PLAYROOM</span><h1>오늘의 수업을 열어요</h1><p>필요한 폴더를 골라 시작해요.</p></header>
+      <header class="room-home-heading"><span class="room-eyebrow">IFIRST TAEKWONDO · PLAYROOM</span><h1>아이퍼스트 오늘의 수업을 열어요</h1><p>필요한 폴더를 골라 시작해요.</p></header>
       <section class="folder-section" aria-label="플레이룸 폴더"><div class="folder-grid">
         <button type="button" class="folder-card" data-room="equipment" style="--folder-accent:#55c9e8"><span class="folder-card-head"><span class="folder-icon"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#watch"></use></svg></span><span class="folder-eyebrow">바로 꺼내 쓰는 수업 도구</span></span><strong>장비실</strong><span class="folder-description">타이머 · 스톱워치 · 주사위<br>추첨·조 편성 · 반응 도전 · 폭탄 게임</span><span class="folder-footer"><span>폴더 열기</span><i aria-hidden="true">→</i></span></button>
         <button type="button" class="folder-card" data-room="classroom" style="--folder-accent:#a871ed"><span class="folder-card-head"><span class="folder-icon"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#gi"></use></svg></span><span class="folder-eyebrow">월요일부터 금요일까지</span></span><strong>수업 프로그램</strong><span class="folder-description">체력 · 도구 · 품새<br>겨루기 · 능력 피구</span><span class="folder-footer"><span>폴더 열기</span><i aria-hidden="true">→</i></span></button>
-        <button type="button" class="folder-card" data-room="operations" style="--folder-accent:#ff9158"><span class="folder-card-head"><span class="folder-icon"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#tools"></use></svg></span><span class="folder-eyebrow">우리 도장의 하루와 성장</span></span><strong>출석 기록</strong><span class="folder-description">출석 체크 · 얼굴출석 대기<br>스펙쌓기 · 줄넘기 기록실 · 입구 키오스크</span><span class="folder-footer"><span>폴더 열기</span><i aria-hidden="true">→</i></span></button>
+        <button type="button" class="folder-card" data-room="operations" style="--folder-accent:#ff9158"><span class="folder-card-head"><span class="folder-icon"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#tools"></use></svg></span><span class="folder-eyebrow">초등관 · 유아관 · 점프스타 · 플러스</span></span><strong>출석 기록</strong><span class="folder-description">출석 체크 · 얼굴출석 대기<br>스펙쌓기 · 줄넘기 기록실 · 입구 키오스크</span><span class="folder-footer"><span>폴더 열기</span><i aria-hidden="true">→</i></span></button>
       </div></section>
-      <footer class="room-foot"><span>도장 플레이룸</span><span>휴대폰 연결 코드 <b id="sessionCode">연결 중</b></span><button type="button" class="install-app-button" data-install-app data-suppress-game-speech>앱 설치</button></footer>
+      <footer class="room-foot"><span>아이퍼스트 플레이룸</span><span>휴대폰 연결 코드 <b id="sessionCode">연결 중</b></span><button type="button" class="install-app-button" data-install-app data-suppress-game-speech>앱 설치</button></footer>
     </div></main></div>
     <div id="roomOverlay" class="room-overlay" hidden></div>
     <div id="settingsOverlay" class="settings-overlay" hidden data-suppress-game-speech>
       <div class="settings-backdrop" data-close-settings></div>
       <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" tabindex="-1">
-        <header class="settings-heading"><div><small>DOJANG PLAYROOM</small><h2 id="settingsTitle">설정</h2><p>소리와 화면을 내 기기에 맞게 조절해요.</p></div><button id="settingsCloseBtn" class="settings-close" type="button" aria-label="설정 닫기">×</button></header>
+        <header class="settings-heading"><div><small>IFIRST PLAYROOM</small><h2 id="settingsTitle">설정</h2><p>소리와 화면 비율을 내 기기에 맞게 조절해요.</p></div><button id="settingsCloseBtn" class="settings-close" type="button" aria-label="설정 닫기">×</button></header>
+        <div class="settings-group">
+          <div class="settings-label"><label>화면 비율 모드</label><output>모든 기기 동일 비율</output></div>
+          <div class="ifirst-aspect-pills" role="group" aria-label="화면 비율 선택">
+            <button type="button" data-ifirst-aspect="fixed" aria-pressed="true">16:10 고정 (기본)<small>1280×800 동일 배치 유지</small></button>
+            <button type="button" data-ifirst-aspect="responsive" aria-pressed="false">기기 맞춤 (자동)<small>세로 화면·기기 크기에 맞춤</small></button>
+          </div>
+          <p>QR로 접속하는 심판 패드·품새 채점·발차기 챌린지 휴대폰 화면은 설정과 무관하게 모바일 전용 화면을 유지해요.</p>
+        </div>
         <div class="settings-group">
           <div class="settings-label"><label for="effectVolumeInput">효과음 볼륨</label><output id="effectVolumeValue" for="effectVolumeInput">100% · 이전 3배 음량</output></div>
           <input id="effectVolumeInput" type="range" min="0" max="300" step="10" value="100">
@@ -307,7 +301,7 @@
   <div id="joinScreen" class="join-screen hidden"></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <dialog id="installHelp" class="install-help" aria-labelledby="installHelpTitle" data-suppress-game-speech>
-    <h2 id="installHelpTitle">도장 플레이룸 앱 설치</h2>
+    <h2 id="installHelpTitle">아이퍼스트 플레이룸 앱 설치</h2>
     <p><strong>갤럭시·안드로이드:</strong> Chrome에서 오른쪽 위 ⋮ 메뉴를 열고 <strong>홈 화면에 추가 → 설치</strong>를 선택하세요.</p>
     <p><strong>아이폰·아이패드:</strong> Safari의 공유 메뉴에서 <strong>홈 화면에 추가</strong>를 누르세요.</p>
     <p>카카오톡이나 QR 앱 안에서 열었다면 먼저 Chrome 또는 Safari에서 다시 열어 주세요.</p>
@@ -334,6 +328,7 @@
   <script src="/class-tools.js?v=20261210-room14" defer></script>
   <script src="/poomsae-data.js?v=20261210-room11" defer></script>
   <script src="/poomsae-study.js?v=20261211-room19" defer></script>
+  <script src="/ifirst-upgrade.js?v=20261211-if1" defer></script>
   <script>
     (function () {
       /* 1. 품새 스튜디오 & 반응 게임 스크롤 위치 고정 */
