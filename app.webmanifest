@@ -1,17 +1,25 @@
 {
-  "id": "/",
-  "name": "도장 플레이룸",
-  "short_name": "도장 플레이룸",
-  "description": "태권도 수업 도구, 품새 학습, 실시간 심판 점수판과 출석을 한 곳에서 이용해요.",
-  "lang": "ko-KR",
+  "name": "아이퍼스트 플레이룸",
+  "short_name": "아이퍼스트",
+  "description": "아이퍼스트 태권도 수업 스튜디오 — 요일별 프로그램, 타이머, 출석·기록 관리",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "orientation": "landscape",
   "background_color": "#11111d",
   "theme_color": "#13131b",
   "icons": [
-    { "src": "/assets/install/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/assets/install/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/assets/install/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/assets/install/ifirst-logo.png?v=20261211",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/install/ifirst-logo.png?v=20261211",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
   ]
 }
