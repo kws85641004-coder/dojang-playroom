@@ -4,12 +4,12 @@
   const LEGACY_KEY = 'dojang-monday-interval-v1';
   const KEY = 'dojang-monday-interval-v2';
   const EXERCISES = ['가볍게 제자리 걷기', '작은 스쿼트', '줄 없이 리듬 점프', '한 발 균형'];
-  const LIMITS = {prep:[0,30,'준비 시간'], work:[5,600,'운동 시간'], rest:[0,300,'휴식 시간'], rounds:[1,30,'라운드']};
+  const LIMITS = {work:[5,600,'운동 시간'], rest:[0,300,'휴식 시간'], rounds:[1,30,'라운드']};
   const esc = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const fmt = seconds => `${String(Math.floor(seconds / 60)).padStart(2,'0')}:${String(seconds % 60).padStart(2,'0')}`;
 
   function defaults() {
-    return {prep:5, work:30, rest:15, rounds:4, title:'나의 체력 인터벌', exercises:[...EXERCISES]};
+    return {prep:0, work:30, rest:15, rounds:4, title:'나의 체력 인터벌', exercises:[...EXERCISES]};
   }
   function validate(config) {
     for (const [key,[min,max,label]] of Object.entries(LIMITS)) {
@@ -20,7 +20,7 @@
     if (!Array.isArray(config.exercises) || !config.exercises.length || config.exercises.some(x => typeof x !== 'string' || !x.trim())) {
       throw new Error('운동 이름을 한 줄에 하나씩 입력해 주세요.');
     }
-    return {...config, title:String(config.title || '나의 운동').trim() || '나의 운동', exercises:config.exercises.map(s => s.trim())};
+    return {...config, prep:0, title:String(config.title || '나의 운동').trim() || '나의 운동', exercises:config.exercises.map(s => s.trim())};
   }
 
   function mount(host) {
@@ -32,7 +32,7 @@
       if (raw) config = validate({...config, ...JSON.parse(raw)});
     } catch { notice = '저장된 설정을 읽지 못해 기본 시간으로 열었어요.'; }
     let status = 'idle', phase = 'work', round = 0, remaining = config.work * 1000;
-    let deadline = 0, handle = null;
+    let deadline = 0, handle = null, cancelPreparation = null, preparationToken = 0;
     let disposed = false;
     let draft, dirty = false;
     const live = () => !disposed && host.isConnected;
@@ -40,7 +40,7 @@
     const q = selector => host.querySelector(selector);
     const exercise = (at = round) => config.exercises[at % config.exercises.length];
     function resetDraft() {
-      draft = {title:config.title, prep:String(config.prep), work:String(config.work), rest:String(config.rest),
+      draft = {title:config.title, work:String(config.work), rest:String(config.rest),
         rounds:String(config.rounds), exercises:config.exercises.join('\n')};
       dirty = false;
     }
@@ -48,10 +48,13 @@
 
     function stop(quiet = false) {
       if (status === 'running') remaining = Math.max(0, deadline - now());
-      const active = status === 'running';
+      const active = status === 'running' || status === 'preparing';
+      preparationToken++;
+      cancelPreparation?.(); cancelPreparation = null;
       clearInterval(handle); handle = null;
       deadline = 0;
       if (status === 'running') status = 'paused';
+      else if (status === 'preparing') { status = 'idle'; phase = 'work'; remaining = config.work * 1000; }
       if (active && !quiet) window.clockAudio?.stop?.();
     }
     function persist() {
@@ -69,7 +72,7 @@
     }
     function setNotice(message) { if (q('#miNotice')) q('#miNotice').textContent = message; }
     function readDraft() {
-      for (const field of ['title','prep','work','rest','rounds','exercises']) {
+      for (const field of ['title','work','rest','rounds','exercises']) {
         draft[field] = q(`#mi${field[0].toUpperCase()}${field.slice(1)}`).value;
       }
       dirty = draft.title !== config.title || draft.exercises !== config.exercises.join('\n')
@@ -87,10 +90,10 @@
       host.innerHTML = `<section class="mi-clock" data-mi-mode="${mode}" aria-label="인터벌 타이머">
         <div class="mi-main"><header class="mi-heading"><div><span class="ml-kicker">MONDAY / INTERVAL</span><h2 id="miTitleDisplay">${esc(config.title)}</h2></div><span class="mi-mode-tag">인터벌</span></header>
         <div class="mi-stage" data-mi-stage><div class="mi-state"><b id="miPhase"></b><span id="miSessionState"></span></div><div class="mi-digit" id="miClock" role="timer" aria-label="현재 단계 남은 시간"></div><span class="mi-exercise-label" id="miExerciseLabel">지금 할 운동</span><h3 id="miExercise"></h3><p id="miNext"></p><p class="mi-preparation" id="miPreparation" role="status" aria-live="polite"></p></div>
-        <div class="mi-progress-line"><div class="mi-round-ring" id="miProgress" role="progressbar" aria-label="전체 라운드 진행" aria-valuemin="0" aria-valuemax="${config.rounds}"><span id="miRoundNumber"></span></div><div class="mi-progress-copy"><span class="mi-caption">ROUND PROGRESS</span><b id="miRound"></b><span>전체 남은 시간 <strong id="miTotalRemaining"></strong></span></div><div class="mi-total"><span>총 준비 + 운동 + 휴식</span><b>${fmt(config.prep + (config.work + config.rest) * config.rounds)}</b></div></div>
+        <div class="mi-progress-line"><div class="mi-round-ring" id="miProgress" role="progressbar" aria-label="전체 라운드 진행" aria-valuemin="0" aria-valuemax="${config.rounds}"><span id="miRoundNumber"></span></div><div class="mi-progress-copy"><span class="mi-caption">ROUND PROGRESS</span><b id="miRound"></b><span>전체 남은 시간 <strong id="miTotalRemaining"></strong></span></div><div class="mi-total"><span>총 운동 + 휴식</span><b>${fmt((config.work + config.rest) * config.rounds)}</b></div></div>
         <div class="mi-actions"><button type="button" id="miToggle"></button><button type="button" id="miReset">처음부터</button><button type="button" class="ifirst-timer-voice-btn" data-timer-voice-toggle aria-pressed="true">🔊 숫자 음성 켜짐</button></div></div>
         <aside class="mi-settings ${dirty ? 'mi-dirty' : ''}" aria-label="시간과 운동 설정"><div class="mi-settings-heading"><span class="ml-kicker">MAKE IT YOURS</span><h3>내 운동 설정</h3><p>시간을 조절하고, 적용한 뒤 시작해요.</p></div>
-        <div class="mi-fields">${stepper('prep','준비','초')}${stepper('work','운동','초')}${stepper('rest','휴식','초')}${stepper('rounds','라운드','회')}</div>
+        <div class="mi-fields">${stepper('work','운동','초')}${stepper('rest','휴식','초')}${stepper('rounds','라운드','회')}</div>
         <div class="mi-presets" role="group" aria-label="시간 빠른 설정"><button type="button" data-mi-preset="interval">기본 인터벌 <small>30 / 15 × 4</small></button><button type="button" data-mi-preset="easy">가볍게 <small>15 / 15 × 4</small></button></div>
         <details class="mi-more"><summary>운동 제목 · 운동 순서 편집</summary>
         <label class="mi-list-label" for="miTitle">운동 제목</label><input id="miTitle" type="text" value="${esc(draft.title)}" maxlength="100">
@@ -125,24 +128,25 @@
     }
     function update() {
       if (!live()) { stop(); return; }
-      const preparing = phase === 'prep', finished = status === 'finished';
-      q('#miClock').textContent = fmt(Math.ceil(remaining / 1000));
-      q('#miPhase').textContent = finished ? '모두 완료!' : status === 'idle' ? '준비됐나요?' : preparing ? '준비 시간' : phase === 'work' ? '운동' : '휴식';
-      q('#miSessionState').textContent = status === 'paused' ? '일시정지' : phase === 'rest' && round === config.rounds - 1 ? '마지막 휴식' : preparing ? '설정한 준비 시간 측정 중' : '';
+      const preparing = status === 'preparing' || phase === 'prep', finished = status === 'finished';
+      q('#miClock').textContent = status === 'idle' ? '준비됐나요?' : fmt(Math.ceil(remaining / 1000));
+      q('#miClock').classList.toggle('mi-clock-ready', status === 'idle');
+      q('#miPhase').textContent = finished ? '모두 완료!' : status === 'idle' ? '시작 준비' : preparing ? '준비 중' : phase === 'work' ? '운동' : '휴식';
+      q('#miSessionState').textContent = status === 'paused' ? '일시정지' : phase === 'rest' && round === config.rounds - 1 ? '마지막 휴식' : preparing ? '준비 음성 후 2초 뒤 시작' : '';
       q('[data-mi-stage]').className = `mi-stage mi-${preparing || status === 'idle' ? 'ready' : finished ? 'finished' : phase}`;
       q('#miExercise').textContent = exercise();
       q('#miExerciseLabel').textContent = phase === 'rest' ? '방금 한 운동 · 지금은 쉬어요' : '지금 할 운동';
       q('#miNext').textContent = finished ? '오늘의 운동을 모두 마쳤어요.' : round < config.rounds - 1 ? `다음 운동 · ${exercise(round + 1)}` : phase === 'rest' ? '마지막 휴식 · 이번 휴식을 마치면 모두 완료해요.' : config.rest ? '다음 · 마지막 휴식 후 모두 완료해요.' : '이번 운동을 마치면 모두 완료해요.';
-      q('#miPreparation').textContent = status === 'paused' ? '남은 시간 그대로 바로 이어서 시작해요.' : finished ? '모두 수고했어요!' : preparing ? '설정한 준비 시간이 끝나면 바로 운동해요. 언제든 일시정지할 수 있어요.' : `시작 즉시 측정해요. 준비 시간 ${config.prep}초는 전체 시간에 포함돼요. 바로 운동하려면 준비를 0초로 설정해요.`;
+      q('#miPreparation').textContent = status === 'paused' ? '남은 시간 그대로 바로 이어서 시작해요.' : finished ? '모두 수고했어요!' : preparing ? '준비 음성이 끝나고 2초 뒤 “운동 시작” 안내와 함께 측정해요.' : status === 'idle' ? '시작을 누르면 준비 음성 뒤 2초 후 운동을 시작해요.' : '';
       q('#miRound').textContent = `${round + 1} / ${config.rounds} 세트`;
       q('#miRoundNumber').textContent = `${finished ? config.rounds : round + 1}`;
-      const total = (config.prep + (config.work + config.rest) * config.rounds) * 1000;
+      const total = ((config.work + config.rest) * config.rounds) * 1000;
       const progress = Math.min(1, Math.max(0, 1 - remainingTotal() / total));
       q('#miProgress').style.setProperty('--mi-progress', `${progress * 360}deg`);
       q('#miProgress').setAttribute('aria-valuenow', String(Number((progress * config.rounds).toFixed(2))));
       q('#miProgress').setAttribute('aria-valuetext', `${round + 1} / ${config.rounds} 라운드, ${Math.round(progress * 100)}% 완료`);
       q('#miTotalRemaining').textContent = fmt(Math.ceil(remainingTotal() / 1000));
-      q('#miToggle').textContent = status === 'running' ? '일시정지' : status === 'paused' ? '계속하기' : finished ? '다시 시작' : '시작';
+      q('#miToggle').textContent = status === 'running' || preparing ? '일시정지' : status === 'paused' ? '계속하기' : finished ? '다시 시작' : '시작';
     }
     function finish() {
       stop(true); status = 'finished'; remaining = 0;
@@ -167,21 +171,45 @@
     }
     function run() {
       const resuming = status === 'paused';
-      status = 'running'; deadline = now() + remaining;
-      update(); handle = setInterval(tick, 100);
-      window.clockAudio?.[resuming ? 'resume' : 'start']?.(Math.ceil(remaining / 1000));
+      if (resuming) {
+        status = 'running'; deadline = now() + remaining;
+        update(); handle = setInterval(tick, 100);
+        window.clockAudio?.resume?.(Math.ceil(remaining / 1000));
+        return;
+      }
+      status = 'preparing'; phase = 'work'; remaining = config.work * 1000;
+      const token = ++preparationToken;
+      const begin = () => {
+        if (!live() || status !== 'preparing' || token !== preparationToken) return;
+        cancelPreparation = null; status = 'running'; deadline = now() + remaining;
+        update(); handle = setInterval(tick, 100);
+      };
+      const onPhase = () => { if (live() && status === 'preparing' && token === preparationToken) update(); };
+      update();
+      try {
+        if (typeof window.clockAudio?.prepare === 'function') {
+          cancelPreparation = window.clockAudio.prepare(null, {gapMs:2000,startText:'운동 시작',onPhase,onStart:begin});
+        } else {
+          const timer = setTimeout(begin, 3000);
+          cancelPreparation = () => clearTimeout(timer);
+        }
+      } catch {
+        const timer = setTimeout(begin, 3000);
+        cancelPreparation = () => clearTimeout(timer);
+      }
     }
     function toggle() {
       if (status === 'running') { tick(); stop(); update(); return; }
       readDraft();
       if (dirty) { setNotice('변경한 설정을 먼저 적용·저장해 주세요.'); return; }
       if (status === 'finished') { round = 0; phase = 'work'; remaining = config.work * 1000; status = 'idle'; }
+      if (status === 'preparing') { stop(); update(); return; }
       if (status === 'paused') { run(); return; }
       // Do not call pauseClocksForNavigation: it would close this tool's own MondayLab host.
       if (typeof stopTimer === 'function') stopTimer(true);
       window.pauseDodgeClock?.(true); window.pauseDayClocks?.(true); window.stopClassToolSessions?.();
-      phase = config.prep > 0 ? 'prep' : 'work';
-      remaining = (config.prep > 0 ? config.prep : config.work) * 1000;
+      phase = 'work';
+      remaining = config.work * 1000;
       run();
     }
     function reset() {

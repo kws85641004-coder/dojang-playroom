@@ -790,8 +790,8 @@
   }
   function saveKickPresets(list) { try { localStorage.setItem(KICK_PRESETS_KEY, JSON.stringify(list)); } catch (_) {} }
 
-  const kc = { open: false, cfg: loadKickCountConfig(), index: 0, count: 0, status: 'idle', timer: null, beatTimer: null, cancelPrep: null, restLeft: 0, deadline: 0, remainingMs: null, pausedPhase: null, host: null };
-  function stopKickCountTimers() { clearTimeout(kc.timer); kc.timer = null; clearTimeout(kc.beatTimer); kc.beatTimer = null; if (typeof kc.cancelPrep === 'function') kc.cancelPrep(); kc.cancelPrep = null; }
+  const kc = { open: false, cfg: loadKickCountConfig(), index: 0, count: 0, status: 'idle', timer: null, beatTimer: null, cancelPrep: null, prepToken: 0, restLeft: 0, deadline: 0, remainingMs: null, pausedPhase: null, host: null };
+  function stopKickCountTimers() { kc.prepToken++; clearTimeout(kc.timer); kc.timer = null; clearTimeout(kc.beatTimer); kc.beatTimer = null; if (typeof kc.cancelPrep === 'function') kc.cancelPrep(); kc.cancelPrep = null; }
   function pauseKickCount() {
     if (kc.status === 'running' || kc.status === 'resting') { kc.pausedPhase = kc.status; kc.remainingMs = Math.max(0, kc.deadline - performance.now()); }
     stopKickCountTimers(); kc.status = 'paused'; window.clockAudio?.stop?.(); paintKickCountStage();
@@ -813,13 +813,13 @@
     root.querySelector('[data-kc-target]').textContent = `/ ${item.target}회`;
     root.querySelector('[data-kc-bar]').style.width = `${item.target > 0 ? Math.min(100, (kc.count / item.target) * 100) : 0}%`;
     let phase = `삐! 신호음에 맞춰 힘차게 발차기! (${kc.cfg.intervalSec.toFixed(1)}초 간격)`;
-    if (kc.status === 'preparing') phase = '준비… 곧 신호음이 울립니다!';
+    if (kc.status === 'preparing') phase = '준비 음성이 끝난 뒤 2초 후 신호음과 함께 시작해요.';
     else if (kc.status === 'running') phase = `신호음 진행 중 · ${kc.cfg.intervalSec.toFixed(1)}초마다 삐!`;
     else if (kc.status === 'resting') phase = `종목 완료! ${kc.restLeft}초 뒤 다음 발차기 시작`;
     else if (kc.status === 'paused') phase = '일시정지 중이에요. 계속하기를 누르면 이어서 카운트해요.';
     else if (kc.status === 'finished') phase = '🎉 모든 발차기 목표를 완료했어요!';
     root.querySelector('[data-kc-phase]').textContent = phase;
-    root.querySelector('[data-kc-toggle]').textContent = kc.status === 'running' || kc.status === 'resting' ? '일시정지' : kc.status === 'paused' ? '계속하기' : kc.status === 'finished' ? '다시 시작' : '시작';
+    root.querySelector('[data-kc-toggle]').textContent = kc.status === 'running' || kc.status === 'resting' || kc.status === 'preparing' ? '일시정지' : kc.status === 'paused' ? '계속하기' : kc.status === 'finished' ? '다시 시작' : '시작';
     const skipBtn = root.querySelector('[data-kc-skip]');
     if (skipBtn) skipBtn.disabled = kc.index + 1 >= kc.cfg.items.length;
     root.querySelectorAll('.ifirst-kc-item').forEach((el, i) => el.classList.toggle('is-active', i === kc.index));
@@ -867,12 +867,32 @@
     stopKickCountTimers();
     const resuming = kc.status === 'paused' && kc.remainingMs != null;
     if (kc.status === 'finished') { kc.index = 0; kc.count = 0; }
-    kc.status = resuming ? kc.pausedPhase || 'running' : 'running';
+    kc.status = resuming ? kc.pausedPhase || 'running' : 'preparing';
     kc.deadline = performance.now() + (resuming ? kc.remainingMs : 0);
-    paintKickCountStage(); window.clockAudio?.[resuming ? 'resume' : 'start']?.(null);
-    if (kc.status === 'resting') kickRestTick();
-    else if (resuming) scheduleKickBeat();
-    else doKickBeat();
+    paintKickCountStage();
+    if (resuming) {
+      window.clockAudio?.resume?.(null);
+      if (kc.status === 'resting') kickRestTick(); else scheduleKickBeat();
+      return;
+    }
+    const token = kc.prepToken;
+    const begin = () => {
+      if (!kc.open || !kc.host?.isConnected || kc.status !== 'preparing' || token !== kc.prepToken) return;
+      kc.cancelPrep = null; kc.status = 'running'; kc.deadline = performance.now();
+      paintKickCountStage(); doKickBeat();
+    };
+    const onPhase = () => { if (kc.open && kc.status === 'preparing' && token === kc.prepToken) paintKickCountStage(); };
+    try {
+      if (typeof window.clockAudio?.prepare === 'function') {
+        kc.cancelPrep = window.clockAudio.prepare(null, {gapMs:2000,startText:'',onPhase,onStart:begin});
+      } else {
+        const timer = setTimeout(begin, 3000);
+        kc.cancelPrep = () => clearTimeout(timer);
+      }
+    } catch {
+      const timer = setTimeout(begin, 3000);
+      kc.cancelPrep = () => clearTimeout(timer);
+    }
   }
   function renderKickCountPanel(tabsBar) {
     closeKickCountPanel();

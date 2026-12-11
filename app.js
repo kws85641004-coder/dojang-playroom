@@ -195,14 +195,15 @@ function applyScrollLayout(){
   document.body.classList.toggle('classroom-fit', !!fit && location.pathname !== '/join');
 }
 
-window.prepareClassClock=function(initialSecs,{onPhase=()=>{},onStart=()=>{}}={}){
+window.prepareClassClock=function(initialSecs,{onPhase=()=>{},onStart=()=>{},gapMs=2000,startText='시작'}={}){
   let active=true,timeout=null,nativeCancel=null;
   const phase=value=>{if(active)onPhase(value)};
   const start=()=>{if(!active)return;active=false;clearTimeout(timeout);onStart()};
   if(typeof window.clockAudio?.prepare==='function'){
-    nativeCancel=window.clockAudio.prepare(initialSecs,{onPhase:phase,onStart:start});
-  }else{
-    phase('ready');timeout=setTimeout(()=>{phase('gap');timeout=setTimeout(()=>{phase('start');timeout=setTimeout(start,1010)},1000)},1020);
+    try{nativeCancel=window.clockAudio.prepare(initialSecs,{gapMs,startText,onPhase:phase,onStart:start});}catch{}
+  }
+  if(typeof nativeCancel!=='function'){
+    phase('ready');timeout=setTimeout(()=>{phase('gap');timeout=setTimeout(()=>{phase('start');timeout=setTimeout(start,1010)},gapMs)},1020);
   }
   return ()=>{if(!active)return;active=false;clearTimeout(timeout);nativeCancel?.()};
 };
@@ -212,7 +213,7 @@ function cancelClockPreparation(clock){
   const cancel=clock.cancelPreparation;clock.cancelPreparation=null;cancel?.();
 }
 function paintClockButton(button,clock,idle,running='일시정지'){
-  if(!button)return;button.textContent=clock.running||clock.on?running:idle;
+  if(!button)return;button.textContent=clock.running||clock.on||clock.preparing?running:idle;
   button.classList.remove('clock-preparing');
 }
 // Local measurement uses a monotonic deadline; epoch deadlines remain available
@@ -223,11 +224,18 @@ function setClassClockDeadline(clock,remainingMs){clock.remainingMs=Math.max(0,r
 function beginClockMeasurement(clock,initialSecs,{isCurrent,paint,onStart}){
   cancelClockPreparation(clock);
   if(!isCurrent())return;
-  if(!clock.hasStarted)clock.remainingMs=null;
   const resuming=!!clock.hasStarted;
-  clock.hasStarted=true;
-  onStart();paint();
-  window.clockAudio?.[resuming?'resume':'start']?.(initialSecs);
+  if(!resuming)clock.remainingMs=null;
+  if(resuming){clock.preparing=false;onStart();paint();window.clockAudio?.resume?.(initialSecs);return}
+  const token=clock.preparationToken;
+  clock.preparing=true;clock.phase='ready';
+  const valid=()=>clock.preparationToken===token&&clock.preparing&&isCurrent();
+  const cancel=window.prepareClassClock(initialSecs,{
+    gapMs:2000,startText:'시작',
+    onPhase:phase=>{if(!valid())return;clock.phase=phase;paint()},
+    onStart:()=>{if(!valid())return;clock.preparing=false;clock.phase='';clock.cancelPreparation=null;clock.hasStarted=true;onStart();paint()}
+  });
+  clock.cancelPreparation=cancel;paint();
 }
 
 const $=s=>document.querySelector(s); const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -678,6 +686,11 @@ function showView(view){
       applyScrollLayout();
       return;
     }
+    if(chosenDay==='화요일'){
+      main.innerHTML='<section class="program-view" data-day="화요일" aria-label="화요일 수업"></section>';
+      applyScrollLayout();
+      return;
+    }
     if(chosenDay==='금요일'){
       if(!state.draftChoiceIds.length) rollThreeChoices();
       main.innerHTML=`<div class="program-view">${dayHeaderShell('금요일','능력 피구 · 몸으로 말해요')}<div id="activityRoot"></div></div>`;
@@ -766,7 +779,7 @@ function drawTimer(){
   const r=$('#activityRoot');if(!r)return;
   if(state.timer.running)state.timer.left=Math.ceil(classClockRemaining(state.timer)/1000);
   const elapsed=Math.max(0,state.timer.total-state.timer.left),progress=Math.min(100,elapsed/Math.max(1,state.timer.total)*100);
-  r.innerHTML=`<section class="timer-screen reference-timer" aria-label="수업 타이머"><div class="rt-display"><span class="rt-label">수업 타이머 · 카운트다운</span><div class="timer-mode">${state.timer.mode==='운동'?'운동 시간':'휴식 시간'}</div><div class="timer-value" id="timerValue">${fmt(state.timer.left)}</div><div class="timer-progress" id="timerProgressTrack" role="progressbar" aria-label="경과 시간" aria-valuemin="0" aria-valuemax="${state.timer.total}" aria-valuenow="${elapsed}"><span id="timerProgress" style="width:${progress}%"></span></div><div class="timer-progress-caption"><span id="timerElapsed">경과 ${fmt(elapsed)}</span><span>전체 ${fmt(state.timer.total)}</span></div></div><aside class="rt-settings"><div class="timer-controls"><button class="primary" data-action="toggle">${state.timer.running?'일시정지':state.timer.left<=0?'다시 시작':state.timer.left<state.timer.total?'계속하기':'시작'}</button><button data-action="reset">리셋</button></div><div class="timer-presets">${[10,30,60,90,120,180,300].map(s=>`<button data-preset="${s}" class="${state.timer.total===s?'selected':''}">${s===90?'1분 30초':s<60?s+'초':s/60+'분'}</button>`).join('')}</div><div class="rt-adjust"><button data-action="minus">− 30초</button><button data-action="plus">+ 30초</button></div><div class="rt-custom"><label>직접 입력 <span><input id="timerMinutes" type="number" min="0" max="99" value="${Math.floor(state.timer.total/60)}" inputmode="numeric" aria-label="타이머 분"> 분 <input id="timerSeconds" type="number" min="0" max="59" value="${state.timer.total%60}" inputmode="numeric" aria-label="타이머 초"> 초</span></label><button id="timerApply">맞추기</button></div><div class="mode-toggle"><button data-mode="운동" class="${state.timer.mode==='운동'?'selected':''}">운동 시간</button><button data-mode="휴식" class="${state.timer.mode==='휴식'?'selected':''}">휴식 시간</button></div><p class="rt-audio-note">시작 즉시 측정 · 10초마다 지난 시간 안내<br>끝나면 큰 부저음으로 알려요.</p></aside></section>`;
+  r.innerHTML=`<section class="timer-screen reference-timer" aria-label="수업 타이머"><div class="rt-display"><span class="rt-label">수업 타이머 · 카운트다운</span><div class="timer-mode">${state.timer.mode==='운동'?'운동 시간':'휴식 시간'}</div><div class="timer-value" id="timerValue">${fmt(state.timer.left)}</div><div class="timer-progress" id="timerProgressTrack" role="progressbar" aria-label="경과 시간" aria-valuemin="0" aria-valuemax="${state.timer.total}" aria-valuenow="${elapsed}"><span id="timerProgress" style="width:${progress}%"></span></div><div class="timer-progress-caption"><span id="timerElapsed">경과 ${fmt(elapsed)}</span><span>전체 ${fmt(state.timer.total)}</span></div></div><aside class="rt-settings"><div class="timer-controls"><button class="primary" data-action="toggle">${state.timer.running||state.timer.preparing?'일시정지':state.timer.left<=0?'다시 시작':state.timer.left<state.timer.total?'계속하기':'시작'}</button><button data-action="reset">리셋</button></div><div class="timer-presets">${[10,30,60,90,120,180,300].map(s=>`<button data-preset="${s}" class="${state.timer.total===s?'selected':''}">${s===90?'1분 30초':s<60?s+'초':s/60+'분'}</button>`).join('')}</div><div class="rt-adjust"><button data-action="minus">− 30초</button><button data-action="plus">+ 30초</button></div><div class="rt-custom"><label>직접 입력 <span><input id="timerMinutes" type="number" min="0" max="99" value="${Math.floor(state.timer.total/60)}" inputmode="numeric" aria-label="타이머 분"> 분 <input id="timerSeconds" type="number" min="0" max="59" value="${state.timer.total%60}" inputmode="numeric" aria-label="타이머 초"> 초</span></label><button id="timerApply">맞추기</button></div><div class="mode-toggle"><button data-mode="운동" class="${state.timer.mode==='운동'?'selected':''}">운동 시간</button><button data-mode="휴식" class="${state.timer.mode==='휴식'?'selected':''}">휴식 시간</button></div><p class="rt-audio-note">준비 음성 후 2초 뒤 시작 안내와 함께 측정<br>끝나면 큰 부저음으로 알려요.</p></aside></section>`;
   r.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{state.timer.mode=b.dataset.mode;drawTimer()});
   state.timer.node=r.querySelector('#timerValue');
   r.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{stopTimer();state.timer.hasStarted=false;state.timer.total=state.timer.left=+b.dataset.preset;drawTimer()});
@@ -1148,7 +1161,7 @@ function renderRoyFridayDodge(){
 
   if(state.dodgePlaying){
     const showBar=state.view==='week'&&chosenDay==='금요일';
-    r.innerHTML=`${showBar?fridaySubbarHtml('dodge'):''}<section class="dodge-match" aria-label="능력 피구 경기장"><header><span>DODGE ARENA · 한 판 능력 · 양팀 공통</span><h2>능력 피구</h2></header><p class="dodge-match-status" role="status">${esc(dodgeMatchStatus())}</p><div class="dodge-match-clock" role="timer" aria-label="남은 경기 시간">${fmt(state.dodgeTimerLeft)}</div><div class="dodge-match-progress" role="progressbar" aria-label="남은 경기 시간" aria-valuemin="0" aria-valuemax="${state.dodgeTimerSec}" aria-valuenow="${state.dodgeTimerLeft}"><span></span></div><article class="dodge-active-power" style="--power:${tm.border}"><small>이번 판의 공통 능력</small><h3>${esc(p.name)}</h3><p>${esc(p.desc)}</p></article><div class="dodge-match-actions"><button type="button" id="dodgeStartBtn">일시정지</button><button type="button" id="dodgeResetMatchBtn">경기 시간 초기화</button><button type="button" id="dodgeStopMatchBtn">경기 종료 · 능력 다시 고르기</button></div><div class="dodge-match-tools">${timerVoiceToggleButtonHtml()}</div></section>`;
+    r.innerHTML=`${showBar?fridaySubbarHtml('dodge'):''}<section class="dodge-match" aria-label="능력 피구 경기장"><header><span>DODGE ARENA · 한 판 능력 · 양팀 공통</span><h2>능력 피구</h2></header><p class="dodge-match-status" role="status">${esc(dodgeMatchStatus())}</p><div class="dodge-match-clock" role="timer" aria-label="남은 경기 시간">${fmt(state.dodgeTimerLeft)}</div><div class="dodge-match-progress" role="progressbar" aria-label="남은 경기 시간" aria-valuemin="0" aria-valuemax="${state.dodgeTimerSec}" aria-valuenow="${state.dodgeTimerLeft}"><span></span></div><article class="dodge-active-power" style="--power:${tm.border}"><small>이번 판의 공통 능력</small><h3>${esc(p.name)}</h3><p>${esc(p.desc)}</p></article><div class="dodge-match-actions"><button type="button" id="dodgeStartBtn">일시정지</button><button type="button" id="dodgeResetMatchBtn">경기 시간 초기화</button><button type="button" id="dodgeStopMatchBtn">경기 종료 · 능력 다시 고르기</button>${timerVoiceToggleButtonHtml()}</div></section>`;
     if(showBar) wireFridaySubbar(r);
     window.syncTimerVoiceControls?.();
     updateDodgeMatchStage();
@@ -1475,7 +1488,7 @@ function drawKick(){
   const rankModalHtml=kb.showRank?`<div class="kick-rank-overlay"><section role="dialog" aria-modal="true" aria-label="최종 순위"><header><h2>최종 순위</h2><button type="button" id="closeRankBtn">닫기</button></header>${ranked.map((p,idx)=>`<article><b>${idx+1}위</b><strong>${esc(p.name||'도전자')}</strong><span>${getRoundHits(p)}회 <small>파워 ${p.best||0}점</small></span></article>`).join('')||'<p>아직 연결된 도전자가 없어요.</p>'}</section></div>`:'';
   const qrPanelHtml=kb.showQr?`<section class="kick-qr" aria-label="휴대폰 참가 QR"><img alt="빈 팀 자동 배정 QR 코드" src="${kickQrSrc}"><div><h2>휴대폰으로 챌린지 참가</h2><p>이 QR은 가장 앞의 빈 팀에 자동 배정해요.<br>팀 카드의 QR은 해당 팀에 바로 연결돼요.<br>이름 입력 없이 참가 · 연결 코드 <b>${esc(state.session)}</b></p><button type="button" id="hideQrBtn">QR 숨기기</button> <a href="/join?mode=solo" target="_blank" rel="noopener">휴대폰 혼자 측정</a></div></section>`:'';
   r.innerHTML=`<section class="kick-room kick-room-dense kick-room-fixed18 ${kb.showQr?'kick-qr-open':''}"><header class="sport-heading"><div><span>휴대폰 센서로 함께하는</span><h2>타격 챌린지</h2><small data-wake-status>${esc(screenWake.message)}</small></div><div class="kick-join-controls"><span class="kick-connected-count">연결 ${joinedList.length} / ${teamCount}</span><button type="button" id="toggleQrBtn" aria-expanded="${kb.showQr}">${kb.showQr?'QR 숨기기':'참가 QR 보기'}</button></div></header>
-  <div class="kick-clock-bar"><div class="kick-clock" role="timer">${fmt(kb.left)}</div><div class="kick-clock-controls"><span class="kick-phase">${kb.running?'측정 중':kb.preparing?'준비 중':'시작 대기'}</span><div class="kick-presets">${[10,20,30,60].map(sec=>`<button type="button" data-ksec="${sec}" aria-pressed="${kb.duration===sec}">${sec}초</button>`).join('')}${timerVoiceToggleButtonHtml()}</div><div class="kick-actions"><button type="button" id="kickStartBtn" class="sport-primary">${kb.running?'일시정지':kb.hasStarted?'계속하기':'시작'}</button><button type="button" id="kickResetBtn">라운드 초기화</button><button type="button" id="kickParticipantsResetBtn">참가자 초기화</button><button type="button" id="kickRankBtn">순위 보기</button></div></div></div>
+  <div class="kick-clock-bar"><div class="kick-clock" role="timer">${fmt(kb.left)}</div><div class="kick-clock-controls"><span class="kick-phase">${kb.running?'측정 중':kb.preparing?'준비 중':'시작 대기'}</span><div class="kick-presets">${[10,20,30,60].map(sec=>`<button type="button" data-ksec="${sec}" aria-pressed="${kb.duration===sec}">${sec}초</button>`).join('')}${timerVoiceToggleButtonHtml()}</div><div class="kick-actions"><button type="button" id="kickStartBtn" class="sport-primary">${kb.running||kb.preparing?'일시정지':kb.hasStarted?'계속하기':'시작'}</button><button type="button" id="kickResetBtn">라운드 초기화</button><button type="button" id="kickParticipantsResetBtn">참가자 초기화</button><button type="button" id="kickRankBtn">순위 보기</button></div></div></div>
   ${qrPanelHtml}<div class="kick-sensor-panels">${kickSettingsMarkup()}</div>
   <div class="kick-teams kick-many kick-grid-6x3" style="--kick-cols:${cols}">${cardsHtml}</div></section>${rankModalHtml}`;
   window.syncTimerVoiceControls?.();
@@ -1907,8 +1920,6 @@ function drawJoin(){
           <span class="kick-hold-label" id="kickHoldLabel">🔒 한 손가락으로 2.5초 꾹 눌러 잠금 해제</span>
         </button>
         <div class="kick-unlock-confirm" id="kickUnlockConfirm" hidden>
-          <button type="button" id="kickKeepLockBtn">계속 잠금</button>
-          <button type="button" id="kickFullscreenRetryBtn">전체화면</button>
           <button type="button" id="kickLockReconnectBtn">🔄 다시 접속</button>
           <button type="button" id="kickConfirmExitBtn" class="is-danger">나가기</button>
         </div>
@@ -1940,7 +1951,7 @@ function drawJoin(){
   if(holdBtn && holdFill && holdLabel && confirmBox){
     const HOLD_MS = 2500;
     let activePointer = null;
-    let startX = 0, startY = 0, startedAt = 0, rafId = 0, autoRelock = null;
+    let startX = 0, startY = 0, startedAt = 0, rafId = 0;
     const resetHold = () => {
       activePointer = null;
       cancelAnimationFrame(rafId);
@@ -1958,11 +1969,6 @@ function drawJoin(){
         resetHold();
         holdBtn.hidden = true;
         confirmBox.hidden = false;
-        clearTimeout(autoRelock);
-        autoRelock = setTimeout(() => {
-          confirmBox.hidden = true;
-          holdBtn.hidden = false;
-        }, 7000);
         return;
       }
       rafId = requestAnimationFrame(tickHold);
@@ -1984,10 +1990,8 @@ function drawJoin(){
     holdBtn.addEventListener('pointercancel', resetHold);
     holdBtn.addEventListener('lostpointercapture', resetHold);
     holdBtn.addEventListener('contextmenu', e => e.preventDefault());
-    $('#kickKeepLockBtn')?.addEventListener('click', () => { clearTimeout(autoRelock); confirmBox.hidden = true; holdBtn.hidden = false; requestPhoneFullscreen(); });
-    $('#kickFullscreenRetryBtn')?.addEventListener('click', () => { clearTimeout(autoRelock); confirmBox.hidden = true; holdBtn.hidden = false; requestPhoneFullscreen(); });
-    $('#kickLockReconnectBtn')?.addEventListener('click', () => { clearTimeout(autoRelock); reconnectPhoneSession(); });
-    $('#kickConfirmExitBtn')?.addEventListener('click', () => { clearTimeout(autoRelock); leavePhoneSession(); });
+    $('#kickLockReconnectBtn')?.addEventListener('click', reconnectPhoneSession);
+    $('#kickConfirmExitBtn')?.addEventListener('click', leavePhoneSession);
   }
   updateJoinKickUiStatus();paintWakeStatus();paintPhoneSensorSettings();
   window.DojangPhoneOrientation?.paint();

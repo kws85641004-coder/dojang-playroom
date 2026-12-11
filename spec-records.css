@@ -210,6 +210,11 @@
 .spec-record-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .spec-record-actions button { flex: 1 1 58px; font-size: 15px; min-height: 44px; padding: 8px 10px; }
 .spec-record-actions .delete { color: #f7a7b6; background: #392738; border-color: #78465a; }
+.spec-sticker-editor { display: grid; gap: 9px; }
+.spec-sticker-editor label { display: grid; gap: 5px; color: #c4c9d6; font-size: 14px; font-weight: 750; }
+.spec-sticker-editor input, .spec-sticker-editor select { width: 100%; min-height: 42px; padding: 8px; color: #f7f5ed; background: #10141c; border: 1px solid #4d5065; border-radius: 7px; font: inherit; }
+.spec-sticker-editor .spec-record-actions .spec-primary { margin: 0; min-height: 44px !important; font-size: 15px; }
+.spec-inline-status { margin: 0; color: #f6acb6; font-size: 14px; line-height: 1.5; }
 .spec-sticker-more, .spec-detail-more {
   min-height: 44px;
   padding: 10px 14px;
@@ -314,3 +319,15 @@
 @media (prefers-reduced-motion: reduce) {
   .spec-shell * { scroll-behavior: auto !important; }
 }
+
+/* Equal-count cohorts share each medal tier; medal is conveyed by an outline. */
+.spec-ranking-list .spec-rank-gold button { border: 2px solid #f5d884; }
+.spec-ranking-list .spec-rank-silver button { border: 2px solid #c8d2df; }
+.spec-ranking-list .spec-rank-bronze button { border: 2px solid #c98a60; }
+.spec-stickers { grid-template-columns: repeat(auto-fill, minmax(min(138px, 100%), 138px)); }
+.spec-sticker-card { aspect-ratio: 1; display: flex; flex-direction: column; }
+.spec-sticker-card > summary { flex: 1; display: flex; flex-direction: column-reverse; justify-content: center; align-items: center; text-align: center; padding: 10px; }
+.spec-sticker-card > summary::after { display: none; }
+.spec-sticker-title, .spec-sticker-date { width: 100%; text-align: center; }
+.spec-sticker-card[open] { aspect-ratio: auto; }
+.spec-sticker-card[open] > summary { flex: none; }

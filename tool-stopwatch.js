@@ -7,7 +7,7 @@
     const seconds = Math.floor(value / 1000);
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}.${String(Math.floor(value / 10) % 100).padStart(2, '0')}`;
   };
-  const phaseLabel = phase => phase === 'start' ? '시작!' : phase === 'gap' ? '1초 대기' : '준비…';
+  const phaseLabel = phase => phase === 'start' ? '시작!' : phase === 'gap' ? '준비 중' : '준비…';
   function close() { const fn = activeClose; activeClose = null; fn?.(); }
   function mount(host) {
     close();
@@ -60,11 +60,11 @@
       }
     }
     function paintState() {
-      toggle.textContent = preparing ? `${phaseLabel(phase)} · 취소` : running ? '일시정지' : elapsed > 0 ? '계속하기' : '시작';
-      toggle.setAttribute('aria-label', preparing ? '준비 취소' : toggle.textContent);
+      toggle.textContent = preparing || running ? '일시정지' : elapsed > 0 ? '계속하기' : '시작';
+      toggle.setAttribute('aria-label', toggle.textContent);
       toggle.classList.toggle('clock-preparing', preparing);
       lapButton.disabled = !running;
-      phaseText.textContent = preparing ? (phase === 'gap' ? '준비 후 1초, 시작 안내가 끝나면 측정해요.' : phaseLabel(phase)) : running ? '측정 중' : elapsed > 0 ? '일시정지' : '';
+      phaseText.textContent = preparing ? (phase === 'gap' ? '준비 음성이 끝났어요 · 시작 안내를 기다려요.' : phaseLabel(phase)) : running ? '측정 중' : elapsed > 0 ? '일시정지' : '';
       root.dataset.state = preparing ? 'preparing' : running ? 'running' : 'idle';
       paintClock();
     }
@@ -92,17 +92,27 @@
       running = true; startedAt = performance.now();
       stopTicker(); ticker = setInterval(paintClock, 40);
       paintState();
-      window.clockAudio?.[elapsed > 0 ? 'resume' : 'start']?.(null);
       window.clockAudio?.countUp?.(elapsed / 1000);
-      window.sayGame?.('시작');
       lastVoice = Math.floor(elapsed / 10000) * 10;
+    }
+    function prepareStart() {
+      if (disposed || preparing || running) return;
+      preparing = true; phase = 'ready'; paintState();
+      const token = ++preparationToken;
+      const onPhase = value => { if (disposed || !preparing || token !== preparationToken) return; phase = value; paintState(); };
+      const onStart = () => { if (disposed || !preparing || token !== preparationToken) return; begin(); };
+      try {
+        if (typeof window.clockAudio?.prepare === 'function') {
+          cancelPreparation = window.clockAudio.prepare(null, {gapMs:2000,startText:'시작',onPhase,onStart});
+        } else fallbackTimer = setTimeout(onStart, 3000);
+      } catch { fallbackTimer = setTimeout(onStart, 3000); }
     }
     function act(action) {
       if (disposed) return;
       if (action === 'toggle') {
         if (preparing) { cancelReady(); window.clockAudio?.stop?.(); paintState(); }
         else if (running) { elapsed = currentTime(); running = false; stopTicker(); window.clockAudio?.stop?.(); paintState(); }
-        else begin();
+        else prepareStart();
       } else if (action === 'lap' && running) {
         const total = currentTime(), previous = laps[0]?.total || 0;
         laps.unshift({ total, split: total - previous });

@@ -4,6 +4,22 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '..', 'class-tools.js'), 'utf8');
+const styles = fs.readFileSync(path.join(__dirname, '..', 'class-tools.css'), 'utf8');
+
+test('gallery entry is queue-only and queue date controls wrap responsively', () => {
+  const attendanceStart = source.indexOf("case 'attendance': {");
+  const queueStart = source.indexOf("case 'facequeue': {");
+  const specStart = source.indexOf("case 'spec': {");
+  const attendanceView = source.slice(attendanceStart, queueStart);
+  const queueView = source.slice(queueStart, specStart);
+  assert.ok(queueView.includes('id="faceQueueGalleryBtn" class="face-gallery-entry">등록사진 보러가기</button>'));
+  assert.ok(queueView.includes("$('#faceQueueGalleryBtn').onclick = openFaceGallery"));
+  assert.ok(!attendanceView.includes('등록사진 보러가기'));
+  assert.ok(!attendanceView.includes('attFaceGalleryBtn'));
+  assert.match(styles, /\.face-queue-date-tools\{[^}]*gap:10px;[^}]*flex-wrap:wrap/);
+  assert.match(styles, /@media\(max-width:700px\)\{\.face-queue-date-tools/);
+  assert.match(styles, /@media\(max-width:420px\)\{\.face-queue-date-tools/);
+});
 
 // Minimal DOM fixture: no browser, server, sheet, camera, or real student data.
 function fixture() {

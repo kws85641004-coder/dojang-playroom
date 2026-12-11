@@ -246,7 +246,7 @@ test('batch7: CSS guarantees non-shrinking complete linked captions and removes 
 });
 test('batch7: header shares pill typography with equal fixed slots; gallery/buttons are compact and image/quiz larger', () => {
   const header = declarations('.ps-studio .ps-study-top');
-  assert.match(header, /grid-template-columns:var\(--ps-pill-width\) minmax\(0,1fr\) var\(--ps-pill-width\)/);
+  assert.match(header, /grid-template-columns:minmax\(0,var\(--ps-pill-width\)\) minmax\(0,1fr\) minmax\(0,var\(--ps-pill-width\)\)/);
   assert.doesNotMatch(header, /flex-wrap:wrap/);
   assert.match(css, /\.ps-studio \.ps-top-position,\.ps-studio \.ps-linked-pill\{[^}]*font-size:16px;[^}]*line-height:1\.35/);
   assert.match(declarations('.ps-studio .ps-top-caption'), /justify-content:center/);

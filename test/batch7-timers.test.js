@@ -101,12 +101,18 @@ function environment() {
   const window = new Element('window');
   const performance = { now: () => now };
   const clockAudio = Object.fromEntries(['start', 'resume', 'stop', 'tick', 'end', 'countUp', 'elapsed', 'cycle'].map(kind => [kind, (...args) => audio.push([kind, ...args])]));
-  clockAudio.prepare = () => { throw Error('Measurement must never await preparation'); };
+  const preparations = [];
+  clockAudio.prepare = (seconds, callbacks = {}) => {
+    const preparation = {seconds, callbacks, gapMs:callbacks.gapMs, startText:callbacks.startText, cancelled:false, fired:false};
+    preparations.push(preparation); callbacks.onPhase?.('ready');
+    return () => { preparation.cancelled = true; };
+  };
+  window.prepareClassClock = (seconds, callbacks) => clockAudio.prepare(seconds, callbacks);
   const storage = new Map();
   Object.assign(window, { document, clockAudio, performance, Date: { now: () => wall }, localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) }, playGameSound: kind => effects.push(kind), sayGame: text => audio.push(['say', text]), setTimeout: (fn, delay) => schedule(fn, delay), setInterval: (fn, delay) => schedule(fn, delay, true), clearTimeout: id => jobs.delete(id), clearInterval: id => jobs.delete(id) });
   const context = vm.createContext({ window, document, performance, Date: window.Date, localStorage: window.localStorage, setTimeout: window.setTimeout, setInterval: window.setInterval, clearTimeout: window.clearTimeout, clearInterval: window.clearInterval, console });
   return {
-    context, window, document, host, jobs, audio, effects, storage,
+    context, window, document, host, jobs, audio, effects, storage, preparations,
     q: selector => host.querySelector(selector),
     click(selector) { const node = host.querySelector(selector); assert.ok(node, selector); if (!node.disabled) { node.onclick?.({ target: node }); host.emit('click', { target: node }); node.parentNode?.emit('click', { target: node }); } },
     advance(ms) {
@@ -119,6 +125,12 @@ function environment() {
       wall += end - now; now = end;
     },
     stall(ms) { now += ms; wall += ms; for (const [id, job] of [...jobs]) if (job.at <= now) { if (job.interval) job.at = now + job.delay; else jobs.delete(id); job.fn(); } },
+    finishPreparation() {
+      const prep = preparations.at(-1); assert.ok(prep, 'a preparation sequence was requested');
+      assert.equal(prep.cancelled, false, 'preparation is still active');
+      if (prep.fired) return;
+      prep.fired = true; prep.callbacks.onPhase?.('gap'); prep.callbacks.onPhase?.('start'); prep.callbacks.onStart?.();
+    },
     jumpWall(ms) { wall += ms; },
     run(code) { return vm.runInContext(code, context); }
   };
@@ -132,23 +144,28 @@ function appHarness(kind = 'timer', seconds = 10) {
   };
   for (let c = 1; c <= 10; c++) state.arenas[c] = { active: false, seconds, remainingMs: seconds * 1000, deadline: 0 };
   Object.assign(h.context, { state, chosenDay: '목요일', toast() {}, isKickVisible: () => state.view === 'kick', syncKickStateToServer() {}, makeEmptyArenas: () => ({}), api: () => Promise.resolve({}) });
-  h.run(`const $=s=>document.querySelector(s);` + section(app, 'function clockPreparationLabel(', 'const $=s=>') + section(app, 'function drawTimer(){', 'function pauseClocksForNavigation(') + section(app, 'function stopKickBoardTimer(){', '// Score SSE events') + section(app, 'function stopRoundTimer(){', 'function renderSparringPenaltyGuide(') + section(app, 'function arenaTimeMs(arena){', 'function paintRefereePad(){'));
-  h.context.drawKick = () => { h.host.innerHTML = `<div class="kick-clock">${h.context.fmt(state.kickBoard.left)}</div><button id="kickStartBtn">${state.kickBoard.running ? '일시정지' : '시작'}</button>`; };
-  h.context.renderThursdayStudio = () => { h.host.innerHTML = `<div class="round-clock">${h.context.fmtArenaTime(h.context.classClockRemaining(state.roundTimer))}</div><button id="toggleRoundTimerBtn">${state.roundTimer.running ? '일시정지' : '시작'}</button>`; };
+  h.run(`const $=s=>document.querySelector(s);` + section(app, 'window.prepareClassClock=function', 'function clockPreparationLabel(') + section(app, 'function clockPreparationLabel(', 'const $=s=>') + section(app, 'function drawTimer(){', 'function pauseClocksForNavigation(') + section(app, 'function stopKickBoardTimer(){', '// Score SSE events') + section(app, 'function stopRoundTimer(){', 'function renderSparringPenaltyGuide(') + section(app, 'function arenaTimeMs(arena){', 'function paintRefereePad(){'));
+  h.context.drawKick = () => { h.host.innerHTML = `<div class="kick-clock">${h.context.fmt(state.kickBoard.left)}</div><button id="kickStartBtn">${state.kickBoard.running || state.kickBoard.preparing ? '일시정지' : '시작'}</button>`; };
+  h.context.renderThursdayStudio = () => { h.host.innerHTML = `<div class="round-clock">${h.context.fmtArenaTime(h.context.classClockRemaining(state.roundTimer))}</div><button id="toggleRoundTimerBtn">${state.roundTimer.running || state.roundTimer.preparing ? '일시정지' : '시작'}</button>`; };
   h.host.setAttribute('id', 'activityRoot');
   if (kind === 'timer') h.context.drawTimer(); else if (kind === 'kick') h.context.drawKick(); else h.context.renderThursdayStudio();
   return Object.assign(h, { state, clock: state[kind === 'round' ? 'roundTimer' : kind === 'kick' ? 'kickBoard' : 'timer'], start: () => h.context[kind === 'round' ? 'toggleRoundTimer' : kind === 'kick' ? 'startKickBoardTimer' : 'toggleTimer']() });
 }
 
-test('batch7: 10 seconds starts at 10.00, not 16; every duration starts synchronously and expires once', () => {
+test('batch7: every timer waits for its start cue and then expires once from the requested duration', () => {
   for (const kind of ['timer', 'kick', 'round']) for (const seconds of [1, 10, 30, 90, 120, 999]) {
     const h = appHarness(kind, seconds); h.start();
+    assert.equal(h.clock.running, false, `${kind}/${seconds} waits for the voice cue`);
+    assert.equal(h.clock.preparing, true);
+    assert.equal(h.preparations.at(-1).gapMs, 2000);
+    assert.equal(h.preparations.at(-1).startText, '시작');
+    assert.equal(h.q(kind === 'round' ? '#toggleRoundTimerBtn' : kind === 'kick' ? '#kickStartBtn' : '[data-action="toggle"]').textContent, '일시정지');
+    h.finishPreparation();
     assert.equal(h.clock.running, true, `${kind}/${seconds} starts on click`);
     assert.equal(h.clock.preparing, false);
     assert.equal(h.clock.monotonicDeadline, seconds * 1000);
     const button = h.q(kind === 'round' ? '#toggleRoundTimerBtn' : kind === 'kick' ? '#kickStartBtn' : '[data-action="toggle"]');
     assert.equal(button.textContent, '일시정지');
-    assert.equal(h.audio.filter(([name]) => name === 'start').length, 1);
     if (kind === 'round' && seconds === 10) assert.equal(h.q('.round-clock').textContent, '10.00');
     h.stall(seconds * 1000 - 1); assert.equal(h.clock.running, true);
     h.stall(200); assert.equal(h.clock.running, false); assert.equal(h.clock.left, 0);
@@ -159,7 +176,7 @@ test('batch7: 10 seconds starts at 10.00, not 16; every duration starts synchron
 
 test('batch7: pause/resume preserves subsecond remainder, wall-clock jumps cannot extend timers, reset restores full duration', () => {
   for (const kind of ['timer', 'kick', 'round']) {
-    const h = appHarness(kind); h.start(); h.advance(1234); h.start();
+    const h = appHarness(kind); h.start(); h.finishPreparation(); h.advance(1234); h.start();
     assert.equal(h.clock.remainingMs, 8766, kind);
     h.advance(9000); h.jumpWall(600000); h.start();
     assert.equal(h.context.classClockRemaining(h.clock), 8766, kind);
@@ -167,23 +184,23 @@ test('batch7: pause/resume preserves subsecond remainder, wall-clock jumps canno
     h.advance(3000); h.jumpWall(-900000); h.start(); assert.equal(h.clock.remainingMs, 5766);
     if (kind === 'timer') h.click('[data-action="reset"]');
     else { h.clock.hasStarted = false; h.clock.left = 10; h.clock.remainingMs = 10000; }
-    h.start(); assert.equal(h.context.classClockRemaining(h.clock), 10000, kind);
+    h.start(); if (h.clock.preparing) h.finishPreparation(); assert.equal(h.context.classClockRemaining(h.clock), 10000, kind);
     h.advance(10000 + (kind === 'kick' ? 120 : 100)); assert.equal(h.clock.running, false, kind);
-    h.start(); assert.equal(h.context.classClockRemaining(h.clock), 10000, `${kind} restart after end`);
+    h.start(); if (h.clock.preparing) h.finishPreparation(); assert.equal(h.context.classClockRemaining(h.clock), 10000, `${kind} restart after end`);
   }
 });
 
 test('batch7: running timer adjustments and redraw do not discard fractional time or the current node', () => {
-  const h = appHarness('timer', 60); h.start(); h.advance(1234);
+  const h = appHarness('timer', 60); h.start(); h.finishPreparation(); h.advance(1234);
   h.click('[data-action="plus"]'); assert.equal(h.context.classClockRemaining(h.clock), 88766);
   h.advance(1000); assert.equal(h.clock.running, true); assert.equal(h.q('#timerValue').textContent, '01:28');
   h.click('[data-mode="휴식"]'); assert.equal(h.clock.running, true);
   h.click('[data-action="minus"]'); assert.equal(h.context.classClockRemaining(h.clock), 57766);
-  h.start(); h.click('[data-preset="10"]'); h.start(); assert.equal(h.context.classClockRemaining(h.clock), 10000);
+  h.start(); h.click('[data-preset="10"]'); h.start(); h.finishPreparation(); assert.equal(h.context.classClockRemaining(h.clock), 10000);
 });
 
 test('batch7: live sparring redraws never alternate whole seconds/hundredths or reset a monotonic deadline', async () => {
-  const h = appHarness('round'); h.state.session = 'TEST'; h.start();
+  const h = appHarness('round'); h.state.session = 'TEST'; h.start(); h.finishPreparation();
   assert.equal(h.clock.syncPending, 10);
   h.state.arenas[1] = { active: false, seconds: 90, remainingMs: 90000 };
   h.context.applyRoundArenaSnapshot(1); assert.equal(h.clock.running, true, 'in-flight stale snapshots ignored');
@@ -203,53 +220,58 @@ test('batch7: live sparring redraws never alternate whole seconds/hundredths or 
 function mountTool(file, globalName, options) {
   const h = environment(); h.run(read(file)); h.tool = h.window[globalName].mount(h.host, options); return h;
 }
-test('batch7: interval starts immediately, 0-prep 10-second work has no +6, explicit preparation is timed and resumable', () => {
+test('batch7: interval removes adjustable prep time and starts only after ready voice, 2-second gap and exercise cue', () => {
   const h = mountTool('monday-interval.js', 'MondayInterval');
-  h.tool.configure({ prep: 0, work: 10, rest: 0, rounds: 1 }); h.click('#miToggle');
+  h.tool.configure({ prep: 0, work: 10, rest: 0, rounds: 1 }); assert.equal(h.q('#miClock').textContent, '준비됐나요?');
+  assert.doesNotMatch(h.host.innerHTML, /miPrep|data-mi-field="prep"/); h.click('#miToggle');
+  assert.equal(h.q('#miToggle').textContent, '일시정지'); assert.equal(h.preparations.at(-1).gapMs, 2000); assert.equal(h.preparations.at(-1).startText, '운동 시작');
+  h.finishPreparation();
   assert.equal(h.q('#miToggle').textContent, '일시정지'); assert.equal(h.q('#miClock').textContent, '00:10');
   h.advance(1234); h.click('#miToggle'); h.advance(6000); h.click('#miToggle'); h.advance(8866);
   assert.equal(h.q('#miPhase').textContent, '모두 완료!'); assert.equal(h.audio.filter(([name]) => name === 'end').length, 1);
   h.click('#miReset'); h.click('#miToggle'); assert.equal(h.q('#miClock').textContent, '00:10');
   h.tool.configure({ prep: 5, work: 10, rest: 3, rounds: 2 }); h.click('#miToggle');
-  assert.equal(h.q('#miToggle').textContent, '일시정지'); assert.equal(h.q('#miPhase').textContent, '준비 시간');
-  assert.equal(h.q('#miTotalRemaining').textContent, '00:31');
-  h.advance(1234); h.click('#miToggle'); h.advance(5000); h.click('#miToggle'); h.advance(3866);
-  assert.equal(h.q('#miPhase').textContent, '운동'); assert.equal(h.q('#miClock').textContent, '00:10');
+  assert.equal(h.q('#miToggle').textContent, '일시정지'); assert.equal(h.q('#miPhase').textContent, '준비 중');
+  assert.equal(h.q('#miTotalRemaining').textContent, '00:26');
+  h.finishPreparation(); h.advance(1234); h.click('#miToggle'); assert.equal(h.q('#miToggle').textContent, '계속하기'); h.advance(5000); h.click('#miToggle'); h.advance(8866);
+  assert.equal(h.q('#miPhase').textContent, '휴식'); assert.equal(h.q('#miClock').textContent, '00:03');
   h.stall(26000); assert.equal(h.q('#miPhase').textContent, '모두 완료!');
   h.tool.close(); assert.equal(h.jobs.size, 0);
 });
 
 test('batch7: interval catches up across work/rest without drift and pauses on hidden screen', () => {
   const h = mountTool('monday-interval.js', 'MondayInterval'); h.tool.configure({ prep: 0, work: 10, rest: 5, rounds: 3 }); h.click('#miToggle');
+  h.finishPreparation();
   h.stall(17345); assert.equal(h.q('#miClock').textContent, '00:08'); assert.equal(h.q('#miRound').textContent, '2 / 3 세트');
   h.document.hidden = true; h.document.emit('visibilitychange'); assert.equal(h.q('#miToggle').textContent, '계속하기');
   h.advance(5000); assert.equal(h.q('#miClock').textContent, '00:08');
   h.document.hidden = false; h.click('#miToggle'); h.jumpWall(900000); h.stall(27655); assert.equal(h.q('#miPhase').textContent, '모두 완료!');
 });
 
-test('batch7: stopwatch starts instantly, preserves precise pause/laps/reset and survives audio absence', () => {
+test('batch7: stopwatch waits for preparation audio, then preserves precise pause/laps/reset and audio absence', () => {
   for (const sound of [true, false]) {
     const h = environment(); if (!sound) delete h.window.clockAudio;
     h.run(read('tool-stopwatch.js')); h.window.ToolStopwatch.mount(h.host);
     const click = name => { const node = h.q(`[data-ts="${name}"]`); h.q('.ts-root').emit('click', { target: node }); };
     click('toggle'); assert.equal(h.q('[data-ts="toggle"]').textContent, '일시정지');
+    if (sound) { assert.equal(h.preparations.at(-1).gapMs, 2000); h.finishPreparation(); } else h.advance(3000);
     h.advance(1234); click('lap'); click('toggle'); assert.equal(h.q('.ts-digits').textContent, '0:01.23');
-    h.advance(10000); click('toggle'); h.advance(8766); click('toggle'); assert.equal(h.q('.ts-digits').textContent, '0:10.00');
+    h.advance(10000); click('toggle'); if (sound) h.finishPreparation(); else h.advance(3000); h.advance(8766); click('toggle'); assert.equal(h.q('.ts-digits').textContent, '0:10.00');
     assert.equal(h.q('.ts-laps').children.length, 1);
     click('reset'); assert.equal(h.q('.ts-digits').textContent, '0:00.00'); assert.equal(h.q('.ts-laps').children.length, 0);
-    click('toggle'); h.advance(1000); click('toggle'); assert.equal(h.q('.ts-digits').textContent, '0:01.00'); h.window.ToolStopwatch.close(); assert.equal(h.jobs.size, 0);
+    click('toggle'); if (sound) h.finishPreparation(); else h.advance(3000); h.advance(1000); click('toggle'); assert.equal(h.q('.ts-digits').textContent, '0:01.00'); h.window.ToolStopwatch.close(); assert.equal(h.jobs.size, 0);
   }
 });
 
-test('batch7: shuttle starts instantly, signals exact legs, preserves pause and keeps late-signal safety', () => {
+test('batch7: shuttle waits for preparation audio and 2-second gap, then signals exact legs and preserves pause safety', () => {
   const h = mountTool('monday-shuttle.js', 'MondayShuttle'); h.click('#msToggle');
-  assert.equal(h.q('#msToggle').textContent, '일시정지'); assert.equal(h.effects.filter(x => x === 'shuttle').length, 1);
+  assert.equal(h.q('#msToggle').textContent, '일시정지'); assert.equal(h.preparations.at(-1).gapMs, 2000); h.finishPreparation(); assert.equal(h.effects.filter(x => x === 'shuttle').length, 1);
   h.advance(1234); h.click('#msToggle'); assert.equal(h.tool.getState().remaining, 7766);
   h.advance(7000); h.click('#msToggle'); h.jumpWall(700000); h.advance(7766);
   assert.equal(h.tool.getState().completed, 1); assert.equal(h.effects.filter(x => x === 'shuttle').length, 2);
   h.stall(10001); assert.equal(h.tool.getState().status, 'paused'); assert.equal(h.tool.getState().completed, 1);
   h.click('#msToggle'); assert.equal(h.q('#msToggle').textContent, '일시정지');
-  h.click('#msReset'); assert.equal(h.tool.getState().completed, 0); h.click('#msToggle'); h.advance(9000); assert.equal(h.tool.getState().completed, 1);
+  h.click('#msReset'); assert.equal(h.tool.getState().completed, 0); h.click('#msToggle'); h.finishPreparation(); h.advance(9000); assert.equal(h.tool.getState().completed, 1);
   h.tool.close(); assert.equal(h.jobs.size, 0);
 });
 
@@ -261,8 +283,8 @@ function kickCountHarness() {
   h.run(code + '\nglobalThis.kickClock = kc;'); h.context.kickClock.open = true; h.context.kickClock.host = h.host;
   return Object.assign(h, { clock: h.context.kickClock });
 }
-test('batch7: kick exercise count keeps requested buzzer rhythm, starts instantly and resumes signal/rest deadlines', () => {
-  const h = kickCountHarness(); h.context.startKickCount(); assert.equal(h.q('[data-kc-toggle]').textContent, '일시정지'); assert.equal(h.clock.count, 1);
+test('batch7: kick exercise count waits 2 seconds after ready audio, then counts with the buzzer and resumes deadlines', () => {
+  const h = kickCountHarness(); h.context.startKickCount(); assert.equal(h.q('[data-kc-toggle]').textContent, '일시정지'); assert.equal(h.clock.count, 0); assert.equal(h.preparations.at(-1).gapMs, 2000); assert.equal(h.preparations.at(-1).startText, ''); h.finishPreparation(); assert.equal(h.clock.count, 1);
   h.advance(1234); h.context.pauseKickCount(); assert.equal(h.clock.remainingMs, 766);
   h.advance(6000); h.context.startKickCount(); assert.equal(h.clock.count, 1, 'resume must not invent another kick');
   h.advance(766); assert.equal(h.clock.count, 2); h.advance(2000); assert.equal(h.clock.status, 'resting');
@@ -272,9 +294,9 @@ test('batch7: kick exercise count keeps requested buzzer rhythm, starts instantl
   h.context.closeKickCountPanel(); assert.equal(h.jobs.size, 0);
 });
 
-test('batch7: all timer routes audited; game-specific preparation, movement data and Friday/Dodge are not repurposed', () => {
-  assert.doesNotMatch(section(app, 'function beginClockMeasurement(', 'const $=s=>'), /prepareClassClock|\.prepare\(/);
-  for (const file of ['tool-stopwatch.js', 'monday-interval.js', 'monday-shuttle.js']) assert.doesNotMatch(read(file), /clockAudio\??\.prepare/);
+test('batch7: requested timer routes use dedicated preparation while unrelated game countdowns remain intact', () => {
+  assert.match(section(app, 'function beginClockMeasurement(', 'const $=s=>'), /prepareClassClock/);
+  for (const file of ['tool-stopwatch.js', 'monday-interval.js', 'monday-shuttle.js']) assert.match(read(file), /gapMs:\s*2000/);
   assert.match(read('monday-games.js'), /window\.clockAudio\.prepare\(null, \{ gapMs: 1000, onPhase, onStart \}\)/, 'rope game retains dedicated game countdown');
   assert.match(read('charades-game.js'), /st\.phase = 'countdown'/, 'charades game countdown retained');
   assert.match(read('dayprogram.js'), /Timing is owned by the shared equipment-room tools/);

@@ -112,13 +112,20 @@ function appHarness(extra = {}) {
   return { context, state, storage, calls, joinScreen, notice };
 }
 
-test('kick prejoin, active/waiting lock and ended screens pair reconnect with 나가기', () => {
+test('kick locked and ended screens pair reconnect with 나가기; unlocked confirmation exposes only those two actions', () => {
   const h = appHarness(); h.state.joined = false; h.state.kickCfg.locked = false;
   h.context.drawJoin();
   assert.match(h.joinScreen.innerHTML, /id="phoneReconnectPreBtn"/);
   assert.match(h.joinScreen.innerHTML, /id="phoneExitBtn"[^>]*>나가기/);
-  assert.match(h.joinScreen.innerHTML, /id="kickLockReconnectBtn"/);
-  assert.match(h.joinScreen.innerHTML, /id="kickConfirmExitBtn"[^>]*>나가기/);
+  h.state.kickCfg.locked = true; h.context.drawJoin();
+  const confirm = h.joinScreen.innerHTML.match(/<div class="kick-unlock-confirm"[^>]*>([\s\S]*?)<\/div>/)?.[1] || '';
+  assert.match(confirm, /id="kickLockReconnectBtn"/);
+  assert.match(confirm, /id="kickConfirmExitBtn"[^>]*>나가기/);
+  assert.equal((confirm.match(/<button\b/g) || []).length, 2);
+  assert.doesNotMatch(confirm, /kickKeepLockBtn|kickFullscreenRetryBtn/);
+  assert.doesNotMatch(h.context.drawJoin.toString(), /7000/);
+  assert.match(extract('ensureKickLockGuards'), /popstate/);
+  assert.match(extract('ensureKickLockGuards'), /beforeunload/);
   h.state.phoneEnded = true; h.context.drawJoin();
   assert.match(h.joinScreen.innerHTML, /id="phoneReconnectBtn"/);
   assert.match(h.joinScreen.innerHTML, /id="phoneExitBtn"[^>]*>나가기/);

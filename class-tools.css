@@ -57,6 +57,11 @@
 
 /* Private attendance-photo gallery; no change to the main tablet/TV stage. */
 .face-gallery-entry{min-height:48px;margin:0 0 14px;padding:10px 20px;border:1px solid #a871ed;background:#30233f;color:#f4eaff;font-size:18px;font-weight:850;border-radius:12px}
+.face-queue-date-tools{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;min-width:0}
+.face-queue-date-tools .face-gallery-entry{flex:none;margin:0}
+.face-queue-date-tools input[type=date]{min-width:0;max-width:100%}
+@media(max-width:700px){.face-queue-date-tools{justify-content:flex-start;gap:8px}.face-queue-date-tools .face-gallery-entry{font-size:16px;padding:9px 12px}}
+@media(max-width:420px){.face-queue-date-tools{width:100%}.face-queue-date-tools input[type=date]{flex:1 1 145px}.face-queue-date-tools>button:not(.face-gallery-entry){flex:1 1 auto}}
 .face-gallery-overlay{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:18px;background:#050811e8}
 .face-gallery{width:min(1000px,100%);max-height:calc(100dvh - 36px);overflow:auto;padding:20px 28px;border:2px solid #a871ed;border-radius:18px;background:#171c25;color:#f7f5ed}
 .face-gallery header{display:flex;align-items:center;justify-content:space-between;gap:16px}

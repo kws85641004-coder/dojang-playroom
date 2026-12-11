@@ -10,7 +10,7 @@
   };
   const NAME_PAGE_SIZE = 120;
   const STICKER_PAGE_SIZE = 16;
-  const KINDS = ['스펙', '행사', '심사', '기타'];
+  const KINDS = ['심사', '대회', '행사', '합숙'];
   const state = {
     root: null, token: '', names: [], records: [], editing: null, loading: false, saving: false,
     filterName: '', filterKind: '', generation: 0, draft: null, selectedNames: new Set(),
@@ -21,7 +21,7 @@
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   const koreaCalendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' });
   const today = () => koreaCalendar.format(new Date());
-  const blankDraft = () => ({ date: today(), kind: '스펙', title: '', result: '' });
+  const blankDraft = () => ({ date: today().slice(0, 7) + '-01', kind: '심사', title: '', result: '' });
   const request = async (path, options = {}) => {
     const headers = { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(state.token ? { 'X-Spec-Session': state.token } : {}), ...(options.headers || {}) };
     const response = await fetch(path, { ...options, headers });
@@ -84,10 +84,10 @@
   // Imported notes may know a month/term, not an exact participation day.
   const originalPeriod = record => String(record.memo || '').match(/\[원본시기:([^\]\r\n]{1,80})\]/)?.[1].trim() || '';
   const periodLabel = value => {
-    if (/^(\d{4})-(0[1-9]|1[0-2])$/.test(value)) return `${value.slice(0, 4)}년 ${Number(value.slice(5))}월 (일자 미기재)`;
-    if (/^\d{4}$/.test(value)) return `${value}년 (월·일자 미기재)`;
-    if (/^\d{2}년[12]학기$/.test(value)) return `20${value.slice(0,2)}년 ${value.slice(3)} (일자 미기재)`;
-    if (/^[12]학기$/.test(value)) return `${value} (연도·일자 미기재)`;
+    if (/^(\d{4})-(0[1-9]|1[0-2])(?:-\d{2})?$/.test(value)) return `${value.slice(0, 4)}년 ${Number(value.slice(5, 7))}월`;
+    if (/^\d{4}$/.test(value)) return `${value}년`;
+    if (/^(\d{2})년([12]학기)$/.test(value)) return `20${value.slice(0,2)}년 ${value.slice(3)}`;
+    if (/^[12]학기$/.test(value)) return value;
     return value === '미기재' ? '시기 미기재' : value;
   };
   const stickerDate = record => {
@@ -116,7 +116,7 @@
     const ranking = [...byName].filter(([, rows]) => rows.length).map(([name, rows]) => ({ name, count: rows.length }))
       .sort((a, b) => b.count - a.count || ko.compare(a.name, b.name));
     let rank = 0;
-    ranking.forEach((item, index) => { if (!index || item.count !== ranking[index - 1].count) rank += 1; item.rank = rank; });
+    ranking.forEach((item, index) => { if (!index || item.count !== ranking[index - 1].count) rank += 1; item.rank = rank; item.medal = rank <= 3 ? ['gold', 'silver', 'bronze'][rank - 1] : ''; });
     return { byName, ranking };
   };
   const rankMarkup = () => `<section class="spec-ranking spec-panel" aria-labelledby="specRankingHeading">
@@ -132,7 +132,7 @@
   const updateRanking = ranking => {
     const shown = ranking.filter(item => item.count >= state.rankMin);
     state.root.querySelector('[data-spec-ranking-count]').textContent = `${state.rankMin}개 이상 · ${shown.length}명`;
-    state.root.querySelector('[data-spec-ranking-list]').innerHTML = shown.length ? shown.map(item => `<li value="${item.rank}"><button type="button" data-spec-rank-name="${escapeHtml(item.name)}" aria-label="${escapeHtml(item.name)}, ${item.rank}등, 스티커 ${item.count}개, 상세기록 보기"><span class="spec-rank-number" aria-hidden="true">${item.rank}등</span><b>${escapeHtml(item.name)}</b><strong>${item.count}<small>개</small></strong></button></li>`).join('') : '<li class="spec-row-empty">기준을 충족한 아이가 아직 없어요.</li>';
+    state.root.querySelector('[data-spec-ranking-list]').innerHTML = shown.length ? shown.map(item => `<li value="${item.rank}" class="${item.medal ? `spec-rank-${item.medal}` : ''}"><button type="button" data-spec-rank-name="${escapeHtml(item.name)}" aria-label="${escapeHtml(item.name)}, ${item.rank}등, 스티커 ${item.count}개, 상세기록 보기"><span class="spec-rank-number" aria-hidden="true">${item.rank}등</span><b>${escapeHtml(item.name)}</b><strong>${item.count}<small>개</small></strong></button></li>`).join('') : '<li class="spec-row-empty">기준을 충족한 아이가 아직 없어요.</li>';
   };
   const detailRows = byName => {
     const query = searchable(state.filterName).trim();
@@ -150,9 +150,16 @@
       return !stickers.length && (state.filterKind || unmatchedTerms.length) ? [] : [{ name, stickers }];
     });
   };
+  const inlineEditorMarkup = record => `<form class="spec-sticker-editor" data-inline-edit="${escapeHtml(record.id)}">
+    <label>참여 연월<input type="month" name="month" value="${escapeHtml(String(record.date || '').slice(0, 7))}" required></label>
+    <label>분류<select name="kind" required>${!KINDS.includes(record.kind) ? `<option value="${escapeHtml(record.kind)}" selected>기존 분류 · ${escapeHtml(record.kind)}</option>` : ''}${KINDS.map(kind => `<option value="${kind}" ${record.kind === kind ? 'selected' : ''}>${kind}</option>`).join('')}</select></label>
+    <label>행사·심사 이름<input name="title" maxlength="120" value="${escapeHtml(record.title)}" required></label>
+    <label>결과·급수<input name="result" maxlength="120" value="${escapeHtml(record.result || '')}"></label>
+    <div class="spec-record-actions"><button class="spec-primary" type="submit">저장</button><button type="button" data-inline-cancel="${escapeHtml(record.id)}">취소</button></div>
+    <p class="spec-inline-status" role="status" aria-live="polite"></p></form>`;
   const stickerMarkup = ({ record, date }) => `<li class="spec-sticker"><details class="spec-sticker-card" data-spec-sticker-id="${escapeHtml(record.id)}">
     <summary><strong class="spec-sticker-title">${escapeHtml(stickerTitle(record))}</strong>${date.datetime ? `<time class="spec-sticker-date" datetime="${escapeHtml(date.datetime)}" title="${escapeHtml(date.full)}">${escapeHtml(date.label)}</time>` : `<span class="spec-sticker-date">${escapeHtml(date.label)}</span>`}</summary>
-    <div class="spec-sticker-detail"><p><b>${escapeHtml(record.kind)}</b> · ${escapeHtml(record.title)}${record.result ? ` · ${escapeHtml(record.result)}` : ''}<br>${escapeHtml(date.full)}</p>
+    <div class="spec-sticker-detail">
     ${record.sourceYear ? `<p>${escapeHtml(record.sourceYear)}년 파일 · 조회 전용</p>` : `<div class="spec-record-actions"><button type="button" data-edit="${escapeHtml(record.id)}" aria-label="${escapeHtml(record.studentName)} ${escapeHtml(stickerTitle(record))} 기록 수정" ${state.saving ? 'disabled' : ''}>수정</button><button type="button" class="delete" data-delete="${escapeHtml(record.id)}" aria-label="${escapeHtml(record.studentName)} ${escapeHtml(stickerTitle(record))} 기록 삭제" ${state.saving ? 'disabled' : ''}>삭제</button></div>`}</div></details></li>`;
   const updateDetails = byName => {
     const rows = detailRows(byName);
@@ -161,7 +168,7 @@
     state.root.querySelector('[data-spec-detail-count]').textContent = `${rows.length}명 · 스티커 ${rows.reduce((sum, row) => sum + row.stickers.length, 0)}개`;
     list.innerHTML = rows.length ? rows.slice(0, state.detailNameLimit).map(({ name, stickers }) => {
       const limit = state.detailStickerLimits.get(name) || STICKER_PAGE_SIZE;
-      return `<article class="spec-student-row" data-spec-student="${escapeHtml(name)}"><header class="spec-student-name"><h4 tabindex="-1">${escapeHtml(name)}</h4><small>${stickers.length}개</small></header><div class="spec-student-content">${stickers.length ? `<ul class="spec-stickers" aria-label="${escapeHtml(name)} 참여 기록">${stickers.slice(0, limit).map(stickerMarkup).join('')}</ul>` : '<p class="spec-row-empty">아직 기록이 없어요.</p>'}${stickers.length > limit ? `<button class="spec-sticker-more" type="button" data-spec-more-stickers="${escapeHtml(name)}">스티커 ${stickers.length - limit}개 더 보기</button>` : ''}</div></article>`;
+      return `<article class="spec-student-row" data-spec-student="${escapeHtml(name)}"><header class="spec-student-name"><h4 tabindex="-1">${escapeHtml(name)}</h4></header><div class="spec-student-content">${stickers.length ? `<ul class="spec-stickers" aria-label="${escapeHtml(name)} 참여 기록">${stickers.slice(0, limit).map(stickerMarkup).join('')}</ul>` : '<p class="spec-row-empty">아직 기록이 없어요.</p>'}${stickers.length > limit ? `<button class="spec-sticker-more" type="button" data-spec-more-stickers="${escapeHtml(name)}">스티커 ${stickers.length - limit}개 더 보기</button>` : ''}</div></article>`;
     }).join('') : '<p class="spec-row-empty">조건에 맞는 기록이 없어요.</p>';
     for (const item of list.querySelectorAll('details')) if (opened.has(item.dataset.specStickerId)) item.open = true;
     const more = state.root.querySelector('[data-spec-more-names]');
@@ -209,8 +216,9 @@
   };
   const captureDraft = form => {
     // Read controls directly: FormData omits disabled controls during a batch.
-    const keys = ['date', 'kind', 'title', 'result', ...(state.editing ? ['studentName'] : [])];
+    const keys = ['month', 'kind', 'title', 'result', ...(state.editing ? ['studentName'] : [])];
     const draft = Object.fromEntries(keys.map(key => [key, form.elements.namedItem(key)?.value || '']));
+    draft.date = draft.month ? `${draft.month}-01` : ''; delete draft.month;
     const changed = state.draft && ['date', 'kind', 'title', 'result'].some(key => state.draft[key] !== draft[key]);
     state.draft = draft;
     if (changed && !state.saving) state.batchId = '';
@@ -233,9 +241,9 @@
         ${state.rosterError ? `<p class="spec-status error" role="status">${escapeHtml(state.rosterError)}</p><button type="button" data-spec-year-reload class="spec-cancel">출석부 다시 연결</button>` : ''}
         <fieldset class="spec-form-fields" ${state.saving || state.rosterError ? 'disabled' : ''}>
         ${editing ? `<label for="specStudentName">아이 이름<select id="specStudentName" name="studentName" required><option value="">출석부 명단</option>${studentOptions}</select></label><p class="spec-edit-note">이 기록 한 건만 수정해요. 다른 아이의 기록은 바뀌지 않아요.</p>` : ''}
-        ${editing && originalPeriod(editing) ? `<p class="spec-edit-note spec-import-note">원본 시기: ${escapeHtml(periodLabel(originalPeriod(editing)))}. 아래 날짜는 실제 행사일이 아닌 이관 등록일이에요. 날짜를 바꿔 저장하면 새 날짜를 참여일로 사용하고, 원본 시기는 참고 메모로 보존해요.</p>` : ''}
-        <label class="spec-date-field" for="specDate">${editing && originalPeriod(editing) ? '이관 등록일 (실제 참여 날짜로 수정 가능)' : '참여 날짜'}<input id="specDate" type="date" name="date" value="${escapeHtml(draft.date)}" required></label>
-        <label for="specKind">구분<select id="specKind" name="kind" required>${KINDS.map(kind => `<option value="${kind}" ${draft.kind === kind ? 'selected' : ''}>${kind}</option>`).join('')}</select></label>
+        ${editing && originalPeriod(editing) ? `<p class="spec-edit-note spec-import-note">원본 시기: ${escapeHtml(periodLabel(originalPeriod(editing)))}. 참여 월을 선택해 주세요.</p>` : ''}
+        <label class="spec-date-field" for="specDate">참여 연월<input id="specDate" type="month" name="month" value="${escapeHtml(String(draft.date || '').slice(0,7))}" required></label>
+        <label for="specKind">구분<select id="specKind" name="kind" required>${editing && !KINDS.includes(editing.kind) ? `<option value="${escapeHtml(editing.kind)}" selected>기존 분류 · ${escapeHtml(editing.kind)}</option>` : ''}${KINDS.map(kind => `<option value="${kind}" ${draft.kind === kind ? 'selected' : ''}>${kind}</option>`).join('')}</select></label>
         <label for="specTitle">행사·심사 이름<input id="specTitle" name="title" maxlength="120" value="${escapeHtml(draft.title)}" placeholder="예: 승급 심사, 태권도 대회" required></label>
         <label for="specResult">결과·급수 <span class="spec-optional">선택</span><input id="specResult" name="result" maxlength="120" value="${escapeHtml(draft.result)}" placeholder="예: 1위, 2품 승급"></label>
         ${editing ? '' : rosterMarkup()}</fieldset>
@@ -247,7 +255,7 @@
     form.addEventListener('submit', saveRecord);
     root.querySelector('[data-spec-year-reload]')?.addEventListener('click', loadData);
     const rememberDraft = event => {
-      if (state.saving || !['date', 'kind', 'title', 'result', 'studentName'].includes(event.target.name)) return;
+      if (state.saving || !['month', 'kind', 'title', 'result', 'studentName'].includes(event.target.name)) return;
       captureDraft(form);
     };
     form.addEventListener('input', rememberDraft);
@@ -326,9 +334,12 @@
       const record = state.records.find(item => item.id === (button.dataset.edit || button.dataset.delete));
       if (!record) return;
       if (button.hasAttribute('data-edit')) {
-        if (state.draft?.title?.trim() && state.editing?.id !== record.id && !window.confirm('작성 중인 내용이 있어요. 이 기록을 수정할까요?')) return;
-        resetDraft(); state.batchResults = []; statusMessage(''); state.editing = record; state.draft = { ...record }; draw();
-        root.querySelector('#specTitle')?.focus();
+        const card = button.closest('.spec-sticker-card');
+        const detail = card?.querySelector('.spec-sticker-detail');
+        if (!detail) return;
+        detail.innerHTML = inlineEditorMarkup(record);
+        detail.querySelector('[name="title"]')?.focus({ preventScroll: true });
+        detail.querySelector('[data-inline-cancel]')?.addEventListener('click', () => updateDetails(byName));
         return;
       }
       if (!window.confirm(`${record.studentName}의 “${record.title}” 기록을 삭제할까요?`)) return;
@@ -342,6 +353,31 @@
       } catch (error) {
         if (generation !== state.generation) return;
         state.saving = false; button.disabled = false; statusMessage(error.message, true);
+      }
+    });
+    list.addEventListener('submit', async event => {
+      const form = event.target.closest('[data-inline-edit]');
+      if (!form || state.saving) return;
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+      const record = state.records.find(item => item.id === form.dataset.inlineEdit);
+      if (!record) return;
+      const values = new FormData(form);
+      const data = { studentName:record.studentName, date:`${values.get('month')}-01`, kind:String(values.get('kind') || ''), title:String(values.get('title') || '').trim(), result:String(values.get('result') || '').trim(), memo:record.memo || '' };
+      if (originalPeriod(record) && data.date !== record.date) data.memo = data.memo.replace(/\[원본시기:([^\]\r\n]{1,80})\]/g, '[수정전원본시기:$1]');
+      state.saving = true;
+      form.querySelectorAll('button, input, select').forEach(control => { control.disabled = true; });
+      try {
+        const updated = await request(`/api/spec/records/${encodeURIComponent(record.id)}`, { method:'PUT', body:JSON.stringify(data) });
+        if (!state.root || !list.isConnected) return;
+        state.records = state.records.map(item => item.id === record.id ? { ...item, ...(updated.record || data), ...data, updatedAt:new Date().toISOString() } : item);
+        state.saving = false;
+        const refreshed = participationData(); updateRanking(refreshed.ranking); updateDetails(refreshed.byName);
+      } catch (error) {
+        state.saving = false;
+        const status = form.querySelector('.spec-inline-status');
+        if (status) status.textContent = error.message || '수정 내용을 저장하지 못했어요.';
+        form.querySelectorAll('button, input, select').forEach(control => { control.disabled = false; });
       }
     });
     updateRanking(ranking); updateDetails(byName); updateRoster(); updateProgress();

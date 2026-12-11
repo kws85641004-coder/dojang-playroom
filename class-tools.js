@@ -481,8 +481,6 @@ function drawClassToolContent() {
             <b id="attCountBadge" style="padding:10px 16px;border-radius:14px;background:#202032;border:1px solid #38bdf8;color:#38bdf8;font-size:20px;">출석 ${presentCount}/${names.length}명</b>
           </div>
 
-          <button type="button" id="attFaceGalleryBtn" class="face-gallery-entry">등록사진 보러가기</button>
-
           <!-- 타임 선택 바 (2시부 · 3시부 · 4시부 · 5시부 · 휴원) -->
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding:12px;border-radius:16px;background:#202032;border:1px solid #35394a;">
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -517,7 +515,6 @@ function drawClassToolContent() {
           </div>
         `;
 
-        $('#attFaceGalleryBtn').onclick = openFaceGallery;
         el.querySelectorAll('[data-att-mode]').forEach(btn => {
           btn.onclick = () => {
             s.attendance.selectedMark = btn.dataset.attMode;
@@ -629,7 +626,7 @@ function drawClassToolContent() {
         const html = `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
             <div><small style="color:#38bdf8;font-weight:800;">출석 대기</small><h2 style="margin:2px 0;font-size:28px;">얼굴 출석 대기 명단</h2><p style="margin:0;color:#a5abbc;font-size:16px;">아이들이 인식되어 대기 중이에요. 선택한 인원만 타임을 지정합니다.</p></div>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><input type="date" id="faceQueueDate" value="${safeText(s.attendance.date)}" style="font-size:16px;padding:8px 12px;"><button type="button" id="faceQueueRefresh" style="padding:9px 14px;border-radius:12px;border:1px solid #454858;background:#10141c;color:#fff;font-size:16px;font-weight:800;cursor:pointer;">새로고침</button></div>
+            <div class="face-queue-date-tools"><button type="button" id="faceQueueGalleryBtn" class="face-gallery-entry">등록사진 보러가기</button><input type="date" id="faceQueueDate" value="${safeText(s.attendance.date)}" style="font-size:16px;padding:8px 12px;"><button type="button" id="faceQueueRefresh" style="padding:9px 14px;border-radius:12px;border:1px solid #454858;background:#10141c;color:#fff;font-size:16px;font-weight:800;cursor:pointer;">새로고침</button></div>
           </div>
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px;margin-bottom:14px;border-radius:16px;background:#202032;border:1px solid #35394a;">
             <button type="button" id="faceSelectAll" style="padding:10px 14px;border-radius:12px;border:1px solid #454858;background:#10141c;color:#fff;font-weight:800;">${waiting.length && waiting.every(entry => selected.has(entry.id)) ? '선택 해제' : '대기자 전체 선택'}</button>
@@ -676,6 +673,7 @@ function drawClassToolContent() {
           paintQueue();
         });
         $('#faceQueueMark').onchange = event => { q.selectedMark = event.target.value; };
+        $('#faceQueueGalleryBtn').onclick = openFaceGallery;
         $('#faceQueueDate').onchange = event => { s.attendance.date = event.target.value || todayIsoDate(); s.attendance.manualDate = s.attendance.date !== todayIsoDate(); s.attendance.loaded = false; s.faceQueue.loaded = false; s.faceQueue.selectedIds.clear(); drawClassToolContent(); };
         $('#faceQueueRefresh').onclick = () => q.refresh?.(false);
         $('#faceSelectAll').onclick = () => { if (waiting.length && waiting.every(entry => selected.has(String(entry.id)))) selected.clear(); else waiting.forEach(entry => selected.add(String(entry.id))); paintQueue(); };

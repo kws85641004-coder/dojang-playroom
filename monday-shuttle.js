@@ -193,7 +193,7 @@
       const countUnit = config.voice === 'leg' ? '편도' : '왕복';
       q('#msNext').textContent = status === 'finished' ? `${countForMode(completed, config.voice)}${countUnit} 완료 · 수고했어요. 충분히 쉬어요.` : next ? `이 단계 ${shown.legs - shown.index + 1}구간 뒤 → ${next.level}단계 · ${speedText(next.speed * config.multiplier)}km/h` : `마지막 단계 · ${shown.legs - shown.index + 1}구간 뒤 표 완료`;
       q('#msPhase').textContent = phaseText;
-      q('#msToggle').textContent = ({ idle:'시작', preparing:'준비 취소', running:'일시정지', paused:'계속하기', finished:'다시 시작' })[status];
+      q('#msToggle').textContent = ({ idle:'시작', preparing:'일시정지', running:'일시정지', paused:'계속하기', finished:'다시 시작' })[status];
     }
 
     function schedule() {
@@ -271,14 +271,38 @@
         return;
       }
       const resuming = status === 'paused';
-      status = 'running';
-      deadline = clockNow() + remaining;
-      phaseText = '신호마다 반대편 선으로 이동해요. 무리하지 말고 선생님 안내를 따라요.';
+      const begin = () => {
+        if (!live() || (status !== 'preparing' && status !== 'paused')) return;
+        status = 'running';
+        deadline = clockNow() + remaining;
+        phaseText = '신호마다 반대편 선으로 이동해요. 무리하지 말고 사범님 안내를 따라요.';
+        audioOwned = true;
+        update();
+        schedule();
+        if (!resuming) root.playGameSound?.('shuttle');
+      };
+      if (resuming) { begin(); root.clockAudio?.resume?.(null); return; }
+      status = 'preparing';
+      phaseText = '준비 음성이 끝나고 2초 뒤 시작 안내와 함께 출발해요.';
       audioOwned = true;
       update();
-      schedule();
-      root.clockAudio?.[resuming ? 'resume' : 'start']?.(null);
-      if (!resuming) root.playGameSound?.('shuttle');
+      const currentToken = token;
+      const onPhase = phase => {
+        if (!live() || token !== currentToken || status !== 'preparing') return;
+        phaseText = phase === 'gap' ? '준비 완료 · 2초 뒤 시작해요.' : phase === 'start' ? '시작 안내 중…' : '준비 음성 중…';
+        update();
+      };
+      try {
+        if (typeof root.clockAudio?.prepare === 'function') {
+          cancelPreparation = root.clockAudio.prepare(null, {gapMs:2000,startText:'시작',onPhase,onStart:begin});
+        } else {
+          timer = root.setTimeout(begin, 3000);
+          cancelPreparation = () => root.clearTimeout(timer);
+        }
+      } catch {
+        timer = root.setTimeout(begin, 3000);
+        cancelPreparation = () => root.clearTimeout(timer);
+      }
     }
 
     function toggle() {

@@ -534,6 +534,7 @@
     const p = { run: clock.run, timer: null };
     preparation = p;
     const { onPhase, onStart } = callbacks || {};
+    const startText = callbacks?.startText === undefined ? '시작' : String(callbacks.startText || '').trim();
     const requestedGap = Number(callbacks?.gapMs);
     const gapMs = Number.isFinite(requestedGap) ? Math.max(1000, Math.min(30000, requestedGap)) : PREPARATION_GAP;
     function notify(phase) {
@@ -566,7 +567,10 @@
         const left = Math.max(0, deadline - Date.now());
         if (typeof callbacks.onGapTick === 'function') callbacks.onGapTick(Math.ceil(left / 1000));
         if (!currentPreparation(p)) return;
-        if (left <= 0) phase('start', '시작', startClock);
+        if (left <= 0) {
+          if (startText) phase('start', startText, startClock);
+          else if (notify('start')) startClock();
+        }
         else p.timer = setTimeout(gapTick, Math.min(100, left));
       }
       gapTick();

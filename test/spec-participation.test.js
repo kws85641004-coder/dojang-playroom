@@ -155,7 +155,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
     assert.equal(await page.locator('#specRankLimit').inputValue(), '1', 'Old headcount must not migrate');
     assert.equal(await page.locator('#specFilterKind').inputValue(), '');
     await page.locator('#specTitle').fill('저장하지 않는 합성 초안');
-    await page.locator('#specDate').fill('2026-11-15');
+    await page.locator('#specDate').fill('2026-11');
     await page.locator('#specKind').selectOption('행사');
     await page.locator('#specResult').fill('초안 결과');
     await page.locator('[data-spec-roster-list] input').first().check();
@@ -163,6 +163,12 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
     const ranks = await rankItems(page);
     assert.equal(ranks.length, 7, 'Minimum five stickers includes all seven, not five people');
     assert.deepEqual(await page.locator('.spec-rank-number').allTextContents(), ['1등', '1등', '1등', '1등', '1등', '1등', '2등']);
+    assert.equal(await page.locator('.spec-rank-gold').count(), 6, 'All members of tied highest count receive gold');
+    assert.equal(await page.locator('.spec-rank-silver').count(), 1, 'Next distinct count receives silver');
+    assert.equal(await page.locator('.spec-rank-bronze').count(), 0);
+    assert.equal(await page.locator('.spec-student-name small').count(), 0, 'No numeric count is shown under names');
+    assert.equal(await page.locator('#specDate').getAttribute('type'), 'month');
+    assert.deepEqual(await page.locator('#specKind option').allTextContents(), ['심사', '대회', '행사', '합숙']);
     assert.equal(await student(page, '가람').locator('.spec-sticker-title').getByText('3품', { exact: true }).count(), 1);
     assert.equal(await page.evaluate(key => localStorage.getItem(key), KEY), '5');
     assert.equal(await page.evaluate(key => localStorage.getItem(key), OLD_KEY), '3');
@@ -174,7 +180,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
     await page.locator('#specFilterName').fill('');
     await page.locator('#specFilterKind').selectOption('');
     assert.equal(await page.locator('#specTitle').inputValue(), '저장하지 않는 합성 초안');
-    assert.equal(await page.locator('#specDate').inputValue(), '2026-11-15');
+    assert.equal(await page.locator('#specDate').inputValue(), '2026-11');
     assert.equal(await page.locator('#specKind').inputValue(), '행사');
     assert.equal(await page.locator('#specResult').inputValue(), '초안 결과');
     assert.equal(await page.locator('[data-spec-roster-list] input:checked').count(), 1);
@@ -294,7 +300,7 @@ test('browser: native detail edit retained, cancelled deletion performs no write
     }
   } });
   await page.locator('#specTitle').fill('합성 일괄 등록');
-  await page.locator('#specDate').fill('2026-11-15');
+  await page.locator('#specDate').fill('2026-11');
   await page.locator('#specRosterSearch').fill('가람');
   await page.locator('[data-spec-select-all]').click();
   await page.locator('#specRosterSearch').fill('나래');
@@ -312,17 +318,22 @@ test('browser: native detail edit retained, cancelled deletion performs no write
   page.once('dialog', dialog => dialog.dismiss());
   await card.locator('[data-delete="rank-0-0"]').click();
   assert.equal(writes.length, 1);
+  const scrollBeforeEdit = await page.evaluate(() => window.scrollY);
   await card.locator('[data-edit="rank-0-0"]').click();
-  assert.equal(await page.locator('#specStudentName').inputValue(), '가람');
-  assert.equal(await page.locator('#specTitle').inputValue(), '2품 승급 제목');
-  await page.locator('#specTitle').fill('합성 단일 수정');
-  await page.locator('#specFilterKind').selectOption('심사');
-  assert.equal(await page.locator('#specTitle').inputValue(), '합성 단일 수정');
-  await page.locator('[data-spec-form] button[type="submit"]').click();
-  await page.waitForFunction(() => document.querySelector('[data-spec-status]')?.textContent.includes('기록 한 건을 수정'));
+  const inline = card.locator('[data-inline-edit="rank-0-0"]');
+  assert.equal(await inline.locator('[name="title"]').inputValue(), '2품 승급 제목');
+  assert.equal(await inline.locator('[name="kind"]').inputValue(), '스펙', 'Legacy categories are preserved while editing unrelated fields');
+  await inline.locator('[name="title"]').fill('합성 단일 수정');
+  await inline.locator('[name="month"]').fill('2026-11');
+  await inline.locator('button[type="submit"]').click();
+  await inline.waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => window.scrollY), scrollBeforeEdit, 'Editing and saving stay at the current page position');
+  assert.equal(await card.locator('.spec-sticker-title').innerText(), '합성 단일 수정');
   assert.equal(writes.length, 2);
   assert.equal(writes[1].method, 'PUT');
   assert.equal(writes[1].body.title, '합성 단일 수정');
+  assert.equal(writes[1].body.kind, '스펙');
+  assert.equal(writes[1].body.date, '2026-11-01');
   assert.ok(writes.every(call => call.headers['x-spec-session'] === TOKEN));
 });
 
