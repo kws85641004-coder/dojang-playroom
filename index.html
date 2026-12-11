@@ -29,15 +29,12 @@
   <link rel="stylesheet" href="/poomsae-contest.css?v=20261210-room11">
   <link rel="stylesheet" href="/install-app.css?v=20261210-room11">
   <style>
-    /* 공통 스크롤 및 좌우 바깥 여백 최소화 */
     html,body,body.classroom-fit:not(.room-is-open){height:auto!important;min-height:100dvh;overflow-x:hidden;overflow-y:auto!important}
     body.classroom-fit .app-shell,.classroom-fit .app-shell{height:auto!important;min-height:100dvh}
     .classroom-fit .workspace{flex:1 0 auto;min-height:0}
     .classroom-fit .main-content,.main-content{height:auto!important;overflow:visible!important;padding:12px clamp(6px,1vw,14px) 24px!important}
 
-    /* =========================================================
-       [줄넘기 기록실] 요약 4칸 삭제 + 기록 입력(상단 가로) + 우리의 최고 기록(하단 가로)
-       ========================================================= */
+    /* 줄넘기 기록실 */
     .jump-record-room{width:100%!important;max-width:100%!important;margin:0!important;padding:0!important}
     .jump-record-header{margin-bottom:8px!important;flex-wrap:wrap!important;gap:10px!important}
     .jump-record-room .jump-record-status{margin-bottom:12px!important}
@@ -57,18 +54,10 @@
     .jump-record-filters{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(175px,1fr))!important;gap:10px!important;margin-bottom:14px!important}
     .jump-record-search{grid-column:auto!important}
     .jump-record-rank-list{max-height:none!important}
-    @media (min-width:760px){
-      .jump-record-best-row{grid-template-columns:44px minmax(0,1fr) auto auto!important}
-      .jump-record-best-actions{grid-column:auto!important}
-    }
+    @media (min-width:760px){.jump-record-best-row{grid-template-columns:44px minmax(0,1fr) auto auto!important}.jump-record-best-actions{grid-column:auto!important}}
 
-    /* =========================================================
-       [출석 체크 · 얼굴출석 대기 · 스펙쌓기] 날짜 잘림 & 화면 넘침 해결
-       ========================================================= */
-    #app input[type="date"],.spec-shell input[type="date"]{
-      width:auto!important;min-width:185px!important;max-width:100%!important;min-height:46px!important;
-      padding:8px 10px!important;font-size:16px!important;font-variant-numeric:tabular-nums;letter-spacing:-.02em;flex:0 0 auto
-    }
+    /* 출석 · 얼굴대기 · 날짜 칸 */
+    #app input[type="date"],.spec-shell input[type="date"]{width:auto!important;min-width:185px!important;max-width:100%!important;min-height:46px!important;padding:8px 10px!important;font-size:16px!important;font-variant-numeric:tabular-nums;letter-spacing:-.02em;flex:0 0 auto}
     #app input[type="date"]::-webkit-datetime-edit,.spec-shell input[type="date"]::-webkit-datetime-edit{padding:0!important}
     #app input[type="date"]::-webkit-calendar-picker-indicator,.spec-shell input[type="date"]::-webkit-calendar-picker-indicator{margin-left:4px!important;padding:0!important}
     .operations-nav{display:flex!important;flex-wrap:wrap!important;gap:6px!important;width:100%!important;overflow:visible!important;margin-bottom:12px!important}
@@ -76,9 +65,7 @@
     #activityRoot,#activityRoot>div{width:100%!important;max-width:100%!important;min-width:0!important;overflow-x:hidden!important}
     #activityRoot [style*="display:flex"],#activityRoot [style*="display: flex"]{flex-wrap:wrap!important;max-width:100%!important}
 
-    /* =========================================================
-       [스펙쌓기] 여백 없이 가로 세로 순차 배치 + 화려한 순위표 테마
-       ========================================================= */
+    /* 스펙쌓기 */
     .spec-shell{width:100%!important;max-width:100%!important;margin:0!important;padding:4px 0 0!important;overflow:visible!important}
     .spec-header{margin:0 0 14px!important;padding:4px 4px 0!important;align-items:center!important;flex-wrap:wrap!important;gap:10px!important}
     .spec-header h2{font-size:clamp(26px,2.8vw,36px)!important;line-height:1.25!important;margin:2px 0 4px!important}
@@ -86,17 +73,9 @@
     .spec-layout{display:flex!important;flex-direction:column!important;gap:16px!important;width:100%!important}
     .spec-layout>*{width:100%!important;max-width:100%!important;margin:0!important}
     .spec-panel,.spec-form{padding:16px 14px!important;border-radius:16px!important}
-    .spec-ranking{
-      order:1!important;position:relative;
-      background:linear-gradient(135deg,#271b42 0%,#18273c 52%,#1b312d 100%)!important;
-      border:2px solid #f5d884!important;border-top:7px solid #f7be30!important;
-      box-shadow:0 10px 28px rgba(247,190,48,.18),0 5px 0 #08080e!important;overflow:visible!important
-    }
+    .spec-ranking{order:1!important;position:relative;background:linear-gradient(135deg,#271b42 0%,#18273c 52%,#1b312d 100%)!important;border:2px solid #f5d884!important;border-top:7px solid #f7be30!important;box-shadow:0 10px 28px rgba(247,190,48,.18),0 5px 0 #08080e!important;overflow:visible!important}
     .spec-ranking .spec-panel-heading{margin-bottom:12px!important;padding-bottom:10px;border-bottom:1px solid rgba(245,216,132,.25)}
-    .spec-ranking .spec-panel-heading h3{
-      font-size:26px!important;background:linear-gradient(90deg,#fff3b0,#f7be30,#80dfc2);
-      -webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:950!important
-    }
+    .spec-ranking .spec-panel-heading h3{font-size:26px!important;background:linear-gradient(90deg,#fff3b0,#f7be30,#80dfc2);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:950!important}
     .spec-ranking .spec-panel-heading>span{color:#fde68a!important;font-weight:800;font-size:16px!important}
     .spec-rank-settings{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:10px 14px!important;margin-bottom:10px}
     .spec-rank-settings label{flex-direction:row!important;align-items:center!important;gap:10px!important;margin:0!important;color:#f7f5ed!important}
@@ -119,85 +98,29 @@
     .spec-form-fields input[type="date"]{width:100%!important;min-width:185px!important}
     .spec-form-fields>:is(.spec-roster,.spec-batch-progress,.spec-primary,p){grid-column:1/-1!important}
 
-    /* =========================================================
-       [왕중왕전 · 반응 도전 · 폭탄 게임]
-       - 중앙 무대 높이 고정(스크롤 흔들림 방지)
-       - 시작 · 리셋 · 정지 버튼 3칸 동일 크기·글자·간격 통일
-       ========================================================= */
+    /* 왕중왕전 · 반응 도전 · 폭탄 게임 */
     #app .mg-root,#app .mg-root *{overflow-anchor:none!important}
-    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-panel{
-      grid-template-columns:minmax(0,1fr)!important;gap:18px;min-height:0;padding:clamp(18px,2.4vw,30px)
-    }
-    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-display{
-      display:flex;flex-direction:column;align-items:center;min-height:0;gap:10px
-    }
-    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-metrics{
-      width:100%;display:flex;justify-content:center;align-items:center;gap:28px;padding-bottom:4px
-    }
-    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-metric,
-    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-metric:last-child{
-      text-align:center;justify-items:center;gap:4px
-    }
-    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-metric span{
-      font-size:16px!important;font-weight:800;letter-spacing:0
-    }
-    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-metric b{
-      font-size:clamp(26px,3vw,36px)!important;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:-.02em
-    }
-    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-stage{
-      width:100%;min-height:clamp(220px,34dvh,320px);display:flex;align-items:center;justify-content:center;padding-block:18px
-    }
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-panel{grid-template-columns:minmax(0,1fr)!important;gap:18px;min-height:0;padding:clamp(18px,2.4vw,30px)}
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-display{display:flex;flex-direction:column;align-items:center;min-height:0;gap:10px}
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-metrics{width:100%;display:flex;justify-content:center;align-items:center;gap:28px;padding-bottom:4px}
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-metric,#app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-metric:last-child{text-align:center;justify-items:center;gap:4px}
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-metric span{font-size:16px!important;font-weight:800;letter-spacing:0}
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-metric b{font-size:clamp(26px,3vw,36px)!important;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-stage{width:100%;min-height:clamp(220px,34dvh,320px);display:flex;align-items:center;justify-content:center;padding-block:18px}
     #app .mg-root[data-mode="rope"] .mg-stage{order:1}
     #app .mg-root[data-mode="rope"] .mg-metrics{order:2}
     #app .mg-root[data-mode="rope"] .mg-display-footer{order:3}
     #app .mg-root[data-mode="rope"] .mg-rope-move{font-size:clamp(48px,11vw,130px);line-height:1.12;text-align:center}
     #app .mg-root[data-mode="rope"] .mg-rope-move.is-idle{font-size:clamp(56px,12vw,150px);color:#f3f2e9}
     #app .mg-root[data-mode="rope"] .mg-rope-clock{font-size:clamp(32px,5vw,56px)!important;line-height:1.15;letter-spacing:-.03em}
-    #app .mg-root:is([data-game="bomb"],[data-game="signal"]) .mg-giant{
-      font-size:clamp(48px,10vw,132px);line-height:1.12;white-space:nowrap;text-align:center
-    }
-    #app .mg-root[data-game="signal"] .mg-signal-movement{
-      font-size:clamp(46px,9vw,120px)!important;line-height:1.15;text-align:center
-    }
-    @media (max-width:480px){
-      #app .mg-root:is([data-game="bomb"],[data-game="signal"]) .mg-giant{white-space:normal}
-    }
+    #app .mg-root:is([data-game="bomb"],[data-game="signal"]) .mg-giant{font-size:clamp(48px,10vw,132px);line-height:1.12;white-space:nowrap;text-align:center}
+    #app .mg-root[data-game="signal"] .mg-signal-movement{font-size:clamp(46px,9vw,120px)!important;line-height:1.15;text-align:center}
+    @media (max-width:480px){#app .mg-root:is([data-game="bomb"],[data-game="signal"]) .mg-giant{white-space:normal}}
     #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-display-footer{width:100%;margin-top:4px}
-
-    /* 시작 · 리셋 · 정지 버튼 3칸 완벽 통일 (크기·높이·글씨·간격 동일) */
-    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-controls{
-      display:grid!important;
-      grid-template-columns:repeat(3,minmax(0,1fr))!important;
-      align-items:stretch!important;
-      gap:12px!important;
-      width:100%;
-      padding-top:16px;
-      border-top:1px solid #2a2e38
-    }
-    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-control-row{
-      display:contents!important
-    }
-    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-controls>:is(.mg-primary,.mg-secondary,.mg-stop),
-    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-control-row>button{
-      width:100%!important;
-      min-width:0!important;
-      height:68px!important;
-      min-height:68px!important;
-      margin:0!important;
-      padding:0 12px!important;
-      border-radius:12px!important;
-      font-size:clamp(19px,2vw,23px)!important;
-      font-weight:900!important;
-      line-height:1!important;
-      letter-spacing:-.02em!important;
-      white-space:nowrap!important;
-      display:inline-flex!important;
-      align-items:center!important;
-      justify-content:center!important
-    }
-    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-controls>:is(.mg-kicker,.mg-control-title,.mg-chips,.mg-warning,.mg-hint,.mg-settings,.mg-roster){
-      grid-column:1/-1!important
-    }
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-controls{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:stretch!important;gap:12px!important;width:100%;padding-top:16px;border-top:1px solid #2a2e38}
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-control-row{display:contents!important}
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-controls>:is(.mg-primary,.mg-secondary,.mg-stop),#app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-control-row>button{width:100%!important;min-width:0!important;height:68px!important;min-height:68px!important;margin:0!important;padding:0 12px!important;border-radius:12px!important;font-size:clamp(19px,2vw,23px)!important;font-weight:900!important;line-height:1!important;letter-spacing:-.02em!important;white-space:nowrap!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}
+    #app .mg-root:is([data-mode="rope"],[data-game="bomb"],[data-game="signal"]) .mg-controls>:is(.mg-kicker,.mg-control-title,.mg-chips,.mg-warning,.mg-hint,.mg-settings,.mg-roster){grid-column:1/-1!important}
     #app .mg-settings-body{max-height:none!important}
     .mg-bomb-sound-box{display:grid;gap:10px;padding:12px;border:1px solid #3a3548;border-radius:10px;background:#171b24}
     .mg-bomb-sound-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;font-weight:800;color:#f3f2e9}
@@ -231,78 +154,35 @@
     #app .mi-actions{grid-template-columns:repeat(2,minmax(0,1fr));max-width:600px;margin:0 auto 14px}
     #app .mi-fields{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
 
-    /* =========================================================
-       [품새 배우기 1~8장 연결 동작 2장 보기 · 퀴즈 · 듣고 맞추기]
-       ========================================================= */
+    /* 품새 스튜디오 공통 & 8개 탭 가로 1줄 슬림 배치 */
     #app .ps-studio,#app .ps-studio *{overflow-anchor:none!important}
     #app .ps-studio{height:auto!important;min-height:560px;overflow:visible!important;gap:12px}
-    #app .ps-body{flex:none;min-height:520px;overflow:visible!important}
+    #app .ps-nav{gap:5px!important}
+    #app .ps-nav .ps-tab{flex:1 1 auto!important;min-width:0!important;font-size:clamp(13px,1.35vw,16px)!important;padding:8px 7px!important;min-height:44px!important}
+    #app .ps-body{flex:none;min-height:500px;overflow:visible!important}
     #app .ps-study-workspace,#app .ps-care-workspace{height:auto!important;display:flex!important;flex-direction:column!important;gap:14px}
     #app .ps-detail,#app .ps-care-detail{order:1;display:flex!important;flex-direction:column;align-items:center;gap:10px;padding:14px 16px}
-    #app .ps-detail-meta,#app .ps-care-detail .ps-detail-meta{width:100%;height:34px;min-height:34px;max-height:34px;flex:none;justify-content:center;gap:12px;overflow:hidden}
+    #app .ps-detail-meta,#app .ps-care-detail .ps-detail-meta{width:100%;height:42px;min-height:42px;max-height:42px;flex:none;display:flex;align-items:center;justify-content:center;gap:10px;overflow:hidden}
+    #app .ps-step-count{font-size:clamp(24px,2.4vw,32px);font-weight:950;color:#9bedf6;letter-spacing:-.02em}
+    #app .ps-linked-pill{padding:4px 11px;border-radius:999px;background:#244954;border:1px solid #71d7e5;color:#ccf7fc;font-size:14px;font-weight:850;white-space:nowrap}
     #app .ps-detail-photo{width:auto!important;max-width:100%;height:clamp(280px,52dvh,520px);min-height:280px;flex:none;margin-inline:auto;background:transparent!important;border:0!important;border-radius:12px}
     #app .ps-detail-photo img{width:auto!important;height:100%!important;max-width:100%;max-height:100%;object-fit:contain;border-radius:12px}
-
-    /* 연결 동작 사진 2장 가로 배치 */
-    #app .ps-detail-photo.is-linked-pair{
-      width:100%!important;
-      display:flex!important;
-      flex-direction:row!important;
-      align-items:center!important;
-      justify-content:center!important;
-      gap:14px!important;
+    #app .ps-photo-group{width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:10px!important;background:transparent!important;border:0!important}
+    #app .ps-photo-group[data-count="4"],#app .ps-photo-group[data-count="5"]{gap:6px!important}
+    .ps-linked-item{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+    .ps-linked-frame{flex:1 1 auto;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .ps-linked-frame img{width:auto!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;border-radius:12px!important}
+    .ps-linked-tag{display:inline-block;padding:4px 10px;border-radius:999px;background:#223849;border:1px solid #71d7e5;color:#b8f3fa;font-size:clamp(12px,1.2vw,15px);font-weight:850;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+    .ps-linked-arrow{flex:none;font-size:clamp(18px,2.2vw,30px);font-weight:950;color:#71d7e5}
+    @media (max-width:640px){
+      #app .ps-photo-group[data-count="3"],#app .ps-photo-group[data-count="4"],#app .ps-photo-group[data-count="5"]{flex-wrap:wrap!important;height:auto!important}
+      #app .ps-photo-group[data-count="3"] .ps-linked-item,#app .ps-photo-group[data-count="4"] .ps-linked-item,#app .ps-photo-group[data-count="5"] .ps-linked-item{flex:1 1 42%;height:190px}
+      #app .ps-photo-group[data-count="3"] .ps-linked-arrow,#app .ps-photo-group[data-count="4"] .ps-linked-arrow,#app .ps-photo-group[data-count="5"] .ps-linked-arrow{display:none}
     }
-    .ps-linked-item{
-      flex:1 1 0;
-      min-width:0;
-      height:100%;
-      display:flex;
-      flex-direction:column;
-      align-items:center;
-      justify-content:center;
-      gap:6px;
-    }
-    .ps-linked-item img{
-      width:auto!important;
-      height:calc(100% - 34px)!important;
-      max-width:100%!important;
-      object-fit:contain!important;
-      border-radius:12px!important;
-    }
-    .ps-linked-tag{
-      display:inline-block;
-      padding:4px 12px;
-      border-radius:999px;
-      background:#223849;
-      border:1px solid #71d7e5;
-      color:#b8f3fa;
-      font-size:15px;
-      font-weight:850;
-      white-space:nowrap;
-      max-width:100%;
-      overflow:hidden;
-      text-overflow:ellipsis;
-    }
-    .ps-linked-arrow{
-      flex:none;
-      font-size:clamp(26px,3vw,38px);
-      font-weight:950;
-      color:#71d7e5;
-    }
-    .ps-gallery-linked-badge{
-      display:inline-block;
-      align-self:flex-start;
-      padding:2px 7px;
-      border-radius:6px;
-      background:#244954;
-      color:#9bedf6;
-      font-size:12px;
-      font-weight:800;
-    }
-
+    .ps-gallery-linked-badge{display:inline-block;align-self:flex-start;padding:2px 7px;border-radius:6px;background:#244954;color:#9bedf6;font-size:12px;font-weight:800}
     #app .ps-caption{width:100%;height:116px;min-height:116px;max-height:116px;flex:none;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;overflow:hidden}
     #app .ps-care-caption{width:100%;height:110px;min-height:110px;max-height:110px;flex:none;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;overflow:hidden}
-    #app .ps-action-label{font-size:clamp(26px,2.7vw,38px);line-height:1.2}
+    #app .ps-action-label{font-size:clamp(22px,2.4vw,36px);line-height:1.22}
     #app .ps-stance{margin:6px 0 0;line-height:1.25}
     #app .ps-detail-controls,#app .ps-care-detail>.ps-detail-controls{width:min(680px,100%);flex:none;display:grid!important;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)!important;gap:12px;align-items:center}
     #app .ps-detail-controls button{min-height:54px}
@@ -317,56 +197,55 @@
     #app .ps-care-photos[data-views="2"] :is(.ps-care-photo-button,.ps-care-photo){max-width:calc(50% - 7px)}
     #app .ps-care-photo img,#app .ps-care-photo-button img{width:auto!important;height:100%!important;max-width:100%;max-height:100%;object-fit:contain;border-radius:12px}
 
-    /* 품새 토너먼트 */
+    /* 듣고 맞추기 (중앙 대형 4지선다 + 하단 가로 조작 바) */
+    .ps-listen-stage{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:20px;min-height:480px;padding:clamp(16px,2.2vw,28px);border:1px solid #465a70;border-radius:16px;background:#182534}
+    .ps-listen-status-box{text-align:center;min-height:76px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px}
+    .ps-listen-phase-big{font-size:clamp(24px,2.8vw,38px);font-weight:900;color:#fff;line-height:1.3;word-break:keep-all}
+    .ps-listen-feedback{margin:0;font-size:clamp(20px,2.2vw,28px);font-weight:900}
+    .ps-listen-feedback.is-ok{color:#8ef0b9}
+    .ps-listen-feedback.is-no{color:#ffb3c1}
+    .ps-listen-choices{width:min(920px,100%);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+    .ps-listen-choice,.ps-listen-choice-placeholder{display:flex;align-items:center;justify-content:center;gap:14px;min-height:clamp(88px,14dvh,130px);padding:16px 20px;border-radius:16px;border:2px solid #4e667e;background:#203144;color:#f6f7fb;font-size:clamp(24px,3vw,40px)!important;font-weight:950!important}
+    .ps-listen-choice-placeholder{opacity:.45;border-style:dashed}
+    .ps-choice-num{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#354b62;color:#b8f3fa;font-size:20px;font-weight:900}
+    .ps-listen-choice.is-correct{background:#1f5842!important;border-color:#8ef0b9!important;color:#fff!important;opacity:1!important}
+    .ps-listen-choice.is-wrong{background:#5c2838!important;border-color:#f0a4b8!important;color:#fff!important;opacity:1!important}
+    .ps-listen-bar{width:min(1040px,100%);display:flex;flex-wrap:wrap;justify-content:center;align-items:stretch;gap:10px;padding-top:16px;border-top:1px solid #35495d}
+    .ps-listen-bar>*{flex:1 1 150px;min-height:58px!important;font-size:18px!important;font-weight:850!important;border-radius:12px!important}
+    .ps-listen-bar .ps-listen-start{flex:1.5 1 200px;font-size:20px!important;font-weight:950!important}
+    .ps-listen-select{background:#1b2a3a;color:#f6f7fb;border:1px solid #526276;padding:8px 12px;font-family:inherit;cursor:pointer}
+    @media (max-width:600px){.ps-listen-choices{grid-template-columns:1fr}}
+
+    /* 보고 맞추기 (초기 시작 버튼만 / 진행 시 큰 사진 + 고정 높이 정답 칸 + 다음 + 자동 넘기기) */
+    .ps-look-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:500px;padding:18px;border:1px solid #465a70;border-radius:16px;background:#182534}
+    .ps-look-idle{flex:1;width:100%;min-height:440px;display:flex;align-items:center;justify-content:center}
+    .ps-look-start-btn{min-width:min(320px,82%);min-height:92px!important;font-size:clamp(30px,4vw,46px)!important;font-weight:950!important;border-radius:18px!important}
+    #app .ps-look-photo{width:auto!important;max-width:100%;height:clamp(300px,54dvh,520px);min-height:300px;flex:none;margin-inline:auto;background:transparent!important;border:0!important;border-radius:12px}
+    #app .ps-look-photo img{width:auto!important;height:100%!important;max-width:100%;max-height:100%;object-fit:contain;border-radius:12px}
+    .ps-look-controls{width:min(760px,100%);height:76px;min-height:76px;max-height:76px;flex:none;display:grid;grid-template-columns:minmax(0,1fr) 160px;gap:12px;align-items:stretch}
+    .ps-look-answer-slot{height:76px;min-height:76px;max-height:76px;display:flex;align-items:center;justify-content:center;min-width:0}
+    .ps-look-reveal-btn{width:100%;height:100%!important;min-height:0!important;font-size:clamp(22px,2.5vw,30px)!important;font-weight:950!important;border-radius:14px!important}
+    .ps-look-answer-text{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:0 14px;border-radius:14px;border:2px solid #71d7e5;background:#1f3b49;color:#fff;font-size:clamp(22px,2.8vw,36px);font-weight:950;text-align:center;line-height:1.15;overflow:hidden;word-break:keep-all}
+    .ps-look-next-btn{width:100%;height:100%!important;min-height:0!important;font-size:clamp(20px,2.2vw,26px)!important;font-weight:900!important;border-radius:14px!important}
+    .ps-look-autobar{width:min(760px,100%);display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;padding-top:10px;border-top:1px solid #35495d}
+    .ps-look-auto-btn{flex:1 1 200px;min-height:50px!important;font-size:18px!important;font-weight:850!important}
+    .ps-look-sec-select{flex:1 1 200px;min-height:50px;padding:8px 12px;border-radius:11px;border:1px solid #526276;background:#1b2a3a;color:#f6f7fb;font-family:inherit;font-size:17px;font-weight:750;cursor:pointer}
+    @media (max-width:560px){.ps-look-controls{grid-template-columns:minmax(0,1fr) 110px}}
+
+    /* 품새 토너먼트 · 품새 퀴즈 */
     .pc{width:100%;padding:clamp(14px,2vw,24px)}
     .pc-heading{flex-direction:column;align-items:center;text-align:center;gap:6px}
     .pc-setup{max-width:none!important;width:100%;margin-inline:auto}
     .pc-setup h3,.pc-setup>p,.pc-setup .pc-mode-help{text-align:center}
-
-    /* 품새 퀴즈 · 듣고 맞추기 개선 */
-    #app .ps-question-workspace{
-      height:auto!important;
-      min-height:480px;
-      overflow:visible!important;
-      align-items:stretch;
-      grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);
-    }
-    @media (max-width:760px){
-      #app .ps-question-workspace{grid-template-columns:minmax(0,1fr)!important}
-    }
-    #app .ps-prompt{
-      display:flex;flex-direction:column;justify-content:space-between;
-      gap:14px;padding:18px;overflow:visible
-    }
-    #app .ps-listen-phase{
-      flex:none!important;height:auto!important;min-height:0;
-      font-size:clamp(22px,2.5vw,32px);line-height:1.35;margin:0;word-break:keep-all
-    }
-    #app .ps-listen-count{
-      flex:none!important;display:block;
-      font-size:clamp(34px,4.5vw,56px);line-height:1.15;margin:6px 0 0
-    }
-    #app .ps-listen-step{flex:none!important;font-size:21px;line-height:1.4}
-    #app .ps-question-photo,#app .ps-listen-photo,#app .ps-hidden-photo{
-      min-height:240px;max-height:50dvh;flex:1 1 auto
-    }
-    #app .ps-question-photo,#app .ps-listen-photo{
-      width:auto!important;max-width:100%;margin-inline:auto;background:transparent!important;border:0!important
-    }
-    #app .ps-question-photo img,#app .ps-listen-photo img{
-      width:auto!important;height:100%!important;max-width:100%;max-height:50dvh;object-fit:contain;border-radius:12px
-    }
-    #app .ps-listen-controls{
-      display:grid!important;grid-template-columns:1fr 1fr!important;gap:10px!important
-    }
-    #app .ps-listen-controls button{
-      min-height:56px!important;font-size:20px!important;font-weight:900!important
-    }
-    #app .ps-answer-panel{
-      justify-content:flex-start!important;overflow:visible!important;height:auto!important;gap:12px;padding:18px
-    }
+    #app .ps-question-workspace{height:auto!important;min-height:480px;overflow:visible!important;align-items:stretch;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+    @media (max-width:760px){#app .ps-question-workspace{grid-template-columns:minmax(0,1fr)!important}}
+    #app .ps-prompt{display:flex;flex-direction:column;justify-content:space-between;gap:14px;padding:18px;overflow:visible}
+    #app .ps-question-photo,#app .ps-hidden-photo{min-height:240px;max-height:50dvh;flex:1 1 auto}
+    #app .ps-question-photo{width:100%!important;max-width:100%;margin-inline:auto;background:transparent!important;border:0!important}
+    #app .ps-question-photo:not(.ps-photo-group) img{width:auto!important;height:100%!important;max-width:100%;max-height:50dvh;object-fit:contain;border-radius:12px}
+    #app .ps-answer-panel{justify-content:flex-start!important;overflow:visible!important;height:auto!important;gap:12px;padding:18px}
     #app .ps-answers{gap:10px}
-    #app .ps-answers .ps-answer{min-height:60px;font-size:clamp(19px,2vw,24px);padding:11px 14px}
+    #app .ps-answers .ps-answer{min-height:60px;font-size:clamp(18px,1.9vw,23px);padding:11px 14px}
     #app .ps-next-question{min-height:56px!important;font-size:20px!important;font-weight:900!important}
   </style>
 </head>
@@ -443,491 +322,153 @@
   <script src="/spec-records.js?v=20261210-room14" defer></script>
   <script src="/class-tools.js?v=20261210-room14" defer></script>
   <script src="/poomsae-data.js?v=20261210-room11" defer></script>
-  <script src="/poomsae-study.js?v=20261210-room17" defer></script>
+  <script src="/poomsae-study.js?v=20261211-room18" defer></script>
   <script>
     (function () {
-      /* =========================================================
-         1. 품새 스튜디오(배우기·퀴즈·듣고 맞추기) & 반응 게임 스크롤 위치 고정
-         ========================================================= */
-      let lockUntil = 0;
-      let lockedY = 0;
-      let rafId = 0;
-
-      function cancelLock() {
-        lockUntil = 0;
-        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
-      }
-
+      /* 1. 품새 스튜디오 & 반응 게임 스크롤 위치 고정 */
+      let lockUntil = 0, lockedY = 0, rafId = 0;
+      function cancelLock() { lockUntil = 0; if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } }
       function enforceScrollLock() {
         if (Date.now() > lockUntil) { rafId = 0; return; }
         if (Math.abs(window.scrollY - lockedY) > 1) {
-          const root = document.documentElement;
-          const prev = root.style.scrollBehavior;
-          root.style.scrollBehavior = 'auto';
-          window.scrollTo(window.scrollX, lockedY);
-          root.scrollTop = lockedY;
-          root.style.scrollBehavior = prev;
+          const root = document.documentElement, prev = root.style.scrollBehavior;
+          root.style.scrollBehavior = 'auto'; window.scrollTo(window.scrollX, lockedY); root.scrollTop = lockedY; root.style.scrollBehavior = prev;
         }
         rafId = requestAnimationFrame(enforceScrollLock);
       }
-
-      function startScrollLock(ms) {
-        lockedY = window.scrollY;
-        lockUntil = Date.now() + (ms || 420);
-        if (!rafId) rafId = requestAnimationFrame(enforceScrollLock);
-      }
-
+      function startScrollLock(ms) { lockedY = window.scrollY; lockUntil = Date.now() + (ms || 420); if (!rafId) rafId = requestAnimationFrame(enforceScrollLock); }
       ['touchstart', 'wheel'].forEach(ev => window.addEventListener(ev, cancelLock, { passive: true }));
-
       const origScrollIntoView = Element.prototype.scrollIntoView;
       Element.prototype.scrollIntoView = function (arg) {
         const gallery = this.closest && this.closest('.ps-gallery, .ps-care-gallery');
         if (gallery) {
-          const gRect = gallery.getBoundingClientRect();
-          const elRect = this.getBoundingClientRect();
-          const left = gallery.scrollLeft + (elRect.left - gRect.left) - (gRect.width - elRect.width) / 2;
-          gallery.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+          const gRect = gallery.getBoundingClientRect(), elRect = this.getBoundingClientRect();
+          gallery.scrollTo({ left: Math.max(0, gallery.scrollLeft + (elRect.left - gRect.left) - (gRect.width - elRect.width) / 2), behavior: 'smooth' });
           return;
         }
         if (Date.now() <= lockUntil) return;
         return origScrollIntoView.call(this, arg);
       };
-
       const origFocus = HTMLElement.prototype.focus;
       HTMLElement.prototype.focus = function (opts) {
-        if (this.closest && (this.closest('.ps-studio') || this.closest('.mg-root'))) {
-          return origFocus.call(this, Object.assign({}, opts, { preventScroll: true }));
-        }
+        if (this.closest && (this.closest('.ps-studio') || this.closest('.mg-root'))) return origFocus.call(this, Object.assign({}, opts, { preventScroll: true }));
         return origFocus.call(this, opts);
       };
+      document.addEventListener('pointerdown', e => { if (e.target?.closest?.('.ps-studio button, .mg-root button')) startScrollLock(450); }, true);
+      document.addEventListener('click', e => { if (e.target?.closest?.('.ps-studio button, .mg-root button')) { if (Date.now() > lockUntil) startScrollLock(450); Promise.resolve().then(enforceScrollLock); } }, true);
 
-      document.addEventListener('pointerdown', function (e) {
-        if (e.target && e.target.closest && e.target.closest('.ps-studio button, .mg-root button')) {
-          startScrollLock(450);
-        }
-      }, true);
-
-      document.addEventListener('click', function (e) {
-        if (e.target && e.target.closest && e.target.closest('.ps-studio button, .mg-root button')) {
-          if (Date.now() > lockUntil) startScrollLock(450);
-          Promise.resolve().then(enforceScrollLock);
-        }
-      }, true);
-
-      /* =========================================================
-         2. 폭탄 게임: "준비" → "시작!" 음성과 글자 표시
-            + 현재의 500%를 기본 100%로 설정한 고출력 폭발음 (0~200% 조절)
-         ========================================================= */
+      /* 2. 폭탄 게임: 준비->시작 음성/글자 + 500% 기본 폭발음(0~200% 조절) */
       const BOMB_VOL_KEY = 'dojang_bomb_volume_v2_pct';
-      let audioCtx = null;
-      let loudnessCurveCache = null;
-      let loudnessDriveCache = 0;
-      let bombPrepTimer1 = null;
-      let bombPrepTimer2 = null;
-      let bypassBombIntercept = false;
-
-      function clearBombPrep() {
-        if (bombPrepTimer1) { clearTimeout(bombPrepTimer1); bombPrepTimer1 = null; }
-        if (bombPrepTimer2) { clearTimeout(bombPrepTimer2); bombPrepTimer2 = null; }
-      }
-
-      function getBombVolume() {
-        const raw = localStorage.getItem(BOMB_VOL_KEY);
-        if (raw === null || raw === '') return 100;
-        const saved = Number(raw);
-        return Number.isFinite(saved) && saved >= 0 && saved <= 200 ? saved : 100;
-      }
-
-      function formatBombVolumeLabel(pct) {
-        return pct === 100 ? '100% (기본 · 이전 500%)' : pct + '%';
-      }
-
-      function unlockAudio() {
-        try {
-          const Ctx = window.AudioContext || window.webkitAudioContext;
-          if (!Ctx) return null;
-          if (!audioCtx || audioCtx.state === 'closed') audioCtx = new Ctx();
-          if (audioCtx.state === 'suspended') audioCtx.resume();
-          return audioCtx;
-        } catch (_) { return null; }
-      }
-
+      let audioCtx = null, loudnessCurveCache = null, loudnessDriveCache = 0, bombPrepTimer1 = null, bombPrepTimer2 = null, bypassBombIntercept = false;
+      function clearBombPrep() { clearTimeout(bombPrepTimer1); clearTimeout(bombPrepTimer2); bombPrepTimer1 = null; bombPrepTimer2 = null; }
+      function getBombVolume() { const raw = localStorage.getItem(BOMB_VOL_KEY); if (raw === null || raw === '') return 100; const n = Number(raw); return Number.isFinite(n) && n >= 0 && n <= 200 ? n : 100; }
+      function formatBombVolumeLabel(pct) { return pct === 100 ? '100% (기본 · 이전 500%)' : pct + '%'; }
+      function unlockAudio() { try { const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return null; if (!audioCtx || audioCtx.state === 'closed') audioCtx = new Ctx(); if (audioCtx.state === 'suspended') audioCtx.resume(); return audioCtx; } catch (_) { return null; } }
       document.addEventListener('pointerdown', unlockAudio, { passive: true });
-
       function getLoudnessCurve(drive) {
         if (loudnessCurveCache && loudnessDriveCache === drive) return loudnessCurveCache;
-        const n = 44100;
-        const curve = new Float32Array(n);
-        const norm = Math.tanh(drive) || 1;
-        for (let i = 0; i < n; i++) {
-          const x = (i * 2) / n - 1;
-          curve[i] = Math.tanh(x * drive) / norm;
-        }
-        loudnessCurveCache = curve;
-        loudnessDriveCache = drive;
-        return curve;
+        const n = 44100, curve = new Float32Array(n), norm = Math.tanh(drive) || 1;
+        for (let i = 0; i < n; i++) curve[i] = Math.tanh(((i * 2) / n - 1) * drive) / norm;
+        loudnessCurveCache = curve; loudnessDriveCache = drive; return curve;
       }
-
       function speakKoreanCue(text) {
         const soundBtn = document.getElementById('soundToggle');
         if (soundBtn && soundBtn.getAttribute('aria-pressed') === 'false') return;
         try {
           if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
           window.speechSynthesis.cancel();
-          const u = new SpeechSynthesisUtterance(text);
-          u.lang = 'ko-KR';
-          u.rate = 1.0;
-          u.pitch = 1.08;
-          u.volume = 1.0;
+          const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = 1.0; u.pitch = 1.08; u.volume = 1.0;
           const voices = window.speechSynthesis.getVoices().filter(v => /^ko/i.test(v.lang || ''));
           if (voices.length) u.voice = voices.find(v => v.localService) || voices[0];
           window.speechSynthesis.speak(u);
         } catch (_) {}
       }
-
-      // 폭탄 게임의 기존 약한 부저음 차단
-      window.addEventListener('load', function () {
-        const origPlaySound = window.playGameSound;
-        if (typeof origPlaySound === 'function') {
-          window.playGameSound = function (kind) {
-            const bombRoot = document.querySelector('#app .mg-root[data-game="bomb"]');
-            if (bombRoot && kind === 'buzzer') return;
-            return origPlaySound.apply(this, arguments);
-          };
-        }
+      window.addEventListener('load', () => {
+        const orig = window.playGameSound;
+        if (typeof orig === 'function') window.playGameSound = function (kind) { if (document.querySelector('#app .mg-root[data-game="bomb"]') && kind === 'buzzer') return; return orig.apply(this, arguments); };
       });
-
-      // 100% = 기존 500% 출력, 200% = 기존 1000% 출력 고음압 폭발음
       function playBombExplosion(isTest) {
         const soundBtn = document.getElementById('soundToggle');
         if (!isTest && soundBtn && soundBtn.getAttribute('aria-pressed') === 'false') return;
-        const pct = getBombVolume();
-        if (pct <= 0) return;
-        const ctx = unlockAudio();
-        if (!ctx) return;
-
-        const ratio = pct / 100; // 0.0 ~ 2.0 (1.0 = 이전 500%)
-        const now = ctx.currentTime + 0.01;
-
-        // 500% 기준 음압 증폭 체인: preGain -> soft-clipper(WaveShaper) -> Limiter -> masterGain
-        const preGain = ctx.createGain();
-        preGain.gain.setValueAtTime(5.0 * ratio, now);
-
-        const shaper = ctx.createWaveShaper();
-        shaper.curve = getLoudnessCurve(Math.max(1.2, 4.5 * ratio));
-        shaper.oversample = '2x';
-
-        const limiter = ctx.createDynamicsCompressor();
-        limiter.threshold.setValueAtTime(-3, now);
-        limiter.knee.setValueAtTime(2, now);
-        limiter.ratio.setValueAtTime(12, now);
-        limiter.attack.setValueAtTime(0.001, now);
-        limiter.release.setValueAtTime(0.14, now);
-
-        const master = ctx.createGain();
-        master.gain.setValueAtTime(Math.min(1.8, 0.95 * Math.pow(ratio, 0.7)), now);
-
-        preGain.connect(shaper);
-        shaper.connect(limiter);
-        limiter.connect(master);
-        master.connect(ctx.destination);
-
-        // 1) 초강력 고음 경고 시그널 ("삐-펑!") - 태블릿 스피커 최대 효율 대역
-        const siren = ctx.createOscillator();
-        const sirenGain = ctx.createGain();
-        siren.type = 'sawtooth';
-        siren.frequency.setValueAtTime(2400, now);
-        siren.frequency.exponentialRampToValueAtTime(420, now + 0.17);
-        sirenGain.gain.setValueAtTime(0.95, now);
-        sirenGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-        siren.connect(sirenGain);
-        sirenGain.connect(preGain);
-        siren.start(now);
-        siren.stop(now + 0.25);
-
-        // 2) 강렬한 타격 펀치 ("쾅!!")
-        const punch = ctx.createOscillator();
-        const punchGain = ctx.createGain();
-        punch.type = 'square';
-        punch.frequency.setValueAtTime(320, now + 0.03);
-        punch.frequency.exponentialRampToValueAtTime(65, now + 0.52);
-        punchGain.gain.setValueAtTime(1.1, now + 0.03);
-        punchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
-        punch.connect(punchGain);
-        punchGain.connect(preGain);
-        punch.start(now + 0.03);
-        punch.stop(now + 0.65);
-
-        // 3) 고밀도 화약 폭발음 ("콰아아아앙!!")
-        const duration = 1.5;
-        const bufferSize = Math.floor(ctx.sampleRate * duration);
-        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-        const data = buffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) {
-          const env = Math.exp(-i / (ctx.sampleRate * 0.42));
-          const burst = (i % 160 < 55) ? 1.0 : 0.8;
-          data[i] = (Math.random() * 2 - 1) * env * burst;
-        }
-        const noise = ctx.createBufferSource();
-        noise.buffer = buffer;
-
-        const band = ctx.createBiquadFilter();
-        band.type = 'bandpass';
-        band.frequency.setValueAtTime(1400, now + 0.03);
-        band.frequency.exponentialRampToValueAtTime(420, now + 1.25);
-        band.Q.setValueAtTime(0.55, now + 0.03);
-
-        const noiseGain = ctx.createGain();
-        noiseGain.gain.setValueAtTime(1.5, now + 0.03);
-        noiseGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
-        noise.connect(band);
-        band.connect(noiseGain);
-        noiseGain.connect(preGain);
-        noise.start(now + 0.03);
-        noise.stop(now + duration);
-
-        // 4) 잔향 폭발 울림
-        const rumble = ctx.createOscillator();
-        const rumbleGain = ctx.createGain();
-        rumble.type = 'sawtooth';
-        rumble.frequency.setValueAtTime(135, now + 0.05);
-        rumble.frequency.exponentialRampToValueAtTime(45, now + 1.1);
-        rumbleGain.gain.setValueAtTime(0.75, now + 0.05);
-        rumbleGain.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
-        rumble.connect(rumbleGain);
-        rumbleGain.connect(preGain);
-        rumble.start(now + 0.05);
-        rumble.stop(now + 1.25);
+        const pct = getBombVolume(); if (pct <= 0) return;
+        const ctx = unlockAudio(); if (!ctx) return;
+        const ratio = pct / 100, now = ctx.currentTime + 0.01;
+        const preGain = ctx.createGain(); preGain.gain.setValueAtTime(5.0 * ratio, now);
+        const shaper = ctx.createWaveShaper(); shaper.curve = getLoudnessCurve(Math.max(1.2, 4.5 * ratio)); shaper.oversample = '2x';
+        const limiter = ctx.createDynamicsCompressor(); limiter.threshold.setValueAtTime(-3, now); limiter.knee.setValueAtTime(2, now); limiter.ratio.setValueAtTime(12, now); limiter.attack.setValueAtTime(0.001, now); limiter.release.setValueAtTime(0.14, now);
+        const master = ctx.createGain(); master.gain.setValueAtTime(Math.min(1.8, 0.95 * Math.pow(ratio, 0.7)), now);
+        preGain.connect(shaper); shaper.connect(limiter); limiter.connect(master); master.connect(ctx.destination);
+        const siren = ctx.createOscillator(), sirenGain = ctx.createGain(); siren.type = 'sawtooth'; siren.frequency.setValueAtTime(2400, now); siren.frequency.exponentialRampToValueAtTime(420, now + 0.17); sirenGain.gain.setValueAtTime(0.95, now); sirenGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24); siren.connect(sirenGain); sirenGain.connect(preGain); siren.start(now); siren.stop(now + 0.25);
+        const punch = ctx.createOscillator(), punchGain = ctx.createGain(); punch.type = 'square'; punch.frequency.setValueAtTime(320, now + 0.03); punch.frequency.exponentialRampToValueAtTime(65, now + 0.52); punchGain.gain.setValueAtTime(1.1, now + 0.03); punchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.62); punch.connect(punchGain); punchGain.connect(preGain); punch.start(now + 0.03); punch.stop(now + 0.65);
+        const dur = 1.5, len = Math.floor(ctx.sampleRate * dur), buf = ctx.createBuffer(1, len, ctx.sampleRate), data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.42)) * (i % 160 < 55 ? 1.0 : 0.8);
+        const noise = ctx.createBufferSource(); noise.buffer = buf;
+        const band = ctx.createBiquadFilter(); band.type = 'bandpass'; band.frequency.setValueAtTime(1400, now + 0.03); band.frequency.exponentialRampToValueAtTime(420, now + 1.25); band.Q.setValueAtTime(0.55, now + 0.03);
+        const nGain = ctx.createGain(); nGain.gain.setValueAtTime(1.5, now + 0.03); nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        noise.connect(band); band.connect(nGain); nGain.connect(preGain); noise.start(now + 0.03); noise.stop(now + dur);
+        const rumble = ctx.createOscillator(), rGain = ctx.createGain(); rumble.type = 'sawtooth'; rumble.frequency.setValueAtTime(135, now + 0.05); rumble.frequency.exponentialRampToValueAtTime(45, now + 1.1); rGain.gain.setValueAtTime(0.75, now + 0.05); rGain.gain.exponentialRampToValueAtTime(0.001, now + 1.2); rumble.connect(rGain); rGain.connect(preGain); rumble.start(now + 0.05); rumble.stop(now + 1.25);
       }
-
-      // 폭탄 게임 시작 버튼 클릭 시 "준비" -> "시작!" 글자 및 음성 출력
       document.addEventListener('click', function (e) {
-        const startBtn = e.target && e.target.closest && e.target.closest('.mg-root[data-game="bomb"] [data-action="bomb-start"]');
+        const startBtn = e.target?.closest?.('.mg-root[data-game="bomb"] [data-action="bomb-start"]');
         if (startBtn && !bypassBombIntercept) {
           const bombRoot = startBtn.closest('.mg-root[data-game="bomb"]');
-          const minInp = bombRoot && bombRoot.querySelector('[data-option="bomb-min"]');
-          const maxInp = bombRoot && bombRoot.querySelector('[data-option="bomb-max"]');
-          const minVal = minInp ? Number(minInp.value) : 8;
-          const maxVal = maxInp ? Number(maxInp.value) : 35;
-          if (!Number.isInteger(minVal) || !Number.isInteger(maxVal) || minVal < 1 || maxVal > 600 || minVal >= maxVal) {
-            return;
-          }
-          e.preventDefault();
-          e.stopPropagation();
-          e.stopImmediatePropagation();
-
-          clearBombPrep();
-          startBtn.disabled = true;
-          startBtn.textContent = '준비 중...';
-
-          const statusBox = bombRoot.querySelector('.mg-bomb-status');
-          const labelEl = statusBox && statusBox.querySelector('.mg-result-label');
-          const giantEl = statusBox && statusBox.querySelector('.mg-giant');
-          const captionEl = statusBox && statusBox.querySelector('.mg-result-caption');
-          if (captionEl) captionEl.remove();
-
+          const minVal = Number(bombRoot?.querySelector('[data-option="bomb-min"]')?.value ?? 8);
+          const maxVal = Number(bombRoot?.querySelector('[data-option="bomb-max"]')?.value ?? 35);
+          if (!Number.isInteger(minVal) || !Number.isInteger(maxVal) || minVal < 1 || maxVal > 600 || minVal >= maxVal) return;
+          e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+          clearBombPrep(); startBtn.disabled = true; startBtn.textContent = '준비 중...';
+          const statusBox = bombRoot.querySelector('.mg-bomb-status'), labelEl = statusBox?.querySelector('.mg-result-label'), giantEl = statusBox?.querySelector('.mg-giant');
+          statusBox?.querySelector('.mg-result-caption')?.remove();
           if (labelEl) labelEl.textContent = '곧 시작해요!';
-          if (giantEl) {
-            giantEl.textContent = '준비';
-            giantEl.style.color = '#f7be30';
-          }
+          if (giantEl) { giantEl.textContent = '준비'; giantEl.style.color = '#f7be30'; }
           speakKoreanCue('준비');
-
-          bombPrepTimer1 = setTimeout(function () {
+          bombPrepTimer1 = setTimeout(() => {
             if (!document.body.contains(bombRoot)) return;
             if (labelEl) labelEl.textContent = '폭탄 전달 시작!';
-            if (giantEl) {
-              giantEl.textContent = '시작!';
-              giantEl.style.color = '#f28fb7';
-            }
+            if (giantEl) { giantEl.textContent = '시작!'; giantEl.style.color = '#f28fb7'; }
             speakKoreanCue('시작');
-
-            bombPrepTimer2 = setTimeout(function () {
+            bombPrepTimer2 = setTimeout(() => {
               if (!document.body.contains(bombRoot)) return;
               if (giantEl) giantEl.style.color = '';
-              startBtn.disabled = false;
-              bypassBombIntercept = true;
+              startBtn.disabled = false; bypassBombIntercept = true;
               try { startBtn.click(); } finally { bypassBombIntercept = false; }
             }, 650);
           }, 1150);
           return;
         }
-
-        if (e.target && e.target.closest && e.target.closest('.mg-root[data-game="bomb"] :is([data-action="bomb-reset"], [data-action="bomb-stop"])')) {
-          clearBombPrep();
-        }
+        if (e.target?.closest?.('.mg-root[data-game="bomb"] :is([data-action="bomb-reset"], [data-action="bomb-stop"])')) clearBombPrep();
       }, true);
-
       function injectBombSoundControl() {
-        const bombRoot = document.querySelector('#app .mg-root[data-game="bomb"]');
-        if (!bombRoot) return;
-        const settingsBody = bombRoot.querySelector('.mg-settings-body');
-        if (!settingsBody || settingsBody.querySelector('.mg-bomb-sound-box')) return;
-
-        const box = document.createElement('div');
+        const body = document.querySelector('#app .mg-root[data-game="bomb"] .mg-settings-body');
+        if (!body || body.querySelector('.mg-bomb-sound-box')) return;
+        const box = document.createElement('div'), initPct = getBombVolume();
         box.className = 'mg-bomb-sound-box';
-        const initPct = getBombVolume();
-        box.innerHTML = `
-          <div class="mg-bomb-sound-head">
-            <label for="bombVolumeSlider">폭탄 폭발음 크기</label>
-            <output id="bombVolumeOut">${formatBombVolumeLabel(initPct)}</output>
-          </div>
-          <div class="mg-bomb-sound-row">
-            <input id="bombVolumeSlider" type="range" min="0" max="200" step="10" value="${initPct}">
-            <button type="button" class="mg-bomb-test-btn" id="bombSoundTestBtn" data-suppress-game-speech>🔊 폭탄 소리 들어보기</button>
-          </div>
-          <p class="mg-bomb-sound-note">100%가 이전 500% 음량(기본)이며, 0%~200% 사이로 조절할 수 있어요.</p>
-        `;
-        settingsBody.appendChild(box);
-
-        const slider = box.querySelector('#bombVolumeSlider');
-        const out = box.querySelector('#bombVolumeOut');
-        const testBtn = box.querySelector('#bombSoundTestBtn');
-
-        slider.addEventListener('input', function () {
-          const val = Number(slider.value);
-          localStorage.setItem(BOMB_VOL_KEY, String(val));
-          out.textContent = formatBombVolumeLabel(val);
-        });
-        testBtn.addEventListener('click', function () {
-          playBombExplosion(true);
-        });
+        box.innerHTML = `<div class="mg-bomb-sound-head"><label for="bombVolumeSlider">폭탄 폭발음 크기</label><output id="bombVolumeOut">${formatBombVolumeLabel(initPct)}</output></div><div class="mg-bomb-sound-row"><input id="bombVolumeSlider" type="range" min="0" max="200" step="10" value="${initPct}"><button type="button" class="mg-bomb-test-btn" id="bombSoundTestBtn" data-suppress-game-speech>🔊 폭탄 소리 들어보기</button></div><p class="mg-bomb-sound-note">100%가 이전 500% 음량(기본)이며, 0%~200% 사이로 조절할 수 있어요.</p>`;
+        body.appendChild(box);
+        const slider = box.querySelector('#bombVolumeSlider'), out = box.querySelector('#bombVolumeOut');
+        slider.addEventListener('input', () => { const v = Number(slider.value); localStorage.setItem(BOMB_VOL_KEY, String(v)); out.textContent = formatBombVolumeLabel(v); });
+        box.querySelector('#bombSoundTestBtn').addEventListener('click', () => playBombExplosion(true));
       }
 
-      /* =========================================================
-         3. 품새 배우기 (1장~8장) 연결 동작 사진 2장 표시
-         ========================================================= */
-      function baseStepKey(step) {
-        const s = String(step || '').trim();
-        const m = /^(\d+)(?:[.\-]\d+|[a-z])$/i.exec(s);
-        return m ? m[1] : '';
-      }
-
-      function enhancePoomsaeLinkedPairs() {
-        const studio = document.querySelector('#app .ps-studio');
-        if (!studio) return;
-        const dataSets = window.PoomsaePhotoData && window.PoomsaePhotoData.sets;
-        if (!Array.isArray(dataSets)) return;
-
-        const activeTab = studio.querySelector('.ps-nav .ps-tab[aria-pressed="true"]');
-        const tabLabel = activeTab ? activeTab.textContent.trim() : '';
-        if (tabLabel !== '품새 배우기') return;
-
-        const activeSetTab = studio.querySelector('.ps-filters .ps-set-tab[aria-pressed="true"]');
-        const setNumMatch = activeSetTab && /(\d+)/.exec(activeSetTab.textContent || '');
-        const setId = setNumMatch ? 'taegeuk-' + setNumMatch[1] : 'taegeuk-1';
-        const setObj = dataSets.find(s => s.id === setId);
-        if (!setObj || !Array.isArray(setObj.cards)) return;
-
-        const cards = setObj.cards;
-
-        const galleryCards = studio.querySelectorAll('.ps-gallery .ps-gallery-card');
-        galleryCards.forEach((btnEl, idx) => {
-          const card = cards[idx];
-          if (!card) return;
-          const bKey = baseStepKey(card.step);
-          if (!bKey) return;
-          const group = cards.filter(c => baseStepKey(c.step) === bKey);
-          if (group.length >= 2 && !btnEl.querySelector('.ps-gallery-linked-badge')) {
-            const badge = document.createElement('span');
-            badge.className = 'ps-gallery-linked-badge';
-            badge.textContent = '연결 ' + group.length + '동작';
-            btnEl.appendChild(badge);
-          }
-        });
-
-        const posEl = studio.querySelector('.ps-detail .ps-position');
-        const posMatch = posEl && /(\d+)\s*\/\s*(\d+)/.exec(posEl.textContent || '');
-        if (!posMatch) return;
-        const curIdx = Number(posMatch[1]) - 1;
-        const curCard = cards[curIdx];
-        if (!curCard) return;
-
-        const detailPhoto = studio.querySelector('.ps-detail .ps-detail-photo');
-        if (!detailPhoto) return;
-
-        const bKey = baseStepKey(curCard.step);
-        const group = bKey ? cards.filter(c => baseStepKey(c.step) === bKey) : [];
-
-        if (group.length >= 2) {
-          const pairKey = setId + ':' + bKey + ':' + curIdx;
-          if (detailPhoto.dataset.linkedKey === pairKey) return;
-          detailPhoto.dataset.linkedKey = pairKey;
-          detailPhoto.classList.add('is-linked-pair');
-
-          const first = group[0];
-          const second = group[1];
-          detailPhoto.innerHTML = `
-            <div class="ps-linked-item">
-              <img src="${first.image}?v=20261210-photo-clean-2" alt="${first.label || ''}" draggable="false">
-              <span class="ps-linked-tag">${first.step} · ${first.label || ''}${first.stance ? ' (' + first.stance + ')' : ''}</span>
-            </div>
-            <span class="ps-linked-arrow" aria-hidden="true">→</span>
-            <div class="ps-linked-item">
-              <img src="${second.image}?v=20261210-photo-clean-2" alt="${second.label || ''}" draggable="false">
-              <span class="ps-linked-tag">${second.step} · ${second.label || ''}${second.stance ? ' (' + second.stance + ')' : ''}</span>
-            </div>
-          `;
-
-          const actionLabel = studio.querySelector('.ps-detail .ps-action-label');
-          const stanceEl = studio.querySelector('.ps-detail .ps-stance');
-          if (actionLabel) {
-            actionLabel.textContent = `${first.label || ''} → ${second.label || ''}`;
-          }
-          if (stanceEl) {
-            const stances = [first.stance, second.stance].filter(Boolean);
-            stanceEl.textContent = stances.length ? `연결 동작 · ${Array.from(new Set(stances)).join(' → ')}` : '연결 동작 (2장 연속)';
-          }
-        } else {
-          delete detailPhoto.dataset.linkedKey;
-          detailPhoto.classList.remove('is-linked-pair');
-        }
-      }
-
-      /* =========================================================
-         4. 통합 감시자 (반응 게임 스크롤 고정 + 폭탄 폭발 감지 + 품새 연결 동작)
-         ========================================================= */
-      let lastBombState = '';
-      let lastSignalText = '';
-
-      const observer = new MutationObserver(function () {
-        const signalDisplay = document.querySelector('#app .mg-root[data-game="signal"] .mg-display');
-        if (signalDisplay) {
-          const st = signalDisplay.getAttribute('data-state') || '';
-          const txt = signalDisplay.textContent || '';
+      /* 3. 감시자 */
+      let lastBombState = '', lastSignalText = '';
+      const observer = new MutationObserver(() => {
+        const sig = document.querySelector('#app .mg-root[data-game="signal"] .mg-display');
+        if (sig) {
+          const st = sig.getAttribute('data-state') || '', txt = sig.textContent || '';
           if ((st === 'preparing' || st === 'show') && txt !== lastSignalText) {
             const keepY = window.scrollY;
-            requestAnimationFrame(function () {
-              if (Math.abs(window.scrollY - keepY) > 1) {
-                window.scrollTo(window.scrollX, keepY);
-              }
-            });
+            requestAnimationFrame(() => { if (Math.abs(window.scrollY - keepY) > 1) window.scrollTo(window.scrollX, keepY); });
           }
           lastSignalText = txt;
-        } else {
-          lastSignalText = '';
-        }
-
+        } else lastSignalText = '';
         injectBombSoundControl();
-        const display = document.querySelector('#app .mg-root[data-game="bomb"] .mg-display');
-        if (!display) {
-          lastBombState = '';
-        } else {
-          const st = display.getAttribute('data-state') || '';
-          if (st === 'exploded' && lastBombState !== 'exploded') {
-            playBombExplosion(false);
-          }
-          lastBombState = st;
-        }
-
-        enhancePoomsaeLinkedPairs();
+        const disp = document.querySelector('#app .mg-root[data-game="bomb"] .mg-display');
+        if (!disp) lastBombState = '';
+        else { const st = disp.getAttribute('data-state') || ''; if (st === 'exploded' && lastBombState !== 'exploded') playBombExplosion(false); lastBombState = st; }
       });
-
       const appEl = document.getElementById('app');
-      if (appEl) {
-        observer.observe(appEl, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-state', 'data-game', 'aria-pressed'] });
-      }
+      if (appEl) observer.observe(appEl, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-state', 'data-game'] });
     })();
   </script>
 </body>
