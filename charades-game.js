@@ -4,6 +4,8 @@
 
   const STORAGE_TOPICS_KEY = 'ifirst_charades_topics_v1';
   const STORAGE_PREFS_KEY = 'ifirst_charades_prefs_v1';
+  const STORAGE_RECENT_KEY = 'ifirst_charades_recent_v1';
+  const NO_REPEAT_ROUNDS = 3;
 
   const DEFAULT_TOPICS = [
     {
@@ -137,6 +139,23 @@
     try { localStorage.setItem(STORAGE_PREFS_KEY, JSON.stringify(prefs)); } catch (_) {}
   }
 
+  function loadRecentRounds() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_RECENT_KEY) || '[]');
+      if (Array.isArray(saved)) {
+        return saved
+          .filter(r => Array.isArray(r) && r.length)
+          .map(r => r.map(w => String(w || '').trim()).filter(Boolean))
+          .slice(-NO_REPEAT_ROUNDS);
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  function saveRecentRounds(rounds) {
+    try { localStorage.setItem(STORAGE_RECENT_KEY, JSON.stringify(rounds.slice(-NO_REPEAT_ROUNDS))); } catch (_) {}
+  }
+
   /* =========================================================
      Web Audio 게임 효과음 엔진 (정답 · 패스 · 3-2-1 · 종료)
      ========================================================= */
@@ -233,6 +252,8 @@
       secondsLeft: prefs.duration,
       deck: [],
       deckIndex: 0,
+      roundShownWords: new Set(),
+      historyCommitted: false,
       correctWords: [],
       passedWords: [],
       streak: 0,
@@ -290,12 +311,39 @@
       return pool;
     }
 
+    function excludedWordSet() {
+      const set = new Set();
+      for (const round of loadRecentRounds()) {
+        for (const w of round) set.add(w);
+      }
+      return set;
+    }
+
+    function buildNonRepeatingDeck(pool) {
+      const excluded = excludedWordSet();
+      const fresh = pool.filter(item => !excluded.has(item.word));
+      const fallback = pool.filter(item => excluded.has(item.word));
+      return [...shuffle(fresh), ...shuffle(fallback)];
+    }
+
+    function commitRoundHistory() {
+      if (st.historyCommitted || !st.roundShownWords || st.roundShownWords.size === 0) return;
+      st.historyCommitted = true;
+      const next = [...loadRecentRounds(), Array.from(st.roundShownWords)].slice(-NO_REPEAT_ROUNDS);
+      saveRecentRounds(next);
+    }
+
     /* ----- Setup Screen ----- */
     function renderSetup() {
+      commitRoundHistory();
       removeOverlay();
       clearTimers();
       st.phase = 'setup';
-      const poolCount = selectedWordPool().length;
+      const pool = selectedWordPool();
+      const poolCount = pool.length;
+      const excluded = excludedWordSet();
+      const excludedInPool = pool.filter(item => excluded.has(item.word)).length;
+      const totalExcluded = excluded.size;
 
       root.innerHTML = `
         <div class="ch-setup-wrap">
@@ -321,7 +369,7 @@
           <section class="ch-card">
             <h3 class="ch-card-label">
               <span>주제 (여러 개 골라요)</span>
-              <small>${prefs.selected.length}개 주제 · ${poolCount}개 문제 준비됨</small>
+              <small>${prefs.selected.length}개 주제 · 새 문제 ${Math.max(0, poolCount - excludedInPool)}/${poolCount}개${totalExcluded ? ` (최근 3판 제외 ${totalExcluded}개)` : ''}</small>
             </h3>
             <div class="ch-topic-pills" id="chTopicPills">
               ${topics.map(t => `
@@ -335,8 +383,9 @@
               <button type="button" class="ch-tool-btn" data-ch-action="new-topic">＋ 새 주제</button>
               <button type="button" class="ch-tool-btn" data-ch-action="recipe">🧪 레시피</button>
               <button type="button" class="ch-tool-btn" data-ch-action="edit-selected">✏️ 선택 주제 수정</button>
+              <button type="button" class="ch-tool-btn ch-tool-reset" data-ch-action="reset-history" ${totalExcluded === 0 ? 'disabled' : ''}>🔄 리셋${totalExcluded ? ` (${totalExcluded})` : ''}</button>
             </div>
-            <p class="ch-topic-hint">주제를 길게 누른 채 왼쪽으로 끌면 수정, 오른쪽은 취소예요. 시작하기 전에는 단어가 보이지 않아요.</p>
+            <p class="ch-topic-hint">주제를 길게 누르면 바로 수정 팝업이 열려요. 나온 문제는 3판 동안 중복 출제되지 않아요 (리셋 버튼으로 초기화).</p>
           </section>
 
           <section class="ch-card">
@@ -373,43 +422,36 @@
         });
       });
 
-      // Topic toggle + long-press drag-left to edit (matching reference UX!)
+      // Topic toggle + direct long-press to open edit popup immediately
       root.querySelectorAll('[data-ch-topic]').forEach(btn => {
         let pressTimer = null;
         let startX = 0;
+        let startY = 0;
         let longPressed = false;
-        let draggedToEdit = false;
 
         btn.addEventListener('pointerdown', e => {
           startX = e.clientX;
+          startY = e.clientY;
           longPressed = false;
-          draggedToEdit = false;
           pressTimer = setTimeout(() => {
             longPressed = true;
-            btn.classList.add('is-dragging-edit');
+            openTopicModal('edit', btn.dataset.chTopic);
           }, 420);
         });
         btn.addEventListener('pointermove', e => {
-          if (!longPressed) return;
-          const dx = e.clientX - startX;
-          if (dx < -35) {
-            draggedToEdit = true;
-            btn.style.transform = 'translateX(-14px)';
-          } else if (dx > 25) {
-            draggedToEdit = false;
-            btn.style.transform = '';
+          if (!pressTimer) return;
+          if (Math.hypot(e.clientX - startX, e.clientY - startY) > 14) {
+            clearTimeout(pressTimer);
+            pressTimer = null;
           }
         });
         const finishPress = () => {
           clearTimeout(pressTimer);
-          btn.classList.remove('is-dragging-edit');
-          btn.style.transform = '';
-          if (longPressed && draggedToEdit) {
-            openTopicModal('edit', btn.dataset.chTopic);
-          }
+          pressTimer = null;
         };
         btn.addEventListener('pointerup', finishPress);
         btn.addEventListener('pointercancel', finishPress);
+        btn.addEventListener('contextmenu', e => e.preventDefault());
 
         btn.addEventListener('click', () => {
           if (longPressed) { longPressed = false; return; }
@@ -429,6 +471,11 @@
       root.querySelector('[data-ch-action="edit-selected"]')?.addEventListener('click', () => {
         const targetId = prefs.selected[prefs.selected.length - 1] || topics[0]?.id;
         if (targetId) openTopicModal('edit', targetId);
+      });
+      root.querySelector('[data-ch-action="reset-history"]')?.addEventListener('click', () => {
+        saveRecentRounds([]);
+        window.playGameSound?.('choose');
+        renderSetup();
       });
       root.querySelector('[data-ch-action="start"]')?.addEventListener('click', () => beginCountdown());
     }
@@ -563,8 +610,10 @@
       requestMotionIfNeeded();
       clearTimers();
       st.phase = 'countdown';
-      st.deck = shuffle(pool);
+      st.deck = buildNonRepeatingDeck(pool);
       st.deckIndex = 0;
+      st.roundShownWords = new Set();
+      st.historyCommitted = false;
       st.correctWords = [];
       st.passedWords = [];
       st.streak = 0;
@@ -685,6 +734,7 @@
       const overlay = st.overlayEl;
       if (!overlay || st.phase !== 'playing') return;
       const card = currentCard();
+      if (card?.word) st.roundShownWords.add(card.word);
       const remaining = Math.max(0, st.deck.length - st.deckIndex);
 
       const hudLeft = overlay.querySelector('#chHudCounts');
@@ -832,6 +882,7 @@
 
     function finishRound() {
       clearTimers();
+      commitRoundHistory();
       st.phase = 'result';
       sfx.finish();
       const overlay = ensureStageOverlay();

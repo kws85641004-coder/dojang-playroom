@@ -23,14 +23,14 @@
   <link rel="stylesheet" href="/monday-shuttle.css?v=20261210-room11">
   <link rel="stylesheet" href="/monday-games.css?v=20261210-room11">
   <link rel="stylesheet" href="/toolbox-tools.css?v=20261210-room11">
-  <link rel="stylesheet" href="/phone-room.css?v=20261210-room11">
+  <link rel="stylesheet" href="/phone-room.css?v=20261211-if4">
   <link rel="stylesheet" href="/playroom.css?v=20261210-room11">
   <link rel="stylesheet" href="/poomsae-study.css?v=20261210-room11">
-  <link rel="stylesheet" href="/poomsae-contest.css?v=20261210-room11">
+  <link rel="stylesheet" href="/poomsae-contest.css?v=20261211-if4">
   <link rel="stylesheet" href="/install-app.css?v=20261210-room11">
   <link rel="stylesheet" href="/vehicle-tracker.css?v=20261211-if3">
   <link rel="stylesheet" href="/charades-game.css?v=20261211-if3">
-  <link rel="stylesheet" href="/ifirst-upgrade.css?v=20261211-if3">
+  <link rel="stylesheet" href="/ifirst-upgrade.css?v=20261211-if4">
   <style>
     html,body,body.classroom-fit:not(.room-is-open){height:auto!important;min-height:100dvh;overflow-x:hidden;overflow-y:auto!important}
     body.classroom-fit .app-shell,.classroom-fit .app-shell{height:auto!important;min-height:100dvh}
@@ -166,9 +166,18 @@
     #app .ps-study-workspace,#app .ps-care-workspace{height:auto!important;display:flex!important;flex-direction:column!important;gap:14px}
     #app .ps-detail,#app .ps-care-detail{order:1;display:flex!important;flex-direction:column;align-items:center;gap:10px;padding:12px 14px}
     #app .ps-detail-meta,#app .ps-care-detail .ps-detail-meta{width:100%;height:42px;min-height:42px;max-height:42px;flex:none;display:flex;align-items:center;justify-content:center;gap:10px;overflow:hidden}
+    #app .ps-study-top{width:100%;flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding:6px 12px 8px;margin-bottom:2px;border-bottom:1px solid #35495d;background:#162432;border-radius:10px}
+    #app .ps-study-top-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:none}
+    #app .ps-top-position{display:inline-flex;align-items:center;padding:6px 14px;border-radius:999px;background:#223e4f;border:1.5px solid #71d7e5;color:#ccf7fc;font-size:clamp(16px,1.7vw,21px);font-weight:950;white-space:nowrap}
+    #app .ps-top-caption{height:auto!important;min-height:0!important;max-height:none!important;flex:1 1 280px;display:flex!important;flex-direction:row!important;flex-wrap:wrap;align-items:baseline;justify-content:flex-end;gap:4px 14px;text-align:right;overflow:visible!important}
+    #app .ps-top-caption .ps-action-label{font-size:clamp(22px,2.3vw,32px);line-height:1.2;margin:0}
+    #app .ps-top-caption .ps-stance{margin:0;font-size:clamp(15px,1.5vw,19px);color:#9fd4e6}
+    #app .ps-bottom-bar{order:2;width:100%;display:grid!important;grid-template-columns:138px minmax(0,1fr) 138px!important;align-items:stretch;gap:10px}
+    #app .ps-bottom-bar .ps-nav-side{min-height:100%;padding:10px 8px!important;font-size:16px!important;font-weight:900!important;white-space:nowrap;border-radius:12px!important;display:flex;align-items:center;justify-content:center}
+    #app .ps-bottom-bar .ps-gallery{order:0!important;min-width:0;width:100%!important;padding:4px 2px 8px!important}
     #app .ps-step-count{font-size:clamp(24px,2.4vw,32px);font-weight:950;color:#9bedf6;letter-spacing:-.02em}
     #app .ps-linked-pill{padding:4px 11px;border-radius:999px;background:#244954;border:1px solid #71d7e5;color:#ccf7fc;font-size:14px;font-weight:850;white-space:nowrap}
-    #app .ps-detail-photo{width:auto!important;max-width:100%;height:clamp(280px,52dvh,520px);min-height:280px;flex:none;margin-inline:auto;background:transparent!important;border:0!important;border-radius:12px}
+    #app .ps-detail-photo{width:auto!important;max-width:100%;height:clamp(220px,34dvh,300px);min-height:200px;flex:none;margin-inline:auto;margin-top:2px;background:transparent!important;border:0!important;border-radius:12px}
     #app .ps-detail-photo img{width:auto!important;height:100%!important;max-width:100%;max-height:100%;object-fit:contain;border-radius:12px}
     #app .ps-photo-group{width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:10px!important;background:transparent!important;border:0!important}
     #app .ps-photo-group[data-count="4"],#app .ps-photo-group[data-count="5"]{gap:6px!important}
@@ -243,7 +252,7 @@
     #app .ps-studio .ps-look-auto-btn{flex:1 1 180px;min-height:50px!important;font-size:17px!important;font-weight:850!important;border-radius:11px!important}
     .ps-look-sec-select{flex:1 1 190px;min-height:50px;padding:8px 12px;border-radius:11px;border:1px solid #526276;background:#1b2a3a;color:#f6f7fb;font-family:inherit;font-size:17px;font-weight:750;cursor:pointer}
     .pc{width:100%;padding:clamp(14px,2vw,24px)}
-    .pc-heading{flex-direction:column;align-items:center;text-align:center;gap:6px}
+    .pc-heading{flex-direction:row!important;align-items:center!important;justify-content:space-between!important;text-align:left!important;gap:12px!important}
     .pc-setup{max-width:none!important;width:100%;margin-inline:auto}
     .pc-setup h3,.pc-setup>p,.pc-setup .pc-mode-help{text-align:center}
   </style>
@@ -301,6 +310,14 @@
           <button id="testSpeechBtn" class="settings-test" type="button">음성 안내 들어보기</button>
         </div>
         <div class="settings-group">
+          <div class="settings-label"><label>타이머 숫자 세기 음성</label><output id="timerCountVoiceStatus">켜짐</output></div>
+          <div class="ifirst-aspect-pills" role="group" aria-label="타이머 숫자 음성 켜기/끄기">
+            <button type="button" data-timer-count-voice="on" aria-pressed="true">켜짐<small>운동·체력 타이머 경과 시간 안내 (분·초)</small></button>
+            <button type="button" data-timer-count-voice="off" aria-pressed="false">꺼짐<small>피구·게임 중 숫자 음성 끄기 (종료음 유지)</small></button>
+          </div>
+          <p>60초 이상은 “1분”, “1분 20초”처럼 분·초로 읽어줘요. 각 타이머 화면에서도 바로 켜고 끌 수 있어요.</p>
+        </div>
+        <div class="settings-group">
           <div class="settings-label"><label for="textScaleInput">글씨·화면 크기</label><output id="textScaleValue" for="textScaleInput">100%</output></div>
           <input id="textScaleInput" type="range" min="85" max="125" step="5" value="100">
           <p>글자와 버튼이 함께 커지거나 작아져요. 화면 크기에 따라 줄바꿈과 스크롤은 달라질 수 있어요.</p>
@@ -319,28 +336,28 @@
   </dialog>
   <script src="/install-app.js?v=20261210-room11" defer></script>
   <script src="/qrcode.js?v=20261210-room11" defer></script>
-  <script src="/poomsae-contest.js?v=20261210-room11" defer></script>
+  <script src="/poomsae-contest.js?v=20261211-if4" defer></script>
   <script src="/monday-wheel.js?v=20261210-room11" defer></script>
   <script src="/monday-dice.js?v=20261210-room11" defer></script>
-  <script src="/monday-interval.js?v=20261210-room11" defer></script>
+  <script src="/monday-interval.js?v=20261211-if4" defer></script>
   <script src="/monday-records.js?v=20261210-room14" defer></script>
   <script src="/monday-shuttle.js?v=20261210-room11" defer></script>
-  <script src="/monday-games.js?v=20261210-room11" defer></script>
+  <script src="/monday-games.js?v=20261211-if4" defer></script>
   <script src="/tool-stopwatch.js?v=20261210-room11" defer></script>
   <script src="/monday-lab.js?v=20261210-room11" defer></script>
   <script src="/vehicle-tracker.js?v=20261211-if3" defer></script>
-  <script src="/charades-game.js?v=20261211-if3" defer></script>
-  <script src="/app.js?v=20261211-if3" defer></script>
+  <script src="/charades-game.js?v=20261211-if4" defer></script>
+  <script src="/app.js?v=20261211-if4" defer></script>
   <script src="/dodge-deck.js?v=20261210-room11" defer></script>
   <script src="/dodge-editor.js?v=20261210-room11" defer></script>
-  <script src="/dodge-card-face.js?v=20261210-room11" defer></script>
+  <script src="/dodge-card-face.js?v=20261211-if4" defer></script>
   <script src="/dayprogram.js?v=20261210-room11" defer></script>
-  <script src="/gamefx.js?v=20261210-room11" defer></script>
+  <script src="/gamefx.js?v=20261211-if4" defer></script>
   <script src="/spec-records.js?v=20261210-room14" defer></script>
   <script src="/class-tools.js?v=20261210-room14" defer></script>
   <script src="/poomsae-data.js?v=20261210-room11" defer></script>
-  <script src="/poomsae-study.js?v=20261211-if3" defer></script>
-  <script src="/ifirst-upgrade.js?v=20261211-if3" defer></script>
+  <script src="/poomsae-study.js?v=20261211-if4" defer></script>
+  <script src="/ifirst-upgrade.js?v=20261211-if4" defer></script>
   <script>
     (function () {
       /* 1. 품새 스튜디오 & 반응 게임 스크롤 위치 고정 */
@@ -379,8 +396,8 @@
         if (this.closest && (this.closest('.ps-studio') || this.closest('.mg-root'))) return origFocus.call(this, Object.assign({}, opts, { preventScroll: true }));
         return origFocus.call(this, opts);
       };
-      document.addEventListener('pointerdown', e => { if (e.target?.closest?.('.ps-studio button, .mg-root button')) startScrollLock(450); }, true);
-      document.addEventListener('click', e => { if (e.target?.closest?.('.ps-studio button, .mg-root button')) { if (Date.now() > lockUntil) startScrollLock(450); Promise.resolve().then(enforceScrollLock); } }, true);
+      document.addEventListener('pointerdown', e => { const m = e.target?.closest?.('.mg-root button'); if (m || e.target?.closest?.('.ps-studio button')) startScrollLock(m ? 3200 : 450); }, true);
+      document.addEventListener('click', e => { const m = e.target?.closest?.('.mg-root button'); if (m || e.target?.closest?.('.ps-studio button')) { startScrollLock(m ? 3200 : 450); Promise.resolve().then(enforceScrollLock); } }, true);
 
       /* 2. 폭탄 게임: 준비->시작 음성/글자 + 500% 기본 폭발음(0~200% 조절) */
       const BOMB_VOL_KEY = 'dojang_bomb_volume_v2_pct';

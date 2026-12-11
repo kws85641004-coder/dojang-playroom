@@ -91,7 +91,7 @@
         <div class="mi-main"><header class="mi-heading"><div><span class="ml-kicker">MONDAY / INTERVAL</span><h2 id="miTitleDisplay">${esc(config.title)}</h2></div><span class="mi-mode-tag">인터벌</span></header>
         <div class="mi-stage" data-mi-stage><div class="mi-state"><b id="miPhase"></b><span id="miSessionState"></span></div><div class="mi-digit" id="miClock" role="timer" aria-label="현재 단계 남은 시간"></div><span class="mi-exercise-label" id="miExerciseLabel">지금 할 운동</span><h3 id="miExercise"></h3><p id="miNext"></p><p class="mi-preparation" id="miPreparation" role="status" aria-live="polite"></p></div>
         <div class="mi-progress-line"><div class="mi-round-ring" id="miProgress" role="progressbar" aria-label="전체 라운드 진행" aria-valuemin="0" aria-valuemax="${config.rounds}"><span id="miRoundNumber"></span></div><div class="mi-progress-copy"><span class="mi-caption">ROUND PROGRESS</span><b id="miRound"></b><span>전체 남은 시간 <strong id="miTotalRemaining"></strong></span></div><div class="mi-total"><span>총 운동 + 휴식</span><b>${fmt((config.work + config.rest) * config.rounds)}</b></div></div>
-        <div class="mi-actions"><button type="button" id="miToggle"></button><button type="button" id="miReset">처음부터</button></div></div>
+        <div class="mi-actions"><button type="button" id="miToggle"></button><button type="button" id="miReset">처음부터</button><button type="button" class="ifirst-timer-voice-btn" data-timer-voice-toggle aria-pressed="true">🔊 숫자 음성 켜짐</button></div></div>
         <aside class="mi-settings ${dirty ? 'mi-dirty' : ''}" aria-label="시간과 운동 설정"><div class="mi-settings-heading"><span class="ml-kicker">MAKE IT YOURS</span><h3>내 운동 설정</h3><p>시간을 조절하고, 적용한 뒤 시작해요.</p></div>
         <div class="mi-fields">${stepper('prep','준비','초')}${stepper('work','운동','초')}${stepper('rest','휴식','초')}${stepper('rounds','라운드','회')}</div>
         <div class="mi-presets" role="group" aria-label="시간 빠른 설정"><button type="button" data-mi-preset="interval">기본 인터벌 <small>30 / 15 × 4</small></button><button type="button" data-mi-preset="easy">가볍게 <small>15 / 15 × 4</small></button></div>
@@ -106,6 +106,7 @@
       q('#miToggle').onclick = toggle;
       q('#miReset').onclick = reset;
       q('#miApply').onclick = applyDraft;
+      window.syncTimerVoiceControls?.();
       for (const input of host.querySelectorAll('.mi-settings input, .mi-settings textarea')) {
         input.oninput = readDraft; input.onchange = readDraft;
       }

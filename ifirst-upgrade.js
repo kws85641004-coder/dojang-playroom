@@ -478,17 +478,18 @@
     if (!cards.length) { lastDodgeSig = ''; return; }
     const sig = cards.map(c => (c.textContent || '').trim().slice(0, 40)).join('|');
     const isFreshDeal = sig && sig !== lastDodgeSig;
-    const anySelected = cards.some(c => c.getAttribute('aria-pressed') === 'true' || c.classList.contains('selected') || c.classList.contains('is-selected') || c.classList.contains('active') || c.dataset.selected === 'true');
+    const anySelected = cards.some(c => !c.classList.contains('is-facedown') && (c.getAttribute('aria-pressed') === 'true' || c.classList.contains('selected') || c.classList.contains('is-selected') || c.classList.contains('active') || c.dataset.selected === 'true'));
     cards.forEach((card, idx) => {
       card.classList.add('ifirst-dc-card');
       card.dataset.ifirstTier = detectTier(card);
       card.style.setProperty('--dc-i', String(idx));
-      const isSel = card.getAttribute('aria-pressed') === 'true' || card.classList.contains('selected') || card.classList.contains('is-selected') || card.classList.contains('active') || card.dataset.selected === 'true';
+      const faceDown = card.classList.contains('is-facedown');
+      const isSel = !faceDown && (card.getAttribute('aria-pressed') === 'true' || card.classList.contains('selected') || card.classList.contains('is-selected') || card.classList.contains('active') || card.dataset.selected === 'true');
       card.classList.toggle('ifirst-dc-selected', isSel);
-      card.classList.toggle('ifirst-dc-dimmed', anySelected && !isSel);
+      card.classList.toggle('ifirst-dc-dimmed', anySelected && !isSel && !faceDown);
       if (isFreshDeal) { card.classList.remove('ifirst-dc-deal'); void card.offsetWidth; card.classList.add('ifirst-dc-deal'); }
     });
-    if (isFreshDeal) { if (lastDodgeSig !== '') playDodgeDealSound(); lastDodgeSig = sig; }
+    if (isFreshDeal) { if (lastDodgeSig !== '') { window.playGameSound?.('cardShuffle'); playDodgeDealSound(); } lastDodgeSig = sig; }
   }
   function showDodgeConfirmOverlay(card, onDone) {
     const app = document.getElementById('app') || document.body;
@@ -509,13 +510,21 @@
   }
   document.addEventListener('click', e => {
     const card = e.target?.closest?.('.ifirst-dc-card');
-    if (card) { playDodgePickSound(card.dataset.ifirstTier || detectTier(card)); return; }
+    if (card) {
+      if (card.classList.contains('is-facedown')) window.playGameSound?.('cardFlip');
+      playDodgePickSound(card.dataset.ifirstTier || detectTier(card));
+      return;
+    }
     const btn = e.target?.closest?.('#app button');
     if (!btn || btn.closest('.dodge-editor, #settingsOverlay, #roomOverlay')) return;
     const txt = (btn.textContent || '').trim();
-    if (/3가지|다시\s*뽑기/.test(txt) && findDodgeCards().length) { lastDodgeSig = 'force-deal-' + Date.now(); return; }
+    if (/3가지|다시\s*뽑기/.test(txt) && findDodgeCards().length) {
+      lastDodgeSig = 'force-deal-' + Date.now();
+      window.playGameSound?.('cardShuffle');
+      return;
+    }
     if (!bypassDodgeConfirm && /피구\s*시작|능력\s*확정|이\s*능력으로/.test(txt)) {
-      const selected = findDodgeCards().find(c => c.classList.contains('ifirst-dc-selected') || c.getAttribute('aria-pressed') === 'true');
+      const selected = findDodgeCards().find(c => !c.classList.contains('is-facedown') && (c.classList.contains('ifirst-dc-selected') || c.getAttribute('aria-pressed') === 'true'));
       if (selected) {
         e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
         showDodgeConfirmOverlay(selected, () => { bypassDodgeConfirm = true; try { btn.click(); } finally { bypassDodgeConfirm = false; } });
@@ -602,21 +611,36 @@
   const comboAuto = { enabled: false, seconds: 4, tickTimer: null, nextAt: 0 };
   function stopComboAuto() { clearInterval(comboAuto.tickTimer); comboAuto.tickTimer = null; comboAuto.enabled = false; comboAuto.nextAt = 0; }
   function triggerComboDraw(room) {
-    const btn = room.querySelector('.sport-heading button') || Array.from(room.querySelectorAll('button')).find(b => /뽑기|새\s*콤보|다음/.test(b.textContent || '') && !b.closest('.ifirst-combo-autobar'));
-    if (btn && !btn.disabled) { btn.click(); window.playGameSound?.('count'); }
+    const liveRoom = room?.isConnected ? room : document.querySelector('#app .combo-room');
+    if (!liveRoom) return false;
+    const btn = liveRoom.querySelector('#drawComboSeqBtn, .sport-heading button') || Array.from(liveRoom.querySelectorAll('button')).find(b => /뽑기|새\s*콤보|다음/.test(b.textContent || '') && !b.closest('.ifirst-combo-autobar'));
+    if (btn && !btn.disabled) {
+      btn.click();
+      window.playGameSound?.('whistle');
+      enhanceComboRoom();
+      return true;
+    }
+    return false;
   }
   function startComboAuto(room) {
     stopComboAuto();
     comboAuto.enabled = true;
     comboAuto.nextAt = Date.now() + comboAuto.seconds * 1000;
-    if (!room.querySelectorAll('.combo-cards article').length) triggerComboDraw(room);
+    const initialRoom = room?.isConnected ? room : document.querySelector('#app .combo-room');
+    if (initialRoom && !initialRoom.querySelectorAll('.combo-cards article').length) triggerComboDraw(initialRoom);
     comboAuto.tickTimer = setInterval(() => {
-      if (!room.isConnected || document.hidden) { stopComboAuto(); return; }
+      const liveRoom = document.querySelector('#app .combo-room');
+      if (!liveRoom) { stopComboAuto(); return; }
+      if (document.hidden) return;
+      if (!liveRoom.querySelector('.ifirst-combo-autobar')) enhanceComboRoom();
       const left = Math.max(0, comboAuto.nextAt - Date.now()), total = comboAuto.seconds * 1000;
-      const fill = room.querySelector('.ifirst-combo-track i'), label = room.querySelector('.ifirst-combo-meter span');
+      const fill = liveRoom.querySelector('.ifirst-combo-track i'), label = liveRoom.querySelector('.ifirst-combo-meter span');
       if (fill) fill.style.width = `${Math.min(100, Math.max(0, (1 - left / total) * 100))}%`;
       if (label) label.textContent = `다음 콤보까지 ${(left / 1000).toFixed(1)}초`;
-      if (left <= 0) { triggerComboDraw(room); comboAuto.nextAt = Date.now() + total; }
+      if (left <= 0) {
+        comboAuto.nextAt = Date.now() + total;
+        triggerComboDraw(liveRoom);
+      }
     }, 100);
   }
   function enhanceComboRoom() {
@@ -626,7 +650,7 @@
     const bar = document.createElement('div');
     bar.className = 'ifirst-combo-autobar';
     bar.dataset.suppressGameSpeech = '';
-    bar.innerHTML = `<button type="button" data-kc-auto-toggle aria-pressed="${comboAuto.enabled}">${comboAuto.enabled ? '자동 넘기기: 켜짐' : '자동 넘기기: 꺼짐'}</button><label style="display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:800">간격<select data-kc-auto-sec>${[2, 3, 4, 5, 6, 8, 10].map(s => `<option value="${s}" ${s === comboAuto.seconds ? 'selected' : ''}>${s}초</option>`).join('')}</select></label><div class="ifirst-combo-meter"><span>${comboAuto.enabled ? '자동 넘기기 진행 중' : '자동 넘기기를 켜면 설정한 초마다 새 콤보가 나와요.'}</span><div class="ifirst-combo-track"><i></i></div></div>`;
+    bar.innerHTML = `<button type="button" data-kc-auto-toggle aria-pressed="${comboAuto.enabled}">${comboAuto.enabled ? '자동 넘기기: 켜짐' : '자동 넘기기: 꺼짐'}</button><label style="display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:800">간격<select data-kc-auto-sec>${[2, 3, 4, 5, 6, 8, 10].map(s => `<option value="${s}" ${s === comboAuto.seconds ? 'selected' : ''}>${s}초</option>`).join('')}</select></label><div class="ifirst-combo-meter"><span>${comboAuto.enabled ? '자동 넘기기 진행 중 · 휘슬 신호음' : '자동 넘기기를 켜면 설정한 초마다 휘슬 소리와 함께 새 콤보가 계속 넘어가요.'}</span><div class="ifirst-combo-track"><i></i></div></div>`;
     const cards = room.querySelector('.combo-cards');
     if (cards) room.insertBefore(bar, cards); else room.appendChild(bar);
     const toggleBtn = bar.querySelector('[data-kc-auto-toggle]'), secSel = bar.querySelector('[data-kc-auto-sec]');
@@ -639,6 +663,10 @@
     });
     secSel.addEventListener('change', () => { comboAuto.seconds = Number(secSel.value) || 4; if (comboAuto.enabled) startComboAuto(room); });
   }
+  document.addEventListener('click', e => {
+    if (!e.isTrusted) return;
+    if (e.target?.closest?.('#drawComboSeqBtn')) window.playGameSound?.('whistle');
+  });
 
   /* =========================================================
      6. 목요일 「발차기 카운트」 탭 + 프리셋 저장·불러오기

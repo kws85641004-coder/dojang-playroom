@@ -4,7 +4,7 @@
   const STORAGE_KEY = 'dojang-sound';
   const SETTINGS_KEY = 'dojang-audio-settings-v1';
   // Previous release's 300% output is the new 100% reference point.
-  const DEFAULT_SETTINGS = { effectVolume: 100, speechVolume: 100, speechRate: 1, voiceURI: '' };
+  const DEFAULT_SETTINGS = { effectVolume: 100, speechVolume: 100, speechRate: 1, voiceURI: '', timerCountVoice: true };
   const EFFECT_REFERENCE_GAIN = 3;
   const clamp = (value, min, max, fallback) => {
     if (value == null || value === '') return fallback;
@@ -18,10 +18,19 @@
         effectVolume: stored.effectVolume == null ? DEFAULT_SETTINGS.effectVolume : clamp(stored.effectVolume, 0, 300, DEFAULT_SETTINGS.effectVolume) / (stored.version === 2 ? 1 : 3),
         speechVolume: clamp(stored.speechVolume, 0, 100, DEFAULT_SETTINGS.speechVolume),
         speechRate: clamp(stored.speechRate, 0.6, 1.4, DEFAULT_SETTINGS.speechRate),
-        voiceURI: typeof stored.voiceURI === 'string' ? stored.voiceURI : ''
+        voiceURI: typeof stored.voiceURI === 'string' ? stored.voiceURI : '',
+        timerCountVoice: stored.timerCountVoice !== false
       };
     } catch (_) { return { ...DEFAULT_SETTINGS }; }
   }
+  function formatKoreanTimeSpeech(totalSeconds) {
+    const sec = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+    if (sec < 60) return `${sec}초`;
+    const mins = Math.floor(sec / 60);
+    const rem = sec % 60;
+    return rem === 0 ? `${mins}분` : `${mins}분 ${rem}초`;
+  }
+  window.formatKoreanTimeSpeech = formatKoreanTimeSpeech;
   const PREPARATION_FALLBACK = { ready: 1020, start: 1010 };
   const PREPARATION_GAP = 1000;
   const NATIVE_WATCHDOG = 4000;
@@ -124,7 +133,76 @@
 
   function playSound(kind = 'tap') {
     if (!enabled) return;
-    if (kind === 'packDeal') {
+    if (kind === 'whistle') {
+      // Loud pea-whistle for dojang kick-combo cues: dual high partials + 34Hz trill + breath burst.
+      try {
+        const c = audio();
+        if (!c) return;
+        const now = c.currentTime + 0.005;
+        const dur = 0.42;
+        const wGain = c.createGain();
+        wGain.gain.setValueAtTime(0.0001, now);
+        wGain.gain.exponentialRampToValueAtTime(0.95, now + 0.018);
+        wGain.gain.setValueAtTime(0.92, now + dur - 0.08);
+        wGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        wGain.connect(master);
+
+        const lfo = track(c.createOscillator());
+        const lfoGain = c.createGain();
+        lfo.type = 'sine';
+        lfo.frequency.setValueAtTime(34, now);
+        lfoGain.gain.setValueAtTime(145, now);
+        lfo.connect(lfoGain);
+
+        const osc1 = track(c.createOscillator());
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(2760, now);
+        lfoGain.connect(osc1.frequency);
+        osc1.connect(wGain);
+
+        const osc2 = track(c.createOscillator());
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(3040, now);
+        const subGain = c.createGain();
+        subGain.gain.setValueAtTime(0.42, now);
+        lfoGain.connect(osc2.frequency);
+        osc2.connect(subGain);
+        subGain.connect(wGain);
+
+        // Air hiss burst for authentic sports whistle attack
+        const bufLen = Math.floor(c.sampleRate * dur);
+        const buf = c.createBuffer(1, bufLen, c.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < bufLen; i++) ch[i] = (Math.random() * 2 - 1) * 0.5;
+        const noise = track(c.createBufferSource());
+        noise.buffer = buf;
+        const band = c.createBiquadFilter();
+        band.type = 'bandpass';
+        band.frequency.setValueAtTime(3200, now);
+        band.Q.setValueAtTime(2.6, now);
+        const nGain = c.createGain();
+        nGain.gain.setValueAtTime(0.32, now);
+        noise.connect(band);
+        band.connect(nGain);
+        nGain.connect(wGain);
+
+        osc1.onended = () => {
+          [osc1, osc2, lfo, noise].forEach(n => { nodes.delete(n); try { n.disconnect(); } catch (_) {} });
+          [wGain, lfoGain, subGain, band, nGain].forEach(n => { try { n.disconnect(); } catch (_) {} });
+        };
+        lfo.start(now); osc1.start(now); osc2.start(now); noise.start(now);
+        lfo.stop(now + dur + 0.02); osc1.stop(now + dur + 0.02); osc2.stop(now + dur + 0.02); noise.stop(now + dur + 0.02);
+      } catch (_) {
+        tone(2800, 0.36, 'sine', 0, 0.9);
+      }
+    } else if (kind === 'cardFlip') {
+      tone(340, 0.07, 'triangle', 0, 0.36);
+      tone(680, 0.11, 'sine', 0.055, 0.42);
+      tone(1040, 0.15, 'triangle', 0.11, 0.34);
+    } else if (kind === 'cardShuffle') {
+      [0, 0.055, 0.11, 0.165, 0.22].forEach((d, idx) => tone(260 + idx * 95, 0.06, 'triangle', d, 0.34));
+      tone(880, 0.16, 'sine', 0.29, 0.38);
+    } else if (kind === 'packDeal') {
       [[330,0],[494,.08],[659,.16],[831,.24],[988,.33],[1319,.47]].forEach(([note,delay])=>tone(note,.12,'triangle',delay));
     } else if (kind === 'packLock') {
       [[660,0],[831,.07],[988,.15],[1320,.25]].forEach(([note,delay],i)=>tone(note,i===3?.28:.12,'sine',delay));
@@ -537,7 +615,7 @@
       const milestone = Math.floor(n / 10) * 10;
       if (milestone >= 10 && milestone > clock.spokenElapsed) {
         clock.spokenElapsed = milestone;
-        window.sayGame?.(`${milestone}초`);
+        if (settings.timerCountVoice !== false) window.sayGame?.(formatKoreanTimeSpeech(milestone));
       }
     },
     tick(remainingSecs) {
@@ -550,7 +628,7 @@
       const milestone = Math.floor(elapsed / 10) * 10;
       if (milestone >= 10 && milestone > clock.spokenElapsed) {
         clock.spokenElapsed = milestone;
-        window.sayGame?.(`${milestone}초`);
+        if (settings.timerCountVoice !== false) window.sayGame?.(formatKoreanTimeSpeech(milestone));
       }
     },
     end(message = '시간 종료!') {
@@ -605,12 +683,40 @@
       effectVolume: clamp(changes.effectVolume ?? settings.effectVolume, 0, 300, DEFAULT_SETTINGS.effectVolume),
       speechVolume: clamp(changes.speechVolume ?? settings.speechVolume, 0, 100, DEFAULT_SETTINGS.speechVolume),
       speechRate: clamp(changes.speechRate ?? settings.speechRate, 0.6, 1.4, DEFAULT_SETTINGS.speechRate),
-      voiceURI: typeof changes.voiceURI === 'string' ? changes.voiceURI : settings.voiceURI
+      voiceURI: typeof changes.voiceURI === 'string' ? changes.voiceURI : settings.voiceURI,
+      timerCountVoice: typeof changes.timerCountVoice === 'boolean' ? changes.timerCountVoice : settings.timerCountVoice
     };
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...settings, version: 2 })); } catch (_) {}
     applyAudioGains();
+    syncTimerVoiceControls();
     return { ...settings };
   }
+
+  function syncTimerVoiceControls() {
+    const on = settings.timerCountVoice !== false;
+    document.querySelectorAll('[data-timer-count-voice]').forEach(btn => {
+      btn.setAttribute('aria-pressed', String((btn.dataset.timerCountVoice === 'on') === on));
+    });
+    const out = document.querySelector('#timerCountVoiceStatus');
+    if (out) out.textContent = on ? '켜짐' : '꺼짐';
+    document.querySelectorAll('[data-timer-voice-toggle]').forEach(btn => {
+      btn.setAttribute('aria-pressed', String(on));
+      btn.textContent = on ? '🔊 숫자 음성 켜짐' : '🔇 숫자 음성 꺼짐';
+    });
+  }
+  window.syncTimerVoiceControls = syncTimerVoiceControls;
+
+  document.addEventListener('click', event => {
+    const pill = event.target?.closest?.('[data-timer-count-voice]');
+    if (pill) {
+      setSettings({ timerCountVoice: pill.dataset.timerCountVoice === 'on' });
+      return;
+    }
+    const quick = event.target?.closest?.('[data-timer-voice-toggle]');
+    if (quick) {
+      setSettings({ timerCountVoice: !(settings.timerCountVoice !== false) });
+    }
+  });
 
   window.dojangAudioSettings = {
     get: () => ({ ...settings }),
@@ -655,6 +761,7 @@
       if (speedOutput) speedOutput.value = `${Math.round(current.speechRate * 100)}%`;
       if (textOutput) textOutput.value = `${textScale}%`;
       document.documentElement.style.setProperty('--dojang-ui-scale', String(textScale / 100));
+      syncTimerVoiceControls();
     }
 
     function populateVoices() {

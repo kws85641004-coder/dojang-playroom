@@ -155,6 +155,10 @@
     }
     function render() {
       if (disposed) return;
+      const ws = document.querySelector('#app > .workspace');
+      const prevWsTop = ws ? ws.scrollTop : 0;
+      const prevWinX = window.scrollX;
+      const prevWinY = window.scrollY;
       const focused = panel.contains(document.activeElement) ? document.activeElement.dataset.action : null;
       captureDrafts();
       panel.replaceChildren();
@@ -166,6 +170,12 @@
         const next = Array.from(panel.querySelectorAll('[data-action]')).find(button => button.dataset.action === focused && !button.disabled);
         (next || panel.querySelector('.mg-primary:not(:disabled)'))?.focus({ preventScroll: true });
       }
+      const restoreScroll = () => {
+        if (ws && Math.abs(ws.scrollTop - prevWsTop) > 1) ws.scrollTop = prevWsTop;
+        if (Math.abs(window.scrollY - prevWinY) > 1) window.scrollTo(prevWinX, prevWinY);
+      };
+      restoreScroll();
+      if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(restoreScroll);
     }
 
     const ropeTime = ms => {

@@ -343,8 +343,14 @@
       const totalActions = learning ? entries.filter(e => e.isAction).length : entries.length;
       state.selected = Math.max(0, Math.min(state.selected, entries.length - 1));
       const workspace = node('div', 'ps-study-workspace');
+      const bottomBar = node('div', 'ps-bottom-bar');
       const gallery = node('div', 'ps-gallery'); gallery.setAttribute('aria-label', '동작 순서 사진 목록');
       const detail = node('article', 'ps-detail'); detail.setAttribute('aria-label', '선택한 동작 크게 보기');
+      const prevBtn = button('◀ 이전 동작', 'ps-nav-side ps-nav-prev', () => select(state.selected - 1, true));
+      prevBtn.dataset.psPrevious = '';
+      const nextBtn = button('다음 동작 ▶', 'ps-primary ps-nav-side ps-nav-next', () => select(state.selected + 1, true));
+      nextBtn.dataset.psNext = '';
+      bottomBar.append(prevBtn, gallery, nextBtn);
       function select(pos, scrollToCard) {
         state.selected = pos;
         gallery.querySelectorAll('[data-ps-card]').forEach((b, i) => { b.setAttribute('aria-pressed', String(i === pos)); if (i === pos && scrollToCard) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
@@ -364,28 +370,28 @@
       });
       function updateDetail() {
         const entry = entries[state.selected]; detail.replaceChildren();
-        const meta = node('div', 'ps-detail-meta');
+        prevBtn.disabled = state.selected === 0;
+        nextBtn.disabled = state.selected === entries.length - 1;
+        const posLabel = learning ? (entry.isAction ? entry.actionNumber + '동작 / ' + totalActions + '동작' : entry.label) : (entry.step || (state.selected + 1)) + '번 · ' + (state.selected + 1) + ' / ' + entries.length;
+        const topHeader = node('div', 'ps-study-top');
+        const topLeft = node('div', 'ps-study-top-left');
+        const ordinalEl = node('span', 'ps-ordinal', learning ? (entry.isAction ? entry.actionNumber + '동작' : entry.label) : (entry.step || (state.selected + 1)) + '번');
+        ordinalEl.hidden = true;
+        topLeft.append(ordinalEl, node('span', 'ps-position ps-top-position', posLabel));
         if (learning) {
-          if (entry.isAction) {
-            meta.append(node('strong', 'ps-ordinal ps-step-count', entry.actionNumber + '동작'));
-            if (entry.cards.length > 1) meta.append(node('span', 'ps-linked-pill', '연결 ' + entry.cards.length + '동작'));
+          if (entry.isAction && entry.cards.length > 1) {
+            topLeft.append(node('span', 'ps-linked-pill', '연결 ' + entry.cards.length + '동작'));
           }
-        } else {
-          meta.append(node('strong', 'ps-ordinal', (entry.step || (state.selected + 1)) + '번 · 사진 ' + (state.selected + 1) + ' / ' + entries.length));
         }
-        const badge = warning(entry); if (badge) meta.append(badge);
-        const caption = node('div', 'ps-caption');
+        const badge = warning(entry); if (badge) topLeft.append(badge);
+        const caption = node('div', 'ps-caption ps-top-caption');
         caption.append(node('h3', 'ps-action-label', entry.label));
         if (entry.stance) caption.append(node('p', 'ps-stance', entry.stance));
         else if (state.tab === 'basic' && entry.set?.heading) caption.append(node('p', 'ps-stance', entry.set.heading));
-        const controls = node('div', 'ps-detail-controls');
-        const prev = button('이전 동작', '', () => select(state.selected - 1, true)); prev.disabled = state.selected === 0; prev.dataset.psPrevious = '';
-        const next = button('다음 동작', 'ps-primary', () => select(state.selected + 1, true)); next.disabled = state.selected === entries.length - 1; next.dataset.psNext = '';
-        const posLabel = learning ? (entry.isAction ? entry.actionNumber + '동작 / ' + totalActions + '동작' : entry.label) : (state.selected + 1) + ' / ' + entries.length;
-        controls.append(prev, node('span', 'ps-position', posLabel), next);
-        detail.append(meta, photoGroup(entry.cards, 'ps-detail-photo', false), caption, controls);
+        topHeader.append(topLeft, caption);
+        detail.append(topHeader, photoGroup(entry.cards, 'ps-detail-photo', false));
       }
-      workspace.append(gallery, detail); body.append(workspace); gallery.scrollTop = galleryScroll;
+      workspace.append(detail, bottomBar); body.append(workspace); gallery.scrollTop = galleryScroll;
       gallery.addEventListener('scroll', () => { galleryScroll = gallery.scrollTop; }); updateDetail();
     }
 

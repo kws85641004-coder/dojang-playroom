@@ -152,3 +152,163 @@ body:has(#settingsOverlay) { zoom: var(--dojang-ui-scale, 1); width: calc(100% /
   #joinScreen .referee-pad :is(.ref-head,.ref-trunk) b { font-size: 38px; }
   #joinScreen .referee-pad [data-wake-status] { display: none; }
 }
+
+/* QR 휴대폰 공통 다시 접속 버튼 & 종료 화면 */
+#joinScreen .phone-ended-card {
+  background: #182032;
+  border: 2px solid #4b5d80;
+  border-radius: 20px;
+  padding: 28px 22px;
+  text-align: center;
+}
+#joinScreen .phone-ended-card h1 { margin: 0 0 10px; font-size: 28px; color: #fde68a; }
+#joinScreen .phone-ended-card p { margin: 0 0 14px; color: #cbd5e1; font-size: 16px; }
+#joinScreen .phone-ended-actions,
+#joinScreen .phone-prelock-actions {
+  display: flex;
+  gap: 10px;
+  margin: 14px 0 10px;
+}
+#joinScreen .phone-reconnect-btn {
+  flex: 1 1 auto;
+  min-height: 54px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 2px solid #38bdf8;
+  background: #0ea5e9;
+  color: #08121f;
+  font-size: 18px;
+  font-weight: 950;
+}
+#joinScreen .phone-ended-hint { font-size: 13px !important; color: #94a3b8 !important; }
+
+/* 발차기 챌린지 미트 강력 터치 잠금 (2.5초 한 손가락 길게 누르기) */
+#joinScreen .kick-lock-bottom {
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#joinScreen .kick-hold-unlock-btn {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  min-height: 58px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 2px solid #475569;
+  background: #131b2c;
+  color: #e2e8f0;
+  font-size: 14px;
+  font-weight: 850;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#joinScreen .kick-hold-unlock-btn.is-holding { border-color: #fde047; }
+#joinScreen .kick-hold-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0%;
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.35), rgba(249, 115, 22, 0.72));
+  pointer-events: none;
+}
+#joinScreen .kick-hold-label { position: relative; z-index: 1; pointer-events: none; }
+#joinScreen .kick-unlock-confirm {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 2px solid #fde047;
+  background: #172033;
+}
+#joinScreen .kick-unlock-confirm button {
+  min-height: 48px;
+  border-radius: 10px;
+  border: 1.5px solid #64748b;
+  background: #24314a;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 850;
+}
+#joinScreen .kick-unlock-confirm button.is-danger {
+  background: #b91c1c;
+  border-color: #fca5a5;
+}
+
+/* 겨루기 심판 휴대폰 v2 (참조 스크린샷 스타일) */
+#joinScreen .ref-pad-v2 { background: #0a0f1c; gap: 7px; }
+#joinScreen .ref-pad-v2 #refReconnectBtn { background: #0c4a6e; border-color: #38bdf8; color: #e0f2fe; }
+#joinScreen .ref-score-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: #141c2e;
+  border: 1.5px solid #334155;
+}
+#joinScreen .ref-strip-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 6px 8px;
+  border-radius: 10px;
+}
+#joinScreen .ref-strip-side.is-blue { background: linear-gradient(180deg, #1d4ed8, #1e3a8a); border: 1.5px solid #60a5fa; }
+#joinScreen .ref-strip-side.is-red { background: linear-gradient(180deg, #dc2626, #991b1b); border: 1.5px solid #fca5a5; }
+#joinScreen .ref-strip-side span { font-size: 12px; font-weight: 900; opacity: .9; }
+#joinScreen .ref-strip-side b { font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#joinScreen .ref-strip-side strong { font-size: clamp(34px, 9vw, 54px) !important; line-height: 1 !important; margin-top: 2px; }
+#joinScreen .ref-strip-mid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  max-width: 112px;
+}
+#joinScreen #refPenaltyRatio {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #27273a;
+  border: 1px solid #f59e0b;
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+#joinScreen .ref-strip-mid small { font-size: 11px; color: #94a3b8; line-height: 1.25; }
+#joinScreen .ref-player-v2 {
+  grid-template-rows: minmax(110px, 1.15fr) minmax(110px, 1.15fr) auto !important;
+  padding: 8px !important;
+  gap: 7px !important;
+}
+#joinScreen .ref-player-v2 .ref-head b,
+#joinScreen .ref-player-v2 .ref-trunk b { font-size: clamp(38px, 10vw, 60px) !important; line-height: 1; }
+#joinScreen .ref-player-v2 .ref-head span,
+#joinScreen .ref-player-v2 .ref-trunk span { font-size: 17px; font-weight: 900; }
+#joinScreen .ref-bottom-controls {
+  display: grid;
+  grid-template-columns: 0.9fr 1.4fr 0.85fr;
+  gap: 7px;
+  flex: 0 0 auto;
+}
+#joinScreen .ref-bottom-controls button {
+  min-height: 50px;
+  border-radius: 12px;
+  border: 1.5px solid #64748b;
+  background: #1e293b;
+  color: #f8fafc;
+  font-size: 14px;
+  font-weight: 900;
+  padding: 8px 6px;
+}
+#joinScreen .ref-bottom-controls .ref-ctrl-gallyeo { background: #3b280d; border-color: #f59e0b; color: #fde68a; }
+#joinScreen .ref-bottom-controls .ref-ctrl-cancel { background: #261e42; border-color: #a78bfa; color: #ede9fe; }
+#joinScreen .ref-bottom-controls .ref-ctrl-clear { background: #3b171b; border-color: #f87171; color: #fecaca; }
+#joinScreen .ref-wake-foot { text-align: center; font-size: 11px; color: #64748b; }

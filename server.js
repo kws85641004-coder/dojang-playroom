@@ -88,6 +88,8 @@ function createInitialArenas() {
       redName: `${i}경기장 홍색`,
       blueScore: 0,
       redScore: 0,
+      bluePenalties: 0,
+      redPenalties: 0,
       active: false,
       seconds: 90,
       remainingMs: 90000,
@@ -219,11 +221,19 @@ function settleArenaClock(session, court) {
     courtRuntime(session, court).votes.clear(); arenaNotice(session, court);
   }
 }
-function changeArenaScore(session, court, side, delta) {
+function changeArenaScore(session, court, side, delta, penaltySide = null) {
   const arena = session.arenas[court], room = courtRuntime(session, court);
-  room.history.push({ blueScore: arena.blueScore, redScore: arena.redScore });
+  room.history.push({
+    blueScore: arena.blueScore,
+    redScore: arena.redScore,
+    bluePenalties: arena.bluePenalties || 0,
+    redPenalties: arena.redPenalties || 0
+  });
   if (room.history.length > 100) room.history.shift();
   arena[`${side}Score`] = Math.max(0, arena[`${side}Score`] + delta);
+  if (penaltySide === 'blue' || penaltySide === 'red') {
+    arena[`${penaltySide}Penalties`] = Math.max(0, (arena[`${penaltySide}Penalties`] || 0) + 1);
+  }
   arenaNotice(session, court);
 }
 const arenaClockSweep = setInterval(() => {
@@ -946,7 +956,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 404, { error: 'not_found' });
     }
 
-    const match = url.pathname.match(/^\/api\/session\/([A-Z0-9]+)\/(events|join|leave|heartbeat|participants-reset|kick|kick-sync|kick-settings|kick-reset|arena-sync|arena-score|arena-control|referee-connect|referee-leave)$/i);
+    const match = url.pathname.match(/^\/api\/session\/([A-Z0-9]+)\/(events|join|leave|heartbeat|participants-reset|kick|kick-sync|kick-settings|kick-reset|kick-remove|arena-sync|arena-score|arena-control|referee-connect|referee-leave|referee-action|referees-reset-all)$/i);
     if (match) {
       const code = match[1].toUpperCase();
       const action = match[2].toLowerCase();
@@ -1088,6 +1098,76 @@ const server = http.createServer(async (req, res) => {
         emit(session, { type: 'kick-reset', people: session.people, kickState: session.kickState });
         return json(res, 200, { ok: true, people: session.people, kickState: session.kickState });
       }
+      if (req.method === 'POST' && action === 'kick-remove') {
+        if (!hasCapability(req, 'x-coach-token', session.coachToken)) return json(res, 403, { error: 'coach_token_required' });
+        const data = await readBody(req);
+        let targetId = typeof data.id === 'string' && Object.hasOwn(session.people, data.id) ? data.id : '';
+        if (!targetId && Number.isInteger(Number(data.team))) {
+          const found = Object.values(session.people).find(p => p.team === Number(data.team));
+          if (found) targetId = found.id;
+        }
+        if (!targetId || !session.people[targetId]) return json(res, 404, { error: 'participant_not_found' });
+        removeParticipant(session, targetId);
+        const snapshot = sessionSnapshot(session, 'kick-remove');
+        emit(session, snapshot);
+        return json(res, 200, { ok: true, ...snapshot });
+      }
+      if (req.method === 'POST' && action === 'referees-reset-all') {
+        if (!hasCapability(req, 'x-coach-token', session.coachToken)) return json(res, 403, { error: 'coach_token_required' });
+        for (let court = 1; court <= 10; court++) {
+          const arena = session.arenas[court], room = courtRuntime(session, court);
+          if (arena.active && arena.deadline) arena.remainingMs = Math.max(0, arena.deadline - Date.now());
+          arena.active = false;
+          arena.deadline = 0;
+          room.seats.clear();
+          room.votes.clear();
+          arena.connectedReferees = 0;
+          arena.refereeGeneration += 1;
+          arena.scoreEpoch += 1;
+          arena.updatedAt = Date.now();
+          arena.revision += 1;
+        }
+        emit(session, { type: 'arena', arenas: session.arenas });
+        return json(res, 200, { ok: true, arenas: session.arenas });
+      }
+      if (req.method === 'POST' && action === 'referee-action') {
+        const data = await readBody(req), court = Number(data.court);
+        if (!Number.isInteger(court) || court < 1 || court > 10) return json(res, 400, { error: 'invalid_court' });
+        const arena = session.arenas[court], room = courtRuntime(session, court), seat = refereeSeat(req, room);
+        if (!seat) return json(res, 403, { error: 'referee_token_required' });
+        if (!['undo', 'pause', 'resume', 'reset'].includes(data.command)) return json(res, 400, { error: 'invalid_arena_command' });
+        if (Object.hasOwn(data, 'requestId') && !/^[A-Za-z0-9_-]{8,100}$/.test(String(data.requestId))) return json(res, 400, { error: 'invalid_request_id' });
+        const reqKey = `ref:${seat}:action:${data.requestId}`;
+        if (data.requestId && room.requests.has(reqKey)) return json(res, 200, { arena, duplicate: true });
+        if (data.command === 'undo') {
+          const before = room.history.pop();
+          if (before) Object.assign(arena, before);
+          arena.scoreEpoch += 1;
+          room.votes.clear();
+          arenaNotice(session, court);
+        } else if (data.command === 'reset') {
+          if (arena.active && arena.deadline) arena.remainingMs = Math.max(0, arena.deadline - Date.now());
+          arena.blueScore = 0;
+          arena.redScore = 0;
+          arena.bluePenalties = 0;
+          arena.redPenalties = 0;
+          room.history = [];
+          room.votes.clear();
+          arena.scoreEpoch += 1;
+          arenaNotice(session, court);
+        } else {
+          if (arena.active && arena.deadline) arena.remainingMs = Math.max(0, arena.deadline - Date.now());
+          const nextActive = data.command === 'resume';
+          if (nextActive && arena.remainingMs <= 0) arena.remainingMs = arena.seconds * 1000;
+          arena.active = nextActive;
+          arena.deadline = arena.active ? Date.now() + arena.remainingMs : 0;
+          arena.scoreEpoch += 1;
+          room.votes.clear();
+          arenaNotice(session, court);
+        }
+        if (data.requestId) { room.requests.set(reqKey, Date.now()); if (room.requests.size > 1000) room.requests.delete(room.requests.keys().next().value); }
+        return json(res, 200, { arena });
+      }
       if (req.method === 'POST' && action === 'referee-connect') {
         const data = await readBody(req);
         const court = Number(data.court);
@@ -1138,7 +1218,11 @@ const server = http.createServer(async (req, res) => {
         if (arena.active && arena.remainingMs <= 0) arena.remainingMs = arena.seconds * 1000;
         arena.deadline = arena.active ? Date.now() + arena.remainingMs : 0;
         if (settingsChanged || (wasActive && !arena.active) || Object.hasOwn(data, 'blueScore') || Object.hasOwn(data, 'redScore')) { room.votes.clear(); arena.scoreEpoch += 1; }
-        if (Object.hasOwn(data, 'blueScore') || Object.hasOwn(data, 'redScore')) room.history = [];
+        if (Object.hasOwn(data, 'blueScore') || Object.hasOwn(data, 'redScore')) {
+          if (data.blueScore === 0) arena.bluePenalties = 0;
+          if (data.redScore === 0) arena.redPenalties = 0;
+          room.history = [];
+        }
         arenaNotice(session, court);
         return json(res, 200, { arenas: session.arenas });
       }
@@ -1161,7 +1245,7 @@ const server = http.createServer(async (req, res) => {
           if (arena.active && arena.deadline) arena.remainingMs = Math.max(0, arena.deadline - Date.now());
           const wasActive = arena.active;
           arena.active = data.command === 'resume';
-          if (data.command === 'reset') { arena.blueScore = arena.redScore = 0; arena.remainingMs = arena.seconds * 1000; room.history = []; arena.scoreEpoch += 1; }
+          if (data.command === 'reset') { arena.blueScore = arena.redScore = 0; arena.bluePenalties = arena.redPenalties = 0; arena.remainingMs = arena.seconds * 1000; room.history = []; arena.scoreEpoch += 1; }
           if (wasActive && !arena.active && data.command !== 'reset') arena.scoreEpoch += 1;
           arena.deadline = arena.active ? Date.now() + arena.remainingMs : 0;
           if (data.command !== 'resume') room.votes.clear();
@@ -1206,7 +1290,7 @@ const server = http.createServer(async (req, res) => {
           group.seats.add(seat || 1); votes = group.seats.size;
           // Keep the accepted group until its ORIGINAL deadline: late votes cannot
           // create a second award, and repeated votes cannot extend the window.
-          if (!group.applied && votes >= required) { group.applied = true; changeArenaScore(session, court, scoringSide, delta); applied = true; }
+          if (!group.applied && votes >= required) { group.applied = true; changeArenaScore(session, court, scoringSide, delta, penalty ? side : null); applied = true; }
         }
         if (data.requestId) { room.requests.set(requestKey, Date.now()); if (room.requests.size > 1000) room.requests.delete(room.requests.keys().next().value); }
         return json(res, 200, { arena, applied, votes, required });

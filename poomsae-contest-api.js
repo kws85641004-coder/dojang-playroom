@@ -31,6 +31,17 @@ const contests = new Map();
 const TTL = 8 * 60 * 60 * 1000;
 const MAX_CONTESTS = 100;
 const BASE = '/api/poomsae-contest';
+const DEFAULT_POOMSAE_POOL = ['태극 1장', '태극 2장', '태극 3장', '태극 4장', '태극 5장', '태극 6장', '태극 7장', '태극 8장'];
+function pickPoomsae(pool, count = 1) {
+  const src = Array.isArray(pool) && pool.length ? [...pool] : [...DEFAULT_POOMSAE_POOL];
+  const n = Math.max(1, Math.min(2, Number(count) || 1, src.length));
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const idx = crypto.randomInt(src.length);
+    out.push(src.splice(idx, 1)[0]);
+  }
+  return out;
+}
 const token = () => crypto.randomBytes(32).toString('base64url');
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 function equalToken(a, b) {
@@ -71,7 +82,7 @@ function createBracket(participants) {
   while (seeds.length < size) { const next = seeds.length * 2 + 1; seeds = seeds.flatMap(s => [s, next - s]); }
   const rounds = [];
   for (let count = size / 2, r = 0; count >= 1; count /= 2, r++) {
-    rounds.push(Array.from({ length: count }, (_, i) => ({ id: `r${r + 1}m${i + 1}`, round: r + 1, index: i, red: r === 0 ? (participants[seeds[i * 2] - 1]?.id || null) : null, blue: r === 0 ? (participants[seeds[i * 2 + 1] - 1]?.id || null) : null, status: 'waiting', winner: null, loser: null, result: null, epoch: 0, scores: [] })));
+    rounds.push(Array.from({ length: count }, (_, i) => ({ id: `r${r + 1}m${i + 1}`, round: r + 1, index: i, red: r === 0 ? (participants[seeds[i * 2] - 1]?.id || null) : null, blue: r === 0 ? (participants[seeds[i * 2 + 1] - 1]?.id || null) : null, status: 'waiting', winner: null, loser: null, result: null, epoch: 0, poomsae: [], scores: [] })));
   }
   return rounds;
 }
@@ -98,8 +109,8 @@ function podium(c) {
 function active(c, slot) { if (c.mode === 'parallel') return c.rounds.flat().find(m => m.id === c.courts[(slot || 1) - 1]?.matchId) || null; return c.rounds.flat().find(m => m.id === c.activeId) || null; }
 function view(c, role, slot) {
   const m = active(c, slot);
-  if (role === 'judge') return { id: c.id, title: c.title, expiresAt: c.expiresAt, version: c.version, judgeCount: c.judgeCount, mode: c.mode, court: c.mode === 'parallel' ? slot : null, stage: stageView(c), slot, complete: !!podium(c), active: m && m.scores.length ? { id: m.id, round: m.round, epoch: m.epoch, status: m.status, redName: c.participants.find(p => p.id === m.red).name, blueName: c.participants.find(p => p.id === m.blue)?.name || '', score: scoreSnapshot(m.scores[c.mode === 'parallel' ? 0 : slot - 1]) } : null };
-  return { id: c.id, title: c.title, expiresAt: c.expiresAt, version: c.version, judgeCount: c.judgeCount, mode: c.mode, courtCount: c.mode === 'parallel' ? 10 : 0, courts: c.courts || [], stage: stageView(c), participants: c.participants, activeId: c.activeId, judges: c.judges.map((j, i) => ({ slot: i + 1, connected: Date.now() - j.seen < 15000 })), rounds: c.rounds.map(round => round.map(m => ({ ...m, scores: m.scores.map(scoreSnapshot) }))), podium: podium(c) };
+  if (role === 'judge') return { id: c.id, title: c.title, expiresAt: c.expiresAt, version: c.version, judgeCount: c.judgeCount, mode: c.mode, court: c.mode === 'parallel' ? slot : null, stage: stageView(c), slot, complete: !!podium(c), active: m && m.scores.length ? { id: m.id, round: m.round, epoch: m.epoch, status: m.status, poomsae: m.poomsae || [], redName: c.participants.find(p => p.id === m.red).name, blueName: c.participants.find(p => p.id === m.blue)?.name || '', score: scoreSnapshot(m.scores[c.mode === 'parallel' ? 0 : slot - 1]) } : null };
+  return { id: c.id, title: c.title, expiresAt: c.expiresAt, version: c.version, judgeCount: c.judgeCount, mode: c.mode, poomsaePool: c.poomsaePool, poomsaePerMatch: c.poomsaePerMatch, courtCount: c.mode === 'parallel' ? 10 : 0, courts: c.courts || [], stage: stageView(c), participants: c.participants, activeId: c.activeId, judges: c.judges.map((j, i) => ({ slot: i + 1, connected: Date.now() - j.seen < 15000 })), rounds: c.rounds.map(round => round.map(m => ({ ...m, scores: m.scores.map(scoreSnapshot) }))), podium: podium(c) };
 }
 function credentials(c) { return { judgeTokens: c.judges.map(j => j.token) }; }
 function stageView(c) { return c.mode === 'parallel' ? { round: c.stage + 1, wave: c.wave, epoch: c.stageEpoch, status: c.stageStatus } : null; }
@@ -122,7 +133,11 @@ function newContest(data) {
   if (contests.size >= MAX_CONTESTS) fail(503, '대회 생성 한도에 도달했어요. 진행 중인 대회를 종료해 주세요.');
   const participants = data.names.map((name, i) => ({ id: `p${i + 1}`, name: name.trim() }));
   if (data.shuffle === true) for (let i = participants.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [participants[i], participants[j]] = [participants[j], participants[i]]; }
-  const c = { id: crypto.randomBytes(12).toString('hex'), coachToken: token(), mode, judges: Array.from({ length: mode === 'solo' ? 0 : mode === 'parallel' ? 10 : data.judgeCount }, () => ({ token: token(), seen: 0 })), judgeCount: data.judgeCount, title: data.title?.trim() || '우리 도장 품새 대회', participants, rounds: mode === 'solo' ? [[{ id: 'practice1', round: 1, index: 0, red: 'p1', blue: null, status: 'ready', winner: null, loser: null, result: null, epoch: 0, scores: [] }]] : createBracket(participants), activeId: null, expiresAt: Date.now() + TTL, version: 1, rates: new Map() };
+  const poomsaePool = Array.isArray(data.poomsaePool) && data.poomsaePool.length
+    ? data.poomsaePool.map(x => String(x || '').trim().slice(0, 24)).filter(Boolean).slice(0, 16)
+    : [...DEFAULT_POOMSAE_POOL];
+  const poomsaePerMatch = data.poomsaePerMatch === 2 ? 2 : 1;
+  const c = { id: crypto.randomBytes(12).toString('hex'), coachToken: token(), mode, poomsaePool: poomsaePool.length ? poomsaePool : [...DEFAULT_POOMSAE_POOL], poomsaePerMatch, judges: Array.from({ length: mode === 'solo' ? 0 : mode === 'parallel' ? 10 : data.judgeCount }, () => ({ token: token(), seen: 0 })), judgeCount: data.judgeCount, title: data.title?.trim() || '우리 도장 품새 대회', participants, rounds: mode === 'solo' ? [[{ id: 'practice1', round: 1, index: 0, red: 'p1', blue: null, status: 'ready', winner: null, loser: null, result: null, epoch: 0, poomsae: [], scores: [] }]] : createBracket(participants), activeId: null, expiresAt: Date.now() + TTL, version: 1, rates: new Map() };
   if (mode !== 'solo') advance(c);
   if (mode === 'parallel') { c.stage = 0; c.wave = 1; c.stageEpoch = 0; assignCourts(c); }
   contests.set(c.id, c); return c;
@@ -161,7 +176,7 @@ function mutate(c, auth, action, data) {
     const matches = courtMatches(c);
     if (action === 'startstage') {
       if (c.stageStatus !== 'ready' || !matches.length) fail(409, '시작할 라운드가 아니에요.');
-      for (const m of matches) { m.status = 'active'; m.epoch++; m.scores = [emptyScore()]; }
+      for (const m of matches) { m.status = 'active'; m.epoch++; if (!m.poomsae?.length) m.poomsae = pickPoomsae(c.poomsaePool, c.poomsaePerMatch); m.scores = [emptyScore()]; }
       c.stageStatus = 'active';
     } else if (action === 'pausestage' || action === 'resumestage') {
       const before = action === 'pausestage' ? 'active' : 'paused';
@@ -218,7 +233,16 @@ function mutate(c, auth, action, data) {
     if (c.activeId) fail(409, '진행 중인 경기를 먼저 확정해 주세요.');
     const m = c.rounds.flat().find(x => x.id === data.matchId);
     if (!m || m.status !== 'ready') fail(409, '시작 가능한 경기가 아니에요.');
+    if (Array.isArray(data.poomsae) && data.poomsae.length) {
+      m.poomsae = data.poomsae.map(x => String(x || '').trim().slice(0, 24)).filter(Boolean).slice(0, 2);
+    } else if (!m.poomsae?.length) {
+      m.poomsae = pickPoomsae(c.poomsaePool, c.poomsaePerMatch);
+    }
     m.status = 'active'; m.epoch++; m.scores = Array.from({ length: c.judgeCount }, emptyScore); c.activeId = m.id;
+  } else if (action === 'draw') {
+    const m = c.rounds.flat().find(x => x.id === data.matchId);
+    if (!m || !['ready', 'active', 'paused'].includes(m.status)) fail(409, '품새를 추첨할 수 있는 경기가 아니에요.');
+    m.poomsae = pickPoomsae(c.poomsaePool, c.poomsaePerMatch);
   } else if (action === 'rotate') {
     if (!Number.isInteger(data.slot) || data.slot < 1 || data.slot > c.judges.length) fail(400, '심판 번호를 확인해 주세요.');
     const j = c.judges[data.slot - 1]; j.token = token(); j.seen = 0;
