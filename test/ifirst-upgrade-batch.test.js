@@ -263,6 +263,28 @@ test('Live Chromium E2E: all 10 classroom upgrades on tablet (1280x800) and phon
     assert.equal(timerCheck.offVal, false);
     assert.equal(timerCheck.onVal, true);
 
+    // 1b. Installed WebApp (PWA) persistent fullscreen manifest & guard
+    const manifestCheck = await (await fetch(`${srv.baseUrl}/app.webmanifest`)).json();
+    assert.equal(manifestCheck.display, 'fullscreen');
+    assert.deepEqual(manifestCheck.display_override, ['fullscreen', 'standalone']);
+    const fsGuardCheck = await cdp.evalJs(`(() => {
+      const g = window.DojangFullscreenGuard;
+      if (!g) return { ok: false };
+      const defaultKeep = g.shouldKeepFullscreen();
+      g.state.stickyFullscreen = true;
+      g.state.userExitedFullscreen = false;
+      const keepWhenSticky = g.shouldKeepFullscreen();
+      g.state.userExitedFullscreen = true;
+      const keepAfterExit = g.shouldKeepFullscreen();
+      g.state.stickyFullscreen = false;
+      g.state.userExitedFullscreen = false;
+      return { ok: true, defaultKeep, keepWhenSticky, keepAfterExit };
+    })()`);
+    assert.equal(fsGuardCheck.ok, true);
+    assert.equal(fsGuardCheck.defaultKeep, false);
+    assert.equal(fsGuardCheck.keepWhenSticky, true);
+    assert.equal(fsGuardCheck.keepAfterExit, false);
+
     // 2. Kick Challenge 6x3=18 slots, no team selector, no power bar, inline timer voice toggle
     await cdp.evalJs(`window.openClassroomDay('목요일')`);
     await delay(500);

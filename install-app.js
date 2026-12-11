@@ -3,9 +3,11 @@
   // QR participants get straight to scoring/sensors, not an install prompt.
   if (location.pathname !== '/' || new URLSearchParams(location.search).has('poomsaeJudge')) return;
   const standalone = matchMedia('(display-mode: standalone)');
+  const fullscreenMode = matchMedia('(display-mode: fullscreen)');
+  const isInstalledDisplay = () => standalone.matches || fullscreenMode.matches || navigator.standalone === true;
   const dialog = document.getElementById('installHelp');
   let promptEvent = null;
-  let installed = standalone.matches || navigator.standalone === true;
+  let installed = isInstalledDisplay();
   let opening = false;
   function paint() {
     document.querySelectorAll('[data-install-app]').forEach(button => { button.hidden = installed; });
@@ -21,6 +23,9 @@
     paint();
   });
   standalone.addEventListener?.('change', event => {
+    if (event.matches) { installed = true; paint(); }
+  });
+  fullscreenMode.addEventListener?.('change', event => {
     if (event.matches) { installed = true; paint(); }
   });
   document.addEventListener('click', async event => {
