@@ -161,7 +161,7 @@
     #app .ps-nav .ps-tab{flex:1 1 auto!important;min-width:0!important;font-size:clamp(13px,1.35vw,16px)!important;padding:8px 7px!important;min-height:44px!important}
     #app .ps-body{flex:none;min-height:500px;overflow:visible!important}
     #app .ps-study-workspace,#app .ps-care-workspace{height:auto!important;display:flex!important;flex-direction:column!important;gap:14px}
-    #app .ps-detail,#app .ps-care-detail{order:1;display:flex!important;flex-direction:column;align-items:center;gap:10px;padding:14px 16px}
+    #app .ps-detail,#app .ps-care-detail{order:1;display:flex!important;flex-direction:column;align-items:center;gap:10px;padding:12px 14px}
     #app .ps-detail-meta,#app .ps-care-detail .ps-detail-meta{width:100%;height:42px;min-height:42px;max-height:42px;flex:none;display:flex;align-items:center;justify-content:center;gap:10px;overflow:hidden}
     #app .ps-step-count{font-size:clamp(24px,2.4vw,32px);font-weight:950;color:#9bedf6;letter-spacing:-.02em}
     #app .ps-linked-pill{padding:4px 11px;border-radius:999px;background:#244954;border:1px solid #71d7e5;color:#ccf7fc;font-size:14px;font-weight:850;white-space:nowrap}
@@ -181,7 +181,6 @@
     }
     .ps-gallery-linked-badge{display:inline-block;align-self:flex-start;padding:2px 7px;border-radius:6px;background:#244954;color:#9bedf6;font-size:12px;font-weight:800}
     #app .ps-caption{width:100%;height:116px;min-height:116px;max-height:116px;flex:none;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;overflow:hidden}
-    #app .ps-care-caption{width:100%;height:110px;min-height:110px;max-height:110px;flex:none;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;overflow:hidden}
     #app .ps-action-label{font-size:clamp(22px,2.4vw,36px);line-height:1.22}
     #app .ps-stance{margin:6px 0 0;line-height:1.25}
     #app .ps-detail-controls,#app .ps-care-detail>.ps-detail-controls{width:min(680px,100%);flex:none;display:grid!important;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)!important;gap:12px;align-items:center}
@@ -192,13 +191,38 @@
     #app .ps-gallery .ps-thumb,#app .ps-care-card .ps-thumb{background:transparent!important;border:0!important}
     #app .ps-care-card .ps-thumb{height:92px}
     #app .ps-gallery .ps-thumb img,#app .ps-care-card .ps-thumb img{width:auto!important;max-width:100%;height:100%;border-radius:8px}
-    #app .ps-care-photos{width:100%;display:flex!important;justify-content:center;align-items:center;gap:14px;flex:none;height:clamp(280px,50dvh,500px);min-height:280px}
-    #app .ps-studio .ps-care-photo-button,#app .ps-care-photo{width:auto!important;max-width:100%;height:100%;display:inline-flex!important;align-items:center;justify-content:center;background:transparent!important;border:0!important}
-    #app .ps-care-photos[data-views="2"] :is(.ps-care-photo-button,.ps-care-photo){max-width:calc(50% - 7px)}
-    #app .ps-care-photo img,#app .ps-care-photo-button img{width:auto!important;height:100%!important;max-width:100%;max-height:100%;object-fit:contain;border-radius:12px}
 
-    /* 듣고 맞추기 (중앙 대형 4지선다 + 하단 가로 조작 바) */
-    .ps-listen-stage{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:20px;min-height:480px;padding:clamp(16px,2.2vw,28px);border:1px solid #465a70;border-radius:16px;background:#182534}
+    /* 띠 묶는 법 · 도복 정리 방법 (크게보기 제거 + 1장/2장 최대 크기 표시) */
+    #app .ps-care-photos{width:100%!important;display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important;flex:none;height:clamp(340px,60dvh,640px)!important;min-height:320px!important;align-items:stretch!important;justify-items:stretch!important}
+    #app .ps-care-photos[data-views="2"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+    #app .ps-care-photo{width:100%!important;max-width:100%!important;height:100%!important;display:flex!important;align-items:center!important;justify-content:center!important;background:transparent!important;border:0!important;border-radius:12px!important;overflow:hidden}
+    #app .ps-care-photo img{width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;border-radius:12px!important}
+    #app .ps-care-caption{width:100%;height:auto;min-height:82px;flex:none;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+    @media (max-width:560px){#app .ps-care-photos[data-views="2"]{height:clamp(240px,46dvh,420px)!important}}
+
+    /* 공통 기출 범위 바 (품새 퀴즈 · 듣고 맞추기) */
+    .ps-range-bar{width:min(1040px,100%);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding-top:12px;border-top:1px solid #35495d}
+    .ps-range-label{font-size:16px;font-weight:850;color:#9bedf6;margin-right:4px;white-space:nowrap}
+    .ps-range-buttons{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+    #app .ps-studio .ps-range-btn{min-height:42px!important;min-width:56px;padding:6px 12px!important;font-size:15px!important;font-weight:850!important;border-radius:9px!important;background:#1d2b3a;border:1.5px solid #485d73;color:#c7d6e4}
+    #app .ps-studio .ps-range-btn[aria-pressed="true"]{background:#295768!important;border-color:#71d7e5!important;color:#fff!important}
+
+    /* 품새 퀴즈 (중앙 큰 문제 -> 정답 보기 시 사진 크게 + 아래 작은 문제) */
+    .ps-quiz-stage{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:16px;min-height:520px;padding:clamp(14px,2vw,24px);border:1px solid #465a70;border-radius:16px;background:#182534}
+    .ps-quiz-card{width:100%;flex:1 1 auto;min-height:clamp(320px,52dvh,540px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+    .ps-quiz-prompt-center{width:100%;flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px 12px}
+    .ps-quiz-big-question{font-size:clamp(46px,7.5vw,108px);font-weight:950;color:#fff;letter-spacing:-.04em;line-height:1.15;word-break:keep-all}
+    #app .ps-quiz-answer-photo{width:100%!important;max-width:100%;height:clamp(280px,48dvh,490px);min-height:260px;flex:none;margin-inline:auto;background:transparent!important;border:0!important}
+    #app .ps-quiz-answer-photo:not(.ps-photo-group) img{width:auto!important;height:100%!important;max-width:100%;max-height:100%;object-fit:contain;border-radius:12px}
+    .ps-quiz-answer-meta{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center}
+    .ps-quiz-small-question{font-size:clamp(16px,1.7vw,21px);font-weight:850;color:#9bedf6}
+    .ps-quiz-answer-name{font-size:clamp(22px,2.5vw,34px);font-weight:950;color:#fff;line-height:1.25}
+    .ps-quiz-answer-stance{font-size:17px;color:#b8d0df}
+    .ps-quiz-controls{width:min(640px,100%);display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    #app .ps-studio .ps-quiz-btn{min-height:60px!important;font-size:clamp(19px,2.1vw,25px)!important;font-weight:900!important;border-radius:13px!important}
+
+    /* 듣고 맞추기 (중앙 대형 4지선다 + 하단 가로 조작 바 + 기출 범위) */
+    .ps-listen-stage{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:18px;min-height:480px;padding:clamp(16px,2.2vw,28px);border:1px solid #465a70;border-radius:16px;background:#182534}
     .ps-listen-status-box{text-align:center;min-height:76px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px}
     .ps-listen-phase-big{font-size:clamp(24px,2.8vw,38px);font-weight:900;color:#fff;line-height:1.3;word-break:keep-all}
     .ps-listen-feedback{margin:0;font-size:clamp(20px,2.2vw,28px);font-weight:900}
@@ -210,43 +234,30 @@
     .ps-choice-num{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#354b62;color:#b8f3fa;font-size:20px;font-weight:900}
     .ps-listen-choice.is-correct{background:#1f5842!important;border-color:#8ef0b9!important;color:#fff!important;opacity:1!important}
     .ps-listen-choice.is-wrong{background:#5c2838!important;border-color:#f0a4b8!important;color:#fff!important;opacity:1!important}
-    .ps-listen-bar{width:min(1040px,100%);display:flex;flex-wrap:wrap;justify-content:center;align-items:stretch;gap:10px;padding-top:16px;border-top:1px solid #35495d}
-    .ps-listen-bar>*{flex:1 1 150px;min-height:58px!important;font-size:18px!important;font-weight:850!important;border-radius:12px!important}
+    .ps-listen-bar{width:min(1040px,100%);display:flex;flex-wrap:wrap;justify-content:center;align-items:stretch;gap:10px;padding-top:14px;border-top:1px solid #35495d}
+    .ps-listen-bar>*{flex:1 1 150px;min-height:56px!important;font-size:18px!important;font-weight:850!important;border-radius:12px!important}
     .ps-listen-bar .ps-listen-start{flex:1.5 1 200px;font-size:20px!important;font-weight:950!important}
     .ps-listen-select{background:#1b2a3a;color:#f6f7fb;border:1px solid #526276;padding:8px 12px;font-family:inherit;cursor:pointer}
     @media (max-width:600px){.ps-listen-choices{grid-template-columns:1fr}}
 
-    /* 보고 맞추기 (초기 시작 버튼만 / 진행 시 큰 사진 + 고정 높이 정답 칸 + 다음 + 자동 넘기기) */
-    .ps-look-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:500px;padding:18px;border:1px solid #465a70;border-radius:16px;background:#182534}
+    /* 보고 맞추기 (큰 사진 + 사진 아래 전용 대형 정답 칸 + 컴팩트 버튼 줄) */
+    .ps-look-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:520px;padding:16px;border:1px solid #465a70;border-radius:16px;background:#182534}
     .ps-look-idle{flex:1;width:100%;min-height:440px;display:flex;align-items:center;justify-content:center}
     .ps-look-start-btn{min-width:min(320px,82%);min-height:92px!important;font-size:clamp(30px,4vw,46px)!important;font-weight:950!important;border-radius:18px!important}
-    #app .ps-look-photo{width:auto!important;max-width:100%;height:clamp(300px,54dvh,520px);min-height:300px;flex:none;margin-inline:auto;background:transparent!important;border:0!important;border-radius:12px}
+    #app .ps-look-photo{width:auto!important;max-width:100%;height:clamp(290px,50dvh,500px);min-height:280px;flex:none;margin-inline:auto;background:transparent!important;border:0!important;border-radius:12px}
     #app .ps-look-photo img{width:auto!important;height:100%!important;max-width:100%;max-height:100%;object-fit:contain;border-radius:12px}
-    .ps-look-controls{width:min(760px,100%);height:76px;min-height:76px;max-height:76px;flex:none;display:grid;grid-template-columns:minmax(0,1fr) 160px;gap:12px;align-items:stretch}
-    .ps-look-answer-slot{height:76px;min-height:76px;max-height:76px;display:flex;align-items:center;justify-content:center;min-width:0}
-    .ps-look-reveal-btn{width:100%;height:100%!important;min-height:0!important;font-size:clamp(22px,2.5vw,30px)!important;font-weight:950!important;border-radius:14px!important}
-    .ps-look-answer-text{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:0 14px;border-radius:14px;border:2px solid #71d7e5;background:#1f3b49;color:#fff;font-size:clamp(22px,2.8vw,36px);font-weight:950;text-align:center;line-height:1.15;overflow:hidden;word-break:keep-all}
-    .ps-look-next-btn{width:100%;height:100%!important;min-height:0!important;font-size:clamp(20px,2.2vw,26px)!important;font-weight:900!important;border-radius:14px!important}
-    .ps-look-autobar{width:min(760px,100%);display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;padding-top:10px;border-top:1px solid #35495d}
-    .ps-look-auto-btn{flex:1 1 200px;min-height:50px!important;font-size:18px!important;font-weight:850!important}
-    .ps-look-sec-select{flex:1 1 200px;min-height:50px;padding:8px 12px;border-radius:11px;border:1px solid #526276;background:#1b2a3a;color:#f6f7fb;font-family:inherit;font-size:17px;font-weight:750;cursor:pointer}
-    @media (max-width:560px){.ps-look-controls{grid-template-columns:minmax(0,1fr) 110px}}
+    .ps-look-answer-display{width:min(900px,100%);height:84px;min-height:84px;max-height:84px;flex:none;display:flex;align-items:center;justify-content:center;padding:0 16px;border-radius:14px;border:2px solid transparent;background:transparent;color:#fff;font-size:clamp(30px,4vw,52px);font-weight:950;letter-spacing:-.03em;text-align:center;line-height:1.15;word-break:keep-all;overflow:hidden}
+    .ps-look-answer-display.is-revealed{border-color:#71d7e5;background:#1e3a48;color:#fff}
+    .ps-look-bar{width:min(860px,100%);display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;padding-top:10px;border-top:1px solid #35495d}
+    #app .ps-studio .ps-look-btn{flex:0 1 130px;min-width:110px;min-height:50px!important;padding:8px 14px!important;font-size:18px!important;font-weight:900!important;border-radius:11px!important}
+    #app .ps-studio .ps-look-auto-btn{flex:1 1 180px;min-height:50px!important;font-size:17px!important;font-weight:850!important;border-radius:11px!important}
+    .ps-look-sec-select{flex:1 1 190px;min-height:50px;padding:8px 12px;border-radius:11px;border:1px solid #526276;background:#1b2a3a;color:#f6f7fb;font-family:inherit;font-size:17px;font-weight:750;cursor:pointer}
 
-    /* 품새 토너먼트 · 품새 퀴즈 */
+    /* 품새 토너먼트 */
     .pc{width:100%;padding:clamp(14px,2vw,24px)}
     .pc-heading{flex-direction:column;align-items:center;text-align:center;gap:6px}
     .pc-setup{max-width:none!important;width:100%;margin-inline:auto}
     .pc-setup h3,.pc-setup>p,.pc-setup .pc-mode-help{text-align:center}
-    #app .ps-question-workspace{height:auto!important;min-height:480px;overflow:visible!important;align-items:stretch;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
-    @media (max-width:760px){#app .ps-question-workspace{grid-template-columns:minmax(0,1fr)!important}}
-    #app .ps-prompt{display:flex;flex-direction:column;justify-content:space-between;gap:14px;padding:18px;overflow:visible}
-    #app .ps-question-photo,#app .ps-hidden-photo{min-height:240px;max-height:50dvh;flex:1 1 auto}
-    #app .ps-question-photo{width:100%!important;max-width:100%;margin-inline:auto;background:transparent!important;border:0!important}
-    #app .ps-question-photo:not(.ps-photo-group) img{width:auto!important;height:100%!important;max-width:100%;max-height:50dvh;object-fit:contain;border-radius:12px}
-    #app .ps-answer-panel{justify-content:flex-start!important;overflow:visible!important;height:auto!important;gap:12px;padding:18px}
-    #app .ps-answers{gap:10px}
-    #app .ps-answers .ps-answer{min-height:60px;font-size:clamp(18px,1.9vw,23px);padding:11px 14px}
-    #app .ps-next-question{min-height:56px!important;font-size:20px!important;font-weight:900!important}
   </style>
 </head>
 <body>
@@ -322,7 +333,7 @@
   <script src="/spec-records.js?v=20261210-room14" defer></script>
   <script src="/class-tools.js?v=20261210-room14" defer></script>
   <script src="/poomsae-data.js?v=20261210-room11" defer></script>
-  <script src="/poomsae-study.js?v=20261211-room18" defer></script>
+  <script src="/poomsae-study.js?v=20261211-room19" defer></script>
   <script>
     (function () {
       /* 1. 품새 스튜디오 & 반응 게임 스크롤 위치 고정 */
