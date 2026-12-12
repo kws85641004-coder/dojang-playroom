@@ -361,7 +361,7 @@ function createVehicleTracker(deps) {
     }
 
     // Single vehicle routes: /api/vehicles/:id[/action]
-    const match = url.pathname.match(/^\/api\/vehicles\/([A-Za-z0-9_-]{3,40})(?:\/(ping|clear-trail|transmitter))?$/);
+    const match = url.pathname.match(/^\/api\/vehicles\/([A-Za-z0-9_-]{3,40})(?:\/(ping|webhook|request-reconnect|clear-trail|transmitter))?$/);
     if (!match) {
       json(res, 404, { error: 'not_found' });
       return true;
@@ -383,7 +383,8 @@ function createVehicleTracker(deps) {
       }
       json(res, 200, {
         vehicle: { id: vehicle.id, name: vehicle.name, memo: vehicle.memo, color: vehicle.color },
-        home: { ...home }
+        home: { ...home },
+        reconnectRequestedAt: vehicle.reconnectRequestedAt || 0
       });
       return true;
     }
@@ -445,7 +446,7 @@ function createVehicleTracker(deps) {
 
       const trail = prev ? prev.trail.slice() : [];
       const lastPoint = trail[trail.length - 1];
-      if (!lastPoint || haversineMeters(lastPoint.lat, lastPoint.lng, coords.lat, coords.lng) >= 8 || (now - lastPoint.ts) >= 20000) {
+      if (!lastPoint || haversineMeters(lastPoint.lat, lastPoint.lng, coords.lat, coords.lng) >= 5 || (now - lastPoint.ts) >= 10000) {
         trail.push({ lat: coords.lat, lng: coords.lng, ts: now });
         if (trail.length > MAX_TRAIL_POINTS) trail.splice(0, trail.length - MAX_TRAIL_POINTS);
       }
@@ -467,7 +468,70 @@ function createVehicleTracker(deps) {
 
       const snap = vehicleSnapshot(vehicle);
       broadcast({ type: 'vehicle-ping', serverTime: now, vehicle: snap });
+      json(res, 200, { ok: true, serverTime: now, vehicle: snap, reconnectRequestedAt: vehicle.reconnectRequestedAt || 0 });
+      return true;
+    }
+
+    // Traccar Client (background GPS app) webhook endpoint
+    if ((req.method === 'GET' || req.method === 'POST') && action === 'webhook') {
+      const body = req.method === 'POST' ? await readBody(req).catch(() => ({})) : {};
+      const token = String(req.headers['x-vehicle-token'] || url.searchParams.get('token') || body.token || '');
+      if (!safeEqual(token, vehicle.token)) {
+        json(res, 403, { error: '유효하지 않은 차량 연동 토큰이에요.' });
+        return true;
+      }
+      const lat = url.searchParams.get('lat') ?? body.lat ?? body.latitude;
+      const lng = url.searchParams.get('lon') ?? url.searchParams.get('lng') ?? body.lon ?? body.lng ?? body.longitude;
+      const coords = validateLatLng(lat, lng);
+      if (!coords) {
+        json(res, 400, { error: 'lat, lon 좌표가 필요해요.' });
+        return true;
+      }
+      const now = Date.now();
+      const prev = liveState.get(id);
+      const rawSpeed = Number(url.searchParams.get('speed') ?? body.speed ?? 0);
+      // Traccar Client OsmAnd protocol sends speed in knots when `id` query param is present
+      const isTraccarOsmAnd = url.searchParams.has('id');
+      const speedMs = Number.isFinite(rawSpeed) && rawSpeed >= 0
+        ? Math.min(60, isTraccarOsmAnd ? rawSpeed * 0.514444 : rawSpeed)
+        : 0;
+      const headingRaw = Number(url.searchParams.get('bearing') ?? url.searchParams.get('heading') ?? body.heading);
+      const heading = Number.isFinite(headingRaw) && headingRaw >= 0 && headingRaw <= 360 ? Math.round(headingRaw) % 360 : (prev?.heading ?? null);
+      const batteryRaw = Number(url.searchParams.get('batt') ?? url.searchParams.get('battery') ?? body.battery);
+      const battery = Number.isFinite(batteryRaw) && batteryRaw >= 0 && batteryRaw <= 100 ? Math.round(batteryRaw) : (prev?.battery ?? null);
+      const accRaw = Number(url.searchParams.get('accuracy') ?? body.accuracy);
+      const accuracy = Number.isFinite(accRaw) && accRaw >= 0 ? Math.min(5000, Math.round(accRaw)) : null;
+      const trail = prev ? prev.trail.slice() : [];
+      const lastPoint = trail[trail.length - 1];
+      if (!lastPoint || haversineMeters(lastPoint.lat, lastPoint.lng, coords.lat, coords.lng) >= 5 || (now - lastPoint.ts) >= 10000) {
+        trail.push({ lat: coords.lat, lng: coords.lng, ts: now });
+        if (trail.length > MAX_TRAIL_POINTS) trail.splice(0, trail.length - MAX_TRAIL_POINTS);
+      }
+      liveState.set(id, {
+        lat: coords.lat,
+        lng: coords.lng,
+        accuracy,
+        speed: Number(speedMs.toFixed(2)),
+        speedKmh: Math.round(speedMs * 3.6),
+        heading,
+        battery,
+        charging: prev?.charging ?? null,
+        statusText: String(url.searchParams.get('status') || body.statusText || '운행 중').trim().slice(0, 30),
+        source: 'gps',
+        updatedAt: now,
+        trail
+      });
+      const snap = vehicleSnapshot(vehicle);
+      broadcast({ type: 'vehicle-ping', serverTime: now, vehicle: snap });
       json(res, 200, { ok: true, serverTime: now, vehicle: snap });
+      return true;
+    }
+
+    // Tablet-initiated reconnect signal for an open spare phone transmitter
+    if (req.method === 'POST' && action === 'request-reconnect') {
+      vehicle.reconnectRequestedAt = Date.now();
+      broadcast(fullSnapshot('reconnect-requested'));
+      json(res, 200, { ok: true, requestedAt: vehicle.reconnectRequestedAt, vehicle: vehicleSnapshot(vehicle) });
       return true;
     }
 

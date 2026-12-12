@@ -86,7 +86,7 @@
       quizRange: new Set(TAEGEUK_IDS), quizItem: null, quizRevealed: false,
       beatSeconds: 3, running: false, paused: false, phase: '', cue: -1, cueWaitNext: false, sequence: [],
       listenRange: new Set(TAEGEUK_IDS), listenTarget: 'random', listenSetId: '', listenOptions: [], listenLastSetId: '', answer: null,
-      lookStarted: false, lookCard: null, lookRevealed: false, lookHistory: [], lookAuto: false, lookSeconds: 3
+      lookStarted: false, lookCard: null, lookRevealed: false, lookHistory: [], lookIndex: -1, lookAuto: false, lookSeconds: 3
     };
     let disposed = false, sets = [], timer = null, speechWatchdog = null, dataTimer = null, cancelPrepare = null, generation = 0, galleryScroll = 0;
     let activeUtterance = null;
@@ -162,7 +162,6 @@
           img.src = src; imgBox.append(img);
         }
         item.append(imgBox);
-        if (!concealName) item.append(node('span', 'ps-linked-tag', (CIRCLED[index] || String(index + 1)) + ' ' + (text(card.label).trim() || '동작')));
         group.append(item);
       });
       return group;
@@ -194,7 +193,7 @@
     }
     function resetLookState() {
       clearLookTimers();
-      state.lookStarted = false; state.lookCard = null; state.lookRevealed = false; state.lookHistory = [];
+      state.lookStarted = false; state.lookCard = null; state.lookRevealed = false; state.lookHistory = []; state.lookIndex = -1;
     }
     function resetExercise() {
       state.selected = 0; state.quizItem = null; state.quizRevealed = false; state.answer = null; galleryScroll = 0;
@@ -265,7 +264,6 @@
       heading.append(node('h2', '', title));
       if (state.tab === 'required') {
         heading.className = 'ps-heading ps-required-banner';
-        heading.append(node('p', '', '마지막 제출 자료를 따로 모았어요. 기본동작과 겹치는 사진도 그대로 확인해요.'));
       } else {
         heading.className = 'ps-heading';
         heading.append(node('p', '', state.tab === 'learn' ? '실제 동작은 1번부터 순서대로 세고, 연결 동작은 한 화면에 묶어 보여줘요.' : '사진을 누르면 크게 볼 수 있어요. 원본 번호와 동작 이름을 그대로 따라가요.'));
@@ -682,11 +680,24 @@
     function pickLookCard() {
       const pool = basicPool();
       if (!pool.length) return null;
-      const candidates = pool.filter(card => !state.lookHistory.includes(card));
+      const recent = state.lookHistory.slice(-3);
+      const candidates = pool.filter(card => !recent.includes(card));
       const chosen = shuffled(candidates.length ? candidates : pool)[0];
+      if (state.lookIndex < state.lookHistory.length - 1) {
+        state.lookHistory = state.lookHistory.slice(0, state.lookIndex + 1);
+      }
       state.lookHistory.push(chosen);
-      if (state.lookHistory.length > 3) state.lookHistory.shift();
+      state.lookIndex = state.lookHistory.length - 1;
       return chosen;
+    }
+    function prevLookCard() {
+      if (state.lookIndex <= 0) return;
+      clearLookTimers();
+      state.lookIndex -= 1;
+      state.lookCard = state.lookHistory[state.lookIndex];
+      state.lookRevealed = false;
+      render();
+      scheduleLookAuto();
     }
 
     function paintLookAnswer() {
@@ -724,7 +735,12 @@
 
     function advanceLookCard(isAuto) {
       clearLookTimers();
-      state.lookCard = pickLookCard();
+      if (state.lookIndex >= 0 && state.lookIndex < state.lookHistory.length - 1) {
+        state.lookIndex += 1;
+        state.lookCard = state.lookHistory[state.lookIndex];
+      } else {
+        state.lookCard = pickLookCard();
+      }
       state.lookRevealed = false;
       if (isAuto) global.playGameSound?.('count');
       render();
@@ -740,6 +756,7 @@
         const startBtn = button('시작', 'ps-primary ps-look-start-btn', () => {
           state.lookStarted = true;
           state.lookHistory = [];
+          state.lookIndex = -1;
           advanceLookCard(false);
         });
         startWrap.append(startBtn);
@@ -758,8 +775,10 @@
       answerBox.setAttribute('aria-live', 'polite');
       stage.append(answerBox);
 
-      // 컴팩트 하단 조작 바: [정답] [다음] [자동 넘기기] [2~6초]
+      // 컴팩트 하단 조작 바: [이전] [정답] [다음] [자동 넘기기] [2~6초]
       const bar = node('div', 'ps-look-bar');
+      const prevBtn = button('이전', 'ps-look-btn', () => prevLookCard());
+      prevBtn.disabled = state.lookIndex <= 0;
       const revealBtn = button('정답', 'ps-primary ps-look-btn', () => {
         if (state.lookRevealed) return;
         state.lookRevealed = true;
@@ -795,7 +814,7 @@
         if (state.lookAuto) scheduleLookAuto();
       });
 
-      bar.append(revealBtn, nextBtn, autoBtn, secSelect);
+      bar.append(prevBtn, revealBtn, nextBtn, autoBtn, secSelect);
       stage.append(bar);
       body.append(stage);
       paintLookAnswer();

@@ -86,3 +86,13 @@
 .face-gallery-capture>button{align-self:flex-end;background:#40304e}
 .face-gallery-capture iframe{width:100%;flex:1;min-height:0;border:0;border-radius:12px}
 @media(max-width:700px){.face-gallery-overlay{padding:8px}.face-gallery{padding:16px;max-height:calc(100dvh - 16px)}.face-gallery h2{font-size:23px}.face-gallery-actions{gap:6px}.face-gallery button{font-size:16px;padding:10px 12px}.face-gallery-photo{height:32dvh}}
+
+.face-gallery-picker { display: grid; gap: 8px; margin-bottom: 12px; }
+.face-gallery-picker input { width: 100%; min-height: 40px; padding: 8px 12px; border-radius: 10px; border: 1px solid #454858; background: #10141c; color: #f7f5ed; font-size: 15px; }
+.face-gallery-chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 92px; overflow-y: auto; padding: 2px 0; }
+.face-gallery-chip { padding: 5px 10px; border-radius: 999px; border: 1px solid #454858; background: #1c2030; color: #dbe2f0; font-size: 13px; font-weight: 700; cursor: pointer; }
+.face-gallery-chip.has-photo { border-color: #38bdf8; color: #e0f2fe; }
+.face-gallery-chip.is-active { background: #38bdf8; color: #0b1120; border-color: #38bdf8; font-weight: 900; }
+.face-gallery-empty-chip { font-size: 13px; color: #94a3b8; padding: 4px; }
+.face-queue-view-btn { flex: none; padding: 7px 11px; border-radius: 10px; border: 1px solid #38bdf8; background: rgba(56,189,248,.14); color: #bae6fd; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.face-queue-view-btn:hover { background: rgba(56,189,248,.26); }

@@ -195,12 +195,12 @@ function applyScrollLayout(){
   document.body.classList.toggle('classroom-fit', !!fit && location.pathname !== '/join');
 }
 
-window.prepareClassClock=function(initialSecs,{onPhase=()=>{},onStart=()=>{},gapMs=2000,startText='시작'}={}){
+window.prepareClassClock=function(initialSecs,{onPhase=()=>{},onStart=()=>{},gapMs=1000,startText='시작',startOnSpeechBegin=false,startSound=''}={}){
   let active=true,timeout=null,nativeCancel=null;
   const phase=value=>{if(active)onPhase(value)};
   const start=()=>{if(!active)return;active=false;clearTimeout(timeout);onStart()};
   if(typeof window.clockAudio?.prepare==='function'){
-    try{nativeCancel=window.clockAudio.prepare(initialSecs,{gapMs,startText,onPhase:phase,onStart:start});}catch{}
+    try{nativeCancel=window.clockAudio.prepare(initialSecs,{gapMs,startText,startOnSpeechBegin,startSound,onPhase:phase,onStart:start});}catch{}
   }
   if(typeof nativeCancel!=='function'){
     phase('ready');timeout=setTimeout(()=>{phase('gap');timeout=setTimeout(()=>{phase('start');timeout=setTimeout(start,1010)},gapMs)},1020);
@@ -221,7 +221,7 @@ function paintClockButton(button,clock,idle,running='일시정지'){
 function classClockNow(){return typeof performance!=='undefined'&&typeof performance.now==='function'?performance.now():Date.now()}
 function classClockRemaining(clock){return Math.max(0,clock.running&&clock.deadline?(clock.monotonicDeadline!=null?clock.monotonicDeadline-classClockNow():clock.deadline-Date.now()):clock.remainingMs??clock.left*1000)}
 function setClassClockDeadline(clock,remainingMs){clock.remainingMs=Math.max(0,remainingMs);clock.deadline=Date.now()+clock.remainingMs;clock.monotonicDeadline=classClockNow()+clock.remainingMs}
-function beginClockMeasurement(clock,initialSecs,{isCurrent,paint,onStart}){
+function beginClockMeasurement(clock,initialSecs,{isCurrent,paint,onStart,gapMs=1000,startText='시작',startOnSpeechBegin=false,startSound=''}){
   cancelClockPreparation(clock);
   if(!isCurrent())return;
   const resuming=!!clock.hasStarted;
@@ -231,7 +231,7 @@ function beginClockMeasurement(clock,initialSecs,{isCurrent,paint,onStart}){
   clock.preparing=true;clock.phase='ready';
   const valid=()=>clock.preparationToken===token&&clock.preparing&&isCurrent();
   const cancel=window.prepareClassClock(initialSecs,{
-    gapMs:2000,startText:'시작',
+    gapMs,startText,startOnSpeechBegin,startSound,
     onPhase:phase=>{if(!valid())return;clock.phase=phase;paint()},
     onStart:()=>{if(!valid())return;clock.preparing=false;clock.phase='';clock.cancelPreparation=null;clock.hasStarted=true;onStart();paint()}
   });
@@ -687,7 +687,8 @@ function showView(view){
       return;
     }
     if(chosenDay==='화요일'){
-      main.innerHTML='<section class="program-view" data-day="화요일" aria-label="화요일 수업"></section>';
+      main.innerHTML=`<div class="program-view" data-day="화요일" aria-label="화요일 수업"><div id="royUnifiedBannerWrap" class="program-header-wrap">${dayHeaderShell('화요일','')}</div><div id="activityRoot" class="tuesday-empty-stage" aria-label="화요일 빈 영역"></div></div>`;
+      wireDaySwitcher(main);
       applyScrollLayout();
       return;
     }
@@ -1210,8 +1211,9 @@ function renderRoyFridayDodge(){
         state.dodgeRevealedIds.push(pickedId);
         state.dodgeJustFlippedId = pickedId;
         window.playGameSound?.('cardFlip');
+        setTimeout(() => window.playGameSound?.('cardJoy'), 160);
       } else {
-        window.playGameSound?.('choose');
+        window.playGameSound?.('cardJoy');
       }
       state.currentPowerId = pickedId;
       renderRoyFridayDodge();
@@ -1438,6 +1440,7 @@ function startKickBoardTimer(){
     snapshotKickBase();
   }
   beginClockMeasurement(kb,kb.left,{
+    startOnSpeechBegin:true,
     isCurrent:()=>isKickVisible(),
     paint:()=>{if(isKickVisible())drawKick()},
     onStart:()=>{
@@ -1588,6 +1591,7 @@ function toggleRoundTimer(){
   }
   if(rt.left<=0){rt.left=Math.max(1,rt.seconds);rt.remainingMs=null;rt.hasStarted=false;}
   beginClockMeasurement(rt,rt.left,{
+    startOnSpeechBegin:true,
     isCurrent:()=>state.view==='week'&&chosenDay==='목요일'&&state.thursdayTab==='referee'&&!!document.querySelector('#toggleRoundTimerBtn'),
     paint:()=>paintClockButton(document.querySelector('#toggleRoundTimerBtn'),rt,rt.hasStarted?'계속하기':'시작'),
     onStart:()=>{
@@ -1789,11 +1793,20 @@ function renderThursdayStudio(){
 
 /* ===== 휴대폰 참가 화면 ===== */
 let kickLockGuardBound = false;
+function syncKickPhoneLockClass(){
+  const onJoin = location.pathname === '/join';
+  const locked = Boolean(onJoin && state.joinMode !== 'referee' && state.kickCfg.locked && !state.phoneEnded);
+  document.body.classList.toggle('kick-phone-join', onJoin && state.joinMode !== 'referee');
+  document.body.classList.toggle('kick-phone-locked', locked);
+  if (locked) {
+    try { history.pushState({ kickLock: true }, '', location.href); } catch {}
+  }
+}
 function ensureKickLockGuards(){
   if(kickLockGuardBound) return;
   kickLockGuardBound = true;
   window.addEventListener('popstate', () => {
-    if(state.kickCfg.locked && !state.phoneEnded){
+    if((state.kickCfg.locked || location.pathname === '/join') && !state.phoneEnded && !state.phoneLeft){
       try{ history.pushState({ kickLock: true }, '', location.href); }catch{}
     }
   });
@@ -1803,6 +1816,24 @@ function ensureKickLockGuards(){
       e.returnValue = '';
     }
   });
+  // Block any navigation bar / home / back link clicks while locked
+  document.addEventListener('click', e => {
+    if(!document.body.classList.contains('kick-phone-locked')) return;
+    if(e.target?.closest?.('#kickUnlockHoldBtn, #kickUnlockConfirm')) return;
+    if(e.target?.closest?.('header, nav, .topbar, .app-nav, .nav, a[href], [data-nav], [data-home]')){
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+    }
+  }, true);
+  // Block hardware/keyboard back & home shortcuts while locked
+  window.addEventListener('keydown', e => {
+    if(!document.body.classList.contains('kick-phone-locked')) return;
+    if(e.key === 'Escape' || e.key === 'BrowserBack' || e.key === 'GoBack' || e.key === 'Home' || (e.altKey && e.key === 'ArrowLeft')){
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
 }
 async function requestPhoneFullscreen(){
   if(state.phoneEnded)return;
@@ -1882,8 +1913,9 @@ function drawJoin(){
     return;
   }
   const solo=state.joinMode==='solo',good=!!state.joinCode||solo,cfg=state.kickCfg;
+  ensureKickLockGuards();
+  syncKickPhoneLockClass();
   if(cfg.locked){
-    ensureKickLockGuards();
     try{ history.pushState({ kickLock: true }, '', location.href); }catch{}
   }
   joinScreen.innerHTML=`
@@ -1967,6 +1999,8 @@ function drawJoin(){
       holdLabel.textContent = `잠금 해제 중… ${Math.max(0.1, (HOLD_MS - elapsed) / 1000).toFixed(1)}초`;
       if(elapsed >= HOLD_MS){
         resetHold();
+        state.kickCfg.locked = false;
+        syncKickPhoneLockClass();
         holdBtn.hidden = true;
         confirmBox.hidden = false;
         return;
@@ -2043,6 +2077,7 @@ async function joinAndLock(activateSensors=true){
 
 function endPhoneSession(message){
   state.phoneEnded=true;state.endMessage=message;state.joined=false;state.kickCfg.locked=false;
+  syncKickPhoneLockClass();
   state.phoneSessionEpoch=(state.phoneSessionEpoch||0)+1;
   clearInterval(state.refereeClockHandle);
   state.pendingScore=null;clearTimeout(state.scoreRetry);clearInterval(state.participantHeartbeat);

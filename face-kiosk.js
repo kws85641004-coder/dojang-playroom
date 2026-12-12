@@ -459,6 +459,21 @@ async function handleConfirm() {
   }
 }
 
+function syncEnrollModeUI() {
+  const badge = $('#enrollModeBadge');
+  const quickBtn = $('#quickEnrollShootBtn');
+  const inEnroll = activeTab === 'enroll' && !$('#enrollTools').hidden;
+  const selectedName = $('#studentSelect')?.value || '';
+  if (badge) {
+    badge.hidden = !inEnroll;
+    badge.textContent = selectedName ? `📸 등록 모드 · ${selectedName} 촬영 대기` : '📸 등록 모드 · 학생을 선택해 주세요';
+  }
+  if (quickBtn) {
+    quickBtn.hidden = !inEnroll;
+    quickBtn.textContent = selectedName ? `📸 ${selectedName} 등록 촬영` : '📸 얼굴 촬영·등록';
+  }
+}
+
 function openEnrollPanel() {
   scanGeneration += 1;
   captureGeneration += 1;
@@ -469,9 +484,10 @@ function openEnrollPanel() {
   enrollPanel.hidden = false;
   $('#enrollTools').hidden = true;
   $('#enrollGateForm').hidden = false;
-  $('#enrollConsent').checked = false;
+  $('#enrollConsent').checked = true;
   $('#enrollPinInput').value = '';
-  $('#enrollMessage').textContent = '얼굴 등록을 시작하려면 사범님 PIN을 확인해 주세요.';
+  $('#enrollMessage').textContent = 'PIN 확인 후 학생을 선택하고 촬영하면 바로 등록돼요.';
+  syncEnrollModeUI();
 }
 
 function closeEnrollPanel() {
@@ -481,34 +497,47 @@ function closeEnrollPanel() {
   mainPanel.hidden = false;
   $('#enrollPinInput').value = '';
   enrollAllowedUntil = 0;
+  syncEnrollModeUI();
 }
 
 async function captureEnrollment() {
   if (captureBusy) return;
   const name = $('#studentSelect').value;
-  if (!name) return showMessage('먼저 학생을 선택해 주세요.');
-  if (!stream) return showMessage('먼저 카메라를 시작해 주세요.');
-  if (Date.now() > enrollAllowedUntil) return showMessage('PIN 확인이 만료됐어요. 다시 확인해 주세요.');
-  if (!$('#enrollConsent').checked) return showMessage('학생·보호자 동의를 먼저 확인해 주세요.');
+  if (!name) return ($('#enrollMessage').textContent = '먼저 학생을 선택해 주세요.');
+  if (Date.now() > enrollAllowedUntil) return ($('#enrollMessage').textContent = 'PIN 확인이 만료됐어요. 다시 확인해 주세요.');
+  if (!$('#enrollConsent').checked) return ($('#enrollMessage').textContent = '학생·보호자 동의를 먼저 확인해 주세요.');
+  if (!stream) {
+    $('#enrollMessage').textContent = '카메라를 자동으로 켜고 있어요…';
+    try { await startCamera(); } catch (_) {}
+    if (!stream) return ($('#enrollMessage').textContent = '카메라를 켜지 못했어요. 카메라 권한을 확인해 주세요.');
+  }
   armShutterSound();
   const generation = ++captureGeneration;
   const valid = () => generation === captureGeneration && activeTab === 'enroll' && Boolean(stream) && Date.now() <= enrollAllowedUntil && $('#studentSelect').value === name;
   const button = $('#captureEnrollBtn');
+  const quickBtn = $('#quickEnrollShootBtn');
   captureBusy = true;
   button.disabled = true;
+  if (quickBtn) quickBtn.disabled = true;
   $('#studentSelect').disabled = true;
   $('#deleteFaceBtn').disabled = true;
   const samples = [];
   try {
+    setStatus('등록 촬영 중', `${name} 학생, 카메라 중앙을 봐 주세요!`);
     const snapshot = await captureSnapshot(camera, $('#captureCountdown'), valid);
-    setStatus('얼굴 등록 중', '화면 중앙을 보고 잠시 움직이지 말아 주세요.');
-    for (let i = 0; i < EMBEDDING_COUNT; i++) {
-      await new Promise(resolve => setTimeout(resolve, 700));
+    setStatus('얼굴 분석 중', `${name} 얼굴 특징을 저장하고 있어요…`);
+    let attempts = 0;
+    const maxAttempts = EMBEDDING_COUNT * 4;
+    while (samples.length < EMBEDDING_COUNT && attempts < maxAttempts) {
+      attempts += 1;
+      await new Promise(resolve => setTimeout(resolve, 350));
       if (!valid() || document.hidden) throw new Error('촬영이 취소됐어요. 다시 촬영해 주세요.');
       const result = detector.detectForVideo(camera, performance.now());
       const landmarks = result.faceLandmarks?.[0];
-      if (!landmarks) throw new Error('얼굴이 잘 보이지 않아요. 조명과 거리를 확인하고 다시 해 주세요.');
-      samples.push(await embeddingFrom(landmarks));
+      if (landmarks) samples.push(await embeddingFrom(landmarks));
+    }
+    if (samples.length < EMBEDDING_COUNT) {
+      throw new Error('얼굴이 잘 보이지 않아요. 정면을 보고 다시 촬영해 주세요.');
     }
     if (!valid()) throw new Error('촬영 인증을 다시 확인해 주세요.');
     const vector = averagedEmbedding(samples);
@@ -528,8 +557,10 @@ async function captureEnrollment() {
   } finally {
     captureBusy = false;
     button.disabled = false;
+    if (quickBtn) quickBtn.disabled = false;
     $('#studentSelect').disabled = Boolean(delegatedCapture);
     $('#deleteFaceBtn').disabled = false;
+    syncEnrollModeUI();
   }
 }
 
@@ -549,10 +580,14 @@ $('#enrollGateForm').addEventListener('submit', async event => {
   if (button) button.disabled = true;
   try {
     await connectWithPin($('#enrollPinInput').value.trim(), 'enroll');
+    syncEnrollModeUI();
+    if (!stream) startCamera().catch(() => {});
   } catch (error) { $('#enrollMessage').textContent = error.message; }
   finally { if (button) button.disabled = false; }
 });
 $('#captureEnrollBtn').addEventListener('click', captureEnrollment);
+$('#quickEnrollShootBtn')?.addEventListener('click', captureEnrollment);
+$('#studentSelect')?.addEventListener('change', syncEnrollModeUI);
 $('#deleteFaceBtn').addEventListener('click', async () => {
   const name = $('#studentSelect').value;
   if (!name) return showMessage('먼저 학생을 선택해 주세요.');

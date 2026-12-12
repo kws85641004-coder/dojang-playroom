@@ -95,8 +95,11 @@ function appHarness(extra = {}) {
   const calls = { fetches: [], close: 0, stream: 0, motion: 0, orientation: 0, wake: 0, intervals: [], timeouts: [], history: [] };
   const joinScreen = { innerHTML: '', querySelector: () => null }, notice = { textContent: '' };
   const window = { close: () => calls.close++, DojangPhoneOrientation: { stop: () => calls.orientation++, paint() {}, start() {}, isActive: () => !state.phoneEnded } };
+  const bodyClasses = new Set();
   const context = vm.createContext({
-    state, window, joinScreen, document: {}, navigator: {}, Blob, URLSearchParams, screenWake: { message: '화면 유지' },
+    state, window, joinScreen, navigator: {}, Blob, URLSearchParams, screenWake: { message: '화면 유지' },
+    location: { pathname: '/join', href: 'https://dojang.example/join?mode=kick' },
+    document: { body: { classList: { toggle: (name, force) => { if (force) bodyClasses.add(name); else bodyClasses.delete(name); }, contains: name => bodyClasses.has(name) } } },
     history: { replaceState: (_, __, route) => calls.history.push(route), pushState() {} },
     sessionStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) },
     fetch: async (url, options) => { calls.fetches.push({ url, options }); return { ok: true }; },
@@ -108,8 +111,8 @@ function appHarness(extra = {}) {
     updateJoinKickUiStatus() {}, paintWakeStatus() {}, paintPhoneSensorSettings() {},
     ...extra
   });
-  vm.runInContext(['drawJoin', 'endPhoneSession', 'releasePhoneConnection', 'leavePhoneSession'].map(extract).join('\n'), context);
-  return { context, state, storage, calls, joinScreen, notice };
+  vm.runInContext(['syncKickPhoneLockClass', 'drawJoin', 'endPhoneSession', 'releasePhoneConnection', 'leavePhoneSession'].map(extract).join('\n'), context);
+  return { context, state, storage, calls, joinScreen, notice, bodyClasses };
 }
 
 test('kick locked and ended screens pair reconnect with 나가기; unlocked confirmation exposes only those two actions', () => {
@@ -118,6 +121,8 @@ test('kick locked and ended screens pair reconnect with 나가기; unlocked conf
   assert.match(h.joinScreen.innerHTML, /id="phoneReconnectPreBtn"/);
   assert.match(h.joinScreen.innerHTML, /id="phoneExitBtn"[^>]*>나가기/);
   h.state.kickCfg.locked = true; h.context.drawJoin();
+  assert.ok(h.bodyClasses.has('kick-phone-join'), 'join class synced');
+  assert.ok(h.bodyClasses.has('kick-phone-locked'), 'lock class synced while locked');
   const confirm = h.joinScreen.innerHTML.match(/<div class="kick-unlock-confirm"[^>]*>([\s\S]*?)<\/div>/)?.[1] || '';
   assert.match(confirm, /id="kickLockReconnectBtn"/);
   assert.match(confirm, /id="kickConfirmExitBtn"[^>]*>나가기/);
@@ -126,7 +131,9 @@ test('kick locked and ended screens pair reconnect with 나가기; unlocked conf
   assert.doesNotMatch(h.context.drawJoin.toString(), /7000/);
   assert.match(extract('ensureKickLockGuards'), /popstate/);
   assert.match(extract('ensureKickLockGuards'), /beforeunload/);
-  h.state.phoneEnded = true; h.context.drawJoin();
+  h.state.phoneEnded = true; h.context.syncKickPhoneLockClass();
+  assert.equal(h.bodyClasses.has('kick-phone-locked'), false, 'lock class cleared when ended');
+  h.context.drawJoin();
   assert.match(h.joinScreen.innerHTML, /id="phoneReconnectBtn"/);
   assert.match(h.joinScreen.innerHTML, /id="phoneExitBtn"[^>]*>나가기/);
   const pad = extract('drawRefereePad');

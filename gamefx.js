@@ -212,6 +212,12 @@
       tone(1000, 0.12, 'sine');
     } else if (kind === 'count') {
       tone(880, 0.15);
+    } else if (kind === 'cardJoy') {
+      tone(523.25, 0.08, 'triangle', 0, 0.34);
+      tone(659.25, 0.09, 'triangle', 0.065, 0.36);
+      tone(783.99, 0.11, 'triangle', 0.13, 0.38);
+      tone(1046.5, 0.24, 'sine', 0.195, 0.44);
+      tone(1318.5, 0.18, 'sine', 0.25, 0.28);
     } else if (kind === 'choose') {
       tone(660, 0.1, 'triangle'); tone(990, 0.2, 'triangle', 0.1);
     } else if (kind === 'draw') {
@@ -535,6 +541,8 @@
     preparation = p;
     const { onPhase, onStart } = callbacks || {};
     const startText = callbacks?.startText === undefined ? '시작' : String(callbacks.startText || '').trim();
+    const startOnSpeechBegin = Boolean(callbacks?.startOnSpeechBegin);
+    const startSound = String(callbacks?.startSound || '').trim();
     const requestedGap = Number(callbacks?.gapMs);
     const gapMs = Number.isFinite(requestedGap) ? Math.max(1000, Math.min(30000, requestedGap)) : PREPARATION_GAP;
     function notify(phase) {
@@ -568,8 +576,21 @@
         if (typeof callbacks.onGapTick === 'function') callbacks.onGapTick(Math.ceil(left / 1000));
         if (!currentPreparation(p)) return;
         if (left <= 0) {
-          if (startText) phase('start', startText, startClock);
-          else if (notify('start')) startClock();
+          if (startSound) {
+            if (!notify('start')) return;
+            try { window.playGameSound?.(startSound); } catch {}
+            startClock();
+          } else if (startText && startOnSpeechBegin) {
+            if (!notify('start')) return;
+            if (enabled) {
+              speak({ text: startText, kind: 'preparation', preparation: p, run: p.run, fallbackMs: PREPARATION_FALLBACK.start, startedAt: Date.now() });
+            }
+            startClock();
+          } else if (startText) {
+            phase('start', startText, startClock);
+          } else if (notify('start')) {
+            startClock();
+          }
         }
         else p.timer = setTimeout(gapTick, Math.min(100, left));
       }

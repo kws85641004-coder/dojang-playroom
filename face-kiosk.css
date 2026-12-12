@@ -130,3 +130,166 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .capture-countdown { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; background: #080b1466; color: #fff7ce; font-size: clamp(90px, 15vw, 180px); font-weight: 950; text-shadow: 0 5px 20px #000; pointer-events: none; }
 .enroll-consent { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; color: #d8deeb; font-size: 15px; line-height: 1.5; }
 .enroll-consent input { flex: none; width: 24px; height: 24px; accent-color: #f7be30; }
+
+/* 입구 키오스크: 중앙 대형 카메라 + 하단 가로 1열 조작/안내 바 + 컴팩트 등록 모드 */
+.kiosk-centered-layout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.camera-center-stage {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+.camera-center-stage .camera-frame {
+  width: min(100%, 760px);
+  max-height: min(68dvh, 560px);
+  aspect-ratio: 4 / 3;
+  margin: 0 auto;
+  position: relative;
+}
+.enroll-mode-badge {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(14, 165, 233, 0.92);
+  color: #08101c;
+  font-size: 14px;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .4);
+}
+.kiosk-match-bar {
+  width: min(100%, 760px);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+}
+.kiosk-bottom-row {
+  width: min(100%, 920px);
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid #334155;
+  overflow-x: auto;
+}
+.kiosk-row-btn, .kiosk-shoot-btn {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 15px;
+  font-weight: 850;
+  white-space: nowrap;
+  border-radius: 10px;
+}
+.kiosk-shoot-btn {
+  border: 0;
+  background: #38bdf8;
+  color: #08101c;
+  cursor: pointer;
+}
+.kiosk-shoot-btn:disabled { opacity: .55; cursor: not-allowed; }
+.kiosk-status-pill {
+  flex: 1 1 200px;
+  min-width: 150px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #172033;
+  border: 1px solid #334155;
+  overflow: hidden;
+}
+.kiosk-status-pill strong {
+  font-size: 15px;
+  color: #fde047;
+  white-space: nowrap;
+  flex: none;
+}
+.kiosk-status-pill span {
+  font-size: 14px;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kiosk-row-home {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid #475569;
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.enroll-panel-compact {
+  width: min(100%, 760px);
+  margin: 8px auto 0 !important;
+  padding: 10px 12px !important;
+  gap: 8px !important;
+  border-radius: 14px !important;
+}
+.enroll-compact-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.enroll-compact-head strong { font-size: 16px; color: #7dd3fc; white-space: nowrap; }
+.enroll-inline-msg { flex: 1 1 160px; font-size: 13px; color: #fde68a; min-height: 0; }
+.enroll-close-btn { padding: 5px 10px !important; min-height: 32px !important; font-size: 13px !important; }
+.enroll-pin-compact { display: flex; flex-direction: row; gap: 8px; margin: 0 !important; }
+.enroll-pin-compact input { flex: 1; min-height: 38px !important; padding: 6px 10px !important; font-size: 15px !important; }
+.enroll-pin-compact button { flex: 0 0 auto; min-height: 38px !important; padding: 6px 14px !important; font-size: 14px !important; }
+.enroll-tools-compact { display: flex; flex-direction: column; gap: 6px; margin: 0 !important; padding: 0 !important; }
+.enroll-compact-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.enroll-compact-row select {
+  flex: 1 1 180px;
+  min-height: 38px !important;
+  padding: 6px 10px !important;
+  font-size: 15px !important;
+  margin: 0 !important;
+}
+.enroll-compact-row button {
+  flex: 0 0 auto;
+  min-height: 38px !important;
+  padding: 6px 12px !important;
+  font-size: 14px !important;
+  margin: 0 !important;
+  white-space: nowrap;
+}
+.enroll-consent-compact {
+  font-size: 13px !important;
+  margin: 0 !important;
+  padding: 2px 0 !important;
+  gap: 6px !important;
+}
+@media (max-width: 720px) {
+  .kiosk-bottom-row { flex-wrap: wrap; }
+  .kiosk-status-pill { flex: 1 1 100%; order: -1; }
+}

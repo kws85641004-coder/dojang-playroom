@@ -184,14 +184,14 @@
     };
     const currentRopeTime = () => ropeState === 'running' ? ropeElapsed + performance.now() - ropeStartedAt : ropeElapsed;
     const recordTime = () => Math.floor(currentRopeTime() / 10) * 10;
-    const ropePhaseText = () => ropePhase === 'start' ? '시작!' : ropePhase === 'gap' ? '1초 대기' : '준비';
+    const ropePhaseText = () => ropePhase === 'start' ? '시작!' : '준비';
     const ropeActive = () => ['preparing', 'running', 'paused'].includes(ropeState);
     function renderRope() {
       const remaining = ropePlayers.filter(player => player.outAt === null);
       const phase = ropeState === 'preparing';
       const finished = ropeState === 'finished';
       const move = ropeConfig?.moves[ropeMove] || ropeDefaults[0];
-      const status = { idle: '줄넘기 동작을 따라 계속 뛰어요. 가장 오래 남은 친구가 우승해요.', preparing: '준비 → 1초 대기 → 시작! 안내가 끝나면 시간을 재요.', running: '동작이 바뀌어도 계속 뛰어요. 멈춘 친구는 선생님이 탈락을 기록해요.', paused: '시간과 동작 변경을 멈췄어요. 계속하기도 준비 후에 시작해요.', finished: '끝까지 도전한 모든 친구에게 큰 박수를 보내요.' };
+      const status = { idle: '줄넘기 동작을 따라 계속 뛰어요. 가장 오래 남은 친구가 우승해요.', preparing: '준비 안내가 끝나면 시간을 재요.', running: '동작이 바뀌어도 계속 뛰어요. 멈춘 친구는 선생님이 탈락을 기록해요.', paused: '시간과 동작 변경을 멈췄어요. 계속하기도 준비 후에 시작해요.', finished: '끝까지 도전한 모든 친구에게 큰 박수를 보내요.' };
       const { display, stage, controls } = layout('왕중왕전', status[ropeState], ['동작', ropeConfig ? String(ropeStep + 1) : '0'], ['경과 시간', ropeTime(currentRopeTime())]);
       display.dataset.state = ropeState;
       display.querySelector('.mg-metric:first-child b').dataset.ropeStep = '';
@@ -653,20 +653,29 @@
       if (action === 'signal-edit') panel.querySelector('[data-field="signal-edit"]')?.focus();
     }
 
+    let bombPreparing = false, bombPhase = '', bombPrepToken = 0, cancelBombReady = null, bombFallback = null;
+    function cancelBombPrep() {
+      bombPrepToken += 1;
+      const cancel = cancelBombReady; cancelBombReady = null;
+      if (typeof cancel === 'function') cancel();
+      window.clearTimeout(bombFallback); bombFallback = null;
+      bombPreparing = false; bombPhase = '';
+    }
     function renderBomb() {
-      const note = bombRunning ? '공이나 휴대폰을 옆 친구에게 전달해요. 폭탄이 터지면 멈춰요!' : bombResult || '시작을 누른 뒤 공이나 휴대폰을 친구에게 전달해요.';
-      const { display, stage, controls } = layout('폭탄 게임', note, ['상태', bombRunning ? '진행 중' : bombExploded ? '종료' : '준비'], ['놀이 방법', '실제로 전달해요']);
-      display.dataset.state = bombExploded ? 'exploded' : bombRunning ? 'running' : 'idle';
+      const phaseLabel = bombPhase === 'start' ? '시작!' : '준비';
+      const note = bombPreparing ? '준비 안내가 끝나면 폭탄이 시작돼요.' : bombRunning ? '공이나 휴대폰을 옆 친구에게 전달해요. 폭탄이 터지면 멈춰요!' : bombResult || '시작을 누른 뒤 공이나 휴대폰을 친구에게 전달해요.';
+      const { display, stage, controls } = layout('폭탄 게임', note, ['상태', bombPreparing ? '시작 준비' : bombRunning ? '진행 중' : bombExploded ? '종료' : '준비'], ['놀이 방법', '실제로 전달해요']);
+      display.dataset.state = bombExploded ? 'exploded' : bombPreparing ? 'preparing' : bombRunning ? 'running' : 'idle';
       const status = el('div', 'mg-bomb-status');
       status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'assertive'); status.setAttribute('aria-atomic', 'true');
-      status.append(el('span', 'mg-result-label', bombExploded ? '폭탄이 터졌어요!' : bombRunning ? '언제 터질지 몰라요!' : '함께 준비해요'), el('b', 'mg-giant', bombExploded ? '펑!' : bombRunning ? '폭탄 전달!' : '폭탄 게임'));
+      status.append(el('span', 'mg-result-label', bombExploded ? '폭탄이 터졌어요!' : bombPreparing ? '곧 시작해요!' : bombRunning ? '언제 터질지 몰라요!' : '함께 준비해요'), el('b', 'mg-giant', bombExploded ? '펑!' : bombPreparing ? phaseLabel : bombRunning ? '폭탄 전달!' : '폭탄 게임'));
       if (bombExploded) status.append(el('span', 'mg-result-caption', '모두 멈춰요!'));
       stage.append(status);
-      const primary = btn(bombRunning ? '게임 진행 중' : bombExploded ? '다시 시작' : '시작', 'bomb-start', 'mg-button mg-primary');
-      primary.disabled = bombRunning;
+      const primary = btn(bombPreparing ? '준비 중...' : bombRunning ? '게임 진행 중' : bombExploded ? '다시 시작' : '시작', 'bomb-start', 'mg-button mg-primary');
+      primary.disabled = bombRunning || bombPreparing;
       controlRow(controls, primary, btn('리셋', 'bomb-reset', 'mg-button mg-secondary'));
       const stop = btn('정지', 'bomb-stop', 'mg-button mg-secondary mg-stop');
-      stop.disabled = !bombRunning; controls.append(stop);
+      stop.disabled = !bombRunning && !bombPreparing; controls.append(stop);
       chips(controls, ['공 · 휴대폰 전달', '무작위 폭발', '안전하게 건네기']);
       if (!bombRunning) {
         const body = settings(controls, '설정 · 무작위 폭탄 시간');
@@ -695,18 +704,47 @@
         if (details) details.open = true;
         render(); return;
       }
-      warnings.bomb = ''; bombResult = ''; bombExploded = false; bombRunning = true;
-      const duration = (minimum + Math.random() * (maximum - minimum)) * 1000;
-      schedule(() => {
-        if (!bombRunning || activity !== 'bomb') return;
-        bombRunning = false; bombExploded = true;
-        bombResult = '폭탄이 터졌어요! 모두 멈추고 다시 준비해요.';
-        sound('buzzer'); render();
-      }, duration);
-      sound('tap'); render();
+      if (bombPreparing) return;
+      warnings.bomb = ''; bombResult = ''; bombExploded = false;
+      cancelBombPrep();
+      bombPreparing = true; bombPhase = 'ready';
+      const token = bombPrepToken;
+      const valid = () => !disposed && root.isConnected && activity === 'bomb' && bombPreparing && token === bombPrepToken;
+      const onPhase = p => { if (valid()) { bombPhase = p; render(); } };
+      const onStart = () => {
+        if (!valid()) return;
+        cancelBombReady = null; bombFallback = null; bombPreparing = false; bombPhase = ''; bombRunning = true;
+        const duration = (minimum + Math.random() * (maximum - minimum)) * 1000;
+        schedule(() => {
+          if (!bombRunning || activity !== 'bomb') return;
+          bombRunning = false; bombExploded = true;
+          bombResult = '폭탄이 터졌어요! 모두 멈추고 다시 준비해요.';
+          sound('buzzer'); render();
+        }, duration);
+        sound('tap'); render();
+      };
+      const fallback = () => {
+        bombFallback = window.setTimeout(() => {
+          if (!valid()) return;
+          onPhase('gap');
+          bombFallback = window.setTimeout(() => {
+            if (!valid()) return;
+            onPhase('start');
+            bombFallback = window.setTimeout(onStart, 700);
+          }, 1000);
+        }, 700);
+      };
+      render();
+      try {
+        if (typeof window.clockAudio?.prepare === 'function') {
+          const cancel = window.clockAudio.prepare(null, { gapMs: 1000, startText: '시작', onPhase, onStart });
+          if (valid()) { if (typeof cancel === 'function') cancelBombReady = cancel; else fallback(); }
+          else if (typeof cancel === 'function') cancel();
+        } else fallback();
+      } catch (_) { if (valid()) fallback(); }
     }
     function resetBomb() {
-      stopTimer(); bombRunning = false; bombExploded = false; bombResult = ''; warnings.bomb = '';
+      cancelBombPrep(); stopTimer(); bombRunning = false; bombExploded = false; bombResult = ''; warnings.bomb = '';
     }
     function handleClick(event) {
       const target = event.target.closest('button');
@@ -722,7 +760,7 @@
       else if (action === 'signal-reset') resetSignal();
       else if (['signal-add', 'signal-edit', 'signal-save', 'signal-edit-cancel', 'signal-delete'].includes(action)) editSignal(action, Number(target.dataset.movement));
       else if (action === 'bomb-start') startBomb();
-      else if (action === 'bomb-stop') { stopTimer(); bombRunning = false; bombResult = '게임을 멈췄어요. 시작을 누르면 새 라운드를 시작해요.'; render(); }
+      else if (action === 'bomb-stop') { cancelBombPrep(); stopTimer(); bombRunning = false; bombResult = '게임을 멈췄어요. 시작을 누르면 새 라운드를 시작해요.'; render(); }
       else if (action === 'bomb-reset') { resetBomb(); render(); }
     }
 
@@ -738,7 +776,8 @@
       stopTimer();
       cancelRopePreparation();
       cancelSignalPreparation();
-      if (mode === 'rope' || activity === 'signal') window.clockAudio?.stop?.();
+      cancelBombPrep();
+      if (mode === 'rope' || activity === 'signal' || activity === 'bomb') window.clockAudio?.stop?.();
       bombRunning = false;
       detachObserver?.disconnect();
       root.removeEventListener('click', handleClick);

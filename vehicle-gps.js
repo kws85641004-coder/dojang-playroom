@@ -3,8 +3,8 @@
   'use strict';
 
   const STORAGE_KEY = 'ifirst_vehicle_tx_v1';
-  const MIN_SEND_INTERVAL_MS = 2500;
-  const HEARTBEAT_INTERVAL_MS = 10000;
+  const MIN_SEND_INTERVAL_MS = 1000;
+  const HEARTBEAT_INTERVAL_MS = 4000;
 
   const $ = id => document.getElementById(id);
   const el = {
@@ -19,6 +19,8 @@
     toggleBtn: $('vgToggleBtn'),
     toggleText: $('vgToggleText'),
     tagGrid: $('vgTagGrid'),
+    reconnectBtn: $('vgReconnectBtn'),
+    errorReconnectBtn: $('vgErrorReconnectBtn'),
     dimBtn: $('vgDimBtn'),
     sendNowBtn: $('vgSendNowBtn'),
     pingCount: $('vgPingCount'),
@@ -53,7 +55,9 @@
     sending: false,
     pendingPos: null,
     pingCount: 0,
-    lastDimTap: 0
+    lastDimTap: 0,
+    lastReconnectHandled: 0,
+    remoteCheckTimer: null
   };
 
   function haversineMeters(lat1, lng1, lat2, lng2) {
@@ -208,6 +212,9 @@
         el.dimSpeed.textContent = `${data.vehicle.live.speedKmh} km/h`;
       }
       el.dimMeta.textContent = `${state.statusText} · 마지막 전송 ${timeStr} · 두 번 터치 시 해제`;
+      if (data.reconnectRequestedAt && data.reconnectRequestedAt > state.lastReconnectHandled) {
+        state.lastReconnectHandled = data.reconnectRequestedAt;
+      }
       if (state.transmitting) setConn('live', '실시간 송신 중');
       el.hint.textContent = '도장 장비실 지도에 실시간 위치가 정상 표시되고 있어요.';
     } catch (err) {
@@ -252,7 +259,7 @@
         sendPing(pos, false);
       },
       handleGeoError,
-      { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }
+      { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
     );
 
     clearInterval(state.heartbeatTimer);
@@ -281,7 +288,69 @@
     el.hint.textContent = '송신이 일시정지되었어요. 출발할 때 위 버튼을 눌러 다시 시작해 주세요.';
   }
 
+  async function reconnectTransmitter(fromTablet = false) {
+    if (!state.id || !state.token) {
+      const creds = readCredentials();
+      state.id = creds.id;
+      state.token = creds.token;
+    }
+    if (!state.id || !state.token) {
+      showFatalError('등록된 차량 링크가 없어요. 도장 장비실 → 차량 위치 추적에서 해당 차량의 QR 코드를 스캔해 주세요.');
+      return;
+    }
+    el.errorCard.hidden = true;
+    el.vehicleCard.hidden = false;
+    el.controlCard.hidden = false;
+    setConn('live', '다시 접속 중…');
+    el.hint.textContent = fromTablet
+      ? '도장 태블릿에서 재접속 신호를 받아 GPS를 다시 연결하고 있어요…'
+      : '서버와 GPS 신호를 다시 연결하고 있어요…';
+    try {
+      const res = await fetch(`/api/vehicles/${encodeURIComponent(state.id)}/transmitter?token=${encodeURIComponent(state.token)}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || '차량 재접속에 실패했어요.');
+      state.vehicle = data.vehicle;
+      state.home = data.home;
+      if (data.reconnectRequestedAt) state.lastReconnectHandled = data.reconnectRequestedAt;
+      el.name.textContent = data.vehicle.name;
+      el.dimName.textContent = data.vehicle.name;
+      el.memo.textContent = data.vehicle.memo || '아이퍼스트 태권도 차량 실시간 송신기';
+      el.toggleBtn.disabled = false;
+      el.sendNowBtn.disabled = false;
+      stopTransmission();
+      startTransmission();
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          pos => { state.lastPos = pos; updateLocalPositionUI(pos); sendPing(pos, true); },
+          () => {},
+          { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+        );
+      }
+    } catch (err) {
+      setConn('error', '재접속 대기');
+      el.hint.textContent = `${err.message || '연결을 확인해 주세요.'} (다시 접속 버튼을 눌러 재시도할 수 있어요)`;
+    }
+  }
+
+  function startRemoteReconnectWatcher() {
+    clearInterval(state.remoteCheckTimer);
+    state.remoteCheckTimer = setInterval(async () => {
+      if (!state.id || !state.token || state.sending) return;
+      try {
+        const res = await fetch(`/api/vehicles/${encodeURIComponent(state.id)}/transmitter?token=${encodeURIComponent(state.token)}`);
+        if (!res.ok) return;
+        const data = await res.json().catch(() => ({}));
+        if (data.reconnectRequestedAt && data.reconnectRequestedAt > state.lastReconnectHandled) {
+          state.lastReconnectHandled = data.reconnectRequestedAt;
+          reconnectTransmitter(true);
+        }
+      } catch (_) {}
+    }, 8000);
+  }
+
   function bindEvents() {
+    el.reconnectBtn?.addEventListener('click', () => reconnectTransmitter(false));
+    el.errorReconnectBtn?.addEventListener('click', () => reconnectTransmitter(false));
     el.toggleBtn.addEventListener('click', () => {
       if (state.transmitting) stopTransmission();
       else startTransmission();
@@ -356,9 +425,11 @@
       el.vehicleCard.style.borderTopColor = data.vehicle.color || '#dc2626';
       el.toggleBtn.disabled = false;
       el.sendNowBtn.disabled = false;
-      el.toggleText.textContent = '실시간 위치 송신 시작';
-      setConn('idle', '송신 준비 완료');
       document.title = `${data.vehicle.name} GPS — 아이퍼스트 플레이룸`;
+      if (data.reconnectRequestedAt) state.lastReconnectHandled = data.reconnectRequestedAt;
+      startRemoteReconnectWatcher();
+      // QR 스캔 즉시 1초 실시간 GPS 자동 연결·송신 시작
+      startTransmission();
     } catch (err) {
       showFatalError(err.message || '차량 연결 정보를 확인하지 못했어요. 장비실 QR 코드를 다시 스캔해 주세요.');
     }

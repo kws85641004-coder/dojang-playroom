@@ -103,7 +103,7 @@
       const onStart = () => { if (disposed || !preparing || token !== preparationToken) return; begin(); };
       try {
         if (typeof window.clockAudio?.prepare === 'function') {
-          cancelPreparation = window.clockAudio.prepare(null, {gapMs:2000,startText:'시작',onPhase,onStart});
+          cancelPreparation = window.clockAudio.prepare(null, {gapMs:1000,startText:'시작',onPhase,onStart});
         } else fallbackTimer = setTimeout(onStart, 3000);
       } catch { fallbackTimer = setTimeout(onStart, 3000); }
     }

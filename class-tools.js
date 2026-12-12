@@ -123,7 +123,7 @@ function closeFaceGallery() {
   gallery.returnFocus?.isConnected && gallery.returnFocus.focus();
 }
 
-async function openFaceGallery() {
+async function openFaceGallery(initialStudentName = '') {
   if (!classTools.auth.token) {
     const panel = $('#toolContent');
     if (panel) renderPinGate(panel, '등록사진 보관함', '사범님 PIN으로 등록사진 보관함을 열어 주세요.', openFaceGallery);
@@ -133,7 +133,7 @@ async function openFaceGallery() {
   const root = document.createElement('div');
   root.className = 'face-gallery-overlay';
   root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', '등록사진 보관함');
-  const gallery = { root, token: classTools.auth.token, profiles: [], index: 0, photoUrl: '', photoVersion: 0, controller: new AbortController(), returnFocus: document.activeElement };
+  const gallery = { root, token: classTools.auth.token, profiles: [], index: 0, query: '', initialStudentName: String(initialStudentName || ''), photoUrl: '', photoVersion: 0, controller: new AbortController(), returnFocus: document.activeElement };
   faceGallerySession = gallery;
   const current = () => faceGallerySession === gallery && gallery.token === classTools.auth.token && root.isConnected;
   const expired = error => {
@@ -157,10 +157,33 @@ async function openFaceGallery() {
     const profile = gallery.profiles[gallery.index];
     if (!profile) { content.innerHTML = '<p class="face-gallery-placeholder">현재 출석부에 학생이 없어요.</p>'; return; }
     const deleted = Boolean(profile.deletedAt);
-    content.innerHTML = `<div class="face-gallery-student"><h3>${safeText(profile.studentName)}</h3><p>${deleted ? '삭제됨 · 얼굴 인식 중지' : profile.registered ? '등록됨' : '아직 등록하지 않았어요'} · ${gallery.index + 1} / ${gallery.profiles.length}</p></div>
-      <div id="faceGalleryPhoto" class="face-gallery-photo"><span class="face-gallery-placeholder">${profile.hasPhoto ? '사진을 불러오고 있어요…' : profile.registered ? '이전 얼굴 등록값에는 사진이 없어요.\n수정을 눌러 사진을 추가할 수 있어요.' : '등록사진이 없어요.\n수정을 눌러 촬영할 수 있어요.'}</span></div>
+    const q = gallery.query.trim().toLowerCase();
+    const matched = gallery.profiles.map((item, idx) => ({ item, idx })).filter(({ item }) => !q || item.studentName.toLowerCase().includes(q));
+    content.innerHTML = `<div class="face-gallery-picker">
+        <input type="search" id="faceGallerySearch" value="${safeText(gallery.query)}" placeholder="학생 이름 검색 (${gallery.profiles.filter(p => p.hasPhoto).length}명 사진 등록됨)" autocomplete="off">
+        <div class="face-gallery-chips">${matched.map(({ item, idx }) => `<button type="button" class="face-gallery-chip${idx === gallery.index ? ' is-active' : ''}${item.hasPhoto ? ' has-photo' : ''}" data-fg-idx="${idx}">${safeText(item.studentName)}${item.hasPhoto ? ' 📷' : ''}</button>`).join('') || '<span class="face-gallery-empty-chip">검색 결과가 없어요.</span>'}</div>
+      </div>
+      <div class="face-gallery-student"><h3>${safeText(profile.studentName)}</h3><p>${deleted ? '삭제됨 · 얼굴 인식 중지' : profile.hasPhoto ? '등록사진 있음' : profile.registered ? '특징값만 등록됨' : '아직 등록하지 않았어요'} · ${gallery.index + 1} / ${gallery.profiles.length}</p></div>
+      <div id="faceGalleryPhoto" class="face-gallery-photo"><span class="face-gallery-placeholder">${profile.hasPhoto ? '사진을 불러오고 있어요…' : profile.registered ? '이전 얼굴 등록값에는 사진이 없어요.\n수정 · 재촬영을 눌러 얼굴 사진을 저장할 수 있어요.' : '등록사진이 없어요.\n수정 · 재촬영을 눌러 얼굴 사진을 촬영할 수 있어요.'}</span></div>
       <div class="face-gallery-actions"><button type="button" id="faceGalleryPrevious" ${gallery.index === 0 ? 'disabled' : ''}>이전</button><button type="button" id="faceGalleryNext" ${gallery.index === gallery.profiles.length - 1 ? 'disabled' : ''}>다음</button><button type="button" id="faceGalleryEdit" ${deleted ? 'disabled' : ''}>수정 · 재촬영</button><button type="button" id="faceGalleryDelete" ${!profile.registered || deleted ? 'disabled' : ''}>삭제</button><button type="button" id="faceGalleryRestore" ${!deleted ? 'disabled' : ''}>복원</button></div>
       <p class="face-gallery-privacy">삭제하면 얼굴 인식에서 제외됩니다. 사진과 얼굴 특징값은 암호화 보관되며 현재 명단의 학생만 복원할 수 있어요. 사진은 다운로드·공유하지 마세요.</p>`;
+    const searchEl = content.querySelector('#faceGallerySearch');
+    if (searchEl) {
+      searchEl.oninput = e => {
+        gallery.query = e.target.value;
+        const chipsWrap = content.querySelector('.face-gallery-chips');
+        if (!chipsWrap) return;
+        const nq = gallery.query.trim().toLowerCase();
+        const list = gallery.profiles.map((item, idx) => ({ item, idx })).filter(({ item }) => !nq || item.studentName.toLowerCase().includes(nq));
+        chipsWrap.innerHTML = list.map(({ item, idx }) => `<button type="button" class="face-gallery-chip${idx === gallery.index ? ' is-active' : ''}${item.hasPhoto ? ' has-photo' : ''}" data-fg-idx="${idx}">${safeText(item.studentName)}${item.hasPhoto ? ' 📷' : ''}</button>`).join('') || '<span class="face-gallery-empty-chip">검색 결과가 없어요.</span>';
+      };
+    }
+    content.querySelector('.face-gallery-chips')?.addEventListener('click', e => {
+      const btn = e.target.closest('[data-fg-idx]');
+      if (!btn) return;
+      gallery.index = Number(btn.dataset.fgIdx);
+      paint();
+    });
     content.querySelector('#faceGalleryPrevious').onclick = () => { gallery.index--; paint(); };
     content.querySelector('#faceGalleryNext').onclick = () => { gallery.index++; paint(); };
     const change = async restore => {
@@ -203,7 +226,7 @@ async function openFaceGallery() {
       if (!response.ok) throw new Error('등록사진을 불러오지 못했어요.');
       const blob = await response.blob();
       if (!current() || version !== gallery.photoVersion) return;
-      if (blob.type !== 'image/jpeg' || blob.size > 128 * 1024) throw new Error('등록사진 형식과 크기를 확인해 주세요.');
+      if ((blob.type && !blob.type.startsWith('image/')) || blob.size > 512 * 1024) throw new Error('등록사진 형식과 크기를 확인해 주세요.');
       gallery.photoUrl = URL.createObjectURL(blob);
       const image = document.createElement('img'); image.alt = `${profile.studentName}의 등록사진`; image.src = gallery.photoUrl;
       const photo = content.querySelector('#faceGalleryPhoto'); photo.replaceChildren(image);
@@ -214,7 +237,15 @@ async function openFaceGallery() {
       const data = await specFetch('/api/spec/face-profiles', { signal: gallery.controller.signal });
       if (!current()) return;
       gallery.profiles = data.profiles || [];
-      const index = gallery.profiles.findIndex(profile => profile.id === selectedId);
+      let index = gallery.profiles.findIndex(profile => profile.id === selectedId);
+      if (index < 0 && gallery.initialStudentName) {
+        index = gallery.profiles.findIndex(profile => profile.studentName === gallery.initialStudentName);
+        gallery.initialStudentName = '';
+      }
+      if (index < 0 && !selectedId) {
+        const firstWithPhoto = gallery.profiles.findIndex(profile => profile.hasPhoto && !profile.deletedAt);
+        if (firstWithPhoto >= 0) index = firstWithPhoto;
+      }
       gallery.index = index >= 0 ? index : Math.min(gallery.index, Math.max(0, gallery.profiles.length - 1));
       await paint();
     } catch (error) { if (!expired(error) && current()) message.textContent = error.message; }
@@ -639,7 +670,7 @@ function drawClassToolContent() {
           ${s.faceQueue.error ? `<div style="color:#fb7185;padding:10px 0;">${safeText(s.faceQueue.error)}</div>` : ''}
           <h3 style="margin:16px 0 10px;">대기 중 · ${waiting.length}명</h3>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;">
-            ${waiting.map(entry => `<label style="display:flex;align-items:center;gap:12px;min-height:76px;padding:14px;border-radius:15px;border:1.5px solid ${selected.has(entry.id) ? '#4ade80' : '#454858'};background:${selected.has(entry.id) ? 'rgba(74,222,128,.12)' : '#202032'};cursor:pointer;"><input type="checkbox" data-face-queue-id="${safeText(entry.id)}" ${selected.has(entry.id) ? 'checked' : ''} style="width:22px;height:22px;accent-color:#4ade80;"><span><b style="display:block;font-size:18px;">${safeText(entry.studentName)}</b><small style="color:#a5abbc;">도착 ${safeText(String(entry.arrivedAt || '').slice(11,16))}</small></span></label>`).join('') || '<div style="color:#a5abbc;padding:16px;">현재 대기 중인 학생이 없어요.</div>'}
+            ${waiting.map(entry => `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:72px;padding:12px 14px;border-radius:15px;border:1.5px solid ${selected.has(entry.id) ? '#4ade80' : '#454858'};background:${selected.has(entry.id) ? 'rgba(74,222,128,.12)' : '#202032'};"><label style="display:flex;align-items:center;gap:12px;flex:1;min-width:0;cursor:pointer;"><input type="checkbox" data-face-queue-id="${safeText(entry.id)}" ${selected.has(entry.id) ? 'checked' : ''} style="width:22px;height:22px;accent-color:#4ade80;flex:none;"><span><b style="display:block;font-size:18px;">${safeText(entry.studentName)}</b><small style="color:#a5abbc;">도착 ${safeText(String(entry.arrivedAt || '').slice(11,16))}</small></span></label><button type="button" class="face-queue-view-btn" data-face-view="${safeText(entry.studentName)}">얼굴 보기</button></div>`).join('') || '<div style="color:#a5abbc;padding:16px;">현재 대기 중인 학생이 없어요.</div>'}
           </div>
           ${assigned.length ? `<h3 style="margin:22px 0 10px;">오늘 배정 완료 · ${assigned.length}명</h3><div style="display:flex;gap:8px;flex-wrap:wrap;">${assigned.map(entry => `<span style="padding:9px 12px;border-radius:12px;background:#202032;border:1px solid #454858;color:#cbd5e1;">${safeText(entry.studentName)} · ${safeText(ATT_MODES.find(mode => mode.mark === entry.mark)?.label || entry.mark)}</span>`).join('')}</div>` : ''}
           <p style="margin-top:18px;color:#a5abbc;font-size:16px;">타임을 지정하지 않은 친구는 계속 대기 상태로 남습니다. 나중에 선택해 배정할 수 있어요.</p>
@@ -673,7 +704,10 @@ function drawClassToolContent() {
           paintQueue();
         });
         $('#faceQueueMark').onchange = event => { q.selectedMark = event.target.value; };
-        $('#faceQueueGalleryBtn').onclick = openFaceGallery;
+        $('#faceQueueGalleryBtn').onclick = () => openFaceGallery();
+        el.querySelectorAll('[data-face-view]').forEach(btn => {
+          btn.onclick = e => { e.stopPropagation(); openFaceGallery(btn.dataset.faceView); };
+        });
         $('#faceQueueDate').onchange = event => { s.attendance.date = event.target.value || todayIsoDate(); s.attendance.manualDate = s.attendance.date !== todayIsoDate(); s.attendance.loaded = false; s.faceQueue.loaded = false; s.faceQueue.selectedIds.clear(); drawClassToolContent(); };
         $('#faceQueueRefresh').onclick = () => q.refresh?.(false);
         $('#faceSelectAll').onclick = () => { if (waiting.length && waiting.every(entry => selected.has(String(entry.id)))) selected.clear(); else waiting.forEach(entry => selected.add(String(entry.id))); paintQueue(); };

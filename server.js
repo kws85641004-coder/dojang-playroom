@@ -1454,7 +1454,7 @@ const server = http.createServer(async (req, res) => {
       fs.readFile(resolved, (error, buffer) => {
         if (error) return json(res, 404, { error: 'not_found' });
         if (poomsaePublicFiles.has(file) && !isWebp(buffer)) return json(res, 404, { error: 'not_found' });
-        res.writeHead(200, { 'Content-Type': types[path.extname(resolved)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+        res.writeHead(200, { 'Content-Type': types[path.extname(resolved)] || 'application/octet-stream', 'Cache-Control': 'no-cache' , 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN' });
         res.end(buffer);
       });
       return;

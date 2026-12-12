@@ -861,3 +861,38 @@
   0% { transform: translate(-50%, -50%) scale(0.7); opacity: 0.42; }
   100% { transform: translate(-50%, -50%) scale(1.75); opacity: 0; }
 }
+
+.vt-map-zoom { z-index: 35 !important; gap: 6px; }
+.vt-map-zoom button {
+  width: 48px !important;
+  height: 48px !important;
+  font-size: 26px !important;
+  font-weight: 900 !important;
+  border: 2px solid #38bdf8 !important;
+  background: rgba(15, 23, 42, 0.94) !important;
+  color: #f8fafc !important;
+  box-shadow: 0 4px 14px rgba(0,0,0,.45) !important;
+}
+.vt-zoom-level {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid #475569;
+  color: #7dd3fc;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 1초 실시간 갱신 시 차량 아이콘이 부드럽게 미끄러지듯 이동 */
+.vt-vehicle-marker {
+  transition: left 0.85s linear, top 0.85s linear;
+  will-change: left, top;
+}
+.vt-map-stage:active .vt-vehicle-marker {
+  transition: none;
+}

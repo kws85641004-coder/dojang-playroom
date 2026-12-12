@@ -884,7 +884,7 @@
     const onPhase = () => { if (kc.open && kc.status === 'preparing' && token === kc.prepToken) paintKickCountStage(); };
     try {
       if (typeof window.clockAudio?.prepare === 'function') {
-        kc.cancelPrep = window.clockAudio.prepare(null, {gapMs:2000,startText:'',onPhase,onStart:begin});
+        kc.cancelPrep = window.clockAudio.prepare(null, {gapMs:2000,startText:'',startSound:'whistle',onPhase,onStart:begin});
       } else {
         const timer = setTimeout(begin, 3000);
         kc.cancelPrep = () => clearTimeout(timer);

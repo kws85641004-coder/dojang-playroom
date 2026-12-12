@@ -147,7 +147,7 @@ test('batch7: all Taegeuk 1–8 keep grouped photos/bookends, show only ordinal 
         if (cards.length > 1) {
           assert.equal(h.q('.ps-linked-pill').parentNode, top.children[2], 'link count is at the right');
           assert.equal(h.q('.ps-photo-group').dataset.count, String(cards.length));
-          assert.equal(h.all('.ps-linked-tag').length, cards.length, 'every component caption retained');
+          assert.equal(h.all('.ps-linked-tag').length, 0, 'no action-name caption under linked photos; name stays in the header');
         }
       }
       for (const [i, label] of [[0, '차렷'], [1, '준비'], [buttons.length - 2, '바로'], [buttons.length - 1, '쉬어']]) {
@@ -249,7 +249,9 @@ test('batch7: header shares pill typography with equal fixed slots; gallery/butt
   assert.match(header, /grid-template-columns:minmax\(0,var\(--ps-pill-width\)\) minmax\(0,1fr\) minmax\(0,var\(--ps-pill-width\)\)/);
   assert.doesNotMatch(header, /flex-wrap:wrap/);
   assert.match(css, /\.ps-studio \.ps-top-position,\.ps-studio \.ps-linked-pill\{[^}]*font-size:16px;[^}]*line-height:1\.35/);
-  assert.match(declarations('.ps-studio .ps-top-caption'), /justify-content:center/);
+  const topCaption = declarations('.ps-studio .ps-study-top > .ps-caption.ps-top-caption');
+  assert.match(topCaption, /justify-content:center/);
+  assert.match(topCaption, /grid-column:2 !important/, 'action name stays in the centre header slot');
   assert.match(declarations('.ps-studio .ps-top-caption .ps-action-label'), /font-size:clamp\(26px,2\.7vw,42px\)/);
   assert.match(declarations('.ps-studio .ps-bottom-bar'), /grid-template-columns:104px minmax\(0,1fr\) 104px/);
   assert.match(declarations('.ps-studio .ps-bottom-bar .ps-nav-side'), /height:48px;min-height:48px/);

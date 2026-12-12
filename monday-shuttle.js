@@ -283,18 +283,18 @@
       };
       if (resuming) { begin(); root.clockAudio?.resume?.(null); return; }
       status = 'preparing';
-      phaseText = '준비 음성이 끝나고 2초 뒤 시작 안내와 함께 출발해요.';
+      phaseText = '준비 안내가 끝나면 시작해요.';
       audioOwned = true;
       update();
       const currentToken = token;
       const onPhase = phase => {
         if (!live() || token !== currentToken || status !== 'preparing') return;
-        phaseText = phase === 'gap' ? '준비 완료 · 2초 뒤 시작해요.' : phase === 'start' ? '시작 안내 중…' : '준비 음성 중…';
+        phaseText = phase === 'gap' ? '준비 완료 · 곧 시작해요.' : phase === 'start' ? '시작!' : '준비…';
         update();
       };
       try {
         if (typeof root.clockAudio?.prepare === 'function') {
-          cancelPreparation = root.clockAudio.prepare(null, {gapMs:2000,startText:'시작',onPhase,onStart:begin});
+          cancelPreparation = root.clockAudio.prepare(null, {gapMs:1000,startText:'시작',onPhase,onStart:begin});
         } else {
           timer = root.setTimeout(begin, 3000);
           cancelPreparation = () => root.clearTimeout(timer);

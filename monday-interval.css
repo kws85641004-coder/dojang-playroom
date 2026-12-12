@@ -19,7 +19,7 @@
 .mi-preparation{font-size:15px;line-height:1.4;margin:3px 0;min-height:0}
 .mi-settings{padding:0;border:0;background:transparent;min-width:0}
 .mi-settings-heading{display:none}
-.mi-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 auto 15px;width:100%;max-width:760px;justify-content:center}
+.mi-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px auto 4px;width:100%;max-width:680px;justify-content:center;align-items:stretch}
 .mi-actions button{padding:12px 8px;min-width:0;min-height:64px;border:1px solid #2e3441;border-radius:12px;box-shadow:none;background:#222633;font-size:clamp(15px,1.55vw,22px);font-weight:900;color:#f1f0e8;white-space:normal;line-height:1.25}
 .mi-actions #miToggle{background:var(--ref-red);color:#100e12;border-color:var(--ref-red)}
 .mi-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}

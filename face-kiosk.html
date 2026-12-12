@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#171113">
   <meta name="robots" content="noindex,nofollow">
   <title>얼굴 출석 키오스크 — 아이퍼스트 플레이룸</title>
-  <link rel="icon" href="/assets/install/icon-192.png?v=20261211-if2" type="image/png">
-  <link rel="stylesheet" href="/face-kiosk.css?v=20261210-room12">
+  <link rel="icon" href="/assets/install/icon-192.png?v=20261212-if10" type="image/png">
+  <link rel="stylesheet" href="/face-kiosk.css?v=20261212-if10">
   <style>
     /* 전체 레이아웃: 스크롤 없이 한 화면에 큰 카메라와 오른쪽 안내 패널 배치 */
     html, body {
@@ -275,72 +275,56 @@
       <a class="home-link" href="/">아이퍼스트 플레이룸으로</a>
     </section>
 
-    <section id="mainPanel" class="panel kiosk-panel" aria-label="얼굴 확인과 출석 대기 등록" hidden>
-      <div class="kiosk-grid">
-        <div class="camera-card">
-          <div class="camera-frame">
-            <video id="camera" aria-label="얼굴 확인용 카메라" autoplay playsinline muted></video>
-            <div id="cameraPlaceholder" class="camera-placeholder"><span>카메라를 켜면<br>얼굴을 인식해요</span></div>
-            <div class="face-guide" aria-hidden="true"></div>
-            <div id="captureCountdown" class="capture-countdown" role="status" aria-live="assertive" aria-atomic="true" hidden></div>
-          </div>
-          <div class="camera-actions">
-            <button id="cameraBtn" class="primary-btn" type="button">카메라 시작</button>
-          </div>
+    <section id="mainPanel" class="panel kiosk-panel kiosk-centered-layout" aria-label="얼굴 확인과 출석 대기 등록" hidden>
+      <div class="camera-center-stage">
+        <div class="camera-frame">
+          <video id="camera" aria-label="얼굴 확인용 카메라" autoplay playsinline muted></video>
+          <div id="cameraPlaceholder" class="camera-placeholder"><span>카메라를 켜면<br>얼굴을 인식해요</span></div>
+          <div id="enrollModeBadge" class="enroll-mode-badge" hidden>📸 등록 모드 · 학생을 선택해 촬영하세요</div>
+          <div class="face-guide" aria-hidden="true"></div>
+          <div id="captureCountdown" class="capture-countdown" role="status" aria-live="assertive" aria-atomic="true" hidden></div>
         </div>
+      </div>
 
-        <div class="result-card">
-          <div>
-            <div class="result-top-bar">
-              <div class="status-label">출석 안내</div>
-              <button id="enrollBtn" class="kiosk-gear-btn" type="button" aria-label="얼굴 등록 설정 열기">⚙ 등록·설정</button>
-            </div>
-            <div class="status-copy" role="status" aria-live="polite" aria-atomic="true">
-              <h2 id="statusTitle">준비됐어요</h2>
-              <p id="statusText">카메라 앞에 서 주세요.</p>
-            </div>
-            <div id="pendingArrivals" class="pending-arrivals" role="status" hidden></div>
-            <div id="matchConfirm" class="match-confirm" hidden>
-              <b id="matchName"></b>
-              <div class="confirm-actions">
-                <button id="confirmMatchBtn" class="primary-btn" type="button">네, 맞아요</button>
-                <button id="rejectMatchBtn" class="secondary-btn" type="button">아니에요</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="result-bottom">
-            <div class="privacy-note">동의를 확인한 등록사진과 얼굴 특징값은 암호화해 보관합니다. 사진은 인증한 사범님만 볼 수 있어요. 삭제 시 인식이 중지되며 보관함에서 복원할 수 있어요.</div>
-            <div class="kiosk-footer"><a class="home-link" href="/">아이퍼스트 플레이룸으로</a></div>
-          </div>
+      <div id="matchConfirm" class="match-confirm kiosk-match-bar" hidden>
+        <b id="matchName"></b>
+        <div class="confirm-actions">
+          <button id="confirmMatchBtn" class="primary-btn" type="button">네, 맞아요</button>
+          <button id="rejectMatchBtn" class="secondary-btn" type="button">아니에요</button>
         </div>
+      </div>
+
+      <div class="kiosk-bottom-row" role="region" aria-label="키오스크 조작 및 안내">
+        <button id="cameraBtn" class="primary-btn kiosk-row-btn" type="button">카메라 시작</button>
+        <button id="quickEnrollShootBtn" class="kiosk-shoot-btn" type="button" hidden>📸 얼굴 촬영·등록</button>
+        <div class="kiosk-status-pill" role="status" aria-live="polite" aria-atomic="true">
+          <strong id="statusTitle">준비됐어요</strong>
+          <span id="statusText">카메라 앞에 서 주세요.</span>
+        </div>
+        <div id="pendingArrivals" class="pending-arrivals" role="status" hidden></div>
+        <button id="enrollBtn" class="kiosk-gear-btn kiosk-row-btn" type="button" aria-label="얼굴 등록 설정 열기">⚙ 등록 모드</button>
+        <a class="home-link kiosk-row-home" href="/">홈으로</a>
       </div>
     </section>
 
-    <section id="enrollPanel" class="panel enroll-panel" aria-labelledby="enrollTitle" hidden>
-      <div class="enroll-heading">
-        <div>
-          <small>사범님 전용 설정</small>
-          <h2 id="enrollTitle">얼굴 등록·수정</h2>
-          <p>PIN 확인 후 학생을 선택하고 카메라를 보며 등록하세요.</p>
-        </div>
-        <button id="closeEnrollBtn" class="quiet-btn" type="button">닫기</button>
+    <section id="enrollPanel" class="panel enroll-panel enroll-panel-compact" aria-labelledby="enrollTitle" hidden>
+      <div class="enroll-compact-head">
+        <strong id="enrollTitle">📸 얼굴 등록 모드</strong>
+        <span id="enrollMessage" class="enroll-inline-msg" role="status" aria-live="polite"></span>
+        <button id="closeEnrollBtn" class="quiet-btn enroll-close-btn" type="button">등록 모드 종료</button>
       </div>
-      <form id="enrollGateForm" class="pin-form">
+      <form id="enrollGateForm" class="pin-form enroll-pin-compact">
         <label class="sr-only" for="enrollPinInput">등록용 사범님 PIN 확인</label>
-        <input id="enrollPinInput" type="password" inputmode="numeric" autocomplete="current-password" placeholder="사범님 PIN 확인" required>
+        <input id="enrollPinInput" type="password" inputmode="numeric" autocomplete="current-password" placeholder="사범님 PIN 입력" required>
         <button class="primary-btn" type="submit">등록 모드 열기</button>
       </form>
-      <div id="enrollMessage" class="message" role="status" aria-live="polite"></div>
-      <div id="enrollTools" hidden>
-        <label class="student-label" for="studentSelect">학생 선택</label>
-        <div class="enroll-controls">
-          <select id="studentSelect"><option value="">학생을 선택해 주세요</option></select>
-          <label class="enroll-consent"><input id="enrollConsent" type="checkbox"> 학생·보호자의 등록사진·얼굴 특징값 보관 및 얼굴 출석 이용 동의를 확인했어요.</label>
-          <button id="captureEnrollBtn" class="primary-btn" type="button">촬영 · 3초 후 등록</button>
-          <button id="deleteFaceBtn" class="danger-btn" type="button">저장된 얼굴 삭제</button>
+      <div id="enrollTools" class="enroll-tools-compact" hidden>
+        <div class="enroll-compact-row">
+          <select id="studentSelect" aria-label="등록할 학생 선택"><option value="">학생 선택</option></select>
+          <button id="captureEnrollBtn" class="primary-btn" type="button">📸 촬영해서 등록</button>
+          <button id="deleteFaceBtn" class="danger-btn" type="button">얼굴 삭제</button>
         </div>
-        <p class="small-note">등록사진은 480px JPEG로 제한해 암호화 보관합니다. 촬영 중 화면을 닫으면 저장을 취소해요. PIN 확인은 2분 동안 유효합니다.</p>
+        <label class="enroll-consent enroll-consent-compact"><input id="enrollConsent" type="checkbox"> 학생·보호자 얼굴 등록 및 출석 이용 동의 확인</label>
       </div>
     </section>
 
@@ -348,6 +332,6 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js" crossorigin="anonymous"></script>
-  <script type="module" src="/face-kiosk.js?v=20261210-room12"></script>
+  <script type="module" src="/face-kiosk.js?v=20261212-if10"></script>
 </body>
 </html>

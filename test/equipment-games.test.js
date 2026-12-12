@@ -325,6 +325,11 @@ test('bomb starts without names, samples editable range, hides time and progress
   const h = harness(); h.mount('bomb');
   assert.equal(h.q('[data-option="bomb-min"]').value, '8'); assert.equal(h.q('[data-option="bomb-max"]').value, '35');
   h.random.push(0.5); h.click('bomb-start');
+  // Unified ready -> 1s gap -> start preparation runs before the fuse is sampled.
+  assert.equal(h.q('.mg-display').dataset.state, 'preparing');
+  assert.equal(h.q('[data-action="bomb-start"]').disabled, true);
+  h.tick(2399); assert.equal(h.q('.mg-display').dataset.state, 'preparing');
+  h.tick(1);
   const job = h.allJobs.at(-1); assert.equal(job.delay, 21500); assert.equal(job.interval, false);
   assert.equal(h.q('.mg-display').dataset.state, 'running');
   assert.equal(h.q('[data-action="bomb-start"]').disabled, true);
@@ -338,6 +343,7 @@ test('bomb starts without names, samples editable range, hides time and progress
   assert.equal(h.q('.mg-giant').textContent, '펑!'); assert.deepEqual(h.effects, ['tap', 'buzzer']);
   h.tick(60000); assert.equal(h.effects.filter(kind => kind === 'buzzer').length, 1);
   h.option('bomb-min', 2); h.option('bomb-max', 5); h.random.push(0.25); h.click('bomb-start');
+  h.tick(2400); assert.equal(h.q('.mg-display').dataset.state, 'running');
   assert.equal(h.allJobs.at(-1).delay, 2750);
 });
 
@@ -347,14 +353,15 @@ test('bomb validates its range before scheduling', () => {
     assert.equal(h.jobs.size, 0); assert.equal(h.q('.mg-display').dataset.state, 'idle'); assert.ok(h.q('.mg-warning'));
   }
   for (const sample of [0, 0.999999]) {
-    const h = harness(); h.mount('bomb'); h.option('bomb-min', 1); h.option('bomb-max', 600); h.random.push(sample); h.click('bomb-start');
+    const h = harness(); h.mount('bomb'); h.option('bomb-min', 1); h.option('bomb-max', 600); h.random.push(sample); h.click('bomb-start'); h.tick(2400);
     assert.ok(h.allJobs.at(-1).delay >= 1000 && h.allJobs.at(-1).delay <= 600000);
   }
 });
 
 test('bomb stop/reset/restart and every departure prevent old explosions', () => {
   for (const departure of ['stop', 'reset', 'remount', 'detach', 'pagehide']) {
-    const h = harness(); h.mount('bomb'); h.random.push(0); h.click('bomb-start'); const old = h.allJobs.at(-1);
+    const h = harness(); h.mount('bomb'); h.random.push(0); h.click('bomb-start'); h.tick(2400);
+    assert.equal(h.q('.mg-display').dataset.state, 'running'); const old = h.allJobs.at(-1);
     if (departure === 'stop') h.click('bomb-stop');
     else if (departure === 'reset') h.click('bomb-reset');
     else if (departure === 'remount') h.mount('signal');
@@ -362,10 +369,24 @@ test('bomb stop/reset/restart and every departure prevent old explosions', () =>
     else h.pagehide();
     assert.equal(h.jobs.size, 0); old.fn(); h.tick(60000); assert.deepEqual(h.effects, ['tap']);
     if (departure === 'stop' || departure === 'reset') {
-      h.random.push(0); h.click('bomb-start'); old.fn();
+      h.random.push(0); h.click('bomb-start'); h.tick(2400); old.fn();
       assert.equal(h.q('.mg-display').dataset.state, 'running'); h.tick(8000);
       assert.deepEqual(h.effects, ['tap', 'tap', 'buzzer']);
     }
+  }
+});
+
+test('bomb departure during preparation prevents the delayed start', () => {
+  for (const departure of ['stop', 'reset', 'detach', 'pagehide']) {
+    const h = harness(); h.mount('bomb'); h.random.push(0); h.click('bomb-start');
+    assert.equal(h.q('.mg-display').dataset.state, 'preparing', departure);
+    if (departure === 'stop') h.click('bomb-stop');
+    else if (departure === 'reset') h.click('bomb-reset');
+    else if (departure === 'detach') h.detach();
+    else h.pagehide();
+    h.tick(60000);
+    assert.equal(h.jobs.size, 0, departure);
+    assert.deepEqual(h.effects, [], departure + ': never started or exploded');
   }
 });
 

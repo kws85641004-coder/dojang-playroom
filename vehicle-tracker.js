@@ -4,20 +4,20 @@
 
   const COLORS = ['#38bdf8', '#fbbf24', '#34d399', '#f472b6', '#a78bfa', '#fb923c', '#f87171', '#2dd4bf'];
   const TILE_LAYERS = {
-    voyager: {
-      label: '일반 지도',
-      url: (z, x, y) => `https://basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}@2x.png`,
+    korean: {
+      label: '한글 지도',
+      url: (z, x, y) => `https://mt1.google.com/vt/lyrs=m&hl=ko&x=${x}&y=${y}&z=${z}`,
+      fallback: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`
+    },
+    hybrid: {
+      label: '한글 위성',
+      url: (z, x, y) => `https://mt1.google.com/vt/lyrs=y&hl=ko&x=${x}&y=${y}&z=${z}`,
       fallback: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`
     },
     osm: {
-      label: '표준 지도',
+      label: 'OSM 한글',
       url: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`,
       fallback: null
-    },
-    dark: {
-      label: '다크 지도',
-      url: (z, x, y) => `https://basemaps.cartocdn.com/dark_all/${z}/${x}/${y}@2x.png`,
-      fallback: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`
     }
   };
 
@@ -294,7 +294,7 @@
       const maxTY = Math.min(maxIndex - 1, Math.floor((topLeftY + h) / 256) + 1);
 
       const neededKeys = new Set();
-      const layer = TILE_LAYERS[this.layerKey] || TILE_LAYERS.voyager;
+      const layer = TILE_LAYERS[this.layerKey] || TILE_LAYERS.korean;
 
       for (let ty = minTY; ty <= maxTY; ty++) {
         for (let tx = minTX; tx <= maxTX; tx++) {
@@ -440,7 +440,7 @@
     let activeVehicleId = null;
     let autoFollow = true;
     let pickingHome = false;
-    let layerKey = 'voyager';
+    let layerKey = 'korean';
 
     let mapOverlay = null;
     let mapInstance = null;
@@ -664,31 +664,34 @@
 
     function openQrModal(vehicle) {
       closeModal();
-      const url = transmitterUrl(vehicle);
+      const webUrl = transmitterUrl(vehicle);
+      const traccarUrl = `${location.origin}/api/vehicles/${encodeURIComponent(vehicle.id)}/webhook?token=${encodeURIComponent(vehicle.token)}`;
+      let qrMode = 'traccar'; // Default to Traccar app QR (works with screen off / lock screen)
+
       modalEl = document.createElement('div');
       modalEl.className = 'vt-modal-overlay';
       modalEl.innerHTML = `
         <div class="vt-modal" role="dialog" aria-modal="true" aria-labelledby="vtQrTitle">
           <div class="vt-modal-head">
             <div>
-              <h3 id="vtQrTitle">📱 ${esc(vehicle.name)} 공기계 GPS 연결</h3>
-              <p>차량에 두는 스마트폰/공기계 카메라로 QR을 스캔하세요.</p>
+              <h3 id="vtQrTitle">📱 ${esc(vehicle.name)} GPS 연결 QR</h3>
+              <p>QR 사진을 저장해 기사님께 카톡으로 보내고, 공기계로 촬영해도 바로 연결돼요.</p>
             </div>
             <button type="button" class="vt-btn vt-btn-sm" data-vt-modal-close>닫기 ×</button>
           </div>
           <div class="vt-qr-wrap">
+            <div style="display:flex;gap:8px;justify-content:center;width:100%;flex-wrap:wrap" role="tablist" aria-label="QR 종류 선택">
+              <button type="button" class="vt-btn vt-btn-primary" data-vt-qr-mode="traccar" aria-pressed="true">🛰 Traccar 앱용 QR (화면 꺼도 유지)</button>
+              <button type="button" class="vt-btn" data-vt-qr-mode="web" aria-pressed="false">📱 공기계 웹 바로접속 QR</button>
+            </div>
             <div class="vt-qr-box" data-vt-qr-canvas></div>
-            <div class="vt-url-box" data-vt-url-text>${esc(url)}</div>
+            <div class="vt-url-box" data-vt-url-text>${esc(traccarUrl)}</div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%">
-              <button type="button" class="vt-btn vt-btn-primary" data-vt-copy-url>링크 복사</button>
-              <a class="vt-btn" href="${esc(url)}" target="_blank" rel="noopener">새 창에서 열기</a>
+              <button type="button" class="vt-btn vt-btn-primary" data-vt-download-qr>📥 QR 사진 저장 (카톡 전송용)</button>
+              <button type="button" class="vt-btn" data-vt-copy-current>📋 주소 복사</button>
               <button type="button" class="vt-btn vt-btn-danger" data-vt-regen-token>보안 링크 재발급</button>
             </div>
-            <ol class="vt-qr-steps">
-              <li>차량용 공기계(유심 또는 핫스팟 연결)로 위 QR을 스캔합니다.</li>
-              <li>열린 화면에서 <strong>[운행 시작]</strong> 버튼을 누르고 위치 권한을 허용합니다.</li>
-              <li>공기계 브라우저 메뉴에서 <strong>홈 화면에 추가</strong>해 두면 매일 1터치로 바로 시작할 수 있어요.</li>
-            </ol>
+            <ol class="vt-qr-steps" data-vt-qr-steps></ol>
           </div>
         </div>
       `;
@@ -697,38 +700,130 @@
       modalEl.querySelectorAll('[data-vt-modal-close]').forEach(b => b.onclick = closeModal);
 
       const qrBox = modalEl.querySelector('[data-vt-qr-canvas]');
-      if (global.QRCode?.toCanvas) {
-        const canvas = document.createElement('canvas');
-        global.QRCode.toCanvas(canvas, url, { width: 210, margin: 1 }, () => {});
-        qrBox.appendChild(canvas);
-      } else if (typeof global.QRCode === 'function') {
-        try { new global.QRCode(qrBox, { text: url, width: 210, height: 210 }); }
-        catch (_) { qrBox.textContent = 'QR 생성 모듈을 불러오지 못했어요.'; }
-      } else {
-        qrBox.textContent = '아래 링크를 공기계에 열어 주세요.';
-      }
+      const urlBox = modalEl.querySelector('[data-vt-url-text]');
+      const stepsEl = modalEl.querySelector('[data-vt-qr-steps]');
+      const currentUrl = () => (qrMode === 'traccar' ? traccarUrl : webUrl);
 
-      modalEl.querySelector('[data-vt-copy-url]').onclick = async () => {
+      const renderQrView = () => {
+        const targetUrl = currentUrl();
+        urlBox.textContent = targetUrl;
+        qrBox.replaceChildren();
+        if (global.QRCode?.toCanvas) {
+          const canvas = document.createElement('canvas');
+          global.QRCode.toCanvas(canvas, targetUrl, { width: 220, margin: 2 }, () => {});
+          qrBox.appendChild(canvas);
+        } else if (typeof global.QRCode === 'function') {
+          try { new global.QRCode(qrBox, { text: targetUrl, width: 220, height: 220 }); }
+          catch (_) { qrBox.textContent = 'QR 생성 모듈을 불러오지 못했어요.'; }
+        } else {
+          qrBox.textContent = '아래 링크를 공기계에 열어 주세요.';
+        }
+        modalEl.querySelectorAll('[data-vt-qr-mode]').forEach(btn => {
+          const active = btn.dataset.vtQrMode === qrMode;
+          btn.classList.toggle('vt-btn-primary', active);
+          btn.setAttribute('aria-pressed', String(active));
+        });
+        stepsEl.innerHTML = qrMode === 'traccar'
+          ? `<li><strong>[📥 QR 사진 저장]</strong>으로 이미지를 저장해 기사님께 카톡으로 보내거나, 공기계 카메라로 바로 촬영해 주소를 복사하세요.</li>
+             <li>공기계에 설치된 <strong>Traccar Client</strong> 앱의 <strong>서버 URL</strong> 칸에 복사한 주소를 그대로 붙여넣으세요.</li>
+             <li><strong>빈도 1~3초 · 위치 항상 허용 · 배터리 제한 없음</strong>으로 두면 화면을 꺼도(잠금화면) 계속 실시간 추적돼요.</li>`
+          : `<li><strong>[📥 QR 사진 저장]</strong>으로 이미지를 저장해 기사님께 카톡으로 보내고, 기사님 폰 화면에 띄운 QR을 공기계 카메라로 찍어도 바로 접속돼요.</li>
+             <li>알뜰폰 유심이 꽂힌 공기계로 QR을 스캔하면 <strong>1초 실시간 GPS</strong>가 자동 연결됩니다.</li>
+             <li>웹 화면은 화면이 꺼지면 GPS가 멈추므로 충전선 연결 후 <strong>절전 화면 켜기</strong>를 유지해 주세요.</li>`;
+      };
+
+      const downloadQrCard = () => {
+        const targetUrl = currentUrl();
+        const modeTitle = qrMode === 'traccar' ? 'Traccar Client 앱 연동 QR' : '공기계 웹 바로 접속 QR';
+        const footerNote = qrMode === 'traccar'
+          ? '공기계 카메라로 촬영 → 주소 복사 → Traccar 앱 서버 URL 붙여넣기'
+          : '기사님 폰에 띄우고 공기계 카메라로 촬영하면 바로 연결됩니다';
+
+        const exportCanvas = (qrSource) => {
+          const out = document.createElement('canvas');
+          out.width = 640;
+          out.height = 780;
+          const ctx = out.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, out.width, out.height);
+
+          // Top header
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 34px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`${vehicle.name} · 차량 위치 추적`, out.width / 2, 68);
+
+          ctx.fillStyle = '#0284c7';
+          ctx.font = 'bold 22px sans-serif';
+          ctx.fillText(modeTitle, out.width / 2, 108);
+
+          // Crisp QR code with generous white quiet zone for phone-to-phone scanning
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(qrSource, 80, 140, 480, 480);
+
+          // Bottom caption
+          ctx.fillStyle = '#334155';
+          ctx.font = 'bold 19px sans-serif';
+          ctx.fillText(footerNote, out.width / 2, 676);
+          ctx.fillStyle = '#64748b';
+          ctx.font = '16px sans-serif';
+          ctx.fillText('아이퍼스트 태권도 플레이룸 · 재발급 전까지 계속 사용 가능', out.width / 2, 718);
+
+          const a = document.createElement('a');
+          const safeName = String(vehicle.name || '차량').replace(/[\/:*?"<>|\s]+/g, '_');
+          a.download = `${safeName}_${qrMode === 'traccar' ? 'Traccar' : '웹접속'}_QR.png`;
+          a.href = out.toDataURL('image/png');
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          showToast('QR 사진을 저장했어요. 카카오톡으로 기사님께 바로 전송해 주세요!');
+        };
+
+        if (global.QRCode?.toCanvas) {
+          const hiRes = document.createElement('canvas');
+          global.QRCode.toCanvas(hiRes, targetUrl, { width: 480, margin: 2 }, err => {
+            if (!err) exportCanvas(hiRes);
+            else showToast('QR 사진 생성에 실패했어요.');
+          });
+          return;
+        }
+        const existingCanvas = qrBox.querySelector('canvas');
+        if (existingCanvas) { exportCanvas(existingCanvas); return; }
+        const existingImg = qrBox.querySelector('img');
+        if (existingImg && existingImg.complete) { exportCanvas(existingImg); return; }
+        showToast('QR 이미지를 준비하는 중이에요. 잠시 후 다시 눌러 주세요.');
+      };
+
+      modalEl.querySelectorAll('[data-vt-qr-mode]').forEach(btn => {
+        btn.onclick = () => { qrMode = btn.dataset.vtQrMode; renderQrView(); };
+      });
+      modalEl.querySelector('[data-vt-download-qr]').onclick = downloadQrCard;
+      modalEl.querySelector('[data-vt-copy-current]').onclick = async () => {
+        const targetUrl = currentUrl();
         try {
-          await navigator.clipboard.writeText(url);
-          showToast('차량 공기계 송신 링크를 복사했어요.');
+          await navigator.clipboard.writeText(targetUrl);
+          showToast(qrMode === 'traccar'
+            ? 'Traccar 앱 서버 URL을 복사했어요. 앱의 서버 URL 칸에 붙여넣어 주세요.'
+            : '공기계 웹 바로 접속 링크를 복사했어요.');
         } catch (_) {
           showToast('위 주소 상자를 길게 눌러 복사해 주세요.');
         }
       };
       modalEl.querySelector('[data-vt-regen-token]').onclick = async () => {
-        if (!global.confirm(`‘${vehicle.name}’의 기존 공기계 링크를 끊고 새 QR 링크를 발급할까요?`)) return;
+        if (!global.confirm(`‘${vehicle.name}’의 기존 연결을 끊고 새 보안 QR을 발급할까요?`)) return;
         try {
           const res = await apiFetch(`/api/vehicles/${encodeURIComponent(vehicle.id)}`, {
             method: 'PUT',
             body: JSON.stringify({ regenerateToken: true })
           });
-          showToast('새 보안 QR 링크를 발급했어요.');
+          showToast('새 보안 QR을 발급했어요.');
           if (res.vehicle) openQrModal(res.vehicle);
         } catch (err) {
           showToast(err.message);
         }
       };
+
+      renderQrView();
     }
 
     function openHomeModal() {
@@ -853,15 +948,16 @@
         </header>
         <div class="vt-map-stage" data-vt-map-stage></div>
         <div class="vt-map-banner" data-vt-banner hidden></div>
-        <div class="vt-map-zoom">
-          <button type="button" data-vt-zoom-in aria-label="지도 확대">+</button>
-          <button type="button" data-vt-zoom-out aria-label="지도 축소">−</button>
+        <div class="vt-map-zoom" role="group" aria-label="지도 확대 및 축소">
+          <button type="button" data-vt-zoom-in aria-label="지도 확대" title="지도 확대">+</button>
+          <span class="vt-zoom-level" data-vt-zoom-level aria-live="polite">16x</span>
+          <button type="button" data-vt-zoom-out aria-label="지도 축소" title="지도 축소">−</button>
         </div>
         <div class="vt-map-dock">
           <div class="vt-map-dock-group">
             <button type="button" class="vt-btn vt-btn-sm" data-vt-follow>🎯 자동 추적</button>
             <button type="button" class="vt-btn vt-btn-sm" data-vt-center-home>🥋 도장 보기</button>
-            <button type="button" class="vt-btn vt-btn-sm" data-vt-layer-toggle>🗺 일반 지도</button>
+            <button type="button" class="vt-btn vt-btn-sm" data-vt-layer-toggle>🗺 한글 지도</button>
             <button type="button" class="vt-btn vt-btn-sm" data-vt-pick-home>📍 도장 위치 찍기</button>
             <button type="button" class="vt-btn vt-btn-sm" data-vt-clear-trail>🧹 경로 지우기</button>
             <button type="button" class="vt-btn vt-btn-sm" data-vt-demo>🚗 가상 주행 테스트</button>
@@ -869,7 +965,7 @@
           <div class="vt-scale-bar">
             <span class="vt-scale-line" data-vt-scale-line></span>
             <span data-vt-scale-label>100m</span>
-            <span style="opacity:.65">· © OSM · CARTO</span>
+            <span style="opacity:.65">· 한글 지도 · © Google / OSM</span>
           </div>
         </div>
       `;
@@ -924,8 +1020,13 @@
       };
 
       mapOverlay.querySelector('[data-vt-map-close]').onclick = closeMap;
-      mapOverlay.querySelector('[data-vt-zoom-in]').onclick = () => mapInstance.setView(mapInstance.centerLat, mapInstance.centerLng, mapInstance.zoom + 1);
-      mapOverlay.querySelector('[data-vt-zoom-out]').onclick = () => mapInstance.setView(mapInstance.centerLat, mapInstance.centerLng, mapInstance.zoom - 1);
+      const syncZoomLabel = () => {
+        const zEl = mapOverlay?.querySelector('[data-vt-zoom-level]');
+        if (zEl && mapInstance) zEl.textContent = `${mapInstance.zoom}x`;
+      };
+      mapOverlay.querySelector('[data-vt-zoom-in]').onclick = () => { mapInstance.setView(mapInstance.centerLat, mapInstance.centerLng, mapInstance.zoom + 1); syncZoomLabel(); };
+      mapOverlay.querySelector('[data-vt-zoom-out]').onclick = () => { mapInstance.setView(mapInstance.centerLat, mapInstance.centerLng, mapInstance.zoom - 1); syncZoomLabel(); };
+      syncZoomLabel();
       mapOverlay.querySelector('[data-vt-follow]').onclick = () => {
         autoFollow = !autoFollow;
         if (autoFollow) {

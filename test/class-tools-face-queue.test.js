@@ -13,7 +13,9 @@ test('gallery entry is queue-only and queue date controls wrap responsively', ()
   const attendanceView = source.slice(attendanceStart, queueStart);
   const queueView = source.slice(queueStart, specStart);
   assert.ok(queueView.includes('id="faceQueueGalleryBtn" class="face-gallery-entry">등록사진 보러가기</button>'));
-  assert.ok(queueView.includes("$('#faceQueueGalleryBtn').onclick = openFaceGallery"));
+  assert.ok(queueView.includes("$('#faceQueueGalleryBtn').onclick = () => openFaceGallery()"));
+  assert.ok(queueView.includes('class="face-queue-view-btn" data-face-view='), 'waiting list offers per-student 얼굴 보기');
+  assert.ok(queueView.includes('>얼굴 보기</button>'));
   assert.ok(!attendanceView.includes('등록사진 보러가기'));
   assert.ok(!attendanceView.includes('attFaceGalleryBtn'));
   assert.match(styles, /\.face-queue-date-tools\{[^}]*gap:10px;[^}]*flex-wrap:wrap/);

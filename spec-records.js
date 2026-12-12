@@ -108,6 +108,7 @@
   };
   const ko = new Intl.Collator('ko');
   const searchable = value => String(value ?? '').normalize('NFC').toLowerCase();
+  const displayStudentName = value => String(value ?? '').replace(/\s*[(\[（][^)\]）]*[)\]）]/g, '').replace(/\s+/g, ' ').trim() || String(value ?? '').trim();
   const resetDetailLimits = () => { state.detailNameLimit = NAME_PAGE_SIZE; state.detailStickerLimits.clear(); };
   // One saved record equals one sticker. All categories count in the ranking.
   const participationData = () => {
@@ -132,7 +133,10 @@
   const updateRanking = ranking => {
     const shown = ranking.filter(item => item.count >= state.rankMin);
     state.root.querySelector('[data-spec-ranking-count]').textContent = `${state.rankMin}개 이상 · ${shown.length}명`;
-    state.root.querySelector('[data-spec-ranking-list]').innerHTML = shown.length ? shown.map(item => `<li value="${item.rank}" class="${item.medal ? `spec-rank-${item.medal}` : ''}"><button type="button" data-spec-rank-name="${escapeHtml(item.name)}" aria-label="${escapeHtml(item.name)}, ${item.rank}등, 스티커 ${item.count}개, 상세기록 보기"><span class="spec-rank-number" aria-hidden="true">${item.rank}등</span><b>${escapeHtml(item.name)}</b><strong>${item.count}<small>개</small></strong></button></li>`).join('') : '<li class="spec-row-empty">기준을 충족한 아이가 아직 없어요.</li>';
+    state.root.querySelector('[data-spec-ranking-list]').innerHTML = shown.length ? shown.map(item => {
+      const shownName = displayStudentName(item.name);
+      return `<li value="${item.rank}" class="${item.medal ? `spec-rank-${item.medal}` : ''}"><button type="button" data-spec-rank-name="${escapeHtml(item.name)}" aria-label="${escapeHtml(shownName)}, ${item.rank}등, 스티커 ${item.count}개, 상세기록 보기"><span class="spec-rank-number" aria-hidden="true">${item.rank}등</span><b>${escapeHtml(shownName)}</b><strong>${item.count}<small>개</small></strong></button></li>`;
+    }).join('') : '<li class="spec-row-empty">기준을 충족한 아이가 아직 없어요.</li>';
   };
   const detailRows = byName => {
     const query = searchable(state.filterName).trim();
@@ -168,7 +172,8 @@
     state.root.querySelector('[data-spec-detail-count]').textContent = `${rows.length}명 · 스티커 ${rows.reduce((sum, row) => sum + row.stickers.length, 0)}개`;
     list.innerHTML = rows.length ? rows.slice(0, state.detailNameLimit).map(({ name, stickers }) => {
       const limit = state.detailStickerLimits.get(name) || STICKER_PAGE_SIZE;
-      return `<article class="spec-student-row" data-spec-student="${escapeHtml(name)}"><header class="spec-student-name"><h4 tabindex="-1">${escapeHtml(name)}</h4></header><div class="spec-student-content">${stickers.length ? `<ul class="spec-stickers" aria-label="${escapeHtml(name)} 참여 기록">${stickers.slice(0, limit).map(stickerMarkup).join('')}</ul>` : '<p class="spec-row-empty">아직 기록이 없어요.</p>'}${stickers.length > limit ? `<button class="spec-sticker-more" type="button" data-spec-more-stickers="${escapeHtml(name)}">스티커 ${stickers.length - limit}개 더 보기</button>` : ''}</div></article>`;
+      const shownName = displayStudentName(name);
+      return `<article class="spec-student-row" data-spec-student="${escapeHtml(name)}"><header class="spec-student-name"><h4 tabindex="-1">${escapeHtml(shownName)}</h4></header><div class="spec-student-content">${stickers.length ? `<ul class="spec-stickers" aria-label="${escapeHtml(shownName)} 참여 기록">${stickers.slice(0, limit).map(stickerMarkup).join('')}</ul>` : '<p class="spec-row-empty">아직 기록이 없어요.</p>'}${stickers.length > limit ? `<button class="spec-sticker-more" type="button" data-spec-more-stickers="${escapeHtml(name)}">스티커 ${stickers.length - limit}개 더 보기</button>` : ''}</div></article>`;
     }).join('') : '<p class="spec-row-empty">조건에 맞는 기록이 없어요.</p>';
     for (const item of list.querySelectorAll('details')) if (opened.has(item.dataset.specStickerId)) item.open = true;
     const more = state.root.querySelector('[data-spec-more-names]');

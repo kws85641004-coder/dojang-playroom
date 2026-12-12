@@ -15,11 +15,11 @@ const topics = context.window.DojangCharades.DEFAULT_TOPICS;
 test('all built-in charades topics have at least 100 unique, non-empty prompts', () => {
   assert.deepEqual(
     Array.from(topics, topic => topic.id),
-    ['taekwondo', 'animals', 'sports', 'food', 'jobs', 'characters', 'daily']
+    ['taekwondo', 'animals', 'sports', 'food', 'jobs', 'characters', 'school', 'vehicles', 'nature', 'instruments', 'places']
   );
 
   for (const topic of topics) {
-    assert.ok(topic.words.length >= 100, `${topic.id} has only ${topic.words.length} prompts`);
+    assert.equal(topic.words.length, 100, `${topic.id} has ${topic.words.length} prompts, expected exactly 100`);
     const normalized = topic.words.map(word => String(word).trim().replace(/\s+/g, ' '));
     assert.ok(normalized.every(Boolean), `${topic.id} contains an empty prompt`);
     assert.equal(new Set(normalized).size, normalized.length, `${topic.id} contains duplicate prompts`);

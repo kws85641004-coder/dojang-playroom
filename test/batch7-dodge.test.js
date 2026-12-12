@@ -273,12 +273,15 @@ test('printed cards retain flip/shuffle SFX, selection, hidden contents and admi
   assert.ok(shown.includes('line1\nline2'));
 });
 
-test('stable card CSS shares one footprint, upright selected states and reduced-motion rules', () => {
+test('card CSS keeps a 320px minimum footprint with joy animation and reduced-motion rules', () => {
   const css = read('dodge-pack.css'), upgrade = read('ifirst-upgrade.css'), js = read('ifirst-upgrade.js');
   const geometry = css.match(/#app \.roy-friday-dodge \.dp-card \{([^}]+)\}/)[1];
-  for (const property of ['width: 100%', 'height: 320px !important', 'min-height: 320px !important', 'max-height: 320px', 'padding: 16px !important', 'box-sizing: border-box', 'transform: none']) assert.ok(geometry.includes(property), property);
-  assert.match(css, /\.dp-card:hover,[\s\S]*?\.dp-card\.is-selected \{ transform: none !important; \}/);
-  assert.match(css, /\.dp-card-description \{[^}]*align-items: center;[^}]*min-height: 0;[^}]*overflow: auto;/);
+  for (const property of ['width: 100%', 'height: auto !important', 'min-height: 320px !important', 'max-height: none !important', 'padding: 16px !important', 'box-sizing: border-box', 'overflow: hidden', 'transition: transform']) assert.ok(geometry.includes(property), property);
+  assert.match(css, /\.dp-card:hover \{ transform: translateY\(-4px\); \}/);
+  assert.match(css, /\.dp-card\.is-selected \{[\s\S]*?animation: dodgeCardJoyPop [\s\S]*?dodgeCardJoyFloat/);
+  assert.match(css, /@keyframes dodgeCardJoyPop/);
+  assert.match(css, /\.dp-card\.is-selected::after \{[\s\S]*?animation: dodgeSparkleSpin/);
+  assert.match(css, /\.dp-card-description \{[^}]*align-items: center;[^}]*min-height: 0;[^}]*overflow: visible;/);
   assert.match(css, /\.dp-card-action \{[^}]*margin-top: 0;/);
   const back = upgrade.match(/#app \.dp-card\.is-facedown \{([^}]+)\}/)[1];
   assert.doesNotMatch(back, /min-height|padding:/, 'back must not redefine card size');
@@ -286,6 +289,7 @@ test('stable card CSS shares one footprint, upright selected states and reduced-
   assert.match(upgrade, /100% \{ transform: none; opacity: 1; \}/);
   assert.match(upgrade, /prefers-reduced-motion: reduce\) \{\s*#app \.dp-card\.is-just-flipped,[\s\S]*?animation: none !important;/);
   assert.match(css, /prefers-reduced-motion: reduce\) \{[\s\S]*?\.dodge-match-status \{ animation: none !important;/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{[\s\S]*?\.dp-card\.is-selected,[\s\S]*?\.dp-card\.is-selected::after \{ animation: none !important; \}/, 'joy animation respects reduced motion');
   assert.match(js, /btn\.id === 'dodgeStartBtn' \|\| btn\.closest\('\.roy-friday-dodge, \.dodge-match'\)\) return;/, 'modern start bypasses delayed yellow confirmation');
   assert.match(js, /cards\.some\(card => card\.classList\.contains\('dp-card'\)\)/, 'printed cards bypass legacy size / dimming modifiers');
   assert.ok(upgrade.includes('width: 1280px !important;') && upgrade.includes('height: 800px !important;'), '16:10 baseline preserved');

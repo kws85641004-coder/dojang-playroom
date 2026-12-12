@@ -321,3 +321,22 @@ body:has(#settingsOverlay) { zoom: var(--dojang-ui-scale, 1); width: calc(100% /
 #joinScreen .ref-bottom-controls .ref-ctrl-cancel { background: #261e42; border-color: #a78bfa; color: #ede9fe; }
 #joinScreen .ref-bottom-controls .ref-ctrl-clear { background: #3b171b; border-color: #f87171; color: #fecaca; }
 #joinScreen .ref-wake-foot { text-align: center; font-size: 11px; color: #64748b; }
+
+/* QR 타격챌린지 휴대폰 연결·잠금 시 상단/하단 네비게이션 바 및 홈 이동 완전 차단 */
+body.kick-phone-join header,
+body.kick-phone-join nav,
+body.kick-phone-join .topbar,
+body.kick-phone-join .app-nav,
+body.kick-phone-locked header,
+body.kick-phone-locked nav,
+body.kick-phone-locked .topbar,
+body.kick-phone-locked .app-nav {
+  display: none !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+body.kick-phone-locked {
+  overscroll-behavior: none !important;
+  touch-action: none !important;
+  overflow: hidden !important;
+}

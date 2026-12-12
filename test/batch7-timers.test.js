@@ -157,7 +157,7 @@ test('batch7: every timer waits for its start cue and then expires once from the
     const h = appHarness(kind, seconds); h.start();
     assert.equal(h.clock.running, false, `${kind}/${seconds} waits for the voice cue`);
     assert.equal(h.clock.preparing, true);
-    assert.equal(h.preparations.at(-1).gapMs, 2000);
+    assert.equal(h.preparations.at(-1).gapMs, 1000);
     assert.equal(h.preparations.at(-1).startText, '시작');
     assert.equal(h.q(kind === 'round' ? '#toggleRoundTimerBtn' : kind === 'kick' ? '#kickStartBtn' : '[data-action="toggle"]').textContent, '일시정지');
     h.finishPreparation();
@@ -220,11 +220,11 @@ test('batch7: live sparring redraws never alternate whole seconds/hundredths or 
 function mountTool(file, globalName, options) {
   const h = environment(); h.run(read(file)); h.tool = h.window[globalName].mount(h.host, options); return h;
 }
-test('batch7: interval removes adjustable prep time and starts only after ready voice, 2-second gap and exercise cue', () => {
+test('batch7: interval removes adjustable prep time and starts only after ready voice, 1-second gap and start cue', () => {
   const h = mountTool('monday-interval.js', 'MondayInterval');
   h.tool.configure({ prep: 0, work: 10, rest: 0, rounds: 1 }); assert.equal(h.q('#miClock').textContent, '준비됐나요?');
   assert.doesNotMatch(h.host.innerHTML, /miPrep|data-mi-field="prep"/); h.click('#miToggle');
-  assert.equal(h.q('#miToggle').textContent, '일시정지'); assert.equal(h.preparations.at(-1).gapMs, 2000); assert.equal(h.preparations.at(-1).startText, '운동 시작');
+  assert.equal(h.q('#miToggle').textContent, '일시정지'); assert.equal(h.preparations.at(-1).gapMs, 1000); assert.equal(h.preparations.at(-1).startText, '시작');
   h.finishPreparation();
   assert.equal(h.q('#miToggle').textContent, '일시정지'); assert.equal(h.q('#miClock').textContent, '00:10');
   h.advance(1234); h.click('#miToggle'); h.advance(6000); h.click('#miToggle'); h.advance(8866);
@@ -254,7 +254,7 @@ test('batch7: stopwatch waits for preparation audio, then preserves precise paus
     h.run(read('tool-stopwatch.js')); h.window.ToolStopwatch.mount(h.host);
     const click = name => { const node = h.q(`[data-ts="${name}"]`); h.q('.ts-root').emit('click', { target: node }); };
     click('toggle'); assert.equal(h.q('[data-ts="toggle"]').textContent, '일시정지');
-    if (sound) { assert.equal(h.preparations.at(-1).gapMs, 2000); h.finishPreparation(); } else h.advance(3000);
+    if (sound) { assert.equal(h.preparations.at(-1).gapMs, 1000); h.finishPreparation(); } else h.advance(3000);
     h.advance(1234); click('lap'); click('toggle'); assert.equal(h.q('.ts-digits').textContent, '0:01.23');
     h.advance(10000); click('toggle'); if (sound) h.finishPreparation(); else h.advance(3000); h.advance(8766); click('toggle'); assert.equal(h.q('.ts-digits').textContent, '0:10.00');
     assert.equal(h.q('.ts-laps').children.length, 1);
@@ -263,9 +263,9 @@ test('batch7: stopwatch waits for preparation audio, then preserves precise paus
   }
 });
 
-test('batch7: shuttle waits for preparation audio and 2-second gap, then signals exact legs and preserves pause safety', () => {
+test('batch7: shuttle waits for preparation audio and 1-second gap, then signals exact legs and preserves pause safety', () => {
   const h = mountTool('monday-shuttle.js', 'MondayShuttle'); h.click('#msToggle');
-  assert.equal(h.q('#msToggle').textContent, '일시정지'); assert.equal(h.preparations.at(-1).gapMs, 2000); h.finishPreparation(); assert.equal(h.effects.filter(x => x === 'shuttle').length, 1);
+  assert.equal(h.q('#msToggle').textContent, '일시정지'); assert.equal(h.preparations.at(-1).gapMs, 1000); h.finishPreparation(); assert.equal(h.effects.filter(x => x === 'shuttle').length, 1);
   h.advance(1234); h.click('#msToggle'); assert.equal(h.tool.getState().remaining, 7766);
   h.advance(7000); h.click('#msToggle'); h.jumpWall(700000); h.advance(7766);
   assert.equal(h.tool.getState().completed, 1); assert.equal(h.effects.filter(x => x === 'shuttle').length, 2);
@@ -296,7 +296,7 @@ test('batch7: kick exercise count waits 2 seconds after ready audio, then counts
 
 test('batch7: requested timer routes use dedicated preparation while unrelated game countdowns remain intact', () => {
   assert.match(section(app, 'function beginClockMeasurement(', 'const $=s=>'), /prepareClassClock/);
-  for (const file of ['tool-stopwatch.js', 'monday-interval.js', 'monday-shuttle.js']) assert.match(read(file), /gapMs:\s*2000/);
+  for (const file of ['tool-stopwatch.js', 'monday-interval.js', 'monday-shuttle.js']) assert.match(read(file), /gapMs:\s*1000/);
   assert.match(read('monday-games.js'), /window\.clockAudio\.prepare\(null, \{ gapMs: 1000, onPhase, onStart \}\)/, 'rope game retains dedicated game countdown');
   assert.match(read('charades-game.js'), /st\.phase = 'countdown'/, 'charades game countdown retained');
   assert.match(read('dayprogram.js'), /Timing is owned by the shared equipment-room tools/);

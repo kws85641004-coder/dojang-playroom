@@ -7,15 +7,15 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>아이퍼스트 플레이룸 — 차량 GPS 송신기</title>
-  <link rel="icon" href="/assets/install/icon-192.png?v=20261211-if3" type="image/png">
-  <link rel="apple-touch-icon" href="/assets/install/icon-192.png?v=20261211-if3">
-  <link rel="stylesheet" href="/vehicle-gps.css?v=20261211-if3">
+  <link rel="icon" href="/assets/install/icon-192.png?v=20261212-if10" type="image/png">
+  <link rel="apple-touch-icon" href="/assets/install/icon-192.png?v=20261212-if10">
+  <link rel="stylesheet" href="/vehicle-gps.css?v=20261212-if10">
 </head>
 <body>
   <main class="vg-shell" id="vgApp">
     <header class="vg-header">
       <div class="vg-brand">
-        <img src="/assets/install/icon-192.png?v=20261211-if3" alt="아이퍼스트 태권도">
+        <img src="/assets/install/icon-192.png?v=20261212-if10" alt="아이퍼스트 태권도">
         <div>
           <small>IFIRST PLAYROOM · GPS</small>
           <h1>아이퍼스트 차량 송신기</h1>
@@ -58,6 +58,7 @@
       </div>
 
       <div class="vg-sub-actions">
+        <button type="button" class="vg-sub-btn" id="vgReconnectBtn">🔄 다시 접속</button>
         <button type="button" class="vg-sub-btn" id="vgDimBtn" disabled>절전 화면 켜기</button>
         <button type="button" class="vg-sub-btn" id="vgSendNowBtn" disabled>지금 1회 전송</button>
       </div>
@@ -72,9 +73,12 @@
     </section>
 
     <section class="vg-card vg-error-card" id="vgErrorCard" hidden>
-      <h2>차량 연결 정보가 필요해요</h2>
+      <h2>차량 연결을 확인해 주세요</h2>
       <p id="vgErrorMsg">장비실의 차량 위치 추적 화면에서 해당 차량의 QR 코드를 스캔해 열어 주세요.</p>
-      <a class="vg-back-link" href="/">아이퍼스트 플레이룸으로 이동</a>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px;">
+        <button type="button" class="vg-sub-btn" id="vgErrorReconnectBtn">🔄 다시 접속</button>
+        <a class="vg-back-link" href="/">아이퍼스트 플레이룸으로 이동</a>
+      </div>
     </section>
   </main>
 
@@ -87,6 +91,6 @@
     </div>
   </div>
 
-  <script src="/vehicle-gps.js?v=20261211-if3" defer></script>
+  <script src="/vehicle-gps.js?v=20261212-if10" defer></script>
 </body>
 </html>

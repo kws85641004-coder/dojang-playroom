@@ -101,7 +101,6 @@
         </details>
         <button type="button" id="miApply">${dirty ? '변경 적용·저장' : '설정 적용·저장'}</button><p id="miNotice" class="mi-notice" role="status">${esc(dirty ? '아직 적용되지 않은 변경이 있어요. 적용·저장 후 시작해 주세요.' : notice)}</p><p class="mi-edit-help">진행 중 적용하면 현재 운동을 취소하고 처음으로 돌아가요.</p></aside>
         <p class="ml-safety">운동과 휴식 시간을 수업에 맞게 조절해요. 불편하면 바로 멈추고 충분히 쉬어요. 마지막 라운드의 휴식까지 포함해요.</p></section>`;
-      q('.mi-settings').prepend(q('.mi-actions'));
       q('.mi-main').insertBefore(q('.mi-progress-line'),q('.mi-stage'));
       q('#miToggle').onclick = toggle;
       q('#miReset').onclick = reset;
@@ -188,7 +187,7 @@
       update();
       try {
         if (typeof window.clockAudio?.prepare === 'function') {
-          cancelPreparation = window.clockAudio.prepare(null, {gapMs:2000,startText:'운동 시작',onPhase,onStart:begin});
+          cancelPreparation = window.clockAudio.prepare(null, {gapMs:1000,startText:'시작',onPhase,onStart:begin});
         } else {
           const timer = setTimeout(begin, 3000);
           cancelPreparation = () => clearTimeout(timer);
