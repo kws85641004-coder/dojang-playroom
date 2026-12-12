@@ -101,10 +101,78 @@
 #app .dodge-match[data-state="ended"] .dodge-match-status { color: #abedcf; }
 @keyframes dodgeArenaBeat { 0%, 100% { opacity: 1; } 50% { opacity: .78; } }
 @media (prefers-reduced-motion: reduce) {
-  #app .roy-friday-dodge .dp-card { transition: none; }
-  #app .roy-friday-dodge .dp-card:hover { transform: none; }
-  #app .roy-friday-dodge .dp-card.is-selected,
-  #app .roy-friday-dodge .dp-card.is-selected::after { animation: none !important; }
   #app .dodge-match, #app .dodge-match-progress > span { transition: none; }
   #app .dodge-match .dodge-match-clock, #app .dodge-match .dodge-match-status { animation: none !important; }
+}
+
+/* === 금요일 능력 피구: 화려한 게임 배틀 아레나 === */
+.dodge-match-arcade {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(circle at 18% 15%, rgba(59, 130, 246, 0.28), transparent 45%),
+              radial-gradient(circle at 82% 15%, rgba(239, 68, 68, 0.28), transparent 45%),
+              linear-gradient(180deg, #0f172a 0%, #111827 100%) !important;
+  border: 2px solid rgba(250, 204, 21, 0.5) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08) inset !important;
+}
+.dodge-arcade-versus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin-bottom: 10px;
+}
+.dodge-vs-blue, .dodge-vs-red {
+  padding: 7px 18px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 900;
+  color: #ffffff;
+}
+.dodge-vs-blue { background: linear-gradient(135deg, #2563eb, #38bdf8); box-shadow: 0 8px 22px rgba(37, 99, 235, 0.45); }
+.dodge-vs-red { background: linear-gradient(135deg, #dc2626, #fb7185); box-shadow: 0 8px 22px rgba(220, 38, 38, 0.45); }
+@keyframes dodgeVsPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.16); }
+}
+.dodge-vs-emblem {
+  font-size: 22px;
+  font-weight: 900;
+  color: #fde047;
+  text-shadow: 0 0 18px rgba(250, 204, 21, 0.8);
+  animation: dodgeVsPulse 1.4s ease-in-out infinite;
+}
+.dodge-match-arcade .dodge-match-clock {
+  color: #fef08a !important;
+  text-shadow: 0 0 28px rgba(250, 204, 21, 0.55);
+}
+@keyframes dodgeFinalPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); color: #f87171; text-shadow: 0 0 36px rgba(239, 68, 68, 0.9); }
+}
+.dodge-match-arcade.is-final-countdown .dodge-match-clock {
+  animation: dodgeFinalPulse 0.7s ease-in-out infinite;
+}
+.dodge-power-holo {
+  position: relative;
+  border-width: 3px !important;
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.16), rgba(168, 85, 247, 0.18) 50%, rgba(14, 165, 233, 0.18)) !important;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.35), 0 0 24px rgba(250, 204, 21, 0.25) !important;
+}
+.dodge-power-ribbon {
+  display: inline-block;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f59e0b, #ec4899);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
+  margin-bottom: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app .roy-friday-dodge .dp-card.is-selected,
+  #app .roy-friday-dodge .dp-card.is-selected::after { animation: none !important; }
+  .dodge-vs-emblem,
+  .dodge-match-arcade.is-final-countdown .dodge-match-clock { animation: none !important; }
 }

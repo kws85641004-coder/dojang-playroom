@@ -470,6 +470,11 @@
       setText(resultCaption, '오늘의 운동 · ' + (selected + 1) + '번 칸');
       setText(resultValue, entries[selected].value);
       result.setAttribute('data-winner', selected);
+      result.classList.remove('is-winner-pop');
+      void result.offsetWidth;
+      result.classList.add('is-winner-pop');
+      try { win.playGameSound?.('rouletteWin'); } catch (_) {}
+      try { win.triggerGameFx?.('confetti', stage); } catch (_) {}
       updateState();
     }
     listen(spin, 'click', () => {
@@ -490,12 +495,18 @@
         return;
       }
       const began = win.performance.now();
+      let lastTickSlice = indexAtPointer(startAngle, entries.length);
       function animate(now) {
         animationFrame = null;
         if (disposed || !spinning) return;
         const progress = Math.min(1, Math.max(0, (now - began) / 4600));
         rotation = startAngle + (destination - startAngle) * easeOut(progress);
         drawRotation(rotation);
+        const curSlice = indexAtPointer(rotation, entries.length);
+        if (curSlice !== lastTickSlice) {
+          lastTickSlice = curSlice;
+          try { win.playGameSound?.('rouletteTick'); } catch (_) {}
+        }
         if (progress >= 1) finishSpin();
         else animationFrame = requestFrame(animate);
       }

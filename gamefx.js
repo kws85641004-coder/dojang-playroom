@@ -222,12 +222,303 @@
       tone(660, 0.1, 'triangle'); tone(990, 0.2, 'triangle', 0.1);
     } else if (kind === 'draw') {
       tone(380, 0.12); tone(540, 0.12, 'sine', 0.12); tone(820, 0.2, 'triangle', 0.24);
+    } else if (kind === 'levelUp') {
+      [[523.25, 0, 0.11], [659.25, 0.08, 0.11], [783.99, 0.16, 0.12], [1046.5, 0.25, 0.26], [1318.5, 0.34, 0.30]].forEach(([f, d, dur]) => {
+        tone(f, dur, 'triangle', d, 0.46);
+      });
+    } else if (kind === 'diceRoll') {
+      [0, 0.07, 0.14, 0.22, 0.31, 0.42, 0.55].forEach((d, i) => {
+        tone(320 + (i % 3) * 140 + i * 25, 0.045, 'triangle', d, 0.28);
+      });
+    } else if (kind === 'diceWin' || kind === 'rouletteWin') {
+      [[523.25, 0, 0.10], [659.25, 0.07, 0.10], [783.99, 0.14, 0.12], [1046.5, 0.22, 0.32]].forEach(([f, d, dur]) => {
+        tone(f, dur, 'triangle', d, 0.48);
+      });
+      tone(1318.5, 0.26, 'sine', 0.24, 0.34);
+      tone(1567.98, 0.30, 'sine', 0.30, 0.32);
+    } else if (kind === 'rouletteTick') {
+      tone(1180, 0.028, 'triangle', 0, 0.22);
+    } else if (kind === 'bombBoom') {
+      try {
+        const c = audio();
+        if (!c) return;
+        const now = c.currentTime + 0.005;
+        // 1) Deep sub-bass punchy boom
+        const sub = track(c.createOscillator());
+        const subGain = c.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(165, now);
+        sub.frequency.exponentialRampToValueAtTime(28, now + 0.72);
+        subGain.gain.setValueAtTime(0.001, now);
+        subGain.gain.linearRampToValueAtTime(1.0, now + 0.015);
+        subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+        sub.connect(subGain);
+        subGain.connect(master);
+
+        // 2) Loud filtered explosion noise shockwave
+        const dur = 0.95;
+        const bufLen = Math.floor(c.sampleRate * dur);
+        const buf = c.createBuffer(1, bufLen, c.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < bufLen; i++) {
+          const env = Math.pow(1 - i / bufLen, 1.35);
+          ch[i] = (Math.random() * 2 - 1) * env;
+        }
+        const noise = track(c.createBufferSource());
+        noise.buffer = buf;
+        const lp = c.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(1800, now);
+        lp.frequency.exponentialRampToValueAtTime(160, now + dur);
+        const nGain = c.createGain();
+        nGain.gain.setValueAtTime(1.0, now);
+        nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        noise.connect(lp);
+        lp.connect(nGain);
+        nGain.connect(master);
+
+        // 3) Sharp initial crack
+        const crack = track(c.createOscillator());
+        const crackGain = c.createGain();
+        crack.type = 'sawtooth';
+        crack.frequency.setValueAtTime(420, now);
+        crack.frequency.exponentialRampToValueAtTime(55, now + 0.22);
+        crackGain.gain.setValueAtTime(0.65, now);
+        crackGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        crack.connect(crackGain);
+        crackGain.connect(master);
+
+        noise.onended = () => {
+          [sub, noise, crack].forEach(n => { nodes.delete(n); try { n.disconnect(); } catch (_) {} });
+          [subGain, lp, nGain, crackGain].forEach(n => { try { n.disconnect(); } catch (_) {} });
+        };
+        sub.start(now); noise.start(now); crack.start(now);
+        sub.stop(now + 0.88); noise.stop(now + dur + 0.02); crack.stop(now + 0.26);
+      } catch (_) {
+        tone(120, 0.55, 'sawtooth', 0, 0.9);
+      }
+    } else if (kind === 'wrong') {
+      tone(310, 0.14, 'sawtooth', 0, 0.28);
+      tone(215, 0.24, 'sawtooth', 0.13, 0.30);
     } else if (kind === 'buzzer') {
       [0, 0.42, 0.84].forEach(delay => tone(390, 0.30, 'sawtooth', delay, 0.32));
     } else {
       tone();
     }
   }
+
+
+  // === Visual Game FX Engine (confetti / levelup / explosion) ===
+  function ensureGameFxStyles() {
+    if (document.getElementById('dojang-gamefx-style')) return;
+    const style = document.createElement('style');
+    style.id = 'dojang-gamefx-style';
+    style.textContent = `
+      .gfx-layer {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 9999;
+        overflow: hidden;
+      }
+      .gfx-confetti {
+        position: absolute;
+        width: 11px;
+        height: 18px;
+        border-radius: 3px;
+        opacity: 0;
+        animation: gfxConfettiFly var(--dur, 1.15s) cubic-bezier(.16,.84,.32,1) forwards;
+      }
+      @keyframes gfxConfettiFly {
+        0% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(0.6); }
+        18% { opacity: 1; transform: translate(calc(var(--dx) * 0.45), calc(var(--dy) * 0.55)) rotate(calc(var(--rot) * 0.4)) scale(1.15); }
+        100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 190px)) rotate(var(--rot)) scale(0.85); }
+      }
+      .gfx-ring {
+        position: absolute;
+        left: 50%;
+        top: 46%;
+        width: 40px;
+        height: 40px;
+        margin: -20px 0 0 -20px;
+        border-radius: 50%;
+        border: 6px solid var(--ring-color, #fbbf24);
+        animation: gfxRingExpand 0.72s cubic-bezier(.16,.84,.32,1) forwards;
+      }
+      @keyframes gfxRingExpand {
+        0% { opacity: 0.95; transform: scale(0.4); border-width: 10px; }
+        100% { opacity: 0; transform: scale(15); border-width: 1px; }
+      }
+      .gfx-banner {
+        position: absolute;
+        left: 50%;
+        top: 42%;
+        transform: translate(-50%, -50%) scale(0.4);
+        padding: 16px 32px;
+        border-radius: 999px;
+        font-size: clamp(26px, 4.5vw, 52px);
+        font-weight: 900;
+        letter-spacing: -0.02em;
+        color: #ffffff;
+        background: linear-gradient(135deg, #f59e0b, #ef4444);
+        box-shadow: 0 18px 48px rgba(0, 0, 0, 0.38), 0 0 0 6px rgba(255, 255, 255, 0.28);
+        white-space: nowrap;
+        animation: gfxBannerPop 1.35s cubic-bezier(.18,.89,.32,1.25) forwards;
+      }
+      .gfx-banner.is-boom {
+        font-size: clamp(44px, 8vw, 88px);
+        background: linear-gradient(135deg, #ff5722, #dc2626 55%, #7f1d1d);
+        box-shadow: 0 22px 64px rgba(220, 38, 38, 0.65), 0 0 0 8px rgba(254, 240, 138, 0.5);
+        animation: gfxBoomBanner 1.45s cubic-bezier(.15,.95,.25,1.2) forwards;
+      }
+      @keyframes gfxBannerPop {
+        0% { opacity: 0; transform: translate(-50%, -40%) scale(0.35); }
+        22% { opacity: 1; transform: translate(-50%, -52%) scale(1.1); }
+        72% { opacity: 1; transform: translate(-50%, -55%) scale(1); }
+        100% { opacity: 0; transform: translate(-50%, -75%) scale(0.92); }
+      }
+      @keyframes gfxBoomBanner {
+        0% { opacity: 0; transform: translate(-50%, -50%) scale(0.2) rotate(-8deg); }
+        18% { opacity: 1; transform: translate(-50%, -50%) scale(1.24) rotate(4deg); }
+        34% { opacity: 1; transform: translate(-50%, -50%) scale(0.96) rotate(-2deg); }
+        76% { opacity: 1; transform: translate(-50%, -50%) scale(1.02) rotate(0deg); }
+        100% { opacity: 0; transform: translate(-50%, -58%) scale(1.15); }
+      }
+      .gfx-flash {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle at 50% 48%, rgba(255,255,255,0.92), rgba(251,146,60,0.68) 42%, rgba(220,38,38,0.35) 75%, transparent);
+        animation: gfxFlashFade 0.65s ease-out forwards;
+      }
+      @keyframes gfxFlashFade {
+        0% { opacity: 1; }
+        100% { opacity: 0; }
+      }
+      .gfx-spark {
+        position: absolute;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        box-shadow: 0 0 14px currentColor;
+        animation: gfxSparkFly 0.85s cubic-bezier(.1,.82,.25,1) forwards;
+      }
+      @keyframes gfxSparkFly {
+        0% { opacity: 1; transform: translate(0, 0) scale(1.3); }
+        100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.15); }
+      }
+      @keyframes gfxScreenShake {
+        0%, 100% { transform: translate3d(0, 0, 0); }
+        12% { transform: translate3d(-12px, -8px, 0) rotate(-0.8deg); }
+        25% { transform: translate3d(12px, 9px, 0) rotate(0.8deg); }
+        38% { transform: translate3d(-10px, 7px, 0) rotate(-0.6deg); }
+        52% { transform: translate3d(9px, -7px, 0) rotate(0.5deg); }
+        68% { transform: translate3d(-6px, 4px, 0); }
+        84% { transform: translate3d(4px, -3px, 0); }
+      }
+      .gfx-shake-active {
+        animation: gfxScreenShake 0.58s cubic-bezier(.36,.07,.19,.97) both !important;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  window.triggerGameFx = (type = 'confetti', anchorEl = null, opts = {}) => {
+    try {
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      ensureGameFxStyles();
+      const layer = document.createElement('div');
+      layer.className = 'gfx-layer';
+      document.body.appendChild(layer);
+
+      let cx = window.innerWidth * 0.5;
+      let cy = window.innerHeight * 0.44;
+      if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
+        const rect = anchorEl.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          cx = rect.left + rect.width / 2;
+          cy = Math.max(120, Math.min(window.innerHeight - 120, rect.top + rect.height * 0.46));
+        }
+      }
+
+      if (type === 'explosion') {
+        const flash = document.createElement('div');
+        flash.className = 'gfx-flash';
+        layer.appendChild(flash);
+
+        ['#fef08a', '#fb923c', '#ef4444'].forEach((color, idx) => {
+          const ring = document.createElement('div');
+          ring.className = 'gfx-ring';
+          ring.style.left = cx + 'px';
+          ring.style.top = cy + 'px';
+          ring.style.setProperty('--ring-color', color);
+          ring.style.animationDelay = (idx * 0.08) + 's';
+          layer.appendChild(ring);
+        });
+
+        const sparkColors = ['#fef08a', '#facc15', '#fb923c', '#f97316', '#ef4444', '#ffffff'];
+        for (let i = 0; i < 34; i++) {
+          const sp = document.createElement('div');
+          sp.className = 'gfx-spark';
+          const angle = (Math.PI * 2 * i) / 34 + (Math.random() - 0.5) * 0.25;
+          const dist = 120 + Math.random() * 280;
+          sp.style.left = cx + 'px';
+          sp.style.top = cy + 'px';
+          sp.style.background = sparkColors[i % sparkColors.length];
+          sp.style.color = sparkColors[i % sparkColors.length];
+          sp.style.setProperty('--dx', Math.round(Math.cos(angle) * dist) + 'px');
+          sp.style.setProperty('--dy', Math.round(Math.sin(angle) * dist) + 'px');
+          layer.appendChild(sp);
+        }
+
+        const banner = document.createElement('div');
+        banner.className = 'gfx-banner is-boom';
+        banner.textContent = opts.label || '💥 펑!!';
+        layer.appendChild(banner);
+
+        const shakeTarget = anchorEl || document.getElementById('app') || document.body;
+        if (shakeTarget) {
+          shakeTarget.classList.remove('gfx-shake-active');
+          void shakeTarget.offsetWidth;
+          shakeTarget.classList.add('gfx-shake-active');
+          setTimeout(() => shakeTarget.classList.remove('gfx-shake-active'), 650);
+        }
+        setTimeout(() => layer.remove(), 1600);
+        return;
+      }
+
+      if (type === 'levelup') {
+        const ring = document.createElement('div');
+        ring.className = 'gfx-ring';
+        ring.style.left = cx + 'px';
+        ring.style.top = cy + 'px';
+        ring.style.setProperty('--ring-color', opts.color || '#38bdf8');
+        layer.appendChild(ring);
+
+        const banner = document.createElement('div');
+        banner.className = 'gfx-banner';
+        banner.textContent = opts.label || '⚡ LEVEL UP!';
+        layer.appendChild(banner);
+      }
+
+      const palette = ['#f43f5e', '#f59e0b', '#10b981', '#3b82f6', '#a855f7', '#ec4899', '#facc15', '#38bdf8'];
+      const count = type === 'levelup' ? 28 : 40;
+      for (let i = 0; i < count; i++) {
+        const piece = document.createElement('div');
+        piece.className = 'gfx-confetti';
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const dist = 90 + Math.random() * 240;
+        piece.style.left = cx + 'px';
+        piece.style.top = cy + 'px';
+        piece.style.background = palette[i % palette.length];
+        piece.style.setProperty('--dx', Math.round(Math.cos(angle) * dist) + 'px');
+        piece.style.setProperty('--dy', Math.round(Math.sin(angle) * dist - 90) + 'px');
+        piece.style.setProperty('--rot', Math.round((Math.random() - 0.5) * 720) + 'deg');
+        piece.style.setProperty('--dur', (0.95 + Math.random() * 0.45).toFixed(2) + 's');
+        layer.appendChild(piece);
+      }
+      setTimeout(() => layer.remove(), 1550);
+    } catch (_) {}
+  };
 
   window.playGameSound = (kind = 'tap') => {
     // Explicit effects from a real button's own handler replace its generic tap.

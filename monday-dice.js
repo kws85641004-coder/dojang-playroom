@@ -362,6 +362,14 @@
       markResult(result.key);
       status.textContent = '결과가 나왔어요. 준비되면 한 번 더 굴려요.';
       setBusy(false);
+      const resBox = $('.mdice-result');
+      if (resBox) {
+        resBox.classList.remove('is-winner-pop');
+        void resBox.offsetWidth;
+        resBox.classList.add('is-winner-pop');
+      }
+      try { win.playGameSound?.('diceWin'); } catch (_) {}
+      try { win.triggerGameFx?.('confetti', stage); } catch (_) {}
       // #rollBtn is intentionally retained for gamefx.js's delegated, muted-aware draw effect.
       // Do not create an AudioContext or duplicate that sound here.
     }
@@ -376,6 +384,8 @@
       setBusy(true);
       lastResultKey = null;
       markResult(null);
+      $('.mdice-result')?.classList.remove('is-winner-pop');
+      try { win.playGameSound?.('diceRoll'); } catch (_) {}
       equation.textContent = '데굴데굴…';
       $('.mdice-sum').textContent = '…';
       exercise.textContent = count === 2 ? '두 눈을 더해 운동을 고르고 있어요.' : '오늘의 운동을 고르고 있어요.';

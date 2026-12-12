@@ -872,13 +872,18 @@ function drawClassToolContent() {
         if (!names.length) { toast?.('먼저 참가자 이름을 입력하거나 출석부에서 불러와 주세요.'); return; }
         const selected = names[Math.floor(Math.random() * names.length)];
         t.drawn = selected;
-        $('#randomNameResult').textContent = selected;
+        const resEl = $('#randomNameResult');
+        resEl.textContent = selected;
+        resEl.classList.remove('is-winner-pop');
+        void resEl.offsetWidth;
+        resEl.classList.add('is-winner-pop');
         if (t.removePicked) {
           t.text = names.filter(name => name !== selected).join('\n');
           $('#teamNames').value = t.text;
           paintCount();
         }
-        window.playGameSound?.('draw');
+        window.playGameSound?.('rouletteWin');
+        window.triggerGameFx?.('confetti', resEl);
       };
       $('#splitTeams').onclick = () => {
         const names = namesFromText();

@@ -55,6 +55,17 @@
     return null;
   }
   const helpers = Object.freeze({ levels:LEVELS, defaults:DEFAULTS, totalLegs, legAt, intervalMs, fullRounds, countForMode, validateSettings, lateLimitMs:LATE_LIMIT_MS });
+  const SHUTTLE_TIERS = [
+    { min: 1, max: 2, tier: 1, badge: '🟢 워밍업 스타트', color: '#34d399' },
+    { min: 3, max: 4, tier: 2, badge: '🔵 스피드 업!', color: '#38bdf8' },
+    { min: 5, max: 7, tier: 3, badge: '🟣 터보 부스트!', color: '#a855f7' },
+    { min: 8, max: 10, tier: 4, badge: '🟠 불꽃 질주!', color: '#f97316' },
+    { min: 11, max: 14, tier: 5, badge: '🔴 한계 돌파!', color: '#ef4444' },
+    { min: 15, max: 21, tier: 6, badge: '👑 전설의 러너!', color: '#facc15' }
+  ];
+  function shuttleTierFor(level) {
+    return SHUTTLE_TIERS.find(t => level >= t.min && level <= t.max) || SHUTTLE_TIERS[SHUTTLE_TIERS.length - 1];
+  }
   const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
   const speedText = value => Number(value.toFixed(2)).toString();
   // Round upwards so the visible clock never says 0.0 before its signal.
@@ -85,7 +96,7 @@
     remaining = duration();
 
     function clearTimer() { root.clearTimeout(timer); timer = null; }
-    function silence() {
+    function silence() { root.DojangBGM?.stop?.();
       if (audioOwned) root.clockAudio?.stop();
       audioOwned = false;
     }
@@ -121,7 +132,7 @@
         <div class="ms-layout">
           <div class="ms-main">
             <div class="ms-stage" data-ms-stage>
-              <div class="ms-stage-top"><span id="msStatus">시작 전</span><span id="msLevel"></span></div>
+              <div class="ms-stage-top"><span id="msStatus">시작 전</span><span class="ms-tier-badge" id="msTierBadge">🟢 워밍업 스타트</span><span id="msLevel"></span></div>
               <div class="ms-round"><strong id="msRounds">0</strong><span id="msCountLabel">완료 왕복</span></div>
               <div class="ms-direction" id="msDirection">첫 출발 전</div>
               <div class="ms-countdown"><span>다음 신호까지</span><strong id="msCountdown">9.0</strong><span>초</span></div>
@@ -176,10 +187,22 @@
       const shown = leg || { ...LEVELS[20], index:LEVELS[20].legs };
       const ms = status === 'running' ? Math.max(0, deadline - clockNow()) : remaining;
       const progress = status === 'finished' ? 100 : Math.max(0, Math.min(100, (1 - ms / duration()) * 100));
-      q('[data-ms-stage]').dataset.state = status;
+      const tierInfo = shuttleTierFor(shown.level);
+      const stageEl = q('[data-ms-stage]');
+      stageEl.dataset.state = status;
+      stageEl.dataset.tier = String(tierInfo.tier);
+      const tierBadge = q('#msTierBadge');
+      if (tierBadge) tierBadge.textContent = status === 'finished' ? '🏆 올 클리어!' : `${tierInfo.badge} · Lv.${shown.level}`;
       q('#msStatus').textContent = ({ idle:'시작 전', preparing:'출발 준비', running:'신호에 맞춰 이동', paused:'일시정지', finished:'표 완료' })[status];
       q('#msLevel').textContent = status === 'finished' ? '21단계 완료' : `${shown.level}단계 · 다음 ${shown.index} / ${shown.legs}구간`;
-      q('#msRounds').textContent = countForMode(completed, config.voice);
+      const roundsEl = q('#msRounds');
+      const nextCountStr = String(countForMode(completed, config.voice));
+      if (roundsEl.textContent !== nextCountStr) {
+        roundsEl.textContent = nextCountStr;
+        roundsEl.classList.remove('ms-count-pop');
+        void roundsEl.offsetWidth;
+        roundsEl.classList.add('ms-count-pop');
+      }
       q('#msCountLabel').textContent = `완료 ${config.voice === 'leg' ? '편도' : '왕복'}`;
       q('#msDirection').textContent = status === 'finished' ? '전체 표 진행 완료' : completed === 0 ? '첫 출발 전' : completed % 2 ? '다음 신호는 돌아오는 구간' : '왕복 도착 · 다음 출발';
       q('#msCountdown').textContent = secondsText(ms);
@@ -246,9 +269,19 @@
         const next = currentLeg();
         // Count only completed arrivals; announce a new level on the exact transition signal.
         announce(leg, next);
-        root.playGameSound?.('shuttle');
+        if (next && next.level > leg.level) {
+          const nextTier = shuttleTierFor(next.level);
+          root.playGameSound?.('levelUp');
+          root.triggerGameFx?.('levelup', q('[data-ms-stage]'), {
+            label: `⚡ ${next.level}단계 진입!`,
+            color: nextTier.color
+          });
+        } else {
+          root.playGameSound?.('shuttle');
+        }
         if (!next) {
           status = 'finished';
+          root.DojangBGM?.stop?.();
           remaining = 0;
           deadline = 0;
           phaseText = '표 완료. 선생님과 함께 천천히 걸으며 충분히 쉬어요.';
@@ -280,6 +313,7 @@
         update();
         schedule();
         if (!resuming) root.playGameSound?.('shuttle');
+        root.DojangBGM?.play?.('dodge');
       };
       if (resuming) { begin(); root.clockAudio?.resume?.(null); return; }
       status = 'preparing';

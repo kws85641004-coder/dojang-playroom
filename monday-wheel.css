@@ -217,3 +217,49 @@
   .mw-root .mw-label text { forced-color-adjust: none; }
   .mw-root .mw-winning-row { outline: 2px solid Highlight; }
 }
+
+/* === 운동 룰렛 중앙 단독 대형 레이아웃 & 당첨 효과 === */
+.mw-root { max-width: 940px; margin: 0 auto; }
+.mw-root .mw-layout {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 22px !important;
+}
+.mw-root .mw-play {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.mw-root .mw-stage { width: min(100%, 510px) !important; }
+.mw-root .mw-primary { width: min(100%, 420px); margin: 12px auto 0; }
+.mw-root .mw-result {
+  width: min(100%, 620px);
+  margin: 14px auto 0;
+  border-radius: 20px !important;
+  padding: 18px 22px !important;
+}
+@keyframes mwWinnerPop {
+  0% { transform: scale(0.72); opacity: 0.35; }
+  50% { transform: scale(1.09); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.mw-root .mw-result.is-winner-pop {
+  background: radial-gradient(circle at 50% 30%, rgba(250, 204, 21, 0.24), rgba(168, 85, 247, 0.18) 70%, rgba(255,255,255,0.04)) !important;
+  border: 2px solid #facc15 !important;
+  box-shadow: 0 16px 40px rgba(250, 204, 21, 0.24);
+  animation: mwWinnerPop 0.55s cubic-bezier(.18,.89,.32,1.25);
+}
+.mw-root .mw-result.is-winner-pop .mw-result-value {
+  font-size: clamp(32px, 4.4vw, 54px) !important;
+  color: #fef08a !important;
+  text-shadow: 0 4px 18px rgba(250, 204, 21, 0.45);
+}
+.mw-root .mw-controls { width: 100%; }
+.mw-root .mw-list {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px 14px !important;
+}
+@media (max-width: 720px) {
+  .mw-root .mw-list { grid-template-columns: minmax(0, 1fr) !important; }
+}

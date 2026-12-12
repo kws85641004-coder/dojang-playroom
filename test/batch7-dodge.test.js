@@ -52,7 +52,7 @@ function harness({ muted = false } = {}) {
       }
       if (html.includes('id="dodgeSecInput"')) this.nodes.set('#dodgeSecInput', { value: String(state.dodgeTimerSec) });
       if (html.includes('id="powerEditorMount"')) this.nodes.set('#powerEditorMount', node());
-      if (html.includes('class="dodge-match"')) {
+      if (/\bclass="[^"]*\bdodge-match\b/.test(html)) {
         const stage = node();
         for (const className of ['dodge-match-clock', 'dodge-match-status', 'dodge-match-progress']) this.nodes.set('.' + className, node());
         stage.querySelector = selector => this.nodes.get(selector) || null;

@@ -154,7 +154,7 @@
       const topRight = judge
         ? `<div class="pc-top-actions"><span class="pc-live ${failure ? 'is-err' : 'is-ok'}">${failure ? '연결 끊김' : '실시간 연결'}</span>${judgeConnectionActions('🔄 다시 접속', 'pc-reconnect-btn')}</div>`
         : `<div class="pc-top-actions">
-            ${state && state.mode !== 'solo' ? button('qr', `📱 심판 접속 (${connectedCount}/${totalJudges})`, `class="pc-qr-open-btn" aria-expanded="${qrModalOpen}"`) : button('qr-hint', '📱 심판 접속', 'class="pc-qr-open-btn"')}
+            ${state && state.mode !== 'solo' ? button('qr', `📱 심판 접속 (${connectedCount}/${totalJudges})`, `class="pc-qr-open-btn" aria-expanded="${qrModalOpen}"`) + button('reconnect-judges', '🔄 전체 심판 재접속', 'class="pc-reconnect-btn"') : button('qr-hint', '📱 심판 접속', 'class="pc-qr-open-btn"')}
             ${state ? button('close', '대회 종료', 'class="pc-danger pc-top-close-btn"') : ''}
           </div>`;
 
@@ -166,6 +166,10 @@
           </div>
           ${topRight}
         </header>
+        ${!judge && state && state.mode !== 'solo' && state.judges?.length ? `<div class="pc-judge-status-strip" aria-label="심판별 연결 상태">${state.judges.map(j => {
+          const lbl = state.mode === 'parallel' ? `코트 ${j.slot}` : `심판 ${j.slot}`;
+          return `<span class="pc-judge-chip ${j.connected ? 'is-on' : 'is-off'}"><b>${j.connected ? '●' : '⚠'} ${lbl}</b><small>${j.connected ? '연결됨' : '끊김'}</small>${button('reconnect-judge-slot', '🔄', `data-slot="${j.slot}" class="pc-chip-reconnect" title="${lbl}만 재접속"`)}</span>`;
+        }).join('')}</div>` : ''}
         <p class="pc-notice ${failure ? 'pc-error' : ''}" role="status" aria-live="polite">${esc(notice)}</p>
         ${content}
         ${!judge && state && state.mode !== 'solo' ? qrModalHtml() : ''}
@@ -262,7 +266,10 @@
           <h4>${roleLabel} <span class="${j.connected ? 'is-on' : ''}">${j.connected ? '● 연결됨' : '대기 중'}</span></h4>
           ${image ? `<img src="${image}" alt="${roleLabel} 전용 참가 QR" width="164" height="164">` : '<p>QR 준비 중</p>'}
           <a href="${esc(url.href)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${roleLabel} 링크 열기</a>
-          ${button('rotate', 'QR 재발급', `data-slot="${j.slot}"`)}
+          <div class="pc-judge-card-btns">
+            ${button('reconnect-judge-slot', '🔄 이 심판만 재접속', `data-slot="${j.slot}" class="pc-slot-reconnect-btn"`)}
+            ${button('rotate', 'QR 재발급', `data-slot="${j.slot}"`)}
+          </div>
         </article>`;
       }).join('');
     }
@@ -637,6 +644,38 @@
         drawDraftPoomsae = localPickPoomsae();
         window.playGameSound?.('cardShuffle');
         render();
+        return;
+      }
+      if (a === 'reconnect-judge-slot' && !judge && state) {
+        const slotNum = Number(el.dataset.slot);
+        const lbl = state.mode === 'parallel' ? `코트 ${slotNum}` : `심판 ${slotNum}`;
+        notice = `${lbl} 휴대폰만 다시 연결 확인 중이에요…`;
+        render();
+        enqueue(async () => {
+          const value = await request('reconnectjudges', { slot: slotNum });
+          merge(value);
+        });
+        queue = queue.then(() => {
+          if (!dead && !failure && !notice) {
+            notice = `${lbl} 휴대폰에 개별 재접속 신호를 보내고 연결 상태를 새로고침했어요.`;
+            render();
+          }
+        });
+        return;
+      }
+      if (a === 'reconnect-judges' && !judge && state) {
+        notice = '심판 휴대폰 연결을 다시 확인하고 있어요…';
+        render();
+        enqueue(async () => {
+          const value = await request('reconnectjudges', {});
+          merge(value);
+        });
+        queue = queue.then(() => {
+          if (!dead && !failure && !notice) {
+            notice = '심판 휴대폰에 재접속 신호를 보내고 연결 상태를 새로고침했어요.';
+            render();
+          }
+        });
         return;
       }
       if (a === 'reconnect') {

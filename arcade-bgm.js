@@ -1,0 +1,485 @@
+(function () {
+  const STORAGE_KEY = 'dojang_arcade_bgm_v1';
+  const SOUND_KEY = 'dojang_sound_v1';
+
+  const MP3_TRACKS = {
+    'mp3-1': '/bgm-stairs-1.mp3',
+    'mp3-2': '/bgm-stairs-2.mp3'
+  };
+
+  function midiToFreq(m) {
+    return 440 * Math.pow(2, (m - 69) / 12);
+  }
+
+  // 32-step (2-bar, 16th-note) chiptune arcade patterns inspired by high-energy 8-bit Korean arcade games
+  const SYNTH_THEMES = {
+    // 무한계단풍 초고속 신나는 아케이드 레이스 (C Major / A Minor heroic bounce, 156 BPM)
+    race: {
+      bpm: 156,
+      bass: [
+        48, 0, 60, 0, 48, 0, 60, 48, 53, 0, 65, 0, 55, 0, 67, 55,
+        45, 0, 57, 0, 45, 0, 57, 45, 53, 0, 65, 53, 55, 0, 67, 55
+      ],
+      lead: [
+        72, 0, 76, 79, 84, 0, 79, 76, 77, 0, 81, 79, 79, 0, 74, 0,
+        72, 0, 76, 79, 81, 0, 84, 81, 79, 76, 74, 72, 74, 0, 79, 0
+      ],
+      arp: [
+        60, 64, 67, 72, 60, 64, 67, 72, 65, 69, 72, 77, 67, 71, 74, 79,
+        57, 60, 64, 69, 57, 60, 64, 69, 65, 69, 72, 77, 67, 71, 74, 79
+      ],
+      kick:  [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,1,0, 1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,1,0],
+      snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,1, 0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+      hat:   [1,0,1,0, 1,0,1,1, 1,0,1,0, 1,0,1,1, 1,0,1,0, 1,0,1,1, 1,0,1,0, 1,1,1,1]
+    },
+    // 보스 배틀 (D Minor urgent heroic chiptune, 162 BPM)
+    boss: {
+      bpm: 162,
+      bass: [
+        50, 50, 62, 50, 50, 50, 62, 50, 46, 46, 58, 46, 48, 48, 60, 48,
+        50, 50, 62, 50, 45, 45, 57, 45, 46, 46, 58, 46, 45, 57, 48, 52
+      ],
+      lead: [
+        74, 0, 77, 81, 86, 0, 81, 79, 77, 0, 74, 77, 76, 0, 72, 0,
+        74, 0, 77, 81, 84, 0, 81, 77, 79, 81, 82, 81, 79, 76, 73, 0
+      ],
+      arp: [
+        62, 65, 69, 74, 62, 65, 69, 74, 58, 62, 65, 70, 60, 64, 67, 72,
+        62, 65, 69, 74, 57, 60, 64, 69, 58, 62, 65, 70, 57, 61, 64, 69
+      ],
+      kick:  [1,0,1,0, 0,0,1,0, 1,0,1,0, 0,0,1,0, 1,0,1,0, 0,0,1,0, 1,0,1,0, 1,0,1,0],
+      snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,1, 0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,1,0],
+      hat:   [1,1,1,0, 1,1,1,0, 1,1,1,0, 1,1,1,1, 1,1,1,0, 1,1,1,0, 1,1,1,0, 1,1,1,1]
+    },
+    // 아케이드 스포츠 / 능력 피구 / 셔틀런 (G Major funky chiptune, 150 BPM)
+    dodge: {
+      bpm: 150,
+      bass: [
+        43, 0, 55, 0, 43, 55, 47, 50, 48, 0, 60, 0, 50, 0, 62, 50,
+        40, 0, 52, 0, 48, 0, 60, 48, 45, 0, 57, 0, 50, 62, 50, 57
+      ],
+      lead: [
+        79, 0, 74, 76, 79, 0, 83, 0, 84, 0, 83, 79, 78, 0, 74, 0,
+        76, 0, 79, 83, 84, 0, 79, 76, 74, 76, 79, 81, 83, 0, 79, 0
+      ],
+      arp: [
+        55, 59, 62, 67, 55, 59, 62, 67, 60, 64, 67, 72, 62, 66, 69, 74,
+        52, 55, 59, 64, 60, 64, 67, 72, 57, 60, 64, 69, 62, 66, 69, 74
+      ],
+      kick:  [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,1,0, 1,0,0,0, 1,0,1,0],
+      snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,1],
+      hat:   [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,1, 1,0,1,0, 1,0,1,0, 1,0,1,0, 1,1,1,1]
+    },
+    // 폭탄 긴장 비트 (138 BPM, ramps up)
+    tension: {
+      bpm: 138,
+      bass: [
+        45, 0, 45, 0, 46, 0, 46, 0, 47, 0, 47, 0, 48, 0, 52, 0,
+        45, 0, 57, 0, 46, 0, 58, 0, 47, 0, 59, 0, 48, 60, 52, 64
+      ],
+      lead: [
+        69, 0, 0, 70, 69, 0, 0, 72, 71, 0, 0, 74, 76, 0, 75, 0,
+        81, 0, 0, 82, 81, 0, 0, 84, 83, 0, 86, 0, 88, 0, 0, 0
+      ],
+      arp: [
+        57, 60, 64, 69, 58, 61, 65, 70, 59, 62, 66, 71, 60, 64, 67, 72,
+        57, 60, 64, 69, 58, 61, 65, 70, 59, 62, 66, 71, 64, 67, 71, 76
+      ],
+      kick:  [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,1,0, 1,0,0,0, 1,0,0,0, 1,0,1,0, 1,1,1,0],
+      snare: [0,0,0,0, 0,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, 1,0,1,0],
+      hat:   [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0, 1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1]
+    }
+  };
+
+  function loadSettings() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      return {
+        enabled: raw.enabled !== false,
+        volume: Number.isFinite(Number(raw.volume)) ? Math.max(0, Math.min(100, Number(raw.volume))) : 45,
+        preset: typeof raw.preset === 'string' ? raw.preset : 'auto'
+      };
+    } catch {
+      return { enabled: true, volume: 45, preset: 'auto' };
+    }
+  }
+
+  let cfg = loadSettings();
+  function saveSettings() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg)); } catch {}
+  }
+
+  function isAppMuted() {
+    const btn = document.getElementById('soundToggle');
+    if (btn && btn.getAttribute('aria-pressed') === 'false') return true;
+    try {
+      if (localStorage.getItem(SOUND_KEY) === 'off') return true;
+    } catch {}
+    return false;
+  }
+
+  let audioCtx = null;
+  let masterGain = null;
+  let noiseBuf = null;
+  let stepTimer = null;
+  let nextNoteTime = 0;
+  let stepIndex = 0;
+  let activeTheme = null;
+  let activeMode = null; // 'synth' | 'mp3'
+  let tempoBoost = 1;
+  let mp3Audio = null;
+  let playing = false;
+  let previewing = false;
+
+  function ensureAudio() {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!audioCtx || audioCtx.state === 'closed') {
+      audioCtx = new Ctx();
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -16;
+      comp.ratio.value = 4;
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = computeSynthGain();
+      masterGain.connect(comp);
+      comp.connect(audioCtx.destination);
+
+      // Create 0.2s white noise buffer for snare/hi-hat
+      const len = Math.floor(audioCtx.sampleRate * 0.2);
+      noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function computeSynthGain() {
+    if (!cfg.enabled || isAppMuted()) return 0;
+    return (cfg.volume / 100) * 0.28;
+  }
+
+  function computeMp3Gain() {
+    if (!cfg.enabled || isAppMuted()) return 0;
+    return (cfg.volume / 100) * 0.42;
+  }
+
+  function syncGain() {
+    if (masterGain && audioCtx) {
+      masterGain.gain.setTargetAtTime(computeSynthGain(), audioCtx.currentTime, 0.03);
+    }
+    if (mp3Audio) {
+      mp3Audio.volume = computeMp3Gain();
+      if (computeMp3Gain() <= 0 && !mp3Audio.paused) mp3Audio.pause();
+    }
+  }
+
+  function playKick(c, t) {
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(160, t);
+    osc.frequency.exponentialRampToValueAtTime(42, t + 0.085);
+    g.gain.setValueAtTime(0.75, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start(t);
+    osc.stop(t + 0.11);
+  }
+
+  function playSnare(c, t) {
+    if (!noiseBuf) return;
+    const src = c.createBufferSource();
+    src.buffer = noiseBuf;
+    const filter = c.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 1800;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.32, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(masterGain);
+    src.start(t);
+    src.stop(t + 0.085);
+  }
+
+  function playHat(c, t) {
+    if (!noiseBuf) return;
+    const src = c.createBufferSource();
+    src.buffer = noiseBuf;
+    const filter = c.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.value = 7200;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.11, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.032);
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(masterGain);
+    src.start(t);
+    src.stop(t + 0.035);
+  }
+
+  function playTone(c, t, midi, dur, type, vol) {
+    if (!midi) return;
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(midiToFreq(midi), t);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start(t);
+    osc.stop(t + dur + 0.015);
+  }
+
+  function scheduleStep(c, theme, idx, t, stepDur) {
+    const s = idx % 32;
+    if (theme.kick[s]) playKick(c, t);
+    if (theme.snare[s]) playSnare(c, t);
+    if (theme.hat[s]) playHat(c, t);
+    if (theme.bass[s]) playTone(c, t, theme.bass[s], stepDur * 1.15, 'triangle', 0.42);
+    if (theme.arp[s]) playTone(c, t, theme.arp[s], stepDur * 0.72, 'square', 0.11);
+    if (theme.lead[s]) playTone(c, t, theme.lead[s], stepDur * 1.45, 'square', 0.24);
+  }
+
+  function startSynth(themeKey) {
+    const c = ensureAudio();
+    if (!c) return;
+    const theme = SYNTH_THEMES[themeKey] || SYNTH_THEMES.race;
+    activeTheme = themeKey;
+    activeMode = 'synth';
+    playing = true;
+    stepIndex = 0;
+    nextNoteTime = c.currentTime + 0.04;
+    syncGain();
+
+    if (stepTimer) clearInterval(stepTimer);
+    stepTimer = setInterval(() => {
+      if (!playing || activeMode !== 'synth' || !audioCtx) return;
+      if (!cfg.enabled || isAppMuted()) return;
+      const curTheme = SYNTH_THEMES[activeTheme] || SYNTH_THEMES.race;
+      const effectiveBpm = curTheme.bpm * tempoBoost;
+      const stepDur = 60 / effectiveBpm / 4; // 16th note
+      while (nextNoteTime < audioCtx.currentTime + 0.12) {
+        scheduleStep(audioCtx, curTheme, stepIndex, nextNoteTime, stepDur);
+        nextNoteTime += stepDur;
+        stepIndex += 1;
+        // For bomb tension, gently accelerate over time
+        if (activeTheme === 'tension' && stepIndex % 32 === 0 && tempoBoost < 1.32) {
+          tempoBoost = Math.min(1.32, tempoBoost + 0.04);
+        }
+      }
+    }, 30);
+  }
+
+  function startMp3(trackKey) {
+    const url = MP3_TRACKS[trackKey];
+    if (!url) { startSynth('race'); return; }
+    stopInternal();
+    activeMode = 'mp3';
+    activeTheme = trackKey;
+    playing = true;
+    if (!mp3Audio) {
+      mp3Audio = new Audio();
+      mp3Audio.loop = true;
+      mp3Audio.preload = 'auto';
+    }
+    if (!mp3Audio.src.endsWith(url)) {
+      mp3Audio.src = url;
+    }
+    mp3Audio.currentTime = 0;
+    mp3Audio.volume = computeMp3Gain();
+    if (cfg.enabled && !isAppMuted()) {
+      mp3Audio.play().catch(() => {
+        // Fallback to synth if MP3 fails to load/play
+        startSynth('race');
+      });
+    }
+  }
+
+  function stopInternal() {
+    playing = false;
+    activeMode = null;
+    tempoBoost = 1;
+    if (stepTimer) { clearInterval(stepTimer); stepTimer = null; }
+    if (mp3Audio && !mp3Audio.paused) {
+      try { mp3Audio.pause(); } catch {}
+    }
+  }
+
+  function resolveTrack(requestedTheme) {
+    if (cfg.preset === 'mp3-1' || cfg.preset === 'mp3-2') return { mode: 'mp3', key: cfg.preset };
+    if (cfg.preset === 'synth-race') return { mode: 'synth', key: 'race' };
+    if (cfg.preset === 'synth-boss') return { mode: 'synth', key: 'boss' };
+    if (cfg.preset === 'synth-dodge') return { mode: 'synth', key: 'dodge' };
+    return { mode: 'synth', key: SYNTH_THEMES[requestedTheme] ? requestedTheme : 'race' };
+  }
+
+  function play(theme = 'race') {
+    previewing = false;
+    updatePreviewBtn();
+    if (!cfg.enabled || isAppMuted()) { stopInternal(); return; }
+    const target = resolveTrack(theme);
+    stopInternal();
+    if (target.mode === 'mp3') startMp3(target.key);
+    else startSynth(target.key);
+  }
+
+  function stop() {
+    previewing = false;
+    stopInternal();
+    updatePreviewBtn();
+  }
+
+  function setTempoBoost(mult) {
+    tempoBoost = Math.max(0.85, Math.min(1.4, Number(mult) || 1));
+    if (mp3Audio && activeMode === 'mp3') {
+      try { mp3Audio.playbackRate = Math.max(0.9, Math.min(1.25, tempoBoost)); } catch {}
+    }
+  }
+
+  function updatePreviewBtn() {
+    const btn = document.getElementById('testBgmBtn');
+    if (btn) btn.textContent = previewing ? '⏹ BGM 정지' : '🎵 BGM 미리 듣기';
+  }
+
+  function bindSettingsUI() {
+    const toggleBtns = document.querySelectorAll('[data-bgm-enabled]');
+    const statusOut = document.getElementById('bgmStatusValue');
+    const volInput = document.getElementById('bgmVolumeInput');
+    const volOut = document.getElementById('bgmVolumeValue');
+    const presetSelect = document.getElementById('bgmPresetSelect');
+    const testBtn = document.getElementById('testBgmBtn');
+
+    function syncUI() {
+      toggleBtns.forEach(b => {
+        const on = b.dataset.bgmEnabled === 'on';
+        b.setAttribute('aria-pressed', String(on === cfg.enabled));
+      });
+      if (statusOut) statusOut.textContent = cfg.enabled ? '켜짐' : '꺼짐';
+      if (volInput) volInput.value = String(cfg.volume);
+      if (volOut) volOut.textContent = `${cfg.volume}%`;
+      if (presetSelect) presetSelect.value = cfg.preset;
+      updatePreviewBtn();
+    }
+
+    toggleBtns.forEach(b => {
+      b.addEventListener('click', () => {
+        cfg.enabled = b.dataset.bgmEnabled === 'on';
+        saveSettings();
+        if (!cfg.enabled) stop();
+        else syncGain();
+        syncUI();
+      });
+    });
+
+    volInput?.addEventListener('input', () => {
+      cfg.volume = Math.max(0, Math.min(100, Number(volInput.value) || 0));
+      saveSettings();
+      syncGain();
+      if (volOut) volOut.textContent = `${cfg.volume}%`;
+    });
+
+    presetSelect?.addEventListener('change', () => {
+      cfg.preset = presetSelect.value || 'auto';
+      saveSettings();
+      if (playing) {
+        const wasPreview = previewing;
+        play(activeTheme && SYNTH_THEMES[activeTheme] ? activeTheme : 'race');
+        if (wasPreview) { previewing = true; updatePreviewBtn(); }
+      }
+    });
+
+    testBtn?.addEventListener('click', () => {
+      if (previewing && playing) {
+        stop();
+        return;
+      }
+      if (!cfg.enabled) {
+        cfg.enabled = true;
+        saveSettings();
+        syncUI();
+      }
+      play('race');
+      previewing = true;
+      updatePreviewBtn();
+    });
+
+    // Global sound toggle sync
+    document.getElementById('soundToggle')?.addEventListener('click', () => {
+      setTimeout(() => {
+        if (isAppMuted()) stop();
+        else syncGain();
+      }, 20);
+    });
+
+    // Stop preview when settings closes
+    document.getElementById('settingsCloseBtn')?.addEventListener('click', () => {
+      if (previewing) stop();
+    });
+    document.querySelector('[data-close-settings]')?.addEventListener('click', () => {
+      if (previewing) stop();
+    });
+
+    syncUI();
+  }
+
+  // Auto-observe Bomb Game & Shuttle Run DOM state so they get BGM automatically without fragile edits
+  function bindAutoGameObserver() {
+    let autoGame = '';
+    const appEl = document.getElementById('app');
+    if (!appEl) return;
+    const obs = new MutationObserver(() => {
+      const bombDisp = appEl.querySelector('.mg-root[data-game="bomb"] .mg-display');
+      if (bombDisp) {
+        const st = bombDisp.getAttribute('data-state') || '';
+        if (st === 'running' && autoGame !== 'bomb') {
+          autoGame = 'bomb';
+          play('tension');
+        } else if (st !== 'running' && autoGame === 'bomb') {
+          autoGame = '';
+          stop();
+        }
+        return;
+      }
+      const shuttleStage = appEl.querySelector('.ms-stage[data-running]');
+      if (shuttleStage) {
+        const running = shuttleStage.getAttribute('data-running') === 'true';
+        if (running && autoGame !== 'shuttle') {
+          autoGame = 'shuttle';
+          play('dodge');
+        } else if (!running && autoGame === 'shuttle') {
+          autoGame = '';
+          stop();
+        }
+        return;
+      }
+      if (autoGame) {
+        autoGame = '';
+        stop();
+      }
+    });
+    obs.observe(appEl, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-state', 'data-running'] });
+  }
+
+  window.addEventListener('pagehide', stop);
+  document.addEventListener('DOMContentLoaded', () => {
+    bindSettingsUI();
+    bindAutoGameObserver();
+  });
+
+  window.DojangBGM = {
+    play,
+    stop,
+    setTempoBoost,
+    isPlaying() { return playing; },
+    getSettings() { return { ...cfg }; }
+  };
+})();

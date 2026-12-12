@@ -278,3 +278,63 @@
 @media (max-height: 650px) and (min-width: 701px) {
   #app .mdice-layout .mdice-stage { height: 260px; }
 }
+
+/* === 주사위 중앙 단독 대형 레이아웃 & 당첨 팝업 애니메이션 === */
+.mdice-layout,
+#app .mdice-layout.md-layout {
+  max-width: 940px !important;
+  margin: 0 auto !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 20px !important;
+}
+#app .mdice-layout .mdice-play {
+  width: 100%;
+  text-align: center;
+}
+#app .mdice-layout .mdice-stage {
+  height: clamp(320px, 44vh, 430px) !important;
+}
+#app .mdice-layout .mdice-result {
+  padding: 16px 20px 20px !important;
+  border-radius: 20px !important;
+  transition: transform 0.25s ease, background 0.3s ease, box-shadow 0.3s ease;
+}
+@keyframes mdiceWinnerPop {
+  0% { transform: scale(0.76); opacity: 0.4; }
+  50% { transform: scale(1.07); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+#app .mdice-layout .mdice-result.is-winner-pop {
+  background: radial-gradient(circle at 50% 35%, rgba(250, 204, 21, 0.22), rgba(43, 182, 115, 0.14) 68%, transparent) !important;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45), 0 16px 38px rgba(0, 0, 0, 0.28);
+  animation: mdiceWinnerPop 0.52s cubic-bezier(.18,.89,.32,1.25);
+}
+#app .mdice-layout .mdice-result.is-winner-pop .mdice-sum {
+  font-size: clamp(54px, 7vw, 96px) !important;
+  color: #fde047 !important;
+  text-shadow: 0 4px 20px rgba(250, 204, 21, 0.45);
+}
+#app .mdice-layout .mdice-result.is-winner-pop .mdice-exercise {
+  font-size: clamp(26px, 3.2vw, 42px) !important;
+  color: #ffffff !important;
+}
+#app .mdice-layout .mdice-settings {
+  width: 100%;
+  padding: 20px 24px !important;
+  align-self: stretch !important;
+}
+#app .mdice-layout .mdice-console {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.2fr) minmax(0, 1fr);
+  gap: 14px 20px;
+  align-items: center;
+}
+#app .mdice-layout .mdice-roll { grid-column: 1 / 2; width: 100%; }
+#app .mdice-layout .mdice-kind { margin: 0 !important; justify-content: flex-start; }
+#app .mdice-layout .mdice-countpanel { justify-content: flex-start !important; }
+#app .mdice-layout .mdice-count-guide,
+#app .mdice-layout .mdice-status,
+#app .mdice-layout .mdice-reference { grid-column: 1 / -1; }
+@media (max-width: 720px) {
+  #app .mdice-layout .mdice-console { grid-template-columns: minmax(0, 1fr); }
+}

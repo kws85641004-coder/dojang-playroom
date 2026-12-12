@@ -96,3 +96,23 @@
 .face-gallery-empty-chip { font-size: 13px; color: #94a3b8; padding: 4px; }
 .face-queue-view-btn { flex: none; padding: 7px 11px; border-radius: 10px; border: 1px solid #38bdf8; background: rgba(56,189,248,.14); color: #bae6fd; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; }
 .face-queue-view-btn:hover { background: rgba(56,189,248,.26); }
+
+/* === 추첨·조 편성 중앙 단독 대형 레이아웃 & 당첨 효과 === */
+.reference-random {
+  max-width: 940px !important;
+  margin: 0 auto !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 20px !important;
+}
+.random-display { text-align: center; }
+@keyframes randomWinnerPop {
+  0% { transform: scale(0.7); opacity: 0.35; }
+  50% { transform: scale(1.14); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+#randomNameResult.is-winner-pop {
+  display: inline-block;
+  color: #fde047 !important;
+  text-shadow: 0 4px 22px rgba(250, 204, 21, 0.48);
+  animation: randomWinnerPop 0.55s cubic-bezier(.18,.89,.32,1.25);
+}

@@ -272,3 +272,32 @@
 @media (prefers-reduced-motion: reduce) {
   #app .mg-root *, #app .mg-root *::before, #app .mg-root *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* === 폭탄 게임 대형 폭발 & 긴장감 애니메이션 === */
+.mg-bomb-visual {
+  font-size: clamp(64px, 9vw, 112px);
+  line-height: 1.05;
+  margin-bottom: 6px;
+  display: inline-block;
+}
+@keyframes mgBombPulse {
+  0%, 100% { transform: scale(1) rotate(-4deg); filter: drop-shadow(0 0 12px rgba(251, 146, 60, 0.45)); }
+  50% { transform: scale(1.16) rotate(4deg); filter: drop-shadow(0 0 28px rgba(239, 68, 68, 0.85)); }
+}
+@keyframes mgBombBoomPop {
+  0% { transform: scale(0.3) rotate(-14deg); }
+  40% { transform: scale(1.38) rotate(8deg); }
+  70% { transform: scale(0.95) rotate(-3deg); }
+  100% { transform: scale(1.06) rotate(0deg); }
+}
+.mg-bomb-visual.is-live { animation: mgBombPulse 0.65s ease-in-out infinite; }
+.mg-bomb-visual.is-boom { animation: mgBombBoomPop 0.65s cubic-bezier(.15,.92,.28,1.25) both; }
+.mg-display[data-state="exploded"] {
+  background: radial-gradient(circle at 50% 45%, #7f1d1d 0%, #3b0a0a 65%, #1c0707 100%) !important;
+  border-color: #f97316 !important;
+  box-shadow: 0 0 0 4px rgba(249, 115, 22, 0.42), 0 24px 60px rgba(220, 38, 38, 0.45) !important;
+}
+.mg-display[data-state="exploded"] .mg-giant {
+  color: #fef08a !important;
+  text-shadow: 0 0 26px rgba(251, 146, 60, 0.9), 0 6px 20px rgba(0, 0, 0, 0.6);
+}

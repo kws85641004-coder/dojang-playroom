@@ -983,3 +983,296 @@ body.ifirst-fixed-1610 #app .kick-settings-overlay { position: absolute !importa
 #app .kick-settings-source { display: flex; align-items: center; gap: 12px; margin: 10px 0; font-size: 18px; font-weight: 750; }
 #app .kick-settings-source select { flex: 1; min-width: 0; min-height: 44px; font-size: 20px; }
 #app .kick-settings-dialog :disabled { opacity: .55; cursor: not-allowed; }
+
+/* === 개별 팀/경기장 연결 상태 & 개별 재접속 버튼 === */
+.kick-team-btns { display: inline-flex; align-items: center; gap: 4px; }
+.kick-conn-pill { font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 999px; line-height: 1.2; }
+.kick-conn-pill.is-good { background: #dcfce7; color: #15803d; }
+.kick-conn-pill.is-weak { background: #fef3c7; color: #b45309; }
+.kick-conn-pill.is-stale { background: #fee2e2; color: #b91c1c; }
+.kick-team.is-weak { border-color: #f59e0b !important; box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.18); }
+.kick-team.is-stale { border-color: #ef4444 !important; box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.22); }
+.kick-team-reconnect-btn,
+.arena-reconnect-mini {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 8px;
+  padding: 2px 6px;
+  font-size: 12px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.kick-team-reconnect-btn:hover,
+.arena-reconnect-mini:hover { background: #eff6ff; border-color: #60a5fa; }
+.arena-head-right { display: inline-flex; align-items: center; gap: 5px; }
+.arena-conn-badge { font-size: 11.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
+.arena-conn-badge.is-good { background: #dcfce7; color: #15803d; }
+.arena-conn-badge.is-partial { background: #fef3c7; color: #b45309; }
+.arena-conn-badge.is-empty { background: #f1f5f9; color: #64748b; }
+.arena-card.is-partial { border-color: #f59e0b !important; box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.16); }
+
+/* === 겨루기 중앙 상단 타이머 + 득점 기준 팝업 === */
+.round-console-centered {
+  max-width: 960px;
+  margin: 0 auto 12px !important;
+  padding: 12px 20px !important;
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px 24px;
+  border-radius: 18px !important;
+}
+.round-centered-clock-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.round-centered-tag {
+  font-size: 13px;
+  font-weight: 800;
+  color: #94a3b8;
+  text-transform: uppercase;
+}
+.round-console-centered .round-clock {
+  font-size: clamp(34px, 4.2vw, 52px) !important;
+  line-height: 1 !important;
+  margin: 0 !important;
+}
+.round-centered-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.round-custom-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 6px;
+  padding-left: 10px;
+  border-left: 1px solid rgba(148, 163, 184, 0.28);
+}
+.round-custom-inline input {
+  width: 64px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  text-align: center;
+  font-weight: 800;
+}
+.sparring-rules-dialog { max-width: 560px !important; }
+.sparring-rules-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.sparring-rule-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 2px solid var(--rule-accent, #38bdf8);
+  color: #f8fafc;
+}
+.sparring-rule-card span { font-size: 15px; font-weight: 700; }
+.sparring-rule-card strong { font-size: 22px; font-weight: 900; color: var(--rule-accent, #38bdf8); }
+
+/* === 발차기 콤보 아케이드 스타일 === */
+.combo-arcade-cards {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px !important;
+  padding: 20px 10px;
+}
+@keyframes comboCardSlam {
+  0% { opacity: 0; transform: translateY(26px) scale(0.75) rotate(-4deg); }
+  65% { opacity: 1; transform: translateY(-6px) scale(1.06) rotate(1deg); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+}
+.combo-arcade-card {
+  flex: 1 1 220px;
+  max-width: 280px;
+  padding: 26px 20px !important;
+  border-radius: 22px !important;
+  text-align: center;
+  background: radial-gradient(circle at 50% 0%, rgba(249, 115, 22, 0.28), #111827 72%) !important;
+  border: 2px solid #fb923c !important;
+  box-shadow: 0 18px 40px rgba(249, 115, 22, 0.24);
+  animation: comboCardSlam 0.48s cubic-bezier(.18,.89,.32,1.25) backwards;
+  animation-delay: calc(var(--combo-i, 0) * 0.12s);
+}
+.combo-step-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f97316, #ef4444);
+  color: #ffffff !important;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  margin-bottom: 10px;
+}
+.combo-arcade-card h3 {
+  margin: 0 !important;
+  font-size: clamp(24px, 3vw, 34px) !important;
+  color: #fef08a !important;
+  text-shadow: 0 4px 16px rgba(250, 204, 21, 0.35);
+}
+.combo-arrow {
+  font-size: 28px;
+  filter: drop-shadow(0 0 10px rgba(250, 204, 21, 0.7));
+}
+
+/* === 타격 챌린지 중앙 상단 컴팩트 타이머 (1화면 최적화) === */
+.kick-clock-bar-compact {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center !important;
+  gap: 10px 20px !important;
+  padding: 10px 18px !important;
+  margin: 0 auto 10px !important;
+  max-width: 1040px;
+}
+.kick-clock-center {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.kick-clock-bar-compact .kick-clock {
+  font-size: clamp(32px, 3.8vw, 46px) !important;
+  line-height: 1 !important;
+}
+.kick-clock-controls-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+}
+.kick-clock-bar-compact .kick-presets button,
+.kick-clock-bar-compact .kick-actions button {
+  padding: 7px 12px !important;
+  font-size: 13px !important;
+}
+.kick-sensor-drawer {
+  margin: 0 auto 10px;
+  max-width: 1040px;
+}
+.kick-sensor-drawer summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  color: #94a3b8;
+  text-align: center;
+  padding: 4px 0;
+}
+
+/* === 발차기 카운트 게임형 게이지 & 열기 테마 === */
+.ifirst-kc-stage {
+  transition: background 0.45s ease, border-color 0.45s ease, box-shadow 0.45s ease;
+}
+.ifirst-kc-stage[data-kc-heat="1"] {
+  border-color: #34d399 !important;
+  background: radial-gradient(circle at 50% 15%, rgba(16, 185, 129, 0.22), #151b26 70%) !important;
+}
+.ifirst-kc-stage[data-kc-heat="2"] {
+  border-color: #38bdf8 !important;
+  background: radial-gradient(circle at 50% 15%, rgba(56, 189, 248, 0.28), #131c2e 70%) !important;
+  box-shadow: 0 18px 46px rgba(56, 189, 248, 0.24);
+}
+.ifirst-kc-stage[data-kc-heat="3"] {
+  border-color: #f97316 !important;
+  background: radial-gradient(circle at 50% 15%, rgba(249, 115, 22, 0.34), #241410 70%) !important;
+  box-shadow: 0 18px 50px rgba(249, 115, 22, 0.34);
+}
+.ifirst-kc-stage[data-kc-heat="4"] {
+  border-color: #facc15 !important;
+  background: radial-gradient(circle at 50% 15%, rgba(250, 204, 21, 0.38), #261b0b 70%) !important;
+  box-shadow: 0 20px 56px rgba(250, 204, 21, 0.42);
+}
+.ifirst-kc-tier-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fef08a;
+  font-size: 14px;
+  font-weight: 900;
+}
+@keyframes kcCountPop {
+  0% { transform: scale(0.82); }
+  45% { transform: scale(1.18); color: #fef08a; }
+  100% { transform: scale(1); }
+}
+.ifirst-kc-counter strong.is-kc-pop {
+  display: inline-block;
+  animation: kcCountPop 0.28s cubic-bezier(.18,.89,.32,1.25);
+}
+
+/* === 발차기 콤보 누적 카운트 & 단계별 비주얼 진화 === */
+.combo-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.combo-total-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 2px solid var(--combo-accent, #34d399);
+  box-shadow: 0 0 18px var(--combo-glow, rgba(52, 211, 153, 0.3));
+  color: #ffffff;
+}
+.combo-total-pill b { font-size: 18px; font-weight: 900; color: #fef08a; }
+.combo-total-pill small { font-size: 12px; font-weight: 800; color: var(--combo-accent, #34d399); }
+.combo-tiered {
+  border-radius: 24px;
+  padding: 18px;
+  transition: background 0.55s ease, border-color 0.55s ease, box-shadow 0.55s ease;
+}
+.combo-tiered[data-combo-tier="1"] {
+  --combo-accent: #34d399; --combo-glow: rgba(52, 211, 153, 0.28);
+  background: radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.16), transparent 65%);
+}
+.combo-tiered[data-combo-tier="2"] {
+  --combo-accent: #38bdf8; --combo-glow: rgba(56, 189, 248, 0.34);
+  background: radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.22), transparent 68%);
+}
+.combo-tiered[data-combo-tier="3"] {
+  --combo-accent: #a855f7; --combo-glow: rgba(168, 85, 247, 0.38);
+  background: radial-gradient(circle at 50% 0%, rgba(168, 85, 247, 0.26), transparent 70%);
+}
+.combo-tiered[data-combo-tier="4"] {
+  --combo-accent: #f97316; --combo-glow: rgba(249, 115, 22, 0.42);
+  background: radial-gradient(circle at 50% 0%, rgba(249, 115, 22, 0.30), transparent 72%);
+}
+.combo-tiered[data-combo-tier="5"] {
+  --combo-accent: #ef4444; --combo-glow: rgba(239, 68, 68, 0.48);
+  background: radial-gradient(circle at 50% 0%, rgba(239, 68, 68, 0.34), transparent 74%);
+}
+.combo-tiered[data-combo-tier="6"] {
+  --combo-accent: #facc15; --combo-glow: rgba(250, 204, 21, 0.55);
+  background: radial-gradient(circle at 50% 0%, rgba(250, 204, 21, 0.38), rgba(168, 85, 247, 0.16) 55%, transparent 80%);
+}
+.combo-tiered .combo-arcade-card {
+  border-color: var(--combo-accent, #fb923c) !important;
+  box-shadow: 0 18px 42px var(--combo-glow, rgba(249, 115, 22, 0.25)) !important;
+  background: radial-gradient(circle at 50% 0%, var(--combo-glow, rgba(249, 115, 22, 0.25)), #0f172a 72%) !important;
+}
+.combo-tiered .combo-step-badge {
+  background: var(--combo-accent, #f97316) !important;
+  color: #0b1120 !important;
+}

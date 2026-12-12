@@ -109,8 +109,8 @@ function podium(c) {
 function active(c, slot) { if (c.mode === 'parallel') return c.rounds.flat().find(m => m.id === c.courts[(slot || 1) - 1]?.matchId) || null; return c.rounds.flat().find(m => m.id === c.activeId) || null; }
 function view(c, role, slot) {
   const m = active(c, slot);
-  if (role === 'judge') return { id: c.id, title: c.title, expiresAt: c.expiresAt, version: c.version, judgeCount: c.judgeCount, mode: c.mode, court: c.mode === 'parallel' ? slot : null, stage: stageView(c), slot, complete: !!podium(c), active: m && m.scores.length ? { id: m.id, round: m.round, epoch: m.epoch, status: m.status, poomsae: m.poomsae || [], redName: c.participants.find(p => p.id === m.red).name, blueName: c.participants.find(p => p.id === m.blue)?.name || '', score: scoreSnapshot(m.scores[c.mode === 'parallel' ? 0 : slot - 1]) } : null };
-  return { id: c.id, title: c.title, expiresAt: c.expiresAt, version: c.version, judgeCount: c.judgeCount, mode: c.mode, poomsaePool: c.poomsaePool, poomsaePerMatch: c.poomsaePerMatch, courtCount: c.mode === 'parallel' ? 10 : 0, courts: c.courts || [], stage: stageView(c), participants: c.participants, activeId: c.activeId, judges: c.judges.map((j, i) => ({ slot: i + 1, connected: Date.now() - j.seen < 15000 })), rounds: c.rounds.map(round => round.map(m => ({ ...m, scores: m.scores.map(scoreSnapshot) }))), podium: podium(c) };
+  if (role === 'judge') return { id: c.id, title: c.title, expiresAt: c.expiresAt, version: c.version, reconnectAt: c.reconnectAt || 0, reconnectSlot: c.reconnectSlot || null, judgeCount: c.judgeCount, mode: c.mode, court: c.mode === 'parallel' ? slot : null, stage: stageView(c), slot, complete: !!podium(c), active: m && m.scores.length ? { id: m.id, round: m.round, epoch: m.epoch, status: m.status, poomsae: m.poomsae || [], redName: c.participants.find(p => p.id === m.red).name, blueName: c.participants.find(p => p.id === m.blue)?.name || '', score: scoreSnapshot(m.scores[c.mode === 'parallel' ? 0 : slot - 1]) } : null };
+  return { id: c.id, title: c.title, expiresAt: c.expiresAt, version: c.version, reconnectAt: c.reconnectAt || 0, reconnectSlot: c.reconnectSlot || null, judgeCount: c.judgeCount, mode: c.mode, poomsaePool: c.poomsaePool, poomsaePerMatch: c.poomsaePerMatch, courtCount: c.mode === 'parallel' ? 10 : 0, courts: c.courts || [], stage: stageView(c), participants: c.participants, activeId: c.activeId, judges: c.judges.map((j, i) => ({ slot: i + 1, connected: Date.now() - j.seen < 15000, seen: j.seen || 0 })), rounds: c.rounds.map(round => round.map(m => ({ ...m, scores: m.scores.map(scoreSnapshot) }))), podium: podium(c) };
 }
 function credentials(c) { return { judgeTokens: c.judges.map(j => j.token) }; }
 function stageView(c) { return c.mode === 'parallel' ? { round: c.stage + 1, wave: c.wave, epoch: c.stageEpoch, status: c.stageStatus } : null; }
@@ -272,6 +272,11 @@ function mutate(c, auth, action, data) {
     if (c.mode !== 'solo' || c.rounds[0][0].status !== 'final') fail(409, '연습 채점 종료 후 다시 시작해 주세요.');
     const m = c.rounds[0][0];
     m.status = 'ready'; m.epoch++; m.scores = []; m.result = null; m.winner = null; m.loser = null;
+  } else if (action === 'reconnectjudges') {
+    const slotNum = Number(data?.slot);
+    c.reconnectSlot = Number.isInteger(slotNum) && slotNum >= 1 && slotNum <= c.judges.length ? slotNum : null;
+    c.reconnectAt = Date.now();
+    c.version++;
   } else if (action === 'close') { contests.delete(c.id); return { closed: true }; }
   else fail(404, '없는 대회 요청이에요.');
   c.version++;

@@ -668,7 +668,8 @@
       display.dataset.state = bombExploded ? 'exploded' : bombPreparing ? 'preparing' : bombRunning ? 'running' : 'idle';
       const status = el('div', 'mg-bomb-status');
       status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'assertive'); status.setAttribute('aria-atomic', 'true');
-      status.append(el('span', 'mg-result-label', bombExploded ? '폭탄이 터졌어요!' : bombPreparing ? '곧 시작해요!' : bombRunning ? '언제 터질지 몰라요!' : '함께 준비해요'), el('b', 'mg-giant', bombExploded ? '펑!' : bombPreparing ? phaseLabel : bombRunning ? '폭탄 전달!' : '폭탄 게임'));
+      const bombIcon = el('div', 'mg-bomb-visual ' + (bombExploded ? 'is-boom' : bombRunning ? 'is-live' : ''), bombExploded ? '💥' : '💣');
+      status.append(bombIcon, el('span', 'mg-result-label', bombExploded ? '폭탄이 터졌어요!' : bombPreparing ? '곧 시작해요!' : bombRunning ? '언제 터질지 몰라요!' : '함께 준비해요'), el('b', 'mg-giant', bombExploded ? '펑!!' : bombPreparing ? phaseLabel : bombRunning ? '폭탄 전달!' : '폭탄 게임'));
       if (bombExploded) status.append(el('span', 'mg-result-caption', '모두 멈춰요!'));
       stage.append(status);
       const primary = btn(bombPreparing ? '준비 중...' : bombRunning ? '게임 진행 중' : bombExploded ? '다시 시작' : '시작', 'bomb-start', 'mg-button mg-primary');
@@ -719,7 +720,9 @@
           if (!bombRunning || activity !== 'bomb') return;
           bombRunning = false; bombExploded = true;
           bombResult = '폭탄이 터졌어요! 모두 멈추고 다시 준비해요.';
-          sound('buzzer'); render();
+          sound('bombBoom');
+          render();
+          try { window.triggerGameFx?.('explosion', panel, { label: '💥 펑!!' }); } catch (_) {}
         }, duration);
         sound('tap'); render();
       };
@@ -777,7 +780,7 @@
       cancelRopePreparation();
       cancelSignalPreparation();
       cancelBombPrep();
-      if (mode === 'rope' || activity === 'signal' || activity === 'bomb') window.clockAudio?.stop?.();
+      if (mode === 'rope' || activity === 'signal') window.clockAudio?.stop?.();
       bombRunning = false;
       detachObserver?.disconnect();
       root.removeEventListener('click', handleClick);

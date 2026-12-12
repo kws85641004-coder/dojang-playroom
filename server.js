@@ -25,7 +25,7 @@ let cachedAccessTokenUntil = 0;
 const types = {
   '.wav': 'audio/wav', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.png': 'image/png', '.webmanifest': 'application/manifest+json; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.json': 'application/json; charset=utf-8'
+  '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp3': 'audio/mpeg', '.json': 'application/json; charset=utf-8'
 };
 
 const publicFiles = new Set([
@@ -41,6 +41,11 @@ publicFiles.add('/vehicle-gps.html');
 publicFiles.add('/vehicle-gps.js');
 publicFiles.add('/vehicle-gps.css');
 publicFiles.add('/models/mobilefacenet.onnx');
+for (const extra of [
+  '/boss-golem.jpg', '/boss-tiger.jpg', '/boss-dragon.jpg', '/boss-demon.jpg',
+  '/boss-golem-char.png', '/boss-tiger-char.png', '/boss-dragon-char.png', '/boss-demon-char.png',
+  '/bgm-stairs-1.mp3', '/bgm-stairs-2.mp3'
+]) publicFiles.add(extra);
 for (const match of fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/(?:href|src)="(\/[^"#?]+)(?:[?#][^"]*)?"/g)) {
   publicFiles.add(match[1]);
 }
@@ -1058,7 +1063,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 404, { error: 'not_found' });
     }
 
-    const match = url.pathname.match(/^\/api\/session\/([A-Z0-9]+)\/(events|join|leave|heartbeat|participants-reset|kick|kick-sync|kick-settings|kick-reset|kick-remove|arena-sync|arena-score|arena-control|referee-connect|referee-leave|referee-action|referees-reset-all)$/i);
+    const match = url.pathname.match(/^\/api\/session\/([A-Z0-9]+)\/(events|join|leave|heartbeat|participants-reset|kick|kick-sync|kick-settings|kick-reset|kick-remove|arena-sync|arena-score|arena-control|referee-connect|referee-leave|referee-action|referees-reset-all|reconnect-phones)$/i);
     if (match) {
       const code = match[1].toUpperCase();
       const action = match[2].toLowerCase();
@@ -1095,8 +1100,10 @@ const server = http.createServer(async (req, res) => {
         const participantToken = existingToken || crypto.randomBytes(24).toString('base64url');
         const person = existing || { id, team, name: `${team}팀`, hits: 0, best: 0, power: 0, sensorOverride: null };
         refreshPersonSettings(session, person);
+        const seenNow = Date.now();
+        person.lastSeen = seenNow;
         session.participantTokens.set(id, participantToken);
-        session.participantSeen.set(id, Date.now());
+        session.participantSeen.set(id, seenNow);
         session.people[id] = person;
         emit(session, sessionSnapshot(session));
         return json(res, 200, { person, participantToken, kickState: session.kickState });
@@ -1115,7 +1122,9 @@ const server = http.createServer(async (req, res) => {
           emit(session, sessionSnapshot(session));
           return json(res, 200, { ok: true });
         }
-        session.participantSeen.set(id, Date.now());
+        const hbNow = Date.now();
+        session.participantSeen.set(id, hbNow);
+        if (session.people[id]) session.people[id].lastSeen = hbNow;
         return json(res, 200, { person: session.people[id], kickState: session.kickState });
       }
       if (req.method === 'POST' && action === 'participants-reset') {
@@ -1205,6 +1214,17 @@ const server = http.createServer(async (req, res) => {
         const snapshot = sessionSnapshot(session, 'kick-sync');
         emit(session, snapshot);
         return json(res, 200, snapshot);
+      }
+      if (req.method === 'POST' && action === 'reconnect-phones') {
+        if (!hasCapability(req, 'x-coach-token', session.coachToken)) return json(res, 403, { error: 'coach_token_required' });
+        const data = await readBody(req).catch(() => ({}));
+        const mode = ['kick', 'referee'].includes(data.mode) ? data.mode : 'all';
+        const team = Number.isInteger(Number(data.team)) && Number(data.team) >= 1 ? Number(data.team) : null;
+        const personId = typeof data.personId === 'string' && data.personId.trim() ? data.personId.trim() : null;
+        const court = Number.isInteger(Number(data.court)) && Number(data.court) >= 1 && Number(data.court) <= 10 ? Number(data.court) : null;
+        const requestedAt = Date.now();
+        emit(session, { type: 'reconnect-request', mode, team, personId, court, requestedAt, people: session.people, kickState: session.kickState, arenas: session.arenas });
+        return json(res, 200, { ok: true, mode, team, personId, court, requestedAt, people: session.people, kickState: session.kickState, arenas: session.arenas });
       }
       if (req.method === 'POST' && action === 'kick-reset') {
         if (!hasCapability(req, 'x-coach-token', session.coachToken)) return json(res, 403, { error: 'coach_token_required' });

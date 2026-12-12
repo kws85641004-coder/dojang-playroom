@@ -818,6 +818,21 @@
     else if (kc.status === 'resting') phase = `종목 완료! ${kc.restLeft}초 뒤 다음 발차기 시작`;
     else if (kc.status === 'paused') phase = '일시정지 중이에요. 계속하기를 누르면 이어서 카운트해요.';
     else if (kc.status === 'finished') phase = '🎉 모든 발차기 목표를 완료했어요!';
+    const pct = item && item.target > 0 ? Math.min(100, Math.round((kc.count / item.target) * 100)) : 0;
+    const stageBox = root.querySelector('.ifirst-kc-stage');
+    if (stageBox) {
+      stageBox.dataset.kcHeat = pct >= 100 ? '4' : pct >= 80 ? '3' : pct >= 50 ? '2' : '1';
+    }
+    const tierEl = root.querySelector('[data-kc-tier-badge]');
+    if (tierEl) {
+      tierEl.textContent = pct >= 100 ? '🏆 목표 달성!' : pct >= 80 ? `⚡ 라스트 스퍼트! (${pct}%)` : pct >= 50 ? `🔥 절반 돌파! (${pct}%)` : `🟢 게이지 충전 중 (${pct}%)`;
+    }
+    const cntEl = root.querySelector('[data-kc-count]');
+    if (cntEl) {
+      cntEl.classList.remove('is-kc-pop');
+      void cntEl.offsetWidth;
+      cntEl.classList.add('is-kc-pop');
+    }
     root.querySelector('[data-kc-phase]').textContent = phase;
     root.querySelector('[data-kc-toggle]').textContent = kc.status === 'running' || kc.status === 'resting' || kc.status === 'preparing' ? '일시정지' : kc.status === 'paused' ? '계속하기' : kc.status === 'finished' ? '다시 시작' : '시작';
     const skipBtn = root.querySelector('[data-kc-skip]');
@@ -838,6 +853,8 @@
   function completeKickStep(autoContinue) {
     stopKickCountTimers();
     playStepCompleteChime();
+    window.playGameSound?.('rouletteWin');
+    window.triggerGameFx?.('confetti', kc.host?.querySelector('.ifirst-kc-stage'));
     if (kc.index + 1 < kc.cfg.items.length) {
       if (!autoContinue) {
         kc.index += 1; kc.count = 0;
@@ -856,7 +873,15 @@
   function doKickBeat() {
     if (!kc.open || !kc.host?.isConnected || kc.status !== 'running') { stopKickCountTimers(); return; }
     const item = kc.cfg.items[kc.index]; if (!item) { kc.status = 'finished'; paintKickCountStage(); return; }
-    kc.count += 1; playKickBuzzer(false); flashKickBeat(); paintKickCountStage();
+    kc.count += 1;
+    const halfMark = Math.ceil(item.target / 2);
+    if (kc.count === halfMark && item.target >= 10) {
+      window.playGameSound?.('levelUp');
+      window.triggerGameFx?.('levelup', kc.host?.querySelector('.ifirst-kc-stage'), { label: '🔥 절반 돌파!', color: '#f97316' });
+    } else {
+      playKickBuzzer(false);
+    }
+    flashKickBeat(); paintKickCountStage();
     if (kc.count >= item.target) { completeKickStep(true); return; }
     kc.deadline += kc.cfg.intervalSec * 1000;
     if (kc.deadline <= performance.now()) kc.deadline = performance.now() + kc.cfg.intervalSec * 1000;
@@ -911,7 +936,7 @@
       const allPresets = [...BUILTIN_KICK_PRESETS, ...loadKickPresets()];
       panel.innerHTML = `
         <div class="ifirst-kc-stage">
-          <div class="ifirst-kc-top"><span data-kc-order></span><span data-kc-next></span></div>
+          <div class="ifirst-kc-top"><span data-kc-order></span><span class="ifirst-kc-tier-badge" data-kc-tier-badge>🟢 스타트!</span><span data-kc-next></span></div>
           <h2 class="ifirst-kc-name" data-kc-name></h2>
           <div class="ifirst-kc-counter"><strong data-kc-count>0</strong><span data-kc-target>/ 100회</span></div>
           <div class="ifirst-kc-progress"><i data-kc-bar></i></div>

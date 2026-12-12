@@ -68,3 +68,60 @@
   .ps-studio .ps-bottom-bar .ps-nav-side{font-size:13px;padding:6px 3px}
   .ps-studio .ps-quiz-big-question{font-size:clamp(40px,12cqw,92px)}
 }
+
+/* === 수요일 품새: 웅장한 태권도 도장 프리미엄 테마 + 퀴즈 게임 애니메이션 === */
+.ps-stage, .ps-quiz-stage, .ps-listen-stage, .ps-look-stage {
+  position: relative;
+}
+.ps-viewer, .ps-quiz-card, .ps-look-card, .ps-listen-status-box {
+  background: radial-gradient(circle at 50% 0%, rgba(250, 204, 21, 0.14), rgba(15, 23, 42, 0.94) 58%, #090d16 100%) !important;
+  border: 2px solid rgba(250, 204, 21, 0.42) !important;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  border-radius: 24px !important;
+}
+.ps-heading h2 {
+  background: linear-gradient(90deg, #ffffff 0%, #fde68a 60%, #f59e0b 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.ps-quiz-big-question {
+  color: #fef08a !important;
+  text-shadow: 0 6px 24px rgba(250, 204, 21, 0.35);
+}
+@keyframes psRevealPop {
+  0% { transform: scale(0.84); opacity: 0.4; }
+  55% { transform: scale(1.04); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes psWrongShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-10px); }
+  40% { transform: translateX(10px); }
+  60% { transform: translateX(-7px); }
+  80% { transform: translateX(7px); }
+}
+.ps-quiz-card.is-reveal-pop {
+  animation: psRevealPop 0.48s cubic-bezier(.18,.89,.32,1.25);
+  border-color: #facc15 !important;
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.38), 0 22px 54px rgba(0, 0, 0, 0.42) !important;
+}
+.ps-listen-choice.is-correct {
+  animation: psRevealPop 0.46s cubic-bezier(.18,.89,.32,1.25);
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.55), 0 14px 32px rgba(16, 185, 129, 0.32) !important;
+}
+.ps-listen-choice.is-wrong {
+  animation: psWrongShake 0.44s ease-in-out;
+}
+.ps-streak-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f97316, #ef4444);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 900;
+  margin-bottom: 8px;
+  box-shadow: 0 8px 20px rgba(239, 68, 68, 0.35);
+}

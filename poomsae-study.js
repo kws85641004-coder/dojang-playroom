@@ -85,7 +85,7 @@
       set: 'taegeuk-1', category: 'all', selected: 0,
       quizRange: new Set(TAEGEUK_IDS), quizItem: null, quizRevealed: false,
       beatSeconds: 3, running: false, paused: false, phase: '', cue: -1, cueWaitNext: false, sequence: [],
-      listenRange: new Set(TAEGEUK_IDS), listenTarget: 'random', listenSetId: '', listenOptions: [], listenLastSetId: '', answer: null,
+      listenRange: new Set(TAEGEUK_IDS), listenTarget: 'random', listenSetId: '', listenOptions: [], listenLastSetId: '', answer: null, listenStreak: 0,
       lookStarted: false, lookCard: null, lookRevealed: false, lookHistory: [], lookIndex: -1, lookAuto: false, lookSeconds: 3
     };
     let disposed = false, sets = [], timer = null, speechWatchdog = null, dataTimer = null, cancelPrepare = null, generation = 0, galleryScroll = 0;
@@ -438,7 +438,10 @@
       const controls = node('div', 'ps-quiz-controls');
       const revealBtn = button('정답 보기', state.quizRevealed ? 'ps-quiz-btn' : 'ps-primary ps-quiz-btn', () => {
         state.quizRevealed = true;
+        global.playGameSound?.('diceWin');
         render();
+        const c = root.querySelector('.ps-quiz-card');
+        if (c) { c.classList.add('is-reveal-pop'); global.triggerGameFx?.('confetti', c); }
       });
       revealBtn.disabled = state.quizRevealed;
       const nextBtn = button('다음 문제', state.quizRevealed ? 'ps-primary ps-quiz-btn' : 'ps-quiz-btn', () => {
@@ -604,9 +607,12 @@
       const phaseEl = node('div', 'ps-listen-phase-big', state.phase || '아래 [랜덤 품새 퀴즈] 버튼을 눌러 시작해요');
       phaseEl.setAttribute('role', 'status'); phaseEl.dataset.psListenPhase = '';
       statusBox.append(phaseEl);
+      if (state.listenStreak >= 2) {
+        statusBox.append(node('span', 'ps-streak-badge', `🔥 ${state.listenStreak}연속 정답!`));
+      }
       if (state.answer != null && state.listenSetId) {
         const isCorrect = state.answer === state.listenSetId;
-        const fb = node('p', 'ps-listen-feedback ' + (isCorrect ? 'is-ok' : 'is-no'), isCorrect ? '정답이에요! ' + setTitle(state.listenSetId) + '이에요!' : '아쉬워요! 정답은 ' + setTitle(state.listenSetId) + '이에요.');
+        const fb = node('p', 'ps-listen-feedback ' + (isCorrect ? 'is-ok' : 'is-no'), isCorrect ? '🎉 정답이에요! ' + setTitle(state.listenSetId) + '이에요!' : '😅 아쉬워요! 정답은 ' + setTitle(state.listenSetId) + '이에요.');
         fb.setAttribute('role', 'status');
         statusBox.append(fb);
       }
@@ -620,8 +626,15 @@
             state.answer = id;
             state.paused = false;
             stopAudio(true);
-            state.phase = state.answer === state.listenSetId ? '정답 확인 완료!' : '정답을 확인해 보세요!';
+            const ok = state.answer === state.listenSetId;
+            state.listenStreak = ok ? (state.listenStreak || 0) + 1 : 0;
+            state.phase = ok ? '🎉 정답 확인 완료!' : '정답을 확인해 보세요!';
+            global.playGameSound?.(ok ? 'diceWin' : 'wrong');
             render();
+            if (ok) {
+              const target = root.querySelector('.ps-listen-stage');
+              global.triggerGameFx?.('confetti', target);
+            }
           });
           b.append(node('span', 'ps-choice-num', String(idx + 1)), node('strong', '', setTitle(id)));
           b.setAttribute('aria-pressed', String(state.answer === id));

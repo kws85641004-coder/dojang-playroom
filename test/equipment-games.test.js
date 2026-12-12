@@ -340,8 +340,8 @@ test('bomb starts without names, samples editable range, hides time and progress
   h.click('bomb-start'); assert.equal(h.jobs.size, 1);
   h.tick(11499); assert.equal(h.q('.mg-display').dataset.state, 'running');
   h.tick(1); assert.equal(h.q('.mg-display').dataset.state, 'exploded');
-  assert.equal(h.q('.mg-giant').textContent, '펑!'); assert.deepEqual(h.effects, ['tap', 'buzzer']);
-  h.tick(60000); assert.equal(h.effects.filter(kind => kind === 'buzzer').length, 1);
+  assert.equal(h.q('.mg-giant').textContent, '펑!!'); assert.deepEqual(h.effects, ['tap', 'bombBoom']);
+  h.tick(60000); assert.equal(h.effects.filter(kind => kind === 'bombBoom').length, 1);
   h.option('bomb-min', 2); h.option('bomb-max', 5); h.random.push(0.25); h.click('bomb-start');
   h.tick(2400); assert.equal(h.q('.mg-display').dataset.state, 'running');
   assert.equal(h.allJobs.at(-1).delay, 2750);
@@ -371,7 +371,7 @@ test('bomb stop/reset/restart and every departure prevent old explosions', () =>
     if (departure === 'stop' || departure === 'reset') {
       h.random.push(0); h.click('bomb-start'); h.tick(2400); old.fn();
       assert.equal(h.q('.mg-display').dataset.state, 'running'); h.tick(8000);
-      assert.deepEqual(h.effects, ['tap', 'tap', 'buzzer']);
+      assert.deepEqual(h.effects, ['tap', 'tap', 'bombBoom']);
     }
   }
 });
