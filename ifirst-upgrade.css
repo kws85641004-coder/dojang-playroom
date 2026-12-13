@@ -3325,3 +3325,33 @@ body.ifirst-fixed-1610 {
   padding-top: 12px !important;
   border-top: var(--ifirst-divider) !important;
 }
+
+
+/* =========================================================
+   v20: 첫 화면 하단 설정 칸 삐져나옴 완전 제거 (고정 스테이지 385px + 아래 설정 여백 48px)
+   ========================================================= */
+body.ifirst-fixed-1610 {
+  --ifirst-stage-h: 385px;
+}
+
+/* 버튼 줄 아래 설정·기록·명단·칩 영역을 충분히 내려 첫 화면(1280x720)에 절대 삐져나오지 않도록 처리 */
+#app[data-context="equipment"] .mdice-reference,
+#app[data-context="equipment"] .ts-records,
+#app[data-context="equipment"] .reference-timer .rt-adjust,
+#app[data-context="equipment"] .reference-random .random-team-count,
+#app[data-context="equipment"] .reference-random .random-roster-heading,
+#app .mg-root .mg-chips,
+#app .mi-settings,
+#app .ms-sidebar,
+#app .mw-root .mw-settings {
+  margin-top: 48px !important;
+}
+#app[data-context="equipment"] .mdice-play,
+#app[data-context="equipment"] .ts-root,
+#app[data-context="equipment"] .reference-timer,
+#app[data-context="equipment"] .reference-random,
+#app .mg-root .mg-panel,
+#app .mi-clock,
+#app .ms-shuttle {
+  padding-bottom: 28px !important;
+}
