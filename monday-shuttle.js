@@ -19,13 +19,15 @@
   function validateSettings(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('설정을 읽을 수 없어요.');
     const { distance, multiplier, startLevel, voice } = value;
+    const rawGoal = value.goal === undefined || value.goal === null || value.goal === '' ? 0 : Number(value.goal);
+    const goal = Number.isInteger(rawGoal) && rawGoal >= 0 && rawGoal <= 200 ? rawGoal : 0;
     if (![3,4,5,6,7,8,9,10,15,20].includes(distance)) throw new Error('편도 거리는 3m~10m, 15m, 20m 중에서 골라 주세요.');
     if (!Number.isFinite(multiplier) || multiplier < 0.5 || multiplier > 1.5 || Math.abs(multiplier * 20 - Math.round(multiplier * 20)) > 0.000001) {
       throw new Error('배속은 0.50~1.50 사이, 0.05 단위로 입력해 주세요.');
     }
     if (!Number.isInteger(startLevel) || startLevel < 1 || startLevel > 21) throw new Error('시작 단계는 1~21 중에서 골라 주세요.');
     if (!['round','leg'].includes(voice)) throw new Error('음성 기준을 골라 주세요.');
-    return { distance, multiplier:Math.round(multiplier * 20) / 20, startLevel, voice };
+    return { distance, multiplier:Math.round(multiplier * 20) / 20, startLevel, voice, goal };
   }
 
   function totalLegs(startLevel = 1) {
@@ -139,6 +141,7 @@
               <div class="ms-progress" id="msProgress" role="progressbar" aria-label="현재 편도 구간 진행" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="msProgressFill"></span></div>
               <p class="ms-next" id="msNext"></p>
               <p class="ms-phase" id="msPhase" role="status" aria-live="polite">${esc(phaseText)}</p>
+              <div class="ms-goal-celebration" id="msGoalCelebration" hidden role="status" aria-live="assertive"><div class="ms-goal-trophy">🏆</div><strong class="ms-goal-title" id="msGoalTitle">목표 달성!</strong><p class="ms-goal-sub" id="msGoalSub">정말 대단해요!</p><button type="button" class="ms-goal-close" id="msGoalClose">확인</button></div>
             </div>
             <div class="ms-actions"><button type="button" class="ms-primary" id="msToggle">시작</button><button type="button" id="msReset">처음부터</button></div>
             <p class="ms-count-note">큰 숫자와 음성은 선택한 편도 또는 왕복 횟수만 안내해요. 실제 도착 자동 감지 아님</p>
@@ -152,6 +155,7 @@
               <label for="msMultiplier">속도 배속 <span>0.50~1.50 · 0.05 단위</span><input id="msMultiplier" type="number" min="0.5" max="1.5" step="0.05" value="${config.multiplier.toFixed(2)}" inputmode="decimal"></label>
               <label for="msStartLevel">시작 단계<select id="msStartLevel">${LEVELS.map(row => `<option value="${row.level}" ${row.level === config.startLevel ? 'selected' : ''}>${row.level}단계 · ${row.speed.toFixed(1)}km/h</option>`).join('')}</select></label>
               <label for="msVoice">화면·음성 카운트<select id="msVoice"><option value="leg" ${config.voice === 'leg' ? 'selected' : ''}>편도 도착마다 · 하나, 둘, 셋</option><option value="round" ${config.voice === 'round' ? 'selected' : ''}>왕복 도착마다 · 돌아온 뒤</option></select></label>
+              <label for="msGoal">목표 횟수<select id="msGoal"><option value="0" ${!config.goal ? 'selected' : ''}>목표 없음</option>${Array.from({length: 20}, (_, i) => (i + 1) * 10).map(n => `<option value="${n}" ${config.goal === n ? 'selected' : ''}>${n}회</option>`).join('')}</select></label>
               <p class="ms-apply-note">배속·음성은 진행 중 적용 가능해요. 배속을 바꾸면 남은 구간 비율을 유지해요.<br><b>거리·시작 단계를 바꾸면 횟수를 지우고 처음부터 적용해요.</b></p>
               <button type="submit" id="msApply">설정 적용·저장</button>
               <p class="ms-notice" id="msNotice" role="status" aria-live="polite">${esc(notice)}</p>
@@ -170,12 +174,13 @@
       </section>`;
       q('#msToggle').onclick = toggle;
       q('#msReset').onclick = reset;
+      const goalClose = q('#msGoalClose'); if (goalClose) goalClose.onclick = () => { const box = q('#msGoalCelebration'); if (box) box.hidden = true; };
       q('#msSettings').onsubmit = event => {
         event.preventDefault();
         try {
           const value = q('#msMultiplier').value;
           if (!value.trim()) throw new Error('배속의 빈칸을 채워 주세요.');
-          configure({ distance:Number(q('#msDistance').value), multiplier:Number(value), startLevel:Number(q('#msStartLevel').value), voice:q('#msVoice').value });
+          configure({ distance:Number(q('#msDistance').value), multiplier:Number(value), startLevel:Number(q('#msStartLevel').value), voice:q('#msVoice').value, goal:Number(q('#msGoal')?.value || 0) });
         } catch (error) { notice = error.message; q('#msNotice').textContent = notice; }
       };
       update();
@@ -279,6 +284,32 @@
         } else {
           root.playGameSound?.('shuttle');
         }
+        const reachedCount = countForMode(completed, config.voice);
+        if (config.goal > 0 && reachedCount >= config.goal) {
+          status = 'finished';
+          root.DojangBGM?.stop?.();
+          remaining = 0;
+          deadline = 0;
+          phaseText = `목표 ${config.goal}회 달성! 정말 멋져요!`;
+          update();
+          const cel = q('#msGoalCelebration');
+          if (cel) {
+            const unit = config.voice === 'leg' ? '편도' : '왕복';
+            q('#msGoalTitle').textContent = `목표 ${config.goal}회 달성!!`;
+            q('#msGoalSub').textContent = `${unit} ${reachedCount}회 완주 성공! 최고예요! 🎉`;
+            cel.hidden = false;
+          }
+          try {
+            root.playGameSound?.('fanfare');
+            root.setTimeout(() => root.playGameSound?.('levelUp'), 350);
+            root.sayGame?.(`목표 ${config.goal}회 달성! 정말 멋져요!`);
+            const st = q('[data-ms-stage]');
+            root.triggerGameFx?.('confetti', st);
+            root.setTimeout(() => root.triggerGameFx?.('confetti', st), 450);
+            root.setTimeout(() => root.triggerGameFx?.('confetti', st), 950);
+          } catch (_) {}
+          return;
+        }
         if (!next) {
           status = 'finished';
           root.DojangBGM?.stop?.();
@@ -303,6 +334,7 @@
         update();
         return;
       }
+      const celBox = q('#msGoalCelebration'); if (celBox) celBox.hidden = true;
       const resuming = status === 'paused';
       const begin = () => {
         if (!live() || (status !== 'preparing' && status !== 'paused')) return;

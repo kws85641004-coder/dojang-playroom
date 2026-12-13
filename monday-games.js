@@ -179,8 +179,8 @@
     }
 
     const ropeTime = ms => {
-      const value = Math.floor(Math.max(0, ms) / 10);
-      return `${Math.floor(value / 6000)}:${String(Math.floor(value / 100) % 60).padStart(2, '0')}.${String(value % 100).padStart(2, '0')}`;
+      const totalSec = Math.floor(Math.max(0, ms) / 1000);
+      return `${Math.floor(totalSec / 60)}:${String(totalSec % 60).padStart(2, '0')}`;
     };
     const currentRopeTime = () => ropeState === 'running' ? ropeElapsed + performance.now() - ropeStartedAt : ropeElapsed;
     const recordTime = () => Math.floor(currentRopeTime() / 10) * 10;
@@ -200,6 +200,11 @@
       clock.dataset.ropeElapsed = '';
       clock.setAttribute('role', 'timer');
       clock.setAttribute('aria-live', 'off');
+      const nextMetric = el('div', 'mg-metric mg-metric-next');
+      const nextVal = el('b', 'mg-rope-clock', '—');
+      nextVal.dataset.ropeChange = '';
+      nextMetric.append(el('span', '', '다음 동작까지'), nextVal);
+      display.querySelector('.mg-metrics').append(nextMetric);
       const content = el('div', 'mg-rope-content');
       const live = el('p', 'mg-rope-status', finished ? '오늘의 왕중왕' : phase ? ropePhaseText() : ropeState === 'paused' ? '일시정지' : ropeState === 'idle' ? '줄넘기 오래 뛰기' : '지금 동작');
       live.setAttribute('role', 'status');
@@ -220,17 +225,8 @@
       controlRow(controls, primary, btn('리셋', 'rope-reset', 'mg-button mg-secondary'));
       chips(controls, [ropeConfig?.order === 'ordered' || (!ropeConfig && options['rope-order'] === 'ordered') ? '적은 순서대로' : '랜덤 · 연속 중복 없음', `${ropeConfig?.interval || options['rope-interval']}초씩`, '마지막까지 도전']);
       if (ropePlayers.length && ropeState !== 'idle') renderRopeRoster(controls);
-      if (!ropePlayers.length && ropeState !== 'finished') {
-        const label = el('label', 'mg-field', '우승자 이름 · 선택');
-        const input = el('input', 'mg-input mg-single-input');
-        input.type = 'text'; input.maxLength = 80; input.dataset.field = 'rope-winner';
-        input.value = drafts['rope-winner']; input.placeholder = '마지막까지 남은 친구';
-        label.append(input); controls.append(label);
-        const finish = btn('우승 확정', 'rope-finish', 'mg-button mg-secondary mg-rope-finish');
-        finish.disabled = !['running', 'paused'].includes(ropeState);
-        controls.append(finish);
-      } else if (ropePlayers.length && ropeState !== 'finished') {
-        const finish = btn('남은 친구 공동 우승 · 경기 종료', 'rope-finish', 'mg-button mg-secondary mg-rope-finish');
+      if (ropeState !== 'finished') {
+        const finish = btn(ropePlayers.length ? '공동 우승 · 종료' : '우승 확정', 'rope-finish', 'mg-button mg-secondary mg-rope-finish');
         finish.disabled = !['running', 'paused'].includes(ropeState);
         controls.append(finish);
       }
@@ -254,8 +250,7 @@
       const meter = display.querySelector('.mg-stage-rule');
       meter.classList.add('mg-rope-meter'); meter.setAttribute('aria-hidden', 'true');
       meter.append(el('span', 'mg-rope-fill'));
-      const change = el('p', 'mg-rope-change'); change.dataset.ropeChange = '';
-      display.querySelector('.mg-display-footer').prepend(change);
+
       paintRope();
     }
     function renderRopeRoster(controls) {
@@ -297,7 +292,7 @@
       const fill = panel.querySelector('.mg-rope-fill');
       if (fill) fill.style.width = `${ropeConfig && active ? left / (ropeConfig.interval * 10) : 100}%`;
       const change = panel.querySelector('[data-rope-change]');
-      if (change) change.textContent = active ? `다음 동작까지 ${Math.ceil(left / 1000)}초${ropeState === 'paused' ? ' · 멈춤' : ''}` : ropeState === 'finished' ? '경기 완료' : '시작 안내 후 동작이 바뀌어요';
+      if (change) change.textContent = active ? `${Math.ceil(left / 1000)}초` : ropeState === 'finished' ? '완료' : '—';
       const preview = panel.querySelector('[data-rope-preview]');
       if (preview) preview.textContent = active && ropeConfig?.preview && ropeConfig.order === 'ordered' ? `다음 · ${ropeConfig.moves[(ropeMove + 1) % ropeConfig.moves.length]}` : '';
     }
@@ -410,11 +405,20 @@
         const longest = Math.max(...ropePlayers.map(player => player.outAt));
         const winners = standing.length ? standing : ropePlayers.filter(player => player.outAt === longest);
         ropeWinner = `${winners.map(player => player.name).join(' · ')}${winners.length > 1 ? ' 공동 우승' : ''}`;
-      } else ropeWinner = drafts['rope-winner'].trim() || '마지막까지 남은 친구';
+      } else ropeWinner = '🏆 우승 축하합니다! 🎉';
       ropeState = 'finished';
-      if (typeof window.clockAudio?.end === 'function') window.clockAudio.end('왕중왕전 종료! 끝까지 잘 뛰었어요.');
-      else sound('buzzer');
+      try {
+        window.playGameSound?.('fanfare');
+        if (typeof window.clockAudio?.end === 'function') window.clockAudio.end('왕중왕전 우승을 축하합니다!');
+        else sound('buzzer');
+      } catch (_) {}
       render();
+      try {
+        const winTitle = panel.querySelector('[data-rope-move]');
+        if (winTitle) winTitle.classList.add('is-rope-celebrate');
+        window.triggerGameFx?.('confetti', panel);
+        window.setTimeout(() => window.triggerGameFx?.('confetti', panel), 450);
+      } catch (_) {}
     }
     function resetRope() {
       captureDrafts(); stopTimer(); cancelRopePreparation(); window.clockAudio?.stop?.();

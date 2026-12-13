@@ -132,7 +132,8 @@
       q('#miClock').classList.toggle('mi-clock-ready', status === 'idle');
       q('#miPhase').textContent = finished ? '모두 완료!' : status === 'idle' ? '시작 준비' : preparing ? '준비 중' : phase === 'work' ? '운동' : '휴식';
       q('#miSessionState').textContent = status === 'paused' ? '일시정지' : phase === 'rest' && round === config.rounds - 1 ? '마지막 휴식' : preparing ? '준비 음성 후 2초 뒤 시작' : '';
-      q('[data-mi-stage]').className = `mi-stage mi-${preparing || status === 'idle' ? 'ready' : finished ? 'finished' : phase}`;
+      const miActive = status === 'running' || status === 'paused';
+      q('[data-mi-stage]').className = `mi-stage mi-${preparing || status === 'idle' ? 'ready' : finished ? 'finished' : phase}${miActive ? ' mi-is-active' : ''}`;
       q('#miExercise').textContent = exercise();
       q('#miExerciseLabel').textContent = phase === 'rest' ? '방금 한 운동 · 지금은 쉬어요' : '지금 할 운동';
       q('#miNext').textContent = finished ? '오늘의 운동을 모두 마쳤어요.' : round < config.rounds - 1 ? `다음 운동 · ${exercise(round + 1)}` : phase === 'rest' ? '마지막 휴식 · 이번 휴식을 마치면 모두 완료해요.' : config.rest ? '다음 · 마지막 휴식 후 모두 완료해요.' : '이번 운동을 마치면 모두 완료해요.';

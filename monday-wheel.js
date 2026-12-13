@@ -207,6 +207,7 @@
     const resultCaption = element('span', 'mw-result-caption');
     const resultValue = element('strong', 'mw-result-value');
     result.append(resultCaption, resultValue);
+    result.addEventListener('click', () => { if (result.classList.contains('mw-has-result')) result.classList.remove('mw-has-result'); });
     const spin = button('md-primary mw-primary', '룰렛 돌리기');
     spin.id = 'spinBtn'; // The shell's delegated draw effect intentionally uses this ID.
     spin.setAttribute('aria-describedby', prefix + '-status');

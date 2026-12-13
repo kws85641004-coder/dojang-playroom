@@ -2214,3 +2214,261 @@ body.ifirst-fixed-1610 #app[data-context="equipment"] .mg-root[data-game="bomb"]
 body.ifirst-fixed-1610 #app[data-context="equipment"] .mg-root[data-game="bomb"] .mg-giant {
   font-size: 200px !important; /* 1920x1080 TV(1.5x)에서 실제 300px */
 }
+
+/* =========================================================
+   주사위 잘림 방지 & 월요일 4개 프로그램 정밀 개선 (v14)
+   ========================================================= */
+
+/* 0) 주사위 잘림 방지: stage overflow visible + 중앙 위치 보정 */
+#app[data-context="equipment"] .mdice-stage {
+  overflow: visible !important;
+}
+body.ifirst-fixed-1610 #app[data-context="equipment"] .mdice-stage {
+  height: 350px !important;
+}
+#app[data-context="equipment"] .mdice-body {
+  top: 48% !important;
+}
+#app[data-context="equipment"] .mdice-shadow {
+  top: 84% !important;
+}
+
+/* 1) 월요일 인터벌: 상단 시작준비·하단 안내 삭제 / 버튼 가로 1열(음성 오른쪽) / 시작 후 운동명 크게 위 + 타이머 크게 아래 */
+#app .mi-state,
+#app .mi-preparation {
+  display: none !important;
+}
+#app .mi-stage {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+#app .mi-stage .mi-exercise-label {
+  display: none !important;
+}
+#app .mi-stage.mi-is-active #miExercise {
+  order: 1 !important;
+  font-size: clamp(54px, 9.5cqw, 140px) !important;
+  line-height: 1.12 !important;
+  font-weight: 950 !important;
+  color: #fde047 !important;
+  margin: 6px 0 8px !important;
+  text-align: center !important;
+  word-break: keep-all !important;
+}
+body.ifirst-fixed-1610 #app .mi-stage.mi-is-active #miExercise {
+  font-size: 112px !important;
+}
+#app .mi-stage.mi-is-active #miClock {
+  order: 2 !important;
+  font-size: clamp(64px, 11cqw, 150px) !important;
+  line-height: 1.02 !important;
+  margin: 4px 0 8px !important;
+}
+body.ifirst-fixed-1610 #app .mi-stage.mi-is-active #miClock {
+  font-size: 120px !important;
+}
+#app .mi-stage.mi-is-active #miNext {
+  order: 3 !important;
+}
+#app .mi-actions {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  justify-content: center !important;
+  align-items: center !important;
+  gap: 10px !important;
+  max-width: none !important;
+  width: 100% !important;
+}
+#app .mi-actions #miToggle { order: 1 !important; min-width: 150px !important; }
+#app .mi-actions #miReset { order: 2 !important; min-width: 130px !important; }
+#app .mi-actions .ifirst-timer-voice-btn { order: 3 !important; flex: 0 0 auto !important; min-height: 54px !important; }
+
+/* 2) 월요일 셔틀런(편도·왕복 공통): 불필요 텍스트·로딩바 삭제 + 숫자 스톱워치 크기 + 목표 달성 축하 팝업 */
+#app .ms-heading,
+#app .ms-direction,
+#app .ms-countdown,
+#app .ms-progress,
+#app .ms-phase,
+#app .ms-count-note,
+#app .ms-definition {
+  display: none !important;
+}
+#app .ms-stage {
+  position: relative !important;
+}
+#app .ms-round strong,
+#app #msRounds {
+  font-size: clamp(64px, min(22cqw, 30dvh), 300px) !important;
+  line-height: 1 !important;
+}
+body.ifirst-fixed-1610 #app .ms-round strong,
+body.ifirst-fixed-1610 #app #msRounds {
+  font-size: 200px !important; /* 1920x1080 TV(1.5x)에서 실제 300px */
+}
+@keyframes msGoalPop {
+  0% { transform: scale(0.72); opacity: 0; }
+  60% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+#app .ms-goal-celebration:not([hidden]) {
+  position: absolute !important;
+  inset: 10px !important;
+  z-index: 30 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 12px !important;
+  padding: 24px !important;
+  border-radius: 20px !important;
+  background: radial-gradient(circle at 50% 35%, rgba(250, 204, 21, 0.28), rgba(14, 17, 24, 0.96) 72%) !important;
+  border: 3px solid #facc15 !important;
+  box-shadow: 0 0 42px rgba(250, 204, 21, 0.45), 0 20px 50px rgba(0, 0, 0, 0.75) !important;
+  animation: msGoalPop 0.5s cubic-bezier(.18, .89, .32, 1.25) !important;
+  text-align: center !important;
+}
+#app .ms-goal-trophy { font-size: 76px !important; line-height: 1 !important; }
+#app .ms-goal-title { font-size: clamp(40px, 6vw, 76px) !important; font-weight: 950 !important; color: #fde047 !important; text-shadow: 0 4px 20px rgba(250, 204, 21, 0.55) !important; }
+#app .ms-goal-sub { margin: 0 !important; font-size: clamp(20px, 2.4vw, 30px) !important; font-weight: 850 !important; color: #ffffff !important; }
+#app .ms-goal-close { min-width: 140px !important; min-height: 48px !important; border-radius: 12px !important; border: 0 !important; background: #facc15 !important; color: #16141c !important; font-size: 19px !important; font-weight: 900 !important; cursor: pointer !important; }
+
+/* 3) 월요일 운동 룰렛: 룰렛 옆 원형 돌리기 버튼 + 하단 안내 텍스트 삭제 + 중앙 대형 결과 팝업 */
+#app .mw-play {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: clamp(20px, 3vw, 44px) !important;
+}
+#app .mw-status {
+  display: none !important;
+}
+#app .mw-result {
+  display: none !important;
+}
+#app .mw-result.mw-has-result {
+  position: absolute !important;
+  inset: 14px !important;
+  z-index: 25 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 12px !important;
+  padding: 24px 32px !important;
+  border-radius: 20px !important;
+  background: rgba(14, 17, 24, 0.94) !important;
+  border: 2px solid #a871ed !important;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.75) !important;
+  backdrop-filter: blur(8px) !important;
+  cursor: pointer !important;
+}
+#app .mw-result.mw-has-result .mw-result-caption {
+  display: none !important;
+}
+#app .mw-result.mw-has-result .mw-result-value {
+  font-size: clamp(64px, min(18cqw, 26dvh), 240px) !important;
+  line-height: 1.12 !important;
+  color: #fde047 !important;
+  font-weight: 950 !important;
+  text-align: center !important;
+  word-break: keep-all !important;
+  text-shadow: 0 4px 24px rgba(250, 204, 21, 0.45) !important;
+}
+body.ifirst-fixed-1610 #app .mw-result.mw-has-result .mw-result-value {
+  font-size: 165px !important; /* 1920x1080 TV(1.5x)에서 약 250px 대형 표시 */
+}
+#app .mw-play #spinBtn,
+#app .mw-play .mw-primary {
+  flex: 0 0 auto !important;
+  width: 152px !important;
+  height: 152px !important;
+  min-width: 152px !important;
+  min-height: 152px !important;
+  padding: 14px !important;
+  border-radius: 50% !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  font-size: 23px !important;
+  font-weight: 950 !important;
+  line-height: 1.2 !important;
+  box-shadow: 0 10px 28px rgba(168, 113, 237, 0.42), inset 0 2px 0 rgba(255, 255, 255, 0.28) !important;
+}
+
+/* 4) 월요일 줄넘기 왕중왕전: 메인 글씨 스톱워치 크기 + 위/아래 작은 텍스트·로딩바 삭제 + 가로 메트릭 3열 + 버튼 가로 1열 + 우승 축하 연출 */
+#app .mg-root[data-mode="rope"] .mg-rope-status,
+#app .mg-root[data-mode="rope"] .mg-rope-caption,
+#app .mg-root[data-mode="rope"] .mg-rope-next,
+#app .mg-root[data-mode="rope"] .mg-rope-meter,
+#app .mg-root[data-mode="rope"] .mg-stage-rule,
+#app .mg-root[data-mode="rope"] .mg-display-footer {
+  display: none !important;
+}
+#app .mg-root[data-mode="rope"] .mg-rope-move,
+#app .mg-root[data-mode="rope"] .mg-rope-move.is-idle {
+  font-size: clamp(64px, min(22cqw, 30dvh), 300px) !important;
+  line-height: 1.06 !important;
+  word-break: keep-all !important;
+}
+body.ifirst-fixed-1610 #app .mg-root[data-mode="rope"] .mg-rope-move,
+body.ifirst-fixed-1610 #app .mg-root[data-mode="rope"] .mg-rope-move.is-idle {
+  font-size: 190px !important; /* 1920x1080 TV(1.5x)에서 약 285px */
+}
+#app .mg-root[data-mode="rope"] .mg-metrics {
+  order: 2 !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 28px !important;
+  padding-bottom: 4px !important;
+}
+#app .mg-root[data-mode="rope"] .mg-metric {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: baseline !important;
+  justify-content: center !important;
+  gap: 10px !important;
+  text-align: center !important;
+}
+#app .mg-root[data-mode="rope"] .mg-metric span {
+  font-size: 18px !important;
+  color: #a3a9b5 !important;
+  font-weight: 800 !important;
+  white-space: nowrap !important;
+}
+#app .mg-root[data-mode="rope"] .mg-metric b,
+#app .mg-root[data-mode="rope"] .mg-rope-clock {
+  font-size: clamp(28px, 3.6vw, 44px) !important;
+  line-height: 1.1 !important;
+  font-variant-numeric: tabular-nums !important;
+  white-space: nowrap !important;
+}
+#app .mg-root[data-mode="rope"] .mg-controls {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+}
+#app .mg-root[data-mode="rope"] .mg-rope-finish {
+  grid-column: auto !important;
+  background: linear-gradient(135deg, #f59e0b, #fde047) !important;
+  color: #1a1408 !important;
+  border: 0 !important;
+}
+@keyframes ropeWinnerCelebrate {
+  0% { transform: scale(0.7); opacity: 0.3; }
+  55% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+#app .mg-root[data-mode="rope"] .mg-rope-move.is-rope-celebrate {
+  color: #fde047 !important;
+  font-size: clamp(48px, 7vw, 110px) !important;
+  text-shadow: 0 4px 28px rgba(250, 204, 21, 0.55) !important;
+  animation: ropeWinnerCelebrate 0.6s cubic-bezier(.18, .89, .32, 1.25) !important;
+}
