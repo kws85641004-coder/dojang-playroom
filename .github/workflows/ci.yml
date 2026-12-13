@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Block secret files
+        run: |
+          bad=$(git ls-files | grep -E '(^|/)\.env($|\.)|(^|/)credentials[^/]*$|(^|/)[^/]*secret[^/]*$' | grep -v '\.env\.example$' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::비밀 파일로 보이는 파일이 커밋돼 있습니다. 제거하고 키를 교체하세요:"
+            echo "$bad"
+            exit 1
+          fi
+
+      - name: Guard annual-timeline.js (Muse review required)
+        if: github.ref != 'refs/heads/main'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            base="$PR_BASE_SHA"
+          elif [ -n "$PUSH_BEFORE_SHA" ] && [ "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            base="$PUSH_BEFORE_SHA"
+          else
+            base="origin/main"
+          fi
+          if git diff --name-only "$base"...HEAD | grep -qx 'annual-timeline.js'; then
+            echo "::error::annual-timeline.js가 변경됐습니다. 이 파일은 서버 동기화/인증 코드가 있어 Muse 검수가 필요합니다. PR 설명에 변경 이유를 적고 Muse 검수를 받으세요."
+            exit 1
+          fi
+
+      - name: Check reduced-motion rule in dodge-pack.css
+        run: |
+          grep -q 'prefers-reduced-motion' dodge-pack.css
+          grep -q '#app .roy-friday-dodge .dp-card.is-selected' dodge-pack.css
+          grep -q 'animation: none !important' dodge-pack.css
+
+      - name: Check bomb game cleanup in monday-games.js
+        run: |
+          grep -q 'window.clearTimeout' monday-games.js
+          test "$(grep -c 'cancelBombPrep' monday-games.js)" -ge 2
+
+      - name: Run tests
+        run: npm test
