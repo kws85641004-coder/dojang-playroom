@@ -1552,3 +1552,138 @@ body.ifirst-fixed-1610 #app .kick-settings-overlay { position: absolute !importa
     padding: 16px 14px !important;
   }
 }
+
+/* =========================================================
+   전체 화면 16:9 TV 비율(1920x1080 / 1280x720) 와이드스크린 기준 통일
+   ========================================================= */
+#app .bar-inner,
+#app .main-content {
+  max-width: 1920px !important;
+}
+
+#app .bar-inner {
+  min-height: 62px !important;
+  padding: 6px clamp(14px, 1.5vw, 26px) !important;
+}
+
+#app .main-content,
+.classroom-fit .main-content {
+  padding: 10px clamp(12px, 1.4vw, 24px) 16px !important;
+}
+
+#app .utility-topline {
+  margin-bottom: 10px !important;
+}
+
+#app .reference-day-banner {
+  padding: 0 0 10px !important;
+  margin-bottom: 12px !important;
+}
+
+/* 홈 화면 & 폴더 팝업: 16:9 TV 와이드 1화면 맞춤 */
+#app .room-home {
+  width: min(1760px, 100%) !important;
+  padding-block: clamp(8px, 1.8dvh, 22px) !important;
+}
+
+#app .room-dialog {
+  width: min(1480px, 96vw) !important;
+}
+
+@media (min-width: 1180px) {
+  #app .room-choice-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 14px !important;
+  }
+  #app .room-choice {
+    min-height: 190px !important;
+  }
+}
+
+/* 장비실 8개 화면: 16:9 TV(1920x1080 · 1280x720) 1화면 비율(dvh 연동) */
+#app[data-context="equipment"] .ts-root .ts-digits {
+  font-size: clamp(64px, min(22cqw, 30dvh), 300px) !important;
+  line-height: 1 !important;
+}
+
+#app[data-context="equipment"] .reference-timer .timer-value {
+  font-size: clamp(60px, min(14cqw, 22dvh), 210px) !important;
+  margin: 4px 0 8px !important;
+}
+
+#app[data-context="equipment"] .mdice-stage {
+  height: clamp(165px, 26dvh, 270px) !important;
+}
+
+#app[data-context="equipment"] .reference-random .random-name-result {
+  min-height: clamp(115px, 19dvh, 200px) !important;
+  font-size: clamp(48px, min(11cqw, 16dvh), 160px) !important;
+}
+
+#app[data-context="equipment"] .mg-stage {
+  min-height: clamp(165px, 26dvh, 280px) !important;
+}
+
+#app[data-context="equipment"] .wifi-qr-frame img {
+  width: clamp(150px, 23dvh, 250px) !important;
+}
+
+#app[data-context="equipment"] .vt-map-stage {
+  min-height: clamp(320px, 56dvh, 660px) !important;
+}
+
+/* 월요일 수업(셔틀런 · 운동 룰렛 · 인터벌 · 줄넘기 왕중왕전): 16:9 전체 폭 + 세로 비율 */
+#app .ms-shuttle,
+#app .mw-root {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+}
+
+#app .mi-digit,
+#app .mi-ready .mi-digit {
+  font-size: clamp(64px, min(18cqw, 25dvh), 240px) !important;
+}
+
+#app .mg-root[data-mode="rope"] .mg-stage {
+  min-height: clamp(175px, 28dvh, 300px) !important;
+  padding-block: 10px !important;
+}
+
+/* 수요일 품새 스튜디오: 16:9 TV에서 사진·퀴즈가 세로로 넘치지 않도록 dvh 비율 보정 */
+#app .ps-studio .ps-detail-photo {
+  height: clamp(220px, 38dvh, 410px) !important;
+  min-height: 210px !important;
+}
+
+#app .ps-care-photos {
+  height: clamp(260px, 46dvh, 510px) !important;
+  min-height: 250px !important;
+}
+
+#app .ps-quiz-card {
+  min-height: clamp(230px, 40dvh, 430px) !important;
+}
+
+#app .ps-quiz-answer-photo,
+#app .ps-look-photo {
+  height: clamp(220px, 39dvh, 420px) !important;
+  min-height: 210px !important;
+}
+
+/* 목요일 QR 게임 3종(보스 격파 · 릴레이 대결 · 파워 대결) & 겨루기: 16:9 풀 와이드 */
+#app .br-root,
+#app .rr-root,
+#app .pb-root {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+}
+
+#app .br-stage {
+  min-height: clamp(220px, 34dvh, 380px) !important;
+}
+
+#app .pb-clash-arena {
+  max-width: min(1400px, 100%) !important;
+}
