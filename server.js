@@ -4,6 +4,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { handleContest } = require('./poomsae-contest-api');
 const { handleAnnualFitness } = require('./annual-fitness');
+const { handleAnnualTimeline } = require('./annual-timeline-api');
 const { createVehicleTracker } = require('./vehicle-tracker-api');
 const { createFaceStore, profileId, metadata: faceMetadata, faceError, MAX_BODY_BYTES: FACE_BODY_BYTES } = require('./face-profiles');
 
@@ -949,6 +950,10 @@ const server = http.createServer(async (req, res) => {
         json, readBody, readValues, writeValues, getSheetMetadata, ensureDataTab, appendValues,
         sheetsRequest, spreadsheetEndpoint, loadRoster, resolveSpreadsheetId, listConfiguredSheets,
         koreanDate: () => today, isValidDateString
+      })) return;
+      if (url.pathname === '/api/spec/timeline' && await handleAnnualTimeline(req, res, url, {
+        json, readBody, readValues, writeValues, getSheetMetadata, ensureDataTab, appendValues,
+        resolveSpreadsheetId, listConfiguredSheets
       })) return;
 
       if (req.method === 'GET' && url.pathname === '/api/spec/roster') {

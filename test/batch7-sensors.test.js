@@ -258,7 +258,7 @@ test('launchers open only one modal; close, backdrop, Escape and Tab preserve mo
 
 async function server(t) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'batch7-sensors-'));
-  for (const file of ['server.js', 'poomsae-contest-api.js', 'annual-fitness.js', 'vehicle-tracker-api.js', 'face-profiles.js']) fs.copyFileSync(path.join(repo, file), path.join(directory, file));
+  for (const file of ['server.js', 'poomsae-contest-api.js', 'annual-fitness.js', 'annual-timeline-api.js', 'vehicle-tracker-api.js', 'face-profiles.js']) fs.copyFileSync(path.join(repo, file), path.join(directory, file));
   fs.writeFileSync(path.join(directory, 'index.html'), '<!doctype html><title>isolated sensor tests</title>');
   const reserve = net.createServer(); await new Promise(resolve => reserve.listen(0, '127.0.0.1', resolve));
   const port = reserve.address().port; await new Promise(resolve => reserve.close(resolve));

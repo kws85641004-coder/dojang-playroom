@@ -3053,3 +3053,217 @@ body.ifirst-fixed-1610 {
   padding-top: 18px !important;
   border-top: var(--ifirst-divider) !important;
 }
+
+
+/* =========================================================
+   v16: 장비실·월요일 전체 버튼 1열 고정 + 텍스트 크기 통일 + 좌우 여백 최소화 + 타이머 로딩바 제거
+   ========================================================= */
+
+/* 1) 타이머: 아래 로딩바 삭제 + 11개 버튼 무조건 1열(grid-row:1) + 텍스트 크기 통일 + 좌우 폭 최소화 */
+#app[data-context="equipment"] .reference-timer .timer-progress {
+  display: none !important;
+}
+#app[data-context="equipment"] .reference-timer .rt-settings {
+  display: grid !important;
+  grid-template-columns: auto auto auto !important;
+  justify-content: center !important;
+  align-items: center !important;
+  gap: 8px 8px !important;
+  padding-top: 16px !important;
+  border-top: var(--ifirst-divider) !important;
+}
+#app[data-context="equipment"] .reference-timer .mode-toggle {
+  grid-row: 1 !important;
+  grid-column: 1 !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  gap: 6px !important;
+}
+#app[data-context="equipment"] .reference-timer .timer-presets {
+  grid-row: 1 !important;
+  grid-column: 2 !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  gap: 6px !important;
+}
+#app[data-context="equipment"] .reference-timer .timer-controls {
+  grid-row: 1 !important;
+  grid-column: 3 !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  gap: 6px !important;
+}
+#app[data-context="equipment"] .reference-timer .mode-toggle button,
+#app[data-context="equipment"] .reference-timer .timer-presets button,
+#app[data-context="equipment"] .reference-timer .timer-controls button {
+  flex: 0 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 50px !important;
+  min-height: 50px !important;
+  padding: 0 12px !important;
+  border-radius: 12px !important;
+  font-size: 16px !important;
+  font-weight: 850 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+}
+#app[data-context="equipment"] .reference-timer .rt-adjust {
+  grid-row: 2 !important;
+  grid-column: 1 / -1 !important;
+  display: flex !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  margin-top: 22px !important;
+}
+#app[data-context="equipment"] .reference-timer .rt-custom {
+  grid-row: 3 !important;
+  grid-column: 1 / -1 !important;
+  margin-top: 10px !important;
+}
+
+/* 2) 스톱워치: 5개 버튼 1열 + 동일 텍스트 크기(17px) + 텍스트 폭에 맞춘 컴팩트 패딩 */
+#app[data-context="equipment"] .ts-panel {
+  grid-template-columns: auto auto !important;
+  justify-content: center !important;
+  gap: 10px 8px !important;
+}
+#app[data-context="equipment"] .ts-options {
+  grid-row: 1 !important;
+  grid-column: 1 !important;
+}
+#app[data-context="equipment"] .ts-actions {
+  grid-row: 1 !important;
+  grid-column: 2 !important;
+}
+#app[data-context="equipment"] .ts-mode,
+#app[data-context="equipment"] .ts-voice,
+#app[data-context="equipment"] .ts-actions button,
+#app[data-context="equipment"] .ts-actions .ts-reset {
+  flex: 0 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 52px !important;
+  min-height: 52px !important;
+  padding: 0 16px !important;
+  border-radius: 12px !important;
+  font-size: 17px !important;
+  font-weight: 850 !important;
+  white-space: nowrap !important;
+}
+
+/* 3) 주사위: 개수 + 굴리기 1열 + 동일 텍스트 크기(17px) + 과도한 가로 폭 제거 */
+#app[data-context="equipment"] .mdice-console {
+  grid-template-columns: auto auto !important;
+  justify-content: center !important;
+  gap: 10px 10px !important;
+}
+#app[data-context="equipment"] .mdice-countpanel {
+  grid-row: 1 !important;
+  grid-column: 1 !important;
+  height: 52px !important;
+  min-height: 52px !important;
+}
+#app[data-context="equipment"] .mdice-count {
+  min-width: 0 !important;
+  padding: 0 14px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  font-size: 17px !important;
+  font-weight: 850 !important;
+}
+#app[data-context="equipment"] .mdice-roll {
+  grid-row: 1 !important;
+  grid-column: 2 !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 52px !important;
+  min-height: 52px !important;
+  padding: 0 22px !important;
+  border-radius: 12px !important;
+  font-size: 17px !important;
+  font-weight: 850 !important;
+}
+
+/* 4) 추첨·조 편성: 모드 전환 + 추첨/지우기 1열 + 동일 텍스트 크기(17px) + 컴팩트 폭 */
+#app[data-context="equipment"] .reference-random .random-settings {
+  grid-template-columns: auto auto !important;
+  justify-content: center !important;
+  gap: 10px 8px !important;
+}
+#app[data-context="equipment"] .reference-random .random-mode-switch {
+  grid-row: 1 !important;
+  grid-column: 1 !important;
+}
+#app[data-context="equipment"] .reference-random .random-primary-row {
+  grid-row: 1 !important;
+  grid-column: 2 !important;
+}
+#app[data-context="equipment"] .reference-random .random-mode-switch button,
+#app[data-context="equipment"] .reference-random .random-primary-row button {
+  flex: 0 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 52px !important;
+  min-height: 52px !important;
+  padding: 0 18px !important;
+  border-radius: 12px !important;
+  font-size: 17px !important;
+  font-weight: 850 !important;
+}
+
+/* 5) 반응 도전 · 폭탄 게임 · 줄넘기 왕중왕전: 1열 중앙 정렬 + 동일 텍스트 크기(18px) + 컴팩트 폭 */
+#app .mg-root .mg-controls {
+  justify-content: center !important;
+  flex-wrap: nowrap !important;
+  gap: 10px !important;
+}
+#app .mg-root .mg-controls button {
+  flex: 0 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 52px !important;
+  min-height: 52px !important;
+  padding: 0 22px !important;
+  border-radius: 12px !important;
+  font-size: 18px !important;
+  font-weight: 850 !important;
+}
+
+/* 6) 월요일 인터벌: 3버튼 1열 중앙 정렬 + 동일 텍스트 크기(18px) + 컴팩트 폭 */
+#app .mi-actions {
+  justify-content: center !important;
+  flex-wrap: nowrap !important;
+  gap: 10px !important;
+}
+#app .mi-actions #miToggle,
+#app .mi-actions #miReset,
+#app .mi-actions .ifirst-timer-voice-btn {
+  flex: 0 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 52px !important;
+  min-height: 52px !important;
+  padding: 0 20px !important;
+  border-radius: 12px !important;
+  font-size: 18px !important;
+  font-weight: 850 !important;
+}
+
+/* 7) 월요일 셔틀런(편도·왕복): 1열 중앙 정렬 + 동일 텍스트 크기(18px) + 컴팩트 폭 */
+#app .ms-actions {
+  justify-content: center !important;
+  flex-wrap: nowrap !important;
+  gap: 10px !important;
+}
+#app .ms-actions button {
+  flex: 0 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 52px !important;
+  min-height: 52px !important;
+  padding: 0 24px !important;
+  border-radius: 12px !important;
+  font-size: 18px !important;
+  font-weight: 850 !important;
+}

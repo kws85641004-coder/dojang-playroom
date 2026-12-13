@@ -785,6 +785,11 @@ function showView(view){
       state.instrumentCleanup=typeof cleanup==='function'?cleanup:()=>cleanup?.close?.();
       return;
     }
+    if(state.instrument==='timeline'){
+      const cleanup=window.DojangAnnualTimeline?.mount($('#activityRoot'));
+      state.instrumentCleanup=typeof cleanup==='function'?cleanup:()=>cleanup?.close?.();
+      return;
+    }
     const records=state.instrument==='records';
     const result=records?window.MondayRecords?.mount($('#activityRoot')):window.MondayGames?.mount($('#activityRoot'),{mode:'equipment',equipment:true,tab:state.instrument});
     state.instrumentCleanup=typeof result==='function'?result:()=>result?.close?.();return;
@@ -863,7 +868,7 @@ function bindReferenceToolNav(host){host.querySelectorAll('[data-reference-tool]
 window.referenceToolNavHtml=referenceToolNavHtml;
 window.bindReferenceToolNav=bindReferenceToolNav;
 function operationsNavHtml(current){
-  return `<nav class="reference-tool-nav operations-nav" aria-label="출석 기록">${[['attendance','출석 체크'],['facequeue','얼굴출석 대기'],['spec','스펙쌓기'],['records','줄넘기 기록실'],['kiosk','입구 키오스크']].map(([id,title])=>`<button type="button" data-operation="${id}" aria-pressed="${id===current}">${title}</button>`).join('')}</nav>`;
+  return `<nav class="reference-tool-nav operations-nav" aria-label="출석 기록">${[['attendance','출석 체크'],['facequeue','얼굴출석 대기'],['spec','스펙쌓기'],['records','줄넘기 기록실'],['timeline','연간 타임라인'],['kiosk','입구 키오스크']].map(([id,title])=>`<button type="button" data-operation="${id}" aria-pressed="${id===current}">${title}</button>`).join('')}</nav>`;
 }
 function bindOperationsNav(host){host.querySelectorAll('[data-operation]').forEach(button=>button.onclick=()=>window.openClassTool(button.dataset.operation));}
 window.operationsNavHtml=operationsNavHtml;
@@ -890,9 +895,9 @@ window.openClassroomDay=(day)=>{
 window.openClassTool=(tab)=>{
   if(tab==='teams')return window.openToolboxUtility('random',{context:'equipment'});
   if(tab==='kiosk'){location.href='/face-kiosk';return;}
-  if(!['attendance','facequeue','spec','records'].includes(tab))return;
+  if(!['attendance','facequeue','spec','records','timeline'].includes(tab))return;
   state.navigationContext='operations';returnView='home';
-  if(tab==='records'){state.instrument='records';showView('instrument');return;}
+  if(tab==='records'||tab==='timeline'){state.instrument=tab;showView('instrument');return;}
   classTools.utility=null;classTools.tab=tab;showView('toolbox');
 };
 window.openMondayProgram=(tab)=>{
@@ -923,6 +928,7 @@ const roomCatalog={
   ['얼굴출석 대기','입구에서 도착한 친구들을 수업부에 배정해요.','grid','#55c9e8','class:facequeue'],
   ['스펙쌓기','아이들의 체력과 성장 기록을 모아요.','star','#f7be30','class:spec'],
   ['줄넘기 기록실','측정 · 개인 최고 · 검색과 순위를 한곳에서.','shoe','#2cbe7c','class:records'],
+  ['연간 타임라인','월별 프로그램·행사 계획과 참여 인원을 한눈에 기록해요.','star','#38bdf8','class:timeline'],
   ['입구 키오스크','입구 기기에서 얼굴 등록과 출석을 시작해요.','gi','#a871ed','class:kiosk']]}
 };
 let roomReturnFocus=null;
