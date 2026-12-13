@@ -147,7 +147,7 @@ test('reaction runs continuously at each requested random speed, displays moveme
   for (const [choice, minimum, maximum] of [['normal', 1000, 3000], ['quick', 300, 1000], ['slow', 3000, 5000]]) {
     for (const sample of [0, 0.999999]) {
       const h = harness({ nativeAudio: true }); h.mount(); h.option('signal-delay', choice); h.random.push(0, sample);
-      assert.equal(h.q('[data-option="signal-duration"]').value, '1');
+      assert.equal(h.q('[data-option="signal-duration"]').value, '60');
       h.click('signal-start'); assert.equal(h.q('.mg-display').dataset.state, 'preparing');
       assert.equal(h.preparations[0].seconds, 60); assert.equal(h.preparations[0].callbacks.gapMs, 1000);
       h.ready(); assert.equal(h.q('.mg-display').dataset.state, 'show');
@@ -182,25 +182,25 @@ test('continuous reaction and fresh rounds avoid immediate repeats; a single mov
 });
 
 test('duration validates before preparing; exact timer expiry ends once without another action', () => {
-  for (const value of ['', 0, -1, 0.05, 1.01, 61, 'NaN', 'Infinity']) {
+  for (const value of ['', 0, -10, 5, 15, 61, 610, 'NaN', 'Infinity']) {
     const h = harness({ nativeAudio: true }); h.mount(); h.option('signal-duration', value); h.click('signal-start');
     assert.equal(h.preparations.length, 0); assert.equal(h.jobs.size, 0);
     assert.equal(h.q('.mg-display').dataset.state, 'idle'); assert.ok(h.q('.mg-warning'));
   }
-  const h = harness({ nativeAudio: true }); h.mount(); h.option('signal-duration', 0.1);
-  h.click('signal-start'); h.tick(30000); assert.equal(h.q('[role="timer"]').textContent, '남은 시간 0:06');
-  h.ready(); h.tick(5975); assert.equal(h.q('.mg-display').dataset.state, 'show');
+  const h = harness({ nativeAudio: true }); h.mount(); h.option('signal-duration', 10);
+  h.click('signal-start'); h.tick(30000); assert.equal(h.q('[role="timer"]').textContent, '남은 시간 0:10');
+  h.ready(); h.tick(9975); assert.equal(h.q('.mg-display').dataset.state, 'show');
   const draws = h.effects.length;
   h.tick(25); assert.equal(h.q('.mg-display').dataset.state, 'finished');
   assert.equal(h.q('[role="timer"]').textContent, '남은 시간 0:00');
   assert.equal(h.effects.length, draws); assert.equal(h.jobs.size, 0);
   assert.equal(h.audioCalls.filter(([kind]) => kind === 'end').length, 1);
   h.tick(60000); assert.equal(h.audioCalls.filter(([kind]) => kind === 'end').length, 1);
-  h.click('signal-start'); assert.equal(h.preparations.at(-1).seconds, 6);
+  h.click('signal-start'); assert.equal(h.preparations.at(-1).seconds, 10);
 });
 
 test('pause/resume freezes both remaining duration and next random movement; stop does not buzz', () => {
-  const h = harness({ nativeAudio: true }); h.mount(); h.option('signal-duration', 0.1);
+  const h = harness({ nativeAudio: true }); h.mount(); h.option('signal-duration', 10);
   h.random.push(0, 0); h.click('signal-start'); h.ready(); h.tick(400); h.click('signal-pause');
   const title = h.q('.mg-signal-movement').textContent, time = h.q('[role="timer"]').textContent;
   assert.equal(h.q('.mg-display').dataset.state, 'paused'); assert.equal(h.jobs.size, 0);
@@ -213,7 +213,7 @@ test('pause/resume freezes both remaining duration and next random movement; sto
   assert.equal(h.audioCalls.filter(([kind]) => kind === 'end').length, 0);
   assert.equal(h.jobs.size, 0); assert.equal(h.q('[data-action="signal-add"]').disabled, false);
   h.click('signal-reset'); assert.equal(h.q('.mg-display').dataset.state, 'idle');
-  assert.equal(h.q('[data-option="signal-duration"]').value, '0.1');
+  assert.equal(h.q('[data-option="signal-duration"]').value, '10');
 });
 
 test('explicit add, edit, save, cancel and delete persist across mounts and escape text', () => {
@@ -286,12 +286,12 @@ test('reaction preparation cancel and every departure invalidate native callback
 });
 
 test('reaction fallback preparation is cancellable and uses end buzzer without native audio', () => {
-  const h = harness(); h.mount(); h.option('signal-duration', 0.1); h.click('signal-start');
+  const h = harness(); h.mount(); h.option('signal-duration', 10); h.click('signal-start');
   const stale = h.allJobs.at(-1); h.click('signal-pause'); stale.fn(); h.tick(10000);
   assert.equal(h.jobs.size, 0); assert.equal(h.q('.mg-display').dataset.state, 'paused');
   h.click('signal-pause'); h.tick(2399); assert.equal(h.q('.mg-display').dataset.state, 'preparing');
   h.tick(1); assert.equal(h.q('.mg-display').dataset.state, 'show');
-  h.tick(6000); assert.equal(h.q('.mg-display').dataset.state, 'finished');
+  h.tick(10000); assert.equal(h.q('.mg-display').dataset.state, 'finished');
   assert.equal(h.effects.filter(kind => kind === 'buzzer').length, 1);
   h.tick(10000); assert.equal(h.effects.filter(kind => kind === 'buzzer').length, 1);
 });

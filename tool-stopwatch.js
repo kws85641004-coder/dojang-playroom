@@ -3,9 +3,8 @@
   'use strict';
   let activeClose = null;
   const format = ms => {
-    const value = Math.max(0, ms);
-    const seconds = Math.floor(value / 1000);
-    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}.${String(Math.floor(value / 10) % 100).padStart(2, '0')}`;
+    const seconds = Math.floor(Math.max(0, ms) / 1000);
+    return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
   };
   const phaseLabel = phase => phase === 'start' ? '시작!' : phase === 'gap' ? '준비 중' : '준비…';
   function close() { const fn = activeClose; activeClose = null; fn?.(); }
@@ -20,7 +19,7 @@
     root.setAttribute('aria-label', '스톱워치');
     root.innerHTML = `<header class="ts-heading"><h2>스톱워치</h2></header>
       <div class="ts-layout">
-        <div class="ts-display"><div class="ts-clock" role="timer" aria-live="off"><span class="ts-digits">0:00.00</span></div><p class="ts-phase" role="status" aria-live="polite"></p></div>
+        <div class="ts-display"><div class="ts-clock" role="timer" aria-live="off"><span class="ts-digits">00:00</span></div><p class="ts-phase" role="status" aria-live="polite"></p></div>
         <div class="ts-panel">
           <div class="ts-options"><span class="ts-mode">◷ 기록 재기</span><label class="ts-voice"><input type="checkbox" data-ts-voice checked><span>10초마다 음성</span></label></div>
           <div class="ts-actions"><button type="button" data-ts="toggle" class="ts-primary" data-suppress-game-speech>시작</button><button type="button" data-ts="lap" class="ts-lap" disabled>▦ 기록</button><button type="button" data-ts="reset" class="ts-reset">리셋</button></div>

@@ -834,6 +834,7 @@ function drawClassToolContent() {
       $('#resetRandomName').onclick = () => {
         t.drawn = ''; t.groups = [];
         $('#randomNameResult').textContent = '?';
+        window.hideIfirstResultPopup?.($('.reference-random .random-display'));
         paintGroups();
       };
       el.querySelectorAll('[data-load-att]').forEach(button => {
@@ -885,6 +886,7 @@ function drawClassToolContent() {
         }
         window.playGameSound?.('rouletteWin');
         window.triggerGameFx?.('confetti', resEl);
+        window.showIfirstResultPopup?.($('.reference-random .random-display'), selected, '오늘의 주인공 당첨!', '#a855f7');
       };
       $('#splitTeams').onclick = () => {
         const names = namesFromText();

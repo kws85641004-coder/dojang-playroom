@@ -255,11 +255,11 @@ test('batch7: stopwatch waits for preparation audio, then preserves precise paus
     const click = name => { const node = h.q(`[data-ts="${name}"]`); h.q('.ts-root').emit('click', { target: node }); };
     click('toggle'); assert.equal(h.q('[data-ts="toggle"]').textContent, '일시정지');
     if (sound) { assert.equal(h.preparations.at(-1).gapMs, 1000); h.finishPreparation(); } else h.advance(3000);
-    h.advance(1234); click('lap'); click('toggle'); assert.equal(h.q('.ts-digits').textContent, '0:01.23');
-    h.advance(10000); click('toggle'); if (sound) h.finishPreparation(); else h.advance(3000); h.advance(8766); click('toggle'); assert.equal(h.q('.ts-digits').textContent, '0:10.00');
+    h.advance(1234); click('lap'); click('toggle'); assert.equal(h.q('.ts-digits').textContent, '00:01');
+    h.advance(10000); click('toggle'); if (sound) h.finishPreparation(); else h.advance(3000); h.advance(8766); click('toggle'); assert.equal(h.q('.ts-digits').textContent, '00:10');
     assert.equal(h.q('.ts-laps').children.length, 1);
-    click('reset'); assert.equal(h.q('.ts-digits').textContent, '0:00.00'); assert.equal(h.q('.ts-laps').children.length, 0);
-    click('toggle'); if (sound) h.finishPreparation(); else h.advance(3000); h.advance(1000); click('toggle'); assert.equal(h.q('.ts-digits').textContent, '0:01.00'); h.window.ToolStopwatch.close(); assert.equal(h.jobs.size, 0);
+    click('reset'); assert.equal(h.q('.ts-digits').textContent, '00:00'); assert.equal(h.q('.ts-laps').children.length, 0);
+    click('toggle'); if (sound) h.finishPreparation(); else h.advance(3000); h.advance(1000); click('toggle'); assert.equal(h.q('.ts-digits').textContent, '00:01'); h.window.ToolStopwatch.close(); assert.equal(h.jobs.size, 0);
   }
 });
 

@@ -3622,3 +3622,196 @@ body.ifirst-fixed-1610 #app[data-context="equipment"] .mg-controls,
   padding-top: 14px !important;
   margin-top: 0 !important;
 }
+
+/* =========================================================
+   v23: 장비실 6종 완성도 마감
+   - 장비실 왼쪽 상단 작은 화면 이름 삭제
+   - 타이머 경과/전체 시간 문구 삭제
+   - 반응 도전 아래 막대바 삭제 + 폭탄 게임 중복 흰선(mg-display-footer/mg-stage-rule) 삭제
+   - 6개 화면 메인 숫자·텍스트·결과 텍스트 크기 조 편성 기준(200px / TV 300px) 통일
+   - 추첨·반응도전·폭탄게임 하단 버튼 주사위 형식(1열 컴팩트 52px + 옵션 필) 통일
+   - 결과/시간 종료 대형 팝업(.ifirst-result-popup) 주사위 팝업 스타일 통일
+   ========================================================= */
+
+/* 1) 장비실 왼쪽 상단 작은 화면 이름 전체 삭제 */
+#app[data-context="equipment"] .reference-timer .rt-label,
+#app[data-context="equipment"] .ts-heading,
+#app[data-context="equipment"] .mdice-displayhead,
+#app[data-context="equipment"] .mdice-panelhead,
+#app[data-context="equipment"] .reference-random .random-heading h2,
+#app[data-context="equipment"] .mg-kicker,
+#app[data-context="equipment"] .mg-control-title {
+  display: none !important;
+}
+#app[data-context="equipment"] .reference-random .random-heading {
+  justify-content: flex-end !important;
+}
+
+/* 2) 타이머 좌우 하단 '경과 시간 / 전체 시간' 삭제 */
+#app[data-context="equipment"] .reference-timer .timer-progress-caption {
+  display: none !important;
+}
+
+/* 3) 반응 도전 아래 막대바 & 폭탄 게임 중복 흰선(2줄 -> 1줄) 삭제 */
+#app[data-context="equipment"] .mg-display-footer,
+#app[data-context="equipment"] .mg-stage-rule {
+  display: none !important;
+}
+
+/* 4) 장비실 6개 화면 메인 숫자/텍스트 & 결과 텍스트 크기 = 조 편성(200px / TV 300px) 통일 */
+#app[data-context="equipment"] .reference-timer .timer-value,
+#app[data-context="equipment"] .ts-root .ts-digits,
+#app[data-context="equipment"] .reference-random .random-name-result,
+#app[data-context="equipment"] .mg-root[data-game="signal"] .mg-signal-movement,
+#app[data-context="equipment"] .mg-root[data-game="bomb"] .mg-giant,
+#app[data-context="equipment"] .mdice-result.is-popup-open .mdice-sum {
+  font-size: clamp(64px, min(22cqw, 30dvh), 300px) !important;
+  line-height: 1.04 !important;
+  font-weight: 950 !important;
+}
+body.ifirst-fixed-1610 #app[data-context="equipment"] .reference-timer .timer-value,
+body.ifirst-fixed-1610 #app[data-context="equipment"] .ts-root .ts-digits,
+body.ifirst-fixed-1610 #app[data-context="equipment"] .reference-random .random-name-result,
+body.ifirst-fixed-1610 #app[data-context="equipment"] .mg-root[data-game="signal"] .mg-signal-movement,
+body.ifirst-fixed-1610 #app[data-context="equipment"] .mg-root[data-game="bomb"] .mg-giant,
+body.ifirst-fixed-1610 #app[data-context="equipment"] .mdice-result.is-popup-open .mdice-sum {
+  font-size: 200px !important; /* 1920x1080 TV(1.5x)에서 실제 300px */
+  line-height: 1.04 !important;
+}
+#app[data-context="equipment"] .mg-root[data-game="signal"] .mg-signal-clock {
+  font-size: 28px !important;
+  font-weight: 800 !important;
+  color: #aeb4c1 !important;
+  margin: 12px 0 0 !important;
+}
+
+/* 5) 추첨·조 편성 / 반응 도전 / 폭탄 게임 하단 버튼을 주사위 버튼 형식(52px 1열 + 필 그룹)으로 통일 */
+#app[data-context="equipment"] .reference-random .random-mode-switch {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: 52px !important;
+  min-height: 52px !important;
+  padding: 0 8px !important;
+  border-radius: 12px !important;
+  background: #1d212b !important;
+  border: 1px solid #2b3140 !important;
+}
+#app[data-context="equipment"] .reference-random .random-mode-switch button {
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 16px !important;
+  border-radius: 99px !important;
+  font-size: 16px !important;
+  font-weight: 850 !important;
+  border: 0 !important;
+}
+#app[data-context="equipment"] .reference-random .random-primary-row button {
+  height: 52px !important;
+  min-height: 52px !important;
+  padding: 0 22px !important;
+  border-radius: 12px !important;
+  font-size: 17px !important;
+  font-weight: 850 !important;
+}
+
+/* 반응 도전 10초 단위 시간 조절 필 (주사위 개수 필과 동일 규격) */
+#app[data-context="equipment"] .mg-duration-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  height: 52px !important;
+  min-height: 52px !important;
+  padding: 0 12px !important;
+  border-radius: 12px !important;
+  background: #1d212b !important;
+  border: 1px solid #2b3140 !important;
+  white-space: nowrap !important;
+}
+#app[data-context="equipment"] .mg-duration-pill strong {
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  color: #aeb4c1 !important;
+  margin-right: 2px !important;
+}
+#app[data-context="equipment"] .mg-duration-pill .mg-dur-btn {
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 12px !important;
+  border-radius: 99px !important;
+  border: 0 !important;
+  background: #2a303e !important;
+  color: #f3f2e9 !important;
+  font-size: 15px !important;
+  font-weight: 850 !important;
+  cursor: pointer !important;
+}
+#app[data-context="equipment"] .mg-duration-pill .mg-dur-btn:disabled {
+  opacity: 0.4 !important;
+  cursor: not-allowed !important;
+}
+#app[data-context="equipment"] .mg-duration-pill .mg-dur-val {
+  min-width: 62px !important;
+  text-align: center !important;
+  font-size: 17px !important;
+  font-weight: 900 !important;
+  color: #fde047 !important;
+}
+#app[data-context="equipment"] .mg-control-row > button {
+  height: 52px !important;
+  min-height: 52px !important;
+  padding: 0 22px !important;
+  border-radius: 12px !important;
+  font-size: 17px !important;
+  font-weight: 850 !important;
+}
+
+/* 6) 주사위 결과 팝업과 동일한 대형 결과/종료 팝업(.ifirst-result-popup) */
+#app .ifirst-result-popup {
+  position: absolute !important;
+  inset: 10px 12px !important;
+  z-index: 30 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 14px !important;
+  padding: 20px 28px !important;
+  border-radius: 18px !important;
+  background: rgba(14, 17, 24, 0.94) !important;
+  border: 2px solid var(--ifirst-popup-accent, #2cbe7c) !important;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.72) !important;
+  backdrop-filter: blur(8px) !important;
+  cursor: pointer !important;
+  text-align: center !important;
+}
+#app .ifirst-popup-title {
+  font-size: clamp(64px, min(16cqw, 26dvh), 200px) !important;
+  line-height: 1.05 !important;
+  font-weight: 950 !important;
+  color: #fde047 !important;
+  text-shadow: 0 4px 24px rgba(250, 204, 21, 0.45) !important;
+  word-break: keep-all !important;
+}
+body.ifirst-fixed-1610 #app .ifirst-popup-title {
+  font-size: 170px !important;
+}
+body.ifirst-fixed-1610 #app .ifirst-popup-title.is-short {
+  font-size: 200px !important; /* 조 편성 텍스트와 동일 크기 */
+}
+#app .ifirst-popup-sub {
+  font-size: clamp(26px, 3.6vw, 48px) !important;
+  line-height: 1.2 !important;
+  font-weight: 900 !important;
+  color: #ffffff !important;
+  margin: 0 !important;
+}
+body.ifirst-fixed-1610 #app .ifirst-popup-sub {
+  font-size: 42px !important;
+}
+#app .ifirst-popup-hint {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  color: rgba(255, 255, 255, 0.55) !important;
+  margin-top: 4px !important;
+}

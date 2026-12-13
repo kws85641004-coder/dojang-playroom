@@ -839,7 +839,7 @@ function toggleTimer(){
         timer.left=left;v.textContent=fmt(left);window.clockAudio?.tick(left);
         const elapsed=Math.max(0,timer.total-left),bar=$('#timerProgress'),track=$('#timerProgressTrack'),label=$('#timerElapsed');
         if(bar)bar.style.width=`${Math.min(100,elapsed/Math.max(1,timer.total)*100)}%`;if(track)track.setAttribute('aria-valuenow',String(elapsed));if(label)label.textContent=`경과 ${fmt(elapsed)}`;
-        if(left<=0){stopTimer(true);timer.hasStarted=false;bell();drawTimer();toast('짝짝! 시간이 끝났어요.')}
+        if(left<=0){stopTimer(true);timer.hasStarted=false;bell();drawTimer();toast('짝짝! 시간이 끝났어요.');window.showIfirstResultPopup?.($('.reference-timer .rt-display'),'시간 종료!',timer.mode==='운동'?'운동 시간이 끝났어요!':'휴식 시간이 끝났어요!','#f59e0b')}
       },100);
     }
   });
@@ -2520,3 +2520,33 @@ function finishMotionPeak(){
 function resetMotionPeak(){clearTimeout(state.motionPeakTimer);state.motionPeak=null;state.motionBlocked=false;state.gravity=null;state.lastHit=0;}
 function stopMotion(){window.removeEventListener('devicemotion',onMotion);state.measured=false;resetMotionPeak();}
 boot();
+
+/* v23: 주사위 결과 팝업과 동일한 대형 결과/종료 팝업 공통 헬퍼 */
+window.showIfirstResultPopup = function showIfirstResultPopup(container, title, subtitle = '', accent = '#2cbe7c') {
+  if (!container) return;
+  container.querySelectorAll('.ifirst-result-popup').forEach(el => el.remove());
+  const box = document.createElement('div');
+  box.className = 'ifirst-result-popup is-winner-pop';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-live', 'assertive');
+  box.style.setProperty('--ifirst-popup-accent', accent);
+  const titleEl = document.createElement('strong');
+  titleEl.className = 'ifirst-popup-title' + (String(title).length <= 4 ? ' is-short' : '');
+  titleEl.textContent = title;
+  box.appendChild(titleEl);
+  if (subtitle) {
+    const subEl = document.createElement('p');
+    subEl.className = 'ifirst-popup-sub';
+    subEl.textContent = subtitle;
+    box.appendChild(subEl);
+  }
+  const closeHint = document.createElement('span');
+  closeHint.className = 'ifirst-popup-hint';
+  closeHint.textContent = '화면을 누르면 닫혀요';
+  box.appendChild(closeHint);
+  box.addEventListener('click', () => box.remove());
+  container.appendChild(box);
+};
+window.hideIfirstResultPopup = function hideIfirstResultPopup(container) {
+  (container || document).querySelectorAll('.ifirst-result-popup').forEach(el => el.remove());
+};

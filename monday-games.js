@@ -33,7 +33,7 @@
       } catch (_) {}
     }
     const drafts = { 'rope-players': '', 'rope-moves': ropeDefaults.join('\n'), 'rope-winner': '', 'signal-new': '', 'signal-edit': '' };
-    const options = { 'rope-interval': '20', 'rope-order': 'random', 'rope-voice': 'on', 'rope-read': 'on', 'rope-preview': 'off', 'signal-delay': 'normal', 'signal-duration': '1', 'bomb-min': '8', 'bomb-max': '35' };
+    const options = { 'rope-interval': '20', 'rope-order': 'random', 'rope-voice': 'on', 'rope-read': 'on', 'rope-preview': 'off', 'signal-delay': 'normal', 'signal-duration': '60', 'bomb-min': '8', 'bomb-max': '35' };
     const settingsOpen = { rope: false, signal: true, bomb: true };
     const warnings = { rope: '', signal: '', bomb: '' };
     const root = el('section', 'mg-root');
@@ -505,20 +505,30 @@
       stage.append(result);
       const primary = btn(signalState === 'preparing' ? '준비 취소' : signalState === 'show' ? '일시정지' : signalState === 'paused' ? '계속하기' : signalState === 'finished' ? '다시 시작' : '시작', signalActive() ? 'signal-pause' : 'signal-start', 'mg-button mg-primary');
       primary.disabled = editingMovement !== -1;
-      controlRow(controls, primary, btn('리셋', 'signal-reset', 'mg-button mg-secondary'));
+      const curSec = Math.max(10, Math.min(600, Math.round((Number(options['signal-duration']) || 60) / 10) * 10));
+      const durText = curSec >= 60 ? (curSec % 60 === 0 ? `${curSec / 60}분` : `${Math.floor(curSec / 60)}분 ${curSec % 60}초`) : `${curSec}초`;
+      const durPill = el('div', 'mg-duration-pill');
+      const durLabel = el('strong', '', '시간');
+      const minusBtn = btn('−10초', 'signal-dur-minus', 'mg-dur-btn');
+      const valSpan = el('span', 'mg-dur-val', durText);
+      const plusBtn = btn('+10초', 'signal-dur-plus', 'mg-dur-btn');
+      minusBtn.disabled = signalActive() || curSec <= 10;
+      plusBtn.disabled = signalActive() || curSec >= 600;
+      durPill.append(durLabel, minusBtn, valSpan, plusBtn);
       const stop = btn('정지', 'signal-stop', 'mg-button mg-secondary mg-stop');
-      stop.disabled = !signalActive(); controls.append(stop);
+      stop.disabled = !signalActive();
+      controlRow(controls, durPill, primary, stop, btn('리셋', 'signal-reset', 'mg-button mg-secondary'));
       chips(controls, ['몸으로 동작 따라 하기', '시간 동안 연속 도전', '연속 중복 없음']);
       const body = settings(controls, '설정 · 시간과 동작 목록');
-      const durationLabel = el('label', 'mg-field', '도전 시간 · 분');
+      const durationLabel = el('label', 'mg-field', '도전 시간 · 초 (10초 단위)');
       const duration = el('input', 'mg-input mg-single-input');
-      duration.type = 'number'; duration.min = '0.1'; duration.max = '60'; duration.step = '0.1';
-      duration.dataset.option = 'signal-duration'; duration.value = options['signal-duration'];
+      duration.type = 'number'; duration.min = '10'; duration.max = '600'; duration.step = '10';
+      duration.dataset.option = 'signal-duration'; duration.value = String(curSec);
       durationLabel.append(duration); body.append(durationLabel);
       select(body, '동작 변경 속도', 'signal-delay', [['quick', '빠르게 · 0.3~1초'], ['normal', '보통 · 1~3초'], ['slow', '느리게 · 3~5초']]);
       renderMovementEditor(body);
       if (signalActive()) body.querySelectorAll('input, select').forEach(input => { input.disabled = true; });
-      hint(body, '기본 1분 · 0.1~60분으로 설정해요. 진행 중에는 설정과 동작 목록을 바꿀 수 없어요.');
+      hint(body, '기본 60초(1분) · 10초 단위로 10~600초까지 설정할 수 있어요. 진행 중에는 설정과 동작 목록을 바꿀 수 없어요.');
       warning(controls, warnings.signal);
       if (signalNotice) {
         const notice = el('p', 'mg-hint mg-saved-notice', signalNotice);
@@ -529,7 +539,7 @@
     }
     function signalActive() { return ['preparing', 'show', 'paused'].includes(signalState); }
     function currentSignalElapsed() { return signalElapsed + (signalState === 'show' ? performance.now() - signalStartedAt : 0); }
-    function signalRemaining() { return Math.max(0, (signalConfig?.duration || Number(options['signal-duration']) * 60000 || 60000) - currentSignalElapsed()); }
+    function signalRemaining() { return Math.max(0, (signalConfig?.duration || Number(options['signal-duration']) * 1000 || 60000) - currentSignalElapsed()); }
     function paintSignal() {
       const clock = panel.querySelector('[data-signal-remaining]');
       const seconds = Math.ceil(signalRemaining() / 1000);
@@ -560,15 +570,15 @@
     function startSignal() {
       if (signalActive() || editingMovement !== -1) return;
       captureDrafts();
-      const minutes = Number(options['signal-duration']);
-      if (!signalMoves.length || !Number.isFinite(minutes) || minutes < 0.1 || minutes > 60 || Math.abs(minutes * 10 - Math.round(minutes * 10)) > 1e-8) {
-        warnings.signal = !signalMoves.length ? '동작을 한 개 이상 추가해 주세요.' : '도전 시간을 0.1~60분 사이로 0.1분 단위로 입력해 주세요.'; settingsOpen.signal = true;
+      const seconds = Number(options['signal-duration']);
+      if (!signalMoves.length || !Number.isInteger(seconds) || seconds < 10 || seconds > 600 || seconds % 10 !== 0) {
+        warnings.signal = !signalMoves.length ? '동작을 한 개 이상 추가해 주세요.' : '도전 시간을 10~600초 사이 10초 단위로 입력해 주세요.'; settingsOpen.signal = true;
         const details = panel.querySelector('.mg-settings');
         if (details) details.open = true;
         render(); return;
       }
       const delays = { normal: [1000, 2000], quick: [300, 700], slow: [3000, 2000] };
-      signalConfig = { duration: Math.round(minutes * 60000), moves: signalMoves.slice(), delay: delays[options['signal-delay']] || delays.normal };
+      signalConfig = { duration: seconds * 1000, moves: signalMoves.slice(), delay: delays[options['signal-delay']] || delays.normal };
       signalElapsed = 0; signalNextAt = 0; signalMovement = ''; signalEndedNaturally = false;
       warnings.signal = ''; signalNotice = ''; prepareSignal();
     }
@@ -627,6 +637,9 @@
         else sound('buzzer');
       } else window.clockAudio?.stop?.();
       render();
+      if (natural) {
+        window.showIfirstResultPopup?.(panel.querySelector('.mg-display'), '시간 종료!', '끝까지 도전한 모두에게 박수!', '#f97316');
+      }
     }
     function resetSignal() {
       stopTimer(); cancelSignalPreparation(); window.clockAudio?.stop?.();
@@ -680,9 +693,9 @@
       stage.append(status);
       const primary = btn(bombPreparing ? '준비 중...' : bombRunning ? '게임 진행 중' : bombExploded ? '다시 시작' : '시작', 'bomb-start', 'mg-button mg-primary');
       primary.disabled = bombRunning || bombPreparing;
-      controlRow(controls, primary, btn('리셋', 'bomb-reset', 'mg-button mg-secondary'));
       const stop = btn('정지', 'bomb-stop', 'mg-button mg-secondary mg-stop');
-      stop.disabled = !bombRunning && !bombPreparing; controls.append(stop);
+      stop.disabled = !bombRunning && !bombPreparing;
+      controlRow(controls, primary, stop, btn('리셋', 'bomb-reset', 'mg-button mg-secondary'));
       chips(controls, ['공 · 휴대폰 전달', '무작위 폭발', '안전하게 건네기']);
       if (!bombRunning) {
         const body = settings(controls, '설정 · 무작위 폭탄 시간');
@@ -728,6 +741,7 @@
           bombResult = '폭탄이 터졌어요! 모두 멈추고 다시 준비해요.';
           sound('bombBoom');
           render();
+          window.showIfirstResultPopup?.(panel.querySelector('.mg-display'), '💥 펑!!', '폭탄이 터졌어요! 모두 멈춰요!', '#ef4444');
           try { window.triggerGameFx?.('explosion', panel, { label: '💥 펑!!' }); } catch (_) {}
         }, duration);
         sound('tap'); render();
@@ -763,7 +777,16 @@
       else if (action === 'rope-reset') resetRope();
       else if (action === 'rope-out') eliminateRope(Number(target.dataset.player));
       else if (action === 'rope-finish') finishRope();
-      else if (action === 'signal-start') startSignal();
+      else if (action === 'signal-dur-minus' || action === 'signal-dur-plus') {
+        if (signalActive()) return;
+        captureDrafts();
+        const cur = Math.max(10, Math.min(600, Math.round((Number(options['signal-duration']) || 60) / 10) * 10));
+        const next = Math.max(10, Math.min(600, cur + (action === 'signal-dur-plus' ? 10 : -10)));
+        options['signal-duration'] = String(next);
+        render();
+        return;
+      }
+      if (action === 'signal-start') startSignal();
       else if (action === 'signal-pause') pauseSignal();
       else if (action === 'signal-stop') finishSignal();
       else if (action === 'signal-reset') resetSignal();
