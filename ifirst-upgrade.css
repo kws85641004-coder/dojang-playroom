@@ -2472,3 +2472,584 @@ body.ifirst-fixed-1610 #app .mg-root[data-mode="rope"] .mg-rope-move.is-idle {
   text-shadow: 0 4px 28px rgba(250, 204, 21, 0.55) !important;
   animation: ropeWinnerCelebrate 0.6s cubic-bezier(.18, .89, .32, 1.25) !important;
 }
+
+
+/* =========================================================
+   v15: 고정 메인 스테이지 + 흰 구분선 + 가로 1열 버튼 + 하단 스크롤 설정 통일
+   - 장비실 6종(타이머·스톱워치·주사위·추첨·반응도전·폭탄게임)
+   - 월요일 4종(인터벌·셔틀런 편도/왕복·운동 룰렛·줄넘기 왕중왕전)
+   - 주사위 중앙 정렬 보정(버튼 겹침 방지), 인터벌 붉은 선 제거 & 음성 버튼 통일
+   ========================================================= */
+
+:root {
+  --ifirst-stage-h: clamp(340px, 56dvh, 450px);
+  --ifirst-divider: 1px solid rgba(255, 255, 255, 0.22);
+}
+body.ifirst-fixed-1610 {
+  --ifirst-stage-h: 410px;
+}
+
+/* ---------- [A] 주사위 중앙 정렬 & 버튼 겹침 완전 해결 ---------- */
+#app[data-context="equipment"] .mdice-play {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+  padding: 16px 22px 20px !important;
+}
+#app[data-context="equipment"] .mdice-panelhead {
+  position: absolute !important;
+  top: 14px !important;
+  left: 20px !important;
+  z-index: 4 !important;
+  margin: 0 !important;
+  pointer-events: none !important;
+}
+#app[data-context="equipment"] .mdice-stage {
+  height: var(--ifirst-stage-h) !important;
+  min-height: var(--ifirst-stage-h) !important;
+  max-height: var(--ifirst-stage-h) !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+}
+#app[data-context="equipment"] .mdice-body {
+  top: calc(48% - var(--mdice-half)) !important;
+}
+#app[data-context="equipment"] .mdice-shadow {
+  top: calc(48% + var(--mdice-size) * 0.56) !important;
+}
+#app[data-context="equipment"] .mdice-console {
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 12px !important;
+  margin-top: 0 !important;
+  padding-top: 16px !important;
+  border-top: var(--ifirst-divider) !important;
+}
+#app[data-context="equipment"] .mdice-countpanel {
+  grid-column: 1 !important;
+  height: 56px !important;
+  min-height: 56px !important;
+  padding: 0 14px !important;
+  margin: 0 !important;
+}
+#app[data-context="equipment"] .mdice-roll {
+  grid-column: 2 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 56px !important;
+  min-height: 56px !important;
+  font-size: 20px !important;
+  border-radius: 14px !important;
+}
+#app[data-context="equipment"] .mdice-reference {
+  grid-column: 1 / -1 !important;
+  margin-top: 24px !important;
+}
+
+/* ---------- [B] 스톱워치: 고정 스테이지 + 흰선 + 가로 1열 버튼 + 하단 기록 ---------- */
+#app[data-context="equipment"] .ts-root {
+  min-height: 0 !important;
+  padding: 16px 22px 20px !important;
+}
+#app[data-context="equipment"] .ts-layout {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+}
+#app[data-context="equipment"] .ts-display {
+  height: var(--ifirst-stage-h) !important;
+  min-height: var(--ifirst-stage-h) !important;
+  max-height: var(--ifirst-stage-h) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+}
+#app[data-context="equipment"] .ts-clock {
+  height: 100% !important;
+  margin: 0 !important;
+}
+#app[data-context="equipment"] .ts-panel {
+  padding: 16px 0 0 !important;
+  border-top: var(--ifirst-divider) !important;
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 10px 10px !important;
+}
+#app[data-context="equipment"] .ts-options {
+  grid-column: 1 !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+}
+#app[data-context="equipment"] .ts-mode,
+#app[data-context="equipment"] .ts-voice {
+  height: 56px !important;
+  min-height: 56px !important;
+  padding: 0 14px !important;
+  border-radius: 14px !important;
+  font-size: 16px !important;
+  white-space: nowrap !important;
+}
+#app[data-context="equipment"] .ts-actions {
+  grid-column: 2 !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+}
+#app[data-context="equipment"] .ts-actions button,
+#app[data-context="equipment"] .ts-actions .ts-reset {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  height: 56px !important;
+  min-height: 56px !important;
+  border-radius: 14px !important;
+  font-size: 20px !important;
+  white-space: nowrap !important;
+}
+#app[data-context="equipment"] .ts-records {
+  grid-column: 1 / -1 !important;
+  margin-top: 24px !important;
+}
+
+/* ---------- [C] 타이머: 고정 스테이지 + 흰선 + 모든 버튼 가로 1열 + 하단 직접입력 ---------- */
+#app[data-context="equipment"] .reference-timer {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+  padding: 16px 22px 20px !important;
+}
+#app[data-context="equipment"] .reference-timer .rt-display {
+  position: relative !important;
+  height: var(--ifirst-stage-h) !important;
+  min-height: var(--ifirst-stage-h) !important;
+  max-height: var(--ifirst-stage-h) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding-bottom: 42px !important;
+  overflow: hidden !important;
+}
+#app[data-context="equipment"] .reference-timer .rt-label {
+  position: absolute !important;
+  top: 4px !important;
+  left: 4px !important;
+}
+#app[data-context="equipment"] .reference-timer .timer-progress {
+  position: absolute !important;
+  bottom: 28px !important;
+  left: 16px !important;
+  right: 16px !important;
+  margin: 0 !important;
+}
+#app[data-context="equipment"] .reference-timer .timer-progress-caption {
+  position: absolute !important;
+  bottom: 4px !important;
+  left: 16px !important;
+  right: 16px !important;
+  margin: 0 !important;
+}
+#app[data-context="equipment"] .reference-timer .rt-settings {
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding-top: 16px !important;
+  border-top: var(--ifirst-divider) !important;
+  margin: 0 !important;
+}
+#app[data-context="equipment"] .reference-timer .mode-toggle {
+  grid-column: 1 !important;
+  order: 0 !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  gap: 6px !important;
+}
+#app[data-context="equipment"] .reference-timer .timer-presets {
+  grid-column: 2 !important;
+  order: 0 !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+}
+#app[data-context="equipment"] .reference-timer .timer-controls {
+  grid-column: 3 !important;
+  order: 0 !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  gap: 6px !important;
+}
+#app[data-context="equipment"] .reference-timer .mode-toggle button {
+  flex: 0 0 auto !important;
+  height: 54px !important;
+  min-height: 54px !important;
+  padding: 0 12px !important;
+  border-radius: 12px !important;
+  font-size: 14px !important;
+  white-space: nowrap !important;
+}
+#app[data-context="equipment"] .reference-timer .timer-presets button {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  height: 54px !important;
+  min-height: 54px !important;
+  padding: 0 6px !important;
+  border-radius: 12px !important;
+  font-size: 14px !important;
+  white-space: nowrap !important;
+}
+#app[data-context="equipment"] .reference-timer .timer-controls button {
+  flex: 0 0 auto !important;
+  min-width: 82px !important;
+  height: 54px !important;
+  min-height: 54px !important;
+  padding: 0 16px !important;
+  border-radius: 12px !important;
+  font-size: 18px !important;
+  white-space: nowrap !important;
+}
+#app[data-context="equipment"] .reference-timer .rt-custom {
+  grid-column: 1 / -1 !important;
+  order: 0 !important;
+  margin-top: 24px !important;
+}
+
+/* ---------- [D] 추첨·조 편성: 고정 스테이지 + 흰선 + 가로 1열 버튼 + 하단 명단 ---------- */
+#app[data-context="equipment"] .reference-random {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+  padding: 16px 22px 20px !important;
+}
+#app[data-context="equipment"] .reference-random .random-display {
+  position: relative !important;
+  height: var(--ifirst-stage-h) !important;
+  min-height: var(--ifirst-stage-h) !important;
+  max-height: var(--ifirst-stage-h) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow-y: auto !important;
+  padding: 36px 16px 32px !important;
+}
+#app[data-context="equipment"] .reference-random .random-heading {
+  position: absolute !important;
+  top: 6px !important;
+  left: 8px !important;
+  right: 8px !important;
+}
+#app[data-context="equipment"] .reference-random .random-display-note {
+  position: absolute !important;
+  bottom: 6px !important;
+  left: 8px !important;
+  right: 8px !important;
+  margin: 0 !important;
+}
+#app[data-context="equipment"] .reference-random .random-settings {
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 10px 10px !important;
+  padding-top: 16px !important;
+  border-top: var(--ifirst-divider) !important;
+  margin: 0 !important;
+}
+#app[data-context="equipment"] .reference-random .random-mode-switch {
+  grid-column: 1 !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+  margin: 0 !important;
+}
+#app[data-context="equipment"] .reference-random .random-primary-row {
+  grid-column: 2 !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+  margin: 0 !important;
+}
+#app[data-context="equipment"] .reference-random .random-mode-switch button,
+#app[data-context="equipment"] .reference-random .random-primary-row button {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  height: 56px !important;
+  min-height: 56px !important;
+  padding: 0 16px !important;
+  border-radius: 14px !important;
+  font-size: 18px !important;
+  font-weight: 900 !important;
+  white-space: nowrap !important;
+}
+#app[data-context="equipment"] .reference-random .random-settings > :not(.random-mode-switch):not(.random-primary-row) {
+  grid-column: 1 / -1 !important;
+}
+#app[data-context="equipment"] .reference-random .random-team-count,
+#app[data-context="equipment"] .reference-random .random-roster-heading {
+  margin-top: 18px !important;
+}
+
+/* ---------- [E] 장비실 반응 도전 · 폭탄 게임 & 월요일 줄넘기 왕중왕전 (공통 mg-root) ---------- */
+#app .mg-root .mg-panel {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+  padding: 16px 22px 20px !important;
+}
+#app .mg-root .mg-display {
+  position: relative !important;
+  height: var(--ifirst-stage-h) !important;
+  min-height: var(--ifirst-stage-h) !important;
+  max-height: var(--ifirst-stage-h) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 12px 16px 48px !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+#app .mg-root .mg-stage {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+}
+#app .mg-root[data-mode="rope"] .mg-metrics {
+  position: absolute !important;
+  bottom: 10px !important;
+  left: 16px !important;
+  right: 16px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  justify-content: space-between !important;
+}
+#app .mg-root .mg-control-panel,
+#app .mg-root .mg-console {
+  padding-top: 16px !important;
+  border-top: var(--ifirst-divider) !important;
+  margin: 0 !important;
+}
+#app .mg-root .mg-kicker,
+#app .mg-root .mg-control-title {
+  display: none !important;
+}
+#app .mg-root .mg-controls {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 10px !important;
+  width: 100% !important;
+  margin: 0 !important;
+}
+#app .mg-root .mg-controls button {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  height: 56px !important;
+  min-height: 56px !important;
+  padding: 0 14px !important;
+  border-radius: 14px !important;
+  font-size: 20px !important;
+  font-weight: 900 !important;
+  white-space: nowrap !important;
+}
+#app .mg-root .mg-chips {
+  margin-top: 26px !important;
+}
+#app .mg-root .mg-settings {
+  margin-top: 12px !important;
+}
+
+/* ---------- [F] 월요일 인터벌: 붉은 선 제거 + 고정 스테이지 + 흰선 + 동일 크기 3버튼 가로 1열 + 하단 설정 ---------- */
+#app .mi-clock {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+  padding: 16px 22px 20px !important;
+}
+#app .mi-main {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+}
+#app .mi-progress-line {
+  position: absolute !important;
+  bottom: 84px !important;
+  left: 16px !important;
+  right: 16px !important;
+  z-index: 3 !important;
+  margin: 0 !important;
+  pointer-events: none !important;
+}
+#app .mi-stage {
+  position: relative !important;
+  height: var(--ifirst-stage-h) !important;
+  min-height: var(--ifirst-stage-h) !important;
+  max-height: var(--ifirst-stage-h) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 8px 16px 46px !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+}
+/* 준비됐나요 아래 & 시작 후 운동 이름 위의 붉은 선 완전 제거 */
+#app .mi-stage h3,
+#app .mi-stage #miExercise {
+  border-top: 0 !important;
+  padding-top: 0 !important;
+}
+#app .mi-stage #miNext {
+  margin: 4px 0 0 !important;
+  font-size: 18px !important;
+  color: #aeb4c1 !important;
+}
+#app .mi-actions {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 10px !important;
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 16px 0 0 !important;
+  border-top: var(--ifirst-divider) !important;
+}
+#app .mi-actions #miToggle,
+#app .mi-actions #miReset,
+#app .mi-actions .ifirst-timer-voice-btn {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  width: auto !important;
+  height: 56px !important;
+  min-height: 56px !important;
+  padding: 0 16px !important;
+  margin: 0 !important;
+  border-radius: 14px !important;
+  font-size: 20px !important;
+  font-weight: 900 !important;
+  line-height: 1.1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  white-space: nowrap !important;
+}
+#app .mi-actions #miToggle { order: 1 !important; }
+#app .mi-actions #miReset { order: 2 !important; }
+#app .mi-actions .ifirst-timer-voice-btn { order: 3 !important; }
+#app .mi-settings {
+  margin-top: 26px !important;
+  padding-top: 18px !important;
+  border-top: 1px solid #2b303d !important;
+}
+
+/* ---------- [G] 월요일 셔틀런(편도·왕복 공통): 고정 스테이지 + 흰선 + 가로 1열 버튼 + 하단 설정 ---------- */
+#app .ms-shuttle {
+  padding: 16px 22px 20px !important;
+}
+#app .ms-layout {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+}
+#app .ms-stage {
+  position: relative !important;
+  height: var(--ifirst-stage-h) !important;
+  min-height: var(--ifirst-stage-h) !important;
+  max-height: var(--ifirst-stage-h) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 12px 16px 40px !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+}
+#app .ms-stage-top {
+  position: absolute !important;
+  bottom: 10px !important;
+  left: 16px !important;
+  right: 16px !important;
+  margin: 0 !important;
+}
+#app .ms-actions {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 10px !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 16px 0 0 !important;
+  border-top: var(--ifirst-divider) !important;
+}
+#app .ms-actions button {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  height: 56px !important;
+  min-height: 56px !important;
+  padding: 0 16px !important;
+  border-radius: 14px !important;
+  font-size: 20px !important;
+  font-weight: 900 !important;
+  white-space: nowrap !important;
+}
+#app .ms-sidebar {
+  margin-top: 26px !important;
+  padding-top: 18px !important;
+  border-top: 1px solid #2b303d !important;
+}
+
+/* ---------- [H] 월요일 운동 룰렛: 고정 스테이지(룰렛+원형 버튼) + 흰선 + 하단 운동 목록 설정 ---------- */
+#app .mw-root .mw-layout {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+}
+#app .mw-root .mw-play {
+  position: relative !important;
+  height: var(--ifirst-stage-h) !important;
+  min-height: var(--ifirst-stage-h) !important;
+  max-height: var(--ifirst-stage-h) !important;
+  padding: 12px 22px !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+}
+#app .mw-root .mw-panelhead {
+  position: absolute !important;
+  top: 14px !important;
+  left: 20px !important;
+  margin: 0 !important;
+}
+#app .mw-root .mw-stage {
+  height: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+#app .mw-root .mw-wheel {
+  max-height: calc(var(--ifirst-stage-h) - 28px) !important;
+  width: auto !important;
+}
+#app .mw-root .mw-settings {
+  margin-top: 18px !important;
+  padding-top: 18px !important;
+  border-top: var(--ifirst-divider) !important;
+}

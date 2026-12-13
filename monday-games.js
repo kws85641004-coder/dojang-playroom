@@ -222,14 +222,16 @@
       stage.append(content);
       const primary = btn(phase ? `${ropePhaseText()} · 취소` : ropeState === 'running' ? '일시정지' : ropeState === 'paused' ? '계속하기' : finished ? '다시 시작' : '시작', 'rope-toggle', 'mg-button mg-primary');
       if (phase) primary.setAttribute('aria-label', '준비 취소');
-      controlRow(controls, primary, btn('리셋', 'rope-reset', 'mg-button mg-secondary'));
-      chips(controls, [ropeConfig?.order === 'ordered' || (!ropeConfig && options['rope-order'] === 'ordered') ? '적은 순서대로' : '랜덤 · 연속 중복 없음', `${ropeConfig?.interval || options['rope-interval']}초씩`, '마지막까지 도전']);
-      if (ropePlayers.length && ropeState !== 'idle') renderRopeRoster(controls);
+      const resetBtn = btn('리셋', 'rope-reset', 'mg-button mg-secondary');
       if (ropeState !== 'finished') {
         const finish = btn(ropePlayers.length ? '공동 우승 · 종료' : '우승 확정', 'rope-finish', 'mg-button mg-secondary mg-rope-finish');
         finish.disabled = !['running', 'paused'].includes(ropeState);
-        controls.append(finish);
+        controlRow(controls, primary, resetBtn, finish);
+      } else {
+        controlRow(controls, primary, resetBtn);
       }
+      chips(controls, [ropeConfig?.order === 'ordered' || (!ropeConfig && options['rope-order'] === 'ordered') ? '적은 순서대로' : '랜덤 · 연속 중복 없음', `${ropeConfig?.interval || options['rope-interval']}초씩`, '마지막까지 도전']);
+      if (ropePlayers.length && ropeState !== 'idle') renderRopeRoster(controls);
       const body = settings(controls, '설정 · 동작과 참가자');
       const intervalLabel = el('label', 'mg-field', '한 동작 시간 · 초');
       const interval = el('input', 'mg-input mg-single-input');

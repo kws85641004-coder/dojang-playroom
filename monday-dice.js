@@ -83,12 +83,12 @@
     // The projected bounding sphere also leaves room for the existing bounce paths.
     const room = Math.max(1, lane / 2 - 10);
     const safeRadius = room * (PERSPECTIVE - 28) / Math.sqrt(PERSPECTIVE * PERSPECTIVE + room * room);
-    const size = Math.min(count === 2 ? 245 : 285, lane * 0.62, height * 0.66, safeRadius * 2 / Math.sqrt(3));
+    const size = Math.min(count === 2 ? 236 : 272, lane * 0.60, height * 0.58, safeRadius * 2 / Math.sqrt(3));
     const radius = Math.sqrt(3) * size / 2;
     const projectedRadius = radius * PERSPECTIVE / (PERSPECTIVE - 28 - radius);
     return {
       width, height, count, lane, size,
-      originY: height * 0.42,
+      originY: height * 0.46,
       centerY: height * 0.48,
       amplitude: Math.max(0, Math.min(count === 2 ? 12 : 32, lane * 0.045, lane / 2 - projectedRadius - 5)),
       jump: Math.max(0, Math.min(82, height * 0.57 - projectedRadius - 18))
