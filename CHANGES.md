@@ -1,43 +1,31 @@
-# 변경 사항 및 실행 가이드 (CHANGES · v7)
+# 변경 내역 (20261213_dojang-playroom_제미나이_v8)
 
-이 압축 파일은 최신 GitHub `main` 위에 덮어쓰는 **v7 오버레이 패키지**입니다.  
-압축 파일에 포함되지 않은 기존 파일(`assets/`, `models/` 등)은 삭제하지 말고 그대로 유지해 주세요.  
-`.env` 파일이나 API 키·비밀 정보는 포함되어 있지 않습니다.
+최신 GitHub `main`(커밋 `2ae8412`, `if26` 기준) 위에 덮어쓰는 **경량 오버레이 ZIP**입니다.  
+이 ZIP에 포함되지 않은 기존 파일(이미지, 음원, `dodge-pack.css`, `monday-games.js` 등)은 삭제하지 말고 그대로 유지해 주세요.  
+(이전 검수에서 뮤즈가 복원한 `dodge-pack.css`의 고우선순위 `prefers-reduced-motion` 규칙을 건드리지 않기 위해 `dodge-pack.css`는 이번 오버레이에서 제외했습니다.)
 
----
+## 주요 변경 사항
+
+1. **장비실 선택자 버그 수정 (`ifirst-upgrade.css`)**
+   - `app.js`에서 `data-context="equipment"` 속성이 `#app` 요소 자체에 부여되는데, v7에서는 `#app [data-context="equipment"]`(공백 포함)로 작성되어 스타일이 적용되지 않던 문제를 `#app[data-context="equipment"]`로 바로잡았습니다.
+2. **장비실 8개 화면 모두 스톱워치형(전체 폭 · 양 옆 여백 제거 · 가로 구분선 · 한 화면 맞춤) 통일 (`ifirst-upgrade.css`, `wifi-qr.css`)**
+   - 대상: `스톱워치`, `타이머`, `주사위`, `추첨·조 편성`, `반응 도전`, `폭탄 게임`, `차량 추적`, `초등관 와이파이 QR`
+   - **양 옆 여백 제거**: 주사위(`.mdice-layout`)·추첨(`.reference-random`) 등에 걸려 있던 `max-width: 940px` 제약을 장비실 컨텍스트에서 해제(`width: 100%; max-width: none; margin: 0;`)하여 스톱워치와 동일한 전체 폭 다크 콘솔(`#171a22`, 테두리 `#272b35`, `border-radius: 18px`)로 통일했습니다.
+   - **가로 구분선 & 1화면(태블릿 `1400 × 876` 기준) 맞춤**: 각 도구의 상단 메인 표시 영역 높이와 하단 버튼·설정 여백을 스톱워치 비율에 맞춰 컴팩트하게 조정해, 스크롤 없이 **상단 메인 화면 + 가로 구분선(`1px solid #272b35`) + 하단 조작 버튼**이 한 화면에 들어오도록 맞췄습니다.
+3. **캐시 버전 갱신 (`index.html`)**
+   - 정적 파일 쿼리 문자열을 `?v=20261213-if26` → `?v=20261213-if27`로 갱신했습니다.
+
+## 포함된 파일 (4개)
+
+- `CHANGES.md`
+- `ifirst-upgrade.css`
+- `index.html`
+- `wifi-qr.css`
 
 ## 실행 방법
 
-- **요구 환경**: Node.js 18 이상 (외부 npm 패키지 설치 불필요)
-- **실행 명령어**:
-  ```bash
-  npm start
-  ```
-- **포트 설정**: `server.js`는 `process.env.PORT` 환경 변수를 우선 사용하며, 미지정 시 기본 `3000`번 포트로 바인딩됩니다(`0.0.0.0`).
-
----
-
-## v7 주요 변경 내용 (v6 레이아웃 교정 포함)
-
-1. **실제 스톱워치 화면 기준(상하 1단 콘솔)으로 장비실 전체 통일 (`wifi-qr.css`, `ifirst-upgrade.css`)**
-   - `index.html`에 적용된 실제 스톱워치 구성(**위쪽 중앙 대형 단독 디스플레이 + 가로 구분선 + 아래쪽 가로 정렬 버튼·설정 패널**)에 맞춰 장비실의 모든 도구(`타이머`, `스톱워치`, `주사위`, `추첨·조 편성`, `반응 도전`, `폭탄 게임`, `차량 추적`, `초등관 와이파이 QR`)를 **상하 1단 다크 콘솔(`#171a22`)**로 통일했습니다.
-   - v6에서 잘못 들어갔던 좌우 62/38 2단 강제 규칙을 `grid-template-columns: minmax(0, 1fr)`로 바로잡았습니다.
-2. **장비실 상단 탭 `초등관 와이파이 QR` 칸 너비 보정 유지 (`ifirst-upgrade.css`)**
-   - 글자 길이에 맞게 탭 버튼 너비가 자연스럽게 늘어나도록(`min-width: max-content`) 유지했습니다.
-3. **v5 검수 피드백 3건 유지 (`monday-games.js`, `dodge-pack.css`)**
-   - 폭탄 게임 `window.clearTimeout(bombFallback)`, 준비 중 정지·이탈 시 `cancelBombPrep()`, `prefers-reduced-motion` 보강 유지
-4. **정적 리소스 캐시 버전 갱신 (`index.html`)**
-   - `?v=20261213-if26`로 갱신
-
----
-
-## 변경된 파일 목록 (레포 루트 기준 · 총 8개)
-
-- `CHANGES.md` (수정)
-- `dodge-pack.css` (수정)
-- `ifirst-upgrade.css` (수정)
-- `index.html` (수정)
-- `monday-games.js` (수정)
-- `package.json` (유지 확인: `"start": "node server.js"`)
-- `wifi-qr.css` (수정)
-- `wifi-qr.js` (수정)
+```bash
+npm start
+# 또는 포트 지정
+PORT=3000 npm start
+```
