@@ -100,9 +100,9 @@
       panel.append(display, controls);
       return { display, stage, controls };
     }
-    function controlRow(controls, primary, reset) {
+    function controlRow(controls, ...buttons) {
       const row = el('div', 'mg-control-row');
-      row.append(primary, reset);
+      row.append(...buttons.filter(Boolean));
       controls.append(row);
     }
     function chips(controls, values) {
