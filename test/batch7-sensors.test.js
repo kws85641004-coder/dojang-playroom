@@ -80,7 +80,7 @@ test('sensor controls are compact launchers with number-only modals, visible bou
   assert.match(markup, /전체 저장은 현재 모든 참가자에게 적용하고 개별 설정을 해제/);
   const css = fs.readFileSync(path.join(repo, 'ifirst-upgrade.css'), 'utf8');
   assert.match(css, /body\.ifirst-fixed-1610 #app \.kick-settings-overlay \{ position: absolute !important; inset: 0 !important; \}/);
-  assert.match(css, /width: 1280px !important/); assert.match(css, /height: 800px !important/);
+  assert.match(css, /width: 1280px !important/); assert.match(css, /height: 720px !important/);
   assert.match(css, /\.kick-settings-dialog \.kick-calibration-fields label \{[^}]*font-size: 22px/);
 });
 

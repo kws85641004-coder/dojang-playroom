@@ -292,5 +292,5 @@ test('card CSS keeps a 320px minimum footprint with joy animation and reduced-mo
   assert.match(css, /prefers-reduced-motion: reduce\) \{[\s\S]*?\.dp-card\.is-selected,[\s\S]*?\.dp-card\.is-selected::after \{ animation: none !important; \}/, 'joy animation respects reduced motion');
   assert.match(js, /btn\.id === 'dodgeStartBtn' \|\| btn\.closest\('\.roy-friday-dodge, \.dodge-match'\)\) return;/, 'modern start bypasses delayed yellow confirmation');
   assert.match(js, /cards\.some\(card => card\.classList\.contains\('dp-card'\)\)/, 'printed cards bypass legacy size / dimming modifiers');
-  assert.ok(upgrade.includes('width: 1280px !important;') && upgrade.includes('height: 800px !important;'), '16:10 baseline preserved');
+  assert.ok(upgrade.includes('width: 1280px !important;') && upgrade.includes('height: 720px !important;'), '16:9 TV baseline preserved');
 });

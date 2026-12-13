@@ -52,8 +52,8 @@ body.ifirst-fixed-1610 #app.app-shell {
   left: 50% !important;
   top: 50% !important;
   width: 1280px !important;
-  height: 800px !important;
-  min-height: 800px !important;
+  height: 720px !important;
+  min-height: 720px !important;
   max-width: none !important;
   max-height: none !important;
   transform: translate(-50%, -50%) scale(var(--ifirst-scale, 1)) !important;
@@ -63,11 +63,11 @@ body.ifirst-fixed-1610 #app.app-shell {
   overflow: hidden !important;
   background: #11111d radial-gradient(#ffffff14 .7px, transparent .9px);
   background-size: 15px 15px;
-  border-radius: 10px;
-  box-shadow: 0 0 0 1px #2e3046, 0 24px 80px rgba(0, 0, 0, .75);
+  border-radius: 0;
+  box-shadow: none;
 }
 body.ifirst-fixed-1610 #app > .topbar { flex: 0 0 auto !important; }
-body.ifirst-fixed-1610 #app .bar-inner { flex-wrap: nowrap !important; padding: 8px 20px !important; min-height: 68px !important; }
+body.ifirst-fixed-1610 #app .bar-inner { flex-wrap: nowrap !important; padding: 6px 20px !important; min-height: 60px !important; }
 body.ifirst-fixed-1610 #app .chrome-btn { width: auto !important; padding: 9px 12px !important; }
 body.ifirst-fixed-1610 #app .chrome-btn > span:not(.audio-on):not(.audio-off) { display: inline !important; }
 body.ifirst-fixed-1610 #app .chrome-btn[aria-pressed="true"] > .audio-on,
@@ -82,7 +82,7 @@ body.ifirst-fixed-1610 #app > .workspace {
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
 }
-body.ifirst-fixed-1610 #app .main-content { max-width: 1280px !important; padding: 14px 18px 24px !important; }
+body.ifirst-fixed-1610 #app .main-content { max-width: 1280px !important; padding: 10px 18px 14px !important; }
 body.ifirst-fixed-1610 #app .room-home .folder-grid,
 body.ifirst-fixed-1610 #app .room-choice-grid,
 body.ifirst-fixed-1610 #app .combo-cards,
@@ -99,8 +99,8 @@ body.ifirst-fixed-1610 #app .ch-modal-overlay,
 body.ifirst-fixed-1610 #app .sparring-qr-modal,
 body.ifirst-fixed-1610 #app .pc-modal-overlay { position: absolute !important; inset: 0 !important; }
 body.ifirst-fixed-1610 #app #settingsOverlay .settings-panel,
-body.ifirst-fixed-1610 #app #roomOverlay .room-dialog { max-height: 740px !important; }
-body.ifirst-fixed-1610 #app #roomOverlay .room-choice { min-height: 190px !important; padding: 17px 17px 12px !important; }
+body.ifirst-fixed-1610 #app #roomOverlay .room-dialog { max-height: 660px !important; }
+body.ifirst-fixed-1610 #app #roomOverlay .room-choice { min-height: 158px !important; padding: 14px 15px 10px !important; }
 .reference-tool-nav [data-reference-tool="vehicle"] { --tab: #34d399; }
 
 /* 설정 창 선택 버튼 (비율 · 화면 유지) */
@@ -1686,4 +1686,61 @@ body.ifirst-fixed-1610 #app .kick-settings-overlay { position: absolute !importa
 
 #app .pb-clash-arena {
   max-width: min(1400px, 100%) !important;
+}
+
+/* 16:9 TV 고정 스테이지(1280x720 -> Full HD 1920x1080에서 1.5배 꽉 채움) 내부 1화면 비율 정밀 맞춤 */
+body.ifirst-fixed-1610 #app .room-home {
+  padding-block: 10px 12px !important;
+}
+body.ifirst-fixed-1610 #app .room-home-heading {
+  margin-bottom: 16px !important;
+}
+body.ifirst-fixed-1610 #app .room-home .folder-card {
+  min-height: 205px !important;
+}
+body.ifirst-fixed-1610 #app .room-foot {
+  margin-top: 12px !important;
+}
+body.ifirst-fixed-1610 #app[data-context="equipment"] .ts-root,
+body.ifirst-fixed-1610 #app[data-context="equipment"] .reference-timer,
+body.ifirst-fixed-1610 #app[data-context="equipment"] .reference-random,
+body.ifirst-fixed-1610 #app[data-context="equipment"] .mg-panel,
+body.ifirst-fixed-1610 #app[data-context="equipment"] .mdice-layout,
+body.ifirst-fixed-1610 #app[data-context="equipment"] .mdice-layout.md-layout,
+body.ifirst-fixed-1610 #app[data-context="equipment"] .vt-shell,
+body.ifirst-fixed-1610 #app[data-context="equipment"] .wifi-qr-room {
+  padding: 16px 24px !important;
+}
+body.ifirst-fixed-1610 #app[data-context="equipment"] .ts-root .ts-digits {
+  font-size: 200px !important; /* 1920x1080 TV(1.5x)에서 실제 300px */
+  line-height: 1 !important;
+}
+body.ifirst-fixed-1610 #app[data-context="equipment"] .ts-clock {
+  padding-block: 4px 8px !important;
+}
+body.ifirst-fixed-1610 #app[data-context="equipment"] .ts-actions button,
+body.ifirst-fixed-1610 #app[data-context="equipment"] .ts-actions .ts-reset {
+  min-height: 52px !important;
+}
+body.ifirst-fixed-1610 #app[data-context="equipment"] .reference-timer .timer-value {
+  font-size: 158px !important;
+  margin: 4px 0 6px !important;
+}
+body.ifirst-fixed-1610 #app[data-context="equipment"] .mdice-stage {
+  --mdice-size: 90px;
+  --mdice-half: 45px;
+  height: 190px !important;
+}
+body.ifirst-fixed-1610 #app[data-context="equipment"] .reference-random .random-name-result {
+  min-height: 130px !important;
+  font-size: 112px !important;
+}
+body.ifirst-fixed-1610 #app[data-context="equipment"] .mg-stage {
+  min-height: 185px !important;
+}
+body.ifirst-fixed-1610 #app[data-context="equipment"] .wifi-qr-frame img {
+  width: 170px !important;
+}
+body.ifirst-fixed-1610 #app[data-context="equipment"] .vt-map-stage {
+  min-height: 430px !important;
 }

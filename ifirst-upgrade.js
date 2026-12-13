@@ -404,7 +404,7 @@
   /* =========================================================
      1. 16:10 고정 비율 (1280x800) / 기기 맞춤 설정
      ========================================================= */
-  const FIXED_W = 1280, FIXED_H = 800;
+  const FIXED_W = 1280, FIXED_H = 720;
   function getAspectMode() {
     try { return localStorage.getItem(ASPECT_KEY) === 'responsive' ? 'responsive' : 'fixed'; }
     catch (_) { return 'fixed'; }
@@ -439,7 +439,7 @@
       if (hint) {
         if (!hint.dataset.origText) hint.dataset.origText = hint.textContent;
         const msg = useFixed
-          ? '16:10 고정 비율 모드에서는 글씨·화면 크기가 100%로 고정됩니다. 기기 맞춤 모드에서 조절할 수 있어요.'
+          ? '16:9 TV 고정 비율 모드에서는 글씨·화면 크기가 TV 비율(1280×720)에 맞춰 고정됩니다. 기기 맞춤 모드에서 조절할 수 있어요.'
           : hint.dataset.origText;
         if (hint.textContent !== msg) hint.textContent = msg;
       }
