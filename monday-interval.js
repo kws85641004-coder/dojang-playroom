@@ -188,7 +188,7 @@
       update();
       try {
         if (typeof window.clockAudio?.prepare === 'function') {
-          cancelPreparation = window.clockAudio.prepare(null, {gapMs:1000,startText:'시작',onPhase,onStart:begin});
+          cancelPreparation = window.clockAudio.prepare(null, {gapMs:1000,startText:'시작',startOnSpeechBegin:true,onPhase,onStart:begin});
         } else {
           const timer = setTimeout(begin, 3000);
           cancelPreparation = () => clearTimeout(timer);

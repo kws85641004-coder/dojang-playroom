@@ -297,7 +297,7 @@ test('batch7: kick exercise count waits 2 seconds after ready audio, then counts
 test('batch7: requested timer routes use dedicated preparation while unrelated game countdowns remain intact', () => {
   assert.match(section(app, 'function beginClockMeasurement(', 'const $=s=>'), /prepareClassClock/);
   for (const file of ['tool-stopwatch.js', 'monday-interval.js', 'monday-shuttle.js']) assert.match(read(file), /gapMs:\s*1000/);
-  assert.match(read('monday-games.js'), /window\.clockAudio\.prepare\(null, \{ gapMs: 1000, onPhase, onStart \}\)/, 'rope game retains dedicated game countdown');
+  assert.match(read('monday-games.js'), /window\.clockAudio\.prepare\(null, \{ gapMs: 1000, startOnSpeechBegin: true, onPhase, onStart \}\)/, 'rope game retains dedicated game countdown and starts the clock when the start voice begins');
   assert.match(read('charades-game.js'), /st\.phase = 'countdown'/, 'charades game countdown retained');
   assert.match(read('dayprogram.js'), /Timing is owned by the shared equipment-room tools/);
 });

@@ -360,7 +360,7 @@
       };
       try {
         if (typeof root.clockAudio?.prepare === 'function') {
-          cancelPreparation = root.clockAudio.prepare(null, {gapMs:1000,startText:'시작',onPhase,onStart:begin});
+          cancelPreparation = root.clockAudio.prepare(null, {gapMs:1000,startText:'시작',startOnSpeechBegin:true,onPhase,onStart:begin});
         } else {
           timer = root.setTimeout(begin, 3000);
           cancelPreparation = () => root.clearTimeout(timer);

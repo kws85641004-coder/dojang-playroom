@@ -3267,3 +3267,61 @@ body.ifirst-fixed-1610 {
   font-size: 18px !important;
   font-weight: 850 !important;
 }
+
+
+/* =========================================================
+   v18: 스톱워치 숫자 사라짐 수정(width:100%) + 주사위 이중 가로선 제거 & 하단 버튼 잘림 방지(고정 스테이지 365px)
+   ========================================================= */
+
+/* 16:9 TV(1280x720) 한 화면에 [고정 스테이지 + 1줄 흰선 + 버튼 전체]가 절대 안 잘리도록 365px로 정밀 맞춤 */
+body.ifirst-fixed-1610 {
+  --ifirst-stage-h: 365px;
+}
+
+/* container-type: inline-size 요소들이 flex column 안에서 폭 0으로 붕괴하지 않도록 width: 100% 보장 */
+#app .ts-display,
+#app .ts-panel,
+#app .rt-display,
+#app .rt-settings,
+#app .mi-main,
+#app .mi-stage,
+#app .mg-display,
+#app .ms-main,
+#app .ms-stage,
+#app .mw-play,
+#app .mdice-stage,
+#app .mdice-console,
+#app .random-display,
+#app .random-settings {
+  width: 100% !important;
+}
+
+/* 스톱워치 숫자 확실히 표시 + 흰 구분선 전체 폭 확장 */
+#app[data-context="equipment"] .ts-layout {
+  align-items: stretch !important;
+  width: 100% !important;
+}
+#app[data-context="equipment"] .ts-display {
+  width: 100% !important;
+  flex: 0 0 auto !important;
+}
+#app[data-context="equipment"] .ts-clock {
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+/* 주사위 이중 가로선 제거 (구분선 1줄만 유지) + 하단 버튼 한 화면 완벽 수납 */
+#app[data-context="equipment"] .mdice-play {
+  padding: 12px 22px 14px !important;
+}
+#app[data-context="equipment"] .mdice-settings {
+  border-top: 0 !important;
+  padding-top: 0 !important;
+  margin-top: 0 !important;
+}
+#app[data-context="equipment"] .mdice-console {
+  padding-top: 12px !important;
+  border-top: var(--ifirst-divider) !important;
+}

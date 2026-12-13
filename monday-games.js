@@ -366,7 +366,7 @@
       };
       render();
       if (typeof window.clockAudio?.prepare === 'function') {
-        const cancel = window.clockAudio.prepare(null, { gapMs: 1000, onPhase, onStart });
+        const cancel = window.clockAudio.prepare(null, { gapMs: 1000, startOnSpeechBegin: true, onPhase, onStart });
         if (valid()) cancelPreparation = cancel;
       } else {
         fallbackTimer = window.setTimeout(() => {

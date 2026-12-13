@@ -467,7 +467,8 @@ function renderClassTools() {
   if (!['teams', 'attendance', 'facequeue', 'spec'].includes(classTools.tab)) classTools.tab = 'attendance';
   // The teams implementation is shared, but it never appears in operations.
   // Week lessons keep their day navigation in the outer app shell.
-  const navigation = state.navigationContext === 'classroom' ? '' : equipment
+  const hasOuterNav = Boolean(document.querySelector('.utility-topline .reference-tool-nav'));
+  const navigation = (state.navigationContext === 'classroom' || hasOuterNav) ? '' : equipment
     ? window.referenceToolNavHtml?.('random') || ''
     : window.operationsNavHtml?.(classTools.tab) || '';
   r.innerHTML = `

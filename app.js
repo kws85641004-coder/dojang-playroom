@@ -763,8 +763,8 @@ function showView(view){
   }
   const fromDay=state.navigationContext==='classroom';
   const operations=state.navigationContext==='operations';
-  const utility=['timer','stopwatch','drill','instrument'].includes(view);
-  const currentTool=view==='drill'?'dice':view==='instrument'?state.instrument:view;
+  const utility=['timer','stopwatch','drill','instrument','toolbox'].includes(view);
+  const currentTool=view==='drill'?'dice':view==='instrument'?state.instrument:view==='toolbox'?(classTools.tab==='teams'?'random':classTools.tab):view;
   const topNav=utility?(operations?operationsNavHtml(currentTool):referenceToolNavHtml(currentTool)):'';
   main.innerHTML=`<div class="activity-view${utility?' utility-view':''}">${fromDay?dayHeaderShell(chosenDay,'오늘의 수련 활동'):`<div class="utility-topline"><button class="back-link" data-back>← ${operations?'출석 기록':'장비실'}</button>${topNav}</div>`}<div id="activityRoot"></div></div>`;
   const back=main.querySelector('[data-back]');
@@ -829,6 +829,7 @@ function toggleTimer(){
   const node=$('#timerValue'),button=$('[data-action="toggle"]');
   const paint=()=>paintClockButton(button,timer,timer.hasStarted?'계속하기':'시작하기');
   beginClockMeasurement(timer,timer.left,{
+    startOnSpeechBegin:true,
     isCurrent:()=>state.view==='timer'&&node?.isConnected&&$('#timerValue')===node&&$('[data-action="toggle"]')===button,
     paint,onStart:()=>{
       clearInterval(timer.handle);timer.running=true;setClassClockDeadline(timer,timer.remainingMs??timer.left*1000);node.textContent=fmt(timer.left);
