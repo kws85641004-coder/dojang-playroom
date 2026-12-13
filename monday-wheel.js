@@ -191,9 +191,8 @@
     const rotor = svgElement('g', { class: 'mw-rotor', 'aria-hidden': 'true' });
     // Separate upright labels travel WITH their slice centres, not the fixed pointer.
     const labelLayer = svgElement('g', { class: 'mw-labels', 'aria-hidden': 'true' });
-    const hub = svgElement('g', { 'aria-hidden': 'true' });
-    hub.appendChild(svgElement('circle', { cx: 260, cy: 260, r: 32, fill: '#292332', stroke: '#f7f1ff', 'stroke-width': 3 }));
-    hub.appendChild(svgElement('path', { d: 'M260 240 L266 254 L280 260 L266 266 L260 280 L254 266 L240 260 L254 254 Z', fill: '#c4a4ff' }));
+    const hub = svgElement('g', { 'aria-hidden': 'true', class: 'mw-hub' });
+    hub.appendChild(svgElement('circle', { cx: 260, cy: 260, r: 46, fill: '#1b1d28', stroke: '#f7f1ff', 'stroke-width': 3 }));
     const pointer = svgElement('g', { class: 'mw-pointer', 'aria-hidden': 'true' });
     pointer.appendChild(svgElement('path', { d: 'M244 22 Q260 15 276 22 L260 68 Z', fill: '#ffe8aa', stroke: '#17171f', 'stroke-width': 4, 'stroke-linejoin': 'round' }));
     svg.append(svgTitle, svgDescription, outer, rotor, labelLayer, hub, pointer);
@@ -208,14 +207,16 @@
     const resultValue = element('strong', 'mw-result-value');
     result.append(resultCaption, resultValue);
     result.addEventListener('click', () => { if (result.classList.contains('mw-has-result')) result.classList.remove('mw-has-result'); });
-    const spin = button('md-primary mw-primary', '룰렛 돌리기');
+    const spin = button('md-primary mw-primary mw-hub-spin', '돌리기');
     spin.id = 'spinBtn'; // The shell's delegated draw effect intentionally uses this ID.
     spin.setAttribute('aria-describedby', prefix + '-status');
+    spin.setAttribute('aria-label', '룰렛 돌리기');
+    stage.appendChild(spin);
     const status = element('p', 'md-status mw-status');
     status.id = prefix + '-status';
     status.setAttribute('role', 'status');
     status.setAttribute('aria-live', 'polite');
-    play.append(head, stage, result, spin, status);
+    play.append(head, stage, result, status);
 
     const controls = element('aside', 'md-controls mw-controls');
     controls.setAttribute('aria-labelledby', prefix + '-editor-title');
@@ -292,7 +293,7 @@
       setText(countChip, entries.length + '칸');
       play.setAttribute('aria-busy', String(spinning));
       root.classList.toggle('mw-is-spinning', spinning);
-      setText(spin, spinning ? '운동 고르는 중…' : selected >= 0 ? '한 번 더 돌리기' : '룰렛 돌리기');
+      setText(spin, spinning ? '추첨중' : '돌리기');
       let message;
       if (spinning) message = '룰렛이 멈출 때까지 잠깐 기다려요. 목록 수정은 추첨 후에 가능해요.';
       else if (composing.size) message = '한글 입력을 마친 뒤 룰렛을 돌릴 수 있어요.';
@@ -305,7 +306,7 @@
     function drawRotation(angle) {
       rotor.setAttribute('transform', `rotate(${angle} 260 260)`);
       labels.forEach((label, index) => {
-        const radius = entries.length >= 10 ? 166 : entries.length <= 6 ? 137 : 153;
+        const radius = entries.length >= 10 ? 168 : entries.length <= 6 ? 142 : 156;
         const p = point(index * 360 / entries.length + angle, radius);
         label.setAttribute('transform', `translate(${p.x.toFixed(4)} ${p.y.toFixed(4)})`);
       });
@@ -476,6 +477,12 @@
       result.classList.add('is-winner-pop');
       try { win.playGameSound?.('rouletteWin'); } catch (_) {}
       try { win.triggerGameFx?.('confetti', stage); } catch (_) {}
+      try {
+        win.showIfirstResultPopup?.(play, entries[selected].value, '오늘의 운동 · ' + (selected + 1) + '번 칸', '#a871ed', () => {
+          resetResult();
+          updateState();
+        });
+      } catch (_) {}
       updateState();
     }
     listen(spin, 'click', () => {

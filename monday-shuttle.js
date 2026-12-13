@@ -292,13 +292,8 @@
           deadline = 0;
           phaseText = `목표 ${config.goal}회 달성! 정말 멋져요!`;
           update();
-          const cel = q('#msGoalCelebration');
-          if (cel) {
-            const unit = config.voice === 'leg' ? '편도' : '왕복';
-            q('#msGoalTitle').textContent = `목표 ${config.goal}회 달성!!`;
-            q('#msGoalSub').textContent = `${unit} ${reachedCount}회 완주 성공! 최고예요! 🎉`;
-            cel.hidden = false;
-          }
+          const unit = config.voice === 'leg' ? '편도' : '왕복';
+          root.showIfirstResultPopup?.(q('[data-ms-stage]'), `목표 ${config.goal}회 달성!`, `${unit} ${reachedCount}회 완주 성공! 최고예요!`, '#34d399', () => { reset(); });
           try {
             root.playGameSound?.('fanfare');
             root.setTimeout(() => root.playGameSound?.('levelUp'), 350);
@@ -317,6 +312,8 @@
           deadline = 0;
           phaseText = '표 완료. 선생님과 함께 천천히 걸으며 충분히 쉬어요.';
           update();
+          const unitDone = config.voice === 'leg' ? '편도' : '왕복';
+          root.showIfirstResultPopup?.(q('[data-ms-stage]'), '셔틀런 완료!', `${countForMode(completed, config.voice)}${unitDone} 완주 · 수고했어요!`, '#34d399', () => { reset(); });
           return;
         }
         // Add to the original deadline, never to callback time: ordinary jitter cannot accumulate.

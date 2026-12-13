@@ -407,7 +407,7 @@
         const longest = Math.max(...ropePlayers.map(player => player.outAt));
         const winners = standing.length ? standing : ropePlayers.filter(player => player.outAt === longest);
         ropeWinner = `${winners.map(player => player.name).join(' · ')}${winners.length > 1 ? ' 공동 우승' : ''}`;
-      } else ropeWinner = '🏆 우승 축하합니다! 🎉';
+      } else ropeWinner = '우승 축하합니다!';
       ropeState = 'finished';
       try {
         window.playGameSound?.('fanfare');
@@ -415,6 +415,7 @@
         else sound('buzzer');
       } catch (_) {}
       render();
+      window.showIfirstResultPopup?.(panel.querySelector('.mg-display'), ropeWinner, `${ropeTime(ropeElapsed)} · 끝까지 뛰었어요!`, '#facc15', () => { resetRope(); });
       try {
         const winTitle = panel.querySelector('[data-rope-move]');
         if (winTitle) winTitle.classList.add('is-rope-celebrate');
@@ -506,15 +507,13 @@
       const primary = btn(signalState === 'preparing' ? '준비 취소' : signalState === 'show' ? '일시정지' : signalState === 'paused' ? '계속하기' : signalState === 'finished' ? '다시 시작' : '시작', signalActive() ? 'signal-pause' : 'signal-start', 'mg-button mg-primary');
       primary.disabled = editingMovement !== -1;
       const curSec = Math.max(10, Math.min(600, Math.round((Number(options['signal-duration']) || 60) / 10) * 10));
-      const durText = curSec >= 60 ? (curSec % 60 === 0 ? `${curSec / 60}분` : `${Math.floor(curSec / 60)}분 ${curSec % 60}초`) : `${curSec}초`;
       const durPill = el('div', 'mg-duration-pill');
       const durLabel = el('strong', '', '시간');
       const minusBtn = btn('−10초', 'signal-dur-minus', 'mg-dur-btn');
-      const valSpan = el('span', 'mg-dur-val', durText);
       const plusBtn = btn('+10초', 'signal-dur-plus', 'mg-dur-btn');
       minusBtn.disabled = signalActive() || curSec <= 10;
       plusBtn.disabled = signalActive() || curSec >= 600;
-      durPill.append(durLabel, minusBtn, valSpan, plusBtn);
+      durPill.append(durLabel, minusBtn, plusBtn);
       const stop = btn('정지', 'signal-stop', 'mg-button mg-secondary mg-stop');
       stop.disabled = !signalActive();
       controlRow(controls, durPill, primary, stop, btn('리셋', 'signal-reset', 'mg-button mg-secondary'));
@@ -783,6 +782,8 @@
         const cur = Math.max(10, Math.min(600, Math.round((Number(options['signal-duration']) || 60) / 10) * 10));
         const next = Math.max(10, Math.min(600, cur + (action === 'signal-dur-plus' ? 10 : -10)));
         options['signal-duration'] = String(next);
+        const durInput = panel.querySelector('[data-option="signal-duration"]');
+        if (durInput) durInput.value = String(next);
         signalConfig = null;
         signalElapsed = 0;
         signalState = 'idle';

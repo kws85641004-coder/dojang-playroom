@@ -6,7 +6,7 @@
     ['interval','인터벌','운동 · 휴식 시간 설정'],
     ['shuttle','셔틀런','단계별 가속 · 왕복 카운트'],
     ['exercise','운동 룰렛','달리기 · 근력 · 유연성 뽑기'],
-    ['games','줄넘기 왕중왕전','팀 줄넘기 · 라운드 · 최종 순위']
+    ['games','왕중왕전','팀 줄넘기 · 라운드 · 최종 순위']
   ];
   const strengthDefaults=[
     '스쿼트 5회','벽 밀기 5회','뒤꿈치 들기 10회','무릎 올리기 10회',
@@ -35,13 +35,17 @@
       flexibility:{title:'유연성 룰렛',storageKey:'dojang-monday-flexibility-wheel-v1',defaults:flexibilityDefaults,kicker:'FLEXIBILITY · ROULETTE',helpText:'늘릴 부위와 시간·횟수를 함께 수정해요. 반동 없이 천천히 움직이고 통증이 있으면 멈춰요.'}
     };
     slot.innerHTML=`<nav class="ml-wheel-picker" aria-label="운동 룰렛 종류">${choices.map(([id,title,sub])=>`<button type="button" data-wheel-kind="${id}" aria-pressed="false"><b>${title}</b><small>${sub}</small></button>`).join('')}</nav><div class="ml-wheel-content"></div>`;
-    const content=slot.querySelector('.ml-wheel-content'),buttons=Array.from(slot.querySelectorAll('[data-wheel-kind]'));
+    const picker=slot.querySelector('.ml-wheel-picker'),content=slot.querySelector('.ml-wheel-content'),buttons=Array.from(slot.querySelectorAll('[data-wheel-kind]'));
     let active=null,disposed=false;
     function show(kind){
       if(disposed)return;
+      if(picker&&picker.parentNode)picker.remove();
       active?.();active=null;
       buttons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.wheelKind===kind)));
       active=window.MondayWheel.mount(content,settings[kind]);
+      const mwLayout=content.querySelector('.mw-layout'),mwControls=content.querySelector('.mw-controls');
+      if(mwLayout&&mwControls&&picker)mwLayout.insertBefore(picker,mwControls);
+      else if(picker&&!picker.parentNode)slot.prepend(picker);
     }
     buttons.forEach(button=>button.addEventListener('click',()=>show(button.dataset.wheelKind)));
     show('running');
