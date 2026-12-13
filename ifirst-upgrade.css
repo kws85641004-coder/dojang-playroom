@@ -1278,7 +1278,7 @@ body.ifirst-fixed-1610 #app .kick-settings-overlay { position: absolute !importa
 }
 
 /* =========================================================
-   장비실 상단 탭 너비 보정 & 스톱워치형 콘솔 레이아웃 통일
+   장비실 상단 탭 너비 보정 & 스톱워치형(상하 1단) 콘솔 레이아웃 통일
    ========================================================= */
 #app .reference-tool-nav {
   display: flex !important;
@@ -1305,7 +1305,8 @@ body.ifirst-fixed-1610 #app .kick-settings-overlay { position: absolute !importa
   --tab: #38bdf8;
 }
 
-/* 장비실 진입 시 모든 도구 화면을 스톱워치(.ts-root) 콘솔 프레임과 62/38 구성으로 통일 */
+/* 장비실 진입 시 모든 도구 화면을 스톱워치(.ts-root)와 동일한 상하 1단 콘솔로 통일
+   (위쪽 중앙 단독 대형 메인 화면 + 구분선 + 아래쪽 가로 정렬 조작·설정 패널) */
 #app [data-context="equipment"] .reference-timer,
 #app [data-context="equipment"] .reference-random,
 #app [data-context="equipment"] .mg-panel,
@@ -1314,7 +1315,7 @@ body.ifirst-fixed-1610 #app .kick-settings-overlay { position: absolute !importa
   width: 100% !important;
   max-width: 100% !important;
   min-width: 0 !important;
-  min-height: clamp(430px, calc(100dvh - 205px), 760px) !important;
+  min-height: 0 !important;
   padding: clamp(18px, 2.1vw, 34px) !important;
   border: 1px solid #272b35 !important;
   border-radius: 18px !important;
@@ -1328,47 +1329,51 @@ body.ifirst-fixed-1610 #app .kick-settings-overlay { position: absolute !importa
 #app [data-context="equipment"] .mg-panel,
 #app [data-context="equipment"] .mdice-layout {
   display: grid !important;
-  grid-template-columns: minmax(0, 62fr) minmax(0, 38fr) !important;
-  gap: clamp(20px, 2.4vw, 38px) !important;
-  align-items: center !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 20px !important;
+  align-items: stretch !important;
 }
 
-/* 주사위 내부 카드를 스톱워치 콘솔 톤으로 정돈 */
+/* 주사위: 위쪽 중앙 대형 주사위 + 구분선 + 아래쪽 설정 */
 #app [data-context="equipment"] .mdice-play {
   background: #10131a !important;
   border: 1px solid #252a36 !important;
   border-radius: 16px !important;
-  min-height: clamp(320px, 46vh, 480px);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+  text-align: center;
 }
 
 #app [data-context="equipment"] .mdice-settings {
   background: #0e1118 !important;
   border: 1px solid #262b36 !important;
+  border-top: 1px solid #272b35 !important;
   border-radius: 14px !important;
-  padding: 20px !important;
+  padding: 18px !important;
 }
 
-/* 추첨·조 편성 내부 디스플레이/설정 정돈 */
+/* 추첨·조 편성: 위쪽 중앙 대형 결과 + 구분선 + 아래쪽 버튼/명단 */
 #app [data-context="equipment"] .reference-random .random-display {
   background: #10131a !important;
   border: 1px solid #252a36 !important;
   border-radius: 16px !important;
   padding: 20px !important;
-  min-height: clamp(320px, 46vh, 480px);
-  justify-content: center;
+  text-align: center;
 }
 
 #app [data-context="equipment"] .reference-random .random-settings {
   background: #0e1118 !important;
   border: 1px solid #262b36 !important;
+  border-top: 1px solid #272b35 !important;
   border-radius: 14px !important;
   padding: 18px !important;
 }
 
-/* 차량 추적 헤더를 스톱워치 콘솔 톤에 맞게 깔끔하게 정돈 */
+/* 반응 도전 · 폭탄 게임: 위쪽 대형 화면 + 구분선 + 아래쪽 버튼/설정 */
+#app [data-context="equipment"] .mg-controls {
+  padding-top: 16px !important;
+  border-top: 1px solid #272b35 !important;
+}
+
+/* 차량 추적: 스톱워치 콘솔 톤에 맞게 깔끔하게 정돈 */
 #app [data-context="equipment"] .vt-header {
   background: #0e1118 !important;
   border: 1px solid #262b36 !important;
@@ -1377,20 +1382,12 @@ body.ifirst-fixed-1610 #app .kick-settings-overlay { position: absolute !importa
   box-shadow: none !important;
 }
 
-@media (max-width: 820px) {
+@media (max-width: 700px) {
   #app [data-context="equipment"] .reference-timer,
   #app [data-context="equipment"] .reference-random,
   #app [data-context="equipment"] .mg-panel,
   #app [data-context="equipment"] .mdice-layout,
   #app [data-context="equipment"] .vt-shell {
-    min-height: 0 !important;
     padding: 18px 14px !important;
-  }
-  #app [data-context="equipment"] .reference-timer,
-  #app [data-context="equipment"] .reference-random,
-  #app [data-context="equipment"] .mg-panel,
-  #app [data-context="equipment"] .mdice-layout {
-    grid-template-columns: minmax(0, 1fr) !important;
-    gap: 16px !important;
   }
 }

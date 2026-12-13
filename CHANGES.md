@@ -1,7 +1,7 @@
-# 변경 사항 및 실행 가이드 (CHANGES · v6)
+# 변경 사항 및 실행 가이드 (CHANGES · v7)
 
-이 압축 파일은 최신 GitHub `main` (`5cab91b`, v5 반영본) 위에 덮어쓰는 **v6 오버레이 패키지**입니다.  
-압축 파일에 포함되지 않은 기존 파일(`assets/`, `models/`, 기존 v5 코드·이미지·BGM 등)은 삭제하지 말고 그대로 유지해 주세요.  
+이 압축 파일은 최신 GitHub `main` 위에 덮어쓰는 **v7 오버레이 패키지**입니다.  
+압축 파일에 포함되지 않은 기존 파일(`assets/`, `models/` 등)은 삭제하지 말고 그대로 유지해 주세요.  
 `.env` 파일이나 API 키·비밀 정보는 포함되어 있지 않습니다.
 
 ---
@@ -17,20 +17,17 @@
 
 ---
 
-## v6 주요 변경 내용
+## v7 주요 변경 내용 (v6 레이아웃 교정 포함)
 
-1. **장비실 상단 탭 `초등관 와이파이 QR` 칸 너비 보정 (`ifirst-upgrade.css`)**
-   - `.reference-tool-nav button`을 글자 길이에 맞춰 자연스럽게 늘어나도록(`flex: 1 0 auto; min-width: max-content;`) 조정해 `초등관 와이파이 QR` 텍스트가 좁은 칸에 찌그러지지 않게 수정했습니다.
-   - `[data-reference-tool="wifi"]` 전용 포인트 컬러(`#38bdf8`)를 추가했습니다.
-2. **장비실 전체 화면을 스톱워치형(62/38 다크 콘솔) 구성으로 통일 (`wifi-qr.js`, `wifi-qr.css`, `ifirst-upgrade.css`)**
-   - `초등관 와이파이 QR`을 기존 밝은 단일 카드에서 스톱워치(`.ts-root`)와 동일한 다크 콘솔 프레임(`#171a22`, 좌측 62% 대형 QR 디스플레이 / 우측 38% 와이파이 설정 패널)으로 개편했습니다.
-   - 장비실 컨텍스트(`[data-context="equipment"]`) 내 `타이머`, `스톱워치`, `주사위`, `추첨·조 편성`, `반응 도전`, `폭탄 게임`, `차량 추적`, `초등관 와이파이 QR` 전체의 외부 콘솔 박스(`#171a22`, 테두리 `#272b35`, `18px` 둥근 모서리)와 좌우 62/38 배치를 통일했습니다.
-3. **v5 검수 피드백 3건 반영 (`monday-games.js`, `dodge-pack.css`)**
-   - 폭탄 게임 준비 타이머 정리 시 `window.clearTimeout(bombFallback)` 사용
-   - 폭탄 게임 준비 중 `정지` 버튼 또는 화면 이탈(`dispose`) 시 `cancelBombPrep()` 및 음성 정지 처리 추가
-   - `dodge-pack.css`의 `@media (prefers-reduced-motion: reduce)`에서 카드·홀로그램·타이머 애니메이션 비활성화 보강
+1. **실제 스톱워치 화면 기준(상하 1단 콘솔)으로 장비실 전체 통일 (`wifi-qr.css`, `ifirst-upgrade.css`)**
+   - `index.html`에 적용된 실제 스톱워치 구성(**위쪽 중앙 대형 단독 디스플레이 + 가로 구분선 + 아래쪽 가로 정렬 버튼·설정 패널**)에 맞춰 장비실의 모든 도구(`타이머`, `스톱워치`, `주사위`, `추첨·조 편성`, `반응 도전`, `폭탄 게임`, `차량 추적`, `초등관 와이파이 QR`)를 **상하 1단 다크 콘솔(`#171a22`)**로 통일했습니다.
+   - v6에서 잘못 들어갔던 좌우 62/38 2단 강제 규칙을 `grid-template-columns: minmax(0, 1fr)`로 바로잡았습니다.
+2. **장비실 상단 탭 `초등관 와이파이 QR` 칸 너비 보정 유지 (`ifirst-upgrade.css`)**
+   - 글자 길이에 맞게 탭 버튼 너비가 자연스럽게 늘어나도록(`min-width: max-content`) 유지했습니다.
+3. **v5 검수 피드백 3건 유지 (`monday-games.js`, `dodge-pack.css`)**
+   - 폭탄 게임 `window.clearTimeout(bombFallback)`, 준비 중 정지·이탈 시 `cancelBombPrep()`, `prefers-reduced-motion` 보강 유지
 4. **정적 리소스 캐시 버전 갱신 (`index.html`)**
-   - `?v=20261213-if25`로 갱신
+   - `?v=20261213-if26`로 갱신
 
 ---
 

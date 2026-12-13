@@ -1,10 +1,10 @@
-/* Stopwatch-aligned dark studio console for Elementary Wi-Fi QR */
+/* Real Stopwatch-aligned 1-column dark studio console (Top big centered QR + divider + bottom controls) */
 #app .wifi-qr-room {
   --wifi-ink: #f3f2e9;
   --wifi-muted: #969ba6;
   width: 100%;
   min-width: 0;
-  min-height: clamp(430px, calc(100dvh - 205px), 760px);
+  min-height: 0;
   padding: clamp(18px, 2.1vw, 34px);
   border: 1px solid #272b35;
   border-radius: 18px;
@@ -13,6 +13,7 @@
   box-shadow: none;
   display: flex;
   flex-direction: column;
+  gap: 16px;
 }
 
 #app .wifi-qr-room *,
@@ -22,7 +23,7 @@
 }
 
 #app .wifi-qr-heading h2 {
-  margin: 0 0 12px;
+  margin: 0;
   color: var(--wifi-muted);
   font-size: 18px;
   line-height: 1.4;
@@ -32,13 +33,11 @@
 
 #app .wifi-qr-layout {
   display: grid;
-  grid-template-columns: minmax(0, 62fr) minmax(0, 38fr);
-  gap: clamp(20px, 2.4vw, 38px);
-  flex: 1;
-  min-height: 0;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
 }
 
+/* Top: Big Centered QR Display (matches .ts-display) */
 #app .wifi-qr-display {
   min-width: 0;
   display: flex;
@@ -47,11 +46,10 @@
   justify-content: center;
   text-align: center;
   gap: 16px;
-  padding: clamp(16px, 2vw, 28px);
+  padding: clamp(20px, 3vh, 36px) 16px;
   border-radius: 16px;
   background: #10131a;
   border: 1px solid #252a36;
-  min-height: clamp(320px, 46vh, 480px);
 }
 
 #app .wifi-qr-display.is-open {
@@ -61,7 +59,7 @@
 
 #app .wifi-qr-frame {
   background: #ffffff;
-  padding: 16px;
+  padding: 18px;
   border-radius: 20px;
   border: 3px solid #38bdf8;
   box-shadow: 0 14px 36px rgba(2, 132, 199, 0.28);
@@ -69,7 +67,7 @@
 
 #app .wifi-qr-frame img {
   display: block;
-  width: min(300px, 56vw);
+  width: min(320px, 64vw);
   height: auto;
   image-rendering: pixelated;
 }
@@ -81,9 +79,9 @@
   background: #202430;
   border: 1px solid #343a49;
   color: var(--wifi-ink);
-  padding: 9px 18px;
+  padding: 9px 20px;
   border-radius: 999px;
-  font-size: 16px;
+  font-size: 17px;
 }
 
 #app .wifi-ssid-pill span {
@@ -110,36 +108,41 @@
   font-size: 15px;
   line-height: 1.6;
   color: #aeb3be;
-  max-width: 440px;
+  max-width: 520px;
 }
 
 #app .wifi-stage-help b {
   color: #7dd3fc;
 }
 
-/* Right Control Panel (matches .ts-panel) */
+/* Bottom: Divider + Horizontal Controls & Settings (matches .ts-panel) */
 #app .wifi-qr-panel {
   min-width: 0;
+  padding-top: 16px;
+  border-top: 1px solid #272b35;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
 #app .wifi-qr-status-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 10px;
 }
 
 #app .wifi-qr-mode-pill,
 #app .wifi-qr-state-pill {
+  flex: 0 1 220px;
   min-height: 44px;
+  padding: 0 18px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   border-radius: 99px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 800;
   white-space: nowrap;
 }
@@ -167,6 +170,7 @@
   padding: 10px 14px;
   font-size: 14px;
   font-weight: 700;
+  text-align: center;
 }
 
 #app .wifi-settings-card {
@@ -185,7 +189,9 @@
 
 #app .wifi-settings-form {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 12px;
+  align-items: end;
 }
 
 #app .wifi-settings-form label {
@@ -239,11 +245,14 @@
 }
 
 #app .wifi-form-actions {
-  margin-top: 6px;
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  margin-top: 4px;
 }
 
 #app .wifi-btn.is-primary {
-  width: 100%;
+  width: min(360px, 100%);
   min-height: 58px;
   border: 0;
   border-radius: 12px;
@@ -259,22 +268,14 @@
 }
 
 #app .wifi-qr-hint {
-  margin: 2px 0 0;
+  margin: 0;
   color: #8e949f;
   font-size: 13px;
   text-align: center;
 }
 
-@media (max-width: 820px) {
+@media (max-width: 700px) {
   #app .wifi-qr-room {
-    min-height: 0;
     padding: 18px 14px;
-  }
-  #app .wifi-qr-layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-  #app .wifi-qr-display {
-    min-height: 260px;
   }
 }
