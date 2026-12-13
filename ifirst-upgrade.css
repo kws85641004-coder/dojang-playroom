@@ -1744,3 +1744,227 @@ body.ifirst-fixed-1610 #app[data-context="equipment"] .wifi-qr-frame img {
 body.ifirst-fixed-1610 #app[data-context="equipment"] .vt-map-stage {
   min-height: 430px !important;
 }
+
+/* =========================================================
+   스톱워치 숫자 아래 문구 숨김 & 장비실 8개 도구 스톱워치형 구조 통일 (v12)
+   공통 구조: 좌상단 작은 제목 → 상단 중앙 대형 무대 → 가로 구분선 →
+             ① 중앙 옵션 칩 1줄 → ② 전체 폭 메인 버튼 1줄 → ③ 하단 #0e1118 보조 박스
+   ========================================================= */
+/* 1) 스톱워치 시작/일시정지 시 숫자 아래 상태 텍스트 완전히 숨김 */
+#app .ts-phase {
+  display: none !important;
+}
+
+/* 2) 타이머: 스톱워치형 3단 하단 구조(옵션 칩 → 전체 폭 버튼 → #0e1118 세부 조정 박스) */
+#app[data-context="equipment"] .reference-timer .timer-mode,
+#app[data-context="equipment"] .reference-timer .rt-audio-note {
+  display: none !important;
+}
+#app[data-context="equipment"] .reference-timer .rt-settings {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 10px !important;
+  padding-top: 12px !important;
+  border-top: 1px solid #272b35 !important;
+}
+#app[data-context="equipment"] .reference-timer .mode-toggle {
+  order: 1 !important;
+  justify-content: center !important;
+  gap: 8px !important;
+}
+#app[data-context="equipment"] .reference-timer .timer-presets {
+  order: 2 !important;
+  justify-content: center !important;
+  gap: 6px !important;
+}
+#app[data-context="equipment"] .reference-timer .timer-presets button,
+#app[data-context="equipment"] .reference-timer .mode-toggle button {
+  min-height: 36px !important;
+  padding: 5px 14px !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+}
+#app[data-context="equipment"] .reference-timer .timer-controls {
+  order: 3 !important;
+  width: 100% !important;
+  max-width: none !important;
+  display: grid !important;
+  grid-template-columns: 2fr 1fr !important;
+  gap: 12px !important;
+}
+#app[data-context="equipment"] .reference-timer .timer-controls button {
+  min-height: 52px !important;
+  border-radius: 12px !important;
+  font-size: 21px !important;
+  font-weight: 900 !important;
+}
+#app[data-context="equipment"] .reference-timer .rt-adjust,
+#app[data-context="equipment"] .reference-timer .rt-custom {
+  order: 4 !important;
+  background: #0e1118 !important;
+  border-radius: 12px !important;
+  padding: 8px 14px !important;
+}
+#app[data-context="equipment"] .reference-timer .rt-adjust {
+  display: none !important;
+}
+
+/* 3) 주사위: 좌상단 제목 + 중앙 주사위 + 가로 구분선 + 옵션 칩 → 전체 폭 굴리기 버튼 → #0e1118 대응표 */
+#app[data-context="equipment"] .mdice-displayhead {
+  text-align: left !important;
+  margin-bottom: 4px !important;
+}
+#app[data-context="equipment"] .mdice-displayhead h2 {
+  margin: 0 !important;
+  color: #969ba6 !important;
+  font-size: 18px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.02em !important;
+}
+#app[data-context="equipment"] .mdice-result {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: baseline !important;
+  justify-content: center !important;
+  gap: 8px 16px !important;
+  padding: 6px 12px 4px !important;
+}
+#app[data-context="equipment"] .mdice-total {
+  display: inline-flex !important;
+  align-items: baseline !important;
+  gap: 8px !important;
+}
+#app[data-context="equipment"] .mdice-equation,
+#app[data-context="equipment"] .mdice-exercise {
+  margin: 0 !important;
+}
+#app[data-context="equipment"] .mdice-console {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 10px !important;
+}
+#app[data-context="equipment"] .mdice-kind,
+#app[data-context="equipment"] .mdice-count-guide,
+#app[data-context="equipment"] .mdice-status {
+  display: none !important;
+}
+#app[data-context="equipment"] .mdice-countpanel {
+  order: 1 !important;
+  align-self: center !important;
+  padding: 6px 14px !important;
+  border-radius: 99px !important;
+  background: #202430 !important;
+  border: 0 !important;
+  gap: 10px !important;
+}
+#app[data-context="equipment"] .mdice-countgroup {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+}
+#app[data-context="equipment"] .mdice-count {
+  min-height: 34px !important;
+  padding: 4px 14px !important;
+  border-radius: 99px !important;
+}
+#app[data-context="equipment"] .mdice-roll {
+  order: 2 !important;
+  width: 100% !important;
+  min-height: 54px !important;
+  border-radius: 12px !important;
+  font-size: 22px !important;
+  font-weight: 900 !important;
+}
+#app[data-context="equipment"] .mdice-reference {
+  order: 3 !important;
+  margin-top: 2px !important;
+  background: #0e1118 !important;
+  border: 1px solid #262b36 !important;
+  border-radius: 12px !important;
+  padding: 10px 14px !important;
+}
+
+/* 4) 추첨·조 편성: 좌상단 제목 + 중앙 대형 결과 + 가로 구분선 + 옵션 칩 → 전체 폭 버튼 → #0e1118 명단 박스 */
+#app[data-context="equipment"] .reference-random .random-cue,
+#app[data-context="equipment"] .reference-random .random-display-note,
+#app[data-context="equipment"] .reference-random .random-roster-hint {
+  display: none !important;
+}
+#app[data-context="equipment"] .reference-random .random-settings {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  padding-top: 12px !important;
+  border-top: 1px solid #272b35 !important;
+}
+#app[data-context="equipment"] .reference-random .random-mode-switch {
+  width: min(380px, 100%) !important;
+  margin: 0 auto !important;
+  border-radius: 99px !important;
+  padding: 3px !important;
+}
+#app[data-context="equipment"] .reference-random .random-mode-switch button {
+  border-radius: 99px !important;
+  padding: 7px 14px !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+}
+#app[data-context="equipment"] .reference-random .random-primary-row {
+  margin: 0 !important;
+  gap: 12px !important;
+}
+#app[data-context="equipment"] .reference-random .random-primary-row button {
+  min-height: 52px !important;
+  border-radius: 12px !important;
+  font-size: 21px !important;
+  font-weight: 900 !important;
+}
+#app[data-context="equipment"] .reference-random .random-roster-heading {
+  margin: 0 !important;
+}
+#app[data-context="equipment"] .reference-random .random-roster-heading label {
+  font-size: 15px !important;
+  color: #aeb3be !important;
+}
+#app[data-context="equipment"] .reference-random .random-settings textarea {
+  min-height: 58px !important;
+  max-height: 82px !important;
+  border-radius: 12px !important;
+  background: #0e1118 !important;
+  border: 1px solid #262b36 !important;
+  font-size: 15px !important;
+  padding: 8px 12px !important;
+}
+#app[data-context="equipment"] .reference-random .random-attendance-source {
+  margin: 0 !important;
+  padding: 6px 12px !important;
+  border-radius: 12px !important;
+  background: #0e1118 !important;
+  border: 1px solid #262b36 !important;
+}
+#app[data-context="equipment"] .reference-random .random-attendance-source legend {
+  font-size: 13px !important;
+}
+#app[data-context="equipment"] .reference-random .random-attendance-source button {
+  min-height: 32px !important;
+  padding: 4px 10px !important;
+  font-size: 13px !important;
+}
+#app[data-context="equipment"] .reference-random .random-remove {
+  justify-content: center !important;
+  font-size: 14px !important;
+}
+
+/* 5) 반응 도전 · 폭탄 게임: 하단 설정 박스를 스톱워치 #0e1118 트레이 톤으로 통일 */
+#app[data-context="equipment"] .mg-settings {
+  background: #0e1118 !important;
+  border: 1px solid #262b36 !important;
+  border-radius: 12px !important;
+}
+#app[data-context="equipment"] .mg-controls > :is(.mg-primary, .mg-secondary, .mg-stop),
+#app[data-context="equipment"] .mg-control-row > button {
+  height: 52px !important;
+  min-height: 52px !important;
+}
