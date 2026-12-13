@@ -658,7 +658,7 @@
       bombPrepToken += 1;
       const cancel = cancelBombReady; cancelBombReady = null;
       if (typeof cancel === 'function') cancel();
-      window.clearTimeout(bombFallback); bombFallback = null;
+      if (bombFallback !== null) window.clearTimeout(bombFallback); bombFallback = null;
       bombPreparing = false; bombPhase = '';
     }
     function renderBomb() {
@@ -780,7 +780,7 @@
       cancelRopePreparation();
       cancelSignalPreparation();
       cancelBombPrep();
-      if (mode === 'rope' || activity === 'signal') window.clockAudio?.stop?.();
+      if (mode === 'rope' || activity === 'signal' || activity === 'bomb') window.clockAudio?.stop?.();
       bombRunning = false;
       detachObserver?.disconnect();
       root.removeEventListener('click', handleClick);

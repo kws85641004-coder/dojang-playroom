@@ -175,4 +175,5 @@
   #app .roy-friday-dodge .dp-card.is-selected::after { animation: none !important; }
   .dodge-vs-emblem,
   .dodge-match-arcade.is-final-countdown .dodge-match-clock { animation: none !important; }
+  .dp-card, .dp-hand .dp-card, .dodge-power-holo, .dodge-match-clock, .dodge-match-status { animation: none !important; transition: none !important; }
 }

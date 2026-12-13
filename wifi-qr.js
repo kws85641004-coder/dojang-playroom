@@ -45,7 +45,6 @@
     if (!host) return () => {};
     let cfg = loadConfig();
     let showPassword = false;
-    let settingsOpen = !cfg.ssid.trim();
     let notice = '';
 
     function render() {
@@ -55,70 +54,74 @@
         : '';
 
       host.innerHTML = `
-        <section class="wifi-qr-room">
-          <header class="wifi-qr-head">
-            <div>
-              <span class="wifi-qr-kicker">장비실</span>
-              <h2>📶 초등관 와이파이 QR</h2>
-              <p>휴대폰 기본 카메라로 QR을 비추면 초등관 와이파이에 바로 연결돼요.</p>
-            </div>
+        <section class="wifi-qr-room" aria-label="초등관 와이파이 QR">
+          <header class="wifi-qr-heading">
+            <h2>초등관 와이파이 QR</h2>
           </header>
 
-          ${notice ? `<div class="wifi-qr-notice" role="status">${esc(notice)}</div>` : ''}
-
-          <article class="wifi-qr-stage ${hasSsid ? 'is-open' : ''}">
-            ${hasSsid ? `
-              <div class="wifi-qr-frame">
-                <img src="${qrSrc}" alt="초등관 와이파이 연결 QR 코드" width="320" height="320">
-              </div>
-              <div class="wifi-ssid-pill">
-                <span>와이파이</span>
-                <strong>${esc(cfg.ssid)}</strong>
-              </div>
-              <p class="wifi-stage-help">카메라로 QR을 비춘 뒤 화면에 뜨는 <b>“네트워크 연결”</b>을 누르면 바로 접속돼요.</p>
-            ` : `
-              <div class="wifi-locked-icon" aria-hidden="true">📶</div>
-              <h3>초등관 와이파이를 먼저 등록해 주세요</h3>
-              <p>아래 설정에서 와이파이 이름과 비밀번호를 한 번만 저장하면 바로 QR 코드가 나타나요.</p>
-            `}
-          </article>
-
-          <details class="wifi-settings-card" ${settingsOpen ? 'open' : ''}>
-            <summary>⚙️ 와이파이 설정</summary>
-            <form class="wifi-settings-form" data-wifi-form>
-              <label>
-                <span>와이파이 이름 (SSID)</span>
-                <input type="text" name="ssid" value="${esc(cfg.ssid)}" placeholder="예: 아이퍼스트_초등관" maxlength="64" required>
-              </label>
-              <label>
-                <span>와이파이 비밀번호</span>
-                <div class="wifi-pw-row">
-                  <input type="${showPassword ? 'text' : 'password'}" name="password" value="${esc(cfg.password)}" placeholder="와이파이 비밀번호" maxlength="64" ${cfg.security === 'nopass' ? 'disabled' : ''}>
-                  <button type="button" class="wifi-mini-btn" data-wifi-pw-toggle>${showPassword ? '숨김' : '보기'}</button>
+          <div class="wifi-qr-layout">
+            <div class="wifi-qr-display ${hasSsid ? 'is-open' : ''}">
+              ${hasSsid ? `
+                <div class="wifi-qr-frame">
+                  <img src="${qrSrc}" alt="초등관 와이파이 연결 QR 코드" width="320" height="320">
                 </div>
-              </label>
-              <label>
-                <span>보안 방식</span>
-                <select name="security">
-                  <option value="WPA" ${cfg.security === 'WPA' ? 'selected' : ''}>WPA / WPA2 / WPA3 (일반)</option>
-                  <option value="nopass" ${cfg.security === 'nopass' ? 'selected' : ''}>비밀번호 없음</option>
-                  <option value="WEP" ${cfg.security === 'WEP' ? 'selected' : ''}>WEP</option>
-                </select>
-              </label>
-              <div class="wifi-form-actions">
-                <button type="submit" class="wifi-btn is-primary">저장하고 QR 보기</button>
+                <div class="wifi-ssid-pill">
+                  <span>와이파이</span>
+                  <strong>${esc(cfg.ssid)}</strong>
+                </div>
+                <p class="wifi-stage-help">휴대폰 기본 카메라로 QR을 비춘 뒤 화면에 뜨는 <b>“네트워크 연결”</b>을 누르면 바로 접속돼요.</p>
+              ` : `
+                <div class="wifi-locked-icon" aria-hidden="true">📶</div>
+                <h3>초등관 와이파이를 먼저 등록해 주세요</h3>
+                <p class="wifi-stage-help">오른쪽 설정 칸에 와이파이 이름과 비밀번호를 한 번만 저장하면 바로 QR 코드가 나타나요.</p>
+              `}
+            </div>
+
+            <div class="wifi-qr-panel">
+              <div class="wifi-qr-status-row">
+                <span class="wifi-qr-mode-pill">📶 자동 연결 QR</span>
+                <span class="wifi-qr-state-pill ${hasSsid ? 'is-ready' : ''}">${hasSsid ? '● QR 준비됨' : '미등록'}</span>
               </div>
-            </form>
-          </details>
+
+              ${notice ? `<div class="wifi-qr-notice" role="status">${esc(notice)}</div>` : ''}
+
+              <section class="wifi-settings-card" aria-label="와이파이 설정">
+                <h3>⚙️ 와이파이 설정</h3>
+                <form class="wifi-settings-form" data-wifi-form>
+                  <label>
+                    <span>와이파이 이름 (SSID)</span>
+                    <input type="text" name="ssid" value="${esc(cfg.ssid)}" placeholder="예: 아이퍼스트_초등관" maxlength="64" required>
+                  </label>
+                  <label>
+                    <span>와이파이 비밀번호</span>
+                    <div class="wifi-pw-row">
+                      <input type="${showPassword ? 'text' : 'password'}" name="password" value="${esc(cfg.password)}" placeholder="와이파이 비밀번호" maxlength="64" ${cfg.security === 'nopass' ? 'disabled' : ''}>
+                      <button type="button" class="wifi-mini-btn" data-wifi-pw-toggle>${showPassword ? '숨김' : '보기'}</button>
+                    </div>
+                  </label>
+                  <label>
+                    <span>보안 방식</span>
+                    <select name="security">
+                      <option value="WPA" ${cfg.security === 'WPA' ? 'selected' : ''}>WPA / WPA2 / WPA3 (일반)</option>
+                      <option value="nopass" ${cfg.security === 'nopass' ? 'selected' : ''}>비밀번호 없음</option>
+                      <option value="WEP" ${cfg.security === 'WEP' ? 'selected' : ''}>WEP</option>
+                    </select>
+                  </label>
+                  <div class="wifi-form-actions">
+                    <button type="submit" class="wifi-btn is-primary">저장하고 QR 보기</button>
+                  </div>
+                </form>
+              </section>
+
+              <p class="wifi-qr-hint">저장된 와이파이 정보는 이 기기 브라우저에만 보관돼요.</p>
+            </div>
+          </div>
         </section>
       `;
 
       host.querySelector('[data-wifi-pw-toggle]')?.addEventListener('click', () => {
         showPassword = !showPassword;
         render();
-      });
-      host.querySelector('.wifi-settings-card')?.addEventListener('toggle', (e) => {
-        settingsOpen = e.currentTarget.open;
       });
       host.querySelector('select[name="security"]')?.addEventListener('change', (e) => {
         const pwInput = host.querySelector('input[name="password"]');
@@ -137,7 +140,6 @@
         }
         cfg = { ssid, password, security };
         saveConfig(cfg);
-        settingsOpen = false;
         notice = `초등관 와이파이(${ssid}) QR을 저장했어요.`;
         render();
       });
