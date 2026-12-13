@@ -3815,3 +3815,79 @@ body.ifirst-fixed-1610 #app .ifirst-popup-sub {
   color: rgba(255, 255, 255, 0.55) !important;
   margin-top: 4px !important;
 }
+
+/* =========================================================
+   v24: index.html 인라인 <style> 우선순위 충돌 완전 차단
+   - 장비실 6종 메인 숫자·텍스트·결과 텍스트 크기 100% 동일(200px / TV 300px)
+   - 반응 도전 · 폭탄 게임 하단 버튼 1열 52px 주사위 형식 우선순위 완전 고정
+   ========================================================= */
+
+/* 1) 장비실 6종 메인 숫자/텍스트 & 팝업 결과 크기 완전 동일 (조 편성 200px 기준) */
+#app[data-context="equipment"] .reference-timer .timer-value,
+#app[data-context="equipment"] .ts-root .ts-digits,
+#app[data-context="equipment"] .reference-random .random-name-result,
+#app[data-context="equipment"] .mg-root:is([data-game="signal"],[data-game="bomb"]) .mg-giant,
+#app[data-context="equipment"] .mg-root[data-game="signal"] .mg-signal-movement,
+#app[data-context="equipment"] .mdice-result.is-popup-open .mdice-sum {
+  font-size: clamp(64px, min(22cqw, 30dvh), 200px) !important;
+  line-height: 1.04 !important;
+  font-weight: 950 !important;
+}
+body.ifirst-fixed-1610 #app[data-context="equipment"] .reference-timer .timer-value,
+body.ifirst-fixed-1610 #app[data-context="equipment"] .ts-root .ts-digits,
+body.ifirst-fixed-1610 #app[data-context="equipment"] .reference-random .random-name-result,
+body.ifirst-fixed-1610 #app[data-context="equipment"] .mg-root:is([data-game="signal"],[data-game="bomb"]) .mg-giant,
+body.ifirst-fixed-1610 #app[data-context="equipment"] .mg-root[data-game="signal"] .mg-signal-movement,
+body.ifirst-fixed-1610 #app[data-context="equipment"] .mdice-result.is-popup-open .mdice-sum {
+  font-size: 200px !important; /* 1920x1080 TV(1.5x)에서 6개 화면 모두 300px 동일 */
+  line-height: 1.04 !important;
+}
+
+/* 2) 반응 도전 · 폭탄 게임 하단 버튼이 index.html 인라인 68px 3열 그리드에 덮이지 않도록 고정 */
+#app[data-context="equipment"] .mg-root:is([data-game="signal"],[data-game="bomb"]) .mg-controls {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 0 !important;
+  width: 100% !important;
+  border-top: var(--ifirst-divider) !important;
+  padding-top: 14px !important;
+  margin-top: 0 !important;
+}
+#app[data-context="equipment"] .mg-root:is([data-game="signal"],[data-game="bomb"]) .mg-control-row {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 10px !important;
+  width: 100% !important;
+  margin: 0 !important;
+}
+#app[data-context="equipment"] .mg-root:is([data-game="signal"],[data-game="bomb"]) .mg-control-row > button {
+  flex: 0 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 52px !important;
+  min-height: 52px !important;
+  padding: 0 22px !important;
+  border-radius: 12px !important;
+  font-size: 17px !important;
+  font-weight: 850 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+}
+
+/* =========================================================
+   v25: 스톱워치 리셋 옆 소수점 자리(00:00 / 00:00.00) 토글 버튼 스타일
+   ========================================================= */
+#app[data-context="equipment"] .ts-actions .ts-decimals {
+  background: #232836 !important;
+  color: #aeb4c1 !important;
+  border: 1px solid #32394a !important;
+}
+#app[data-context="equipment"] .ts-actions .ts-decimals[aria-pressed="true"] {
+  background: #f3f2e9 !important;
+  color: #13161f !important;
+  border-color: #f3f2e9 !important;
+}

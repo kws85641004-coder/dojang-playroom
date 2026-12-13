@@ -2,9 +2,12 @@
 (() => {
   'use strict';
   let activeClose = null;
-  const format = ms => {
-    const seconds = Math.floor(Math.max(0, ms) / 1000);
-    return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+  const DECIMALS_KEY = 'dojang-playroom.stopwatch-decimals.v1';
+  const format = (ms, withDecimals = false) => {
+    const value = Math.max(0, ms);
+    const seconds = Math.floor(value / 1000);
+    const base = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+    return withDecimals ? `${base}.${String(Math.floor(value / 10) % 100).padStart(2, '0')}` : base;
   };
   const phaseLabel = phase => phase === 'start' ? '시작!' : phase === 'gap' ? '준비 중' : '준비…';
   function close() { const fn = activeClose; activeClose = null; fn?.(); }
@@ -14,6 +17,8 @@
     let elapsed = 0, startedAt = 0, laps = [], phase = '', preparationToken = 0;
     let cancelPreparation = null, fallbackTimer = null, resizeObserver = null, detachObserver = null;
     let lastLength = 0, lastVoice = 0;
+    let showDecimals = false;
+    try { showDecimals = window.localStorage.getItem(DECIMALS_KEY) === '1'; } catch (_) {}
     const root = document.createElement('section');
     root.className = 'ts-root';
     root.setAttribute('aria-label', '스톱워치');
@@ -22,7 +27,7 @@
         <div class="ts-display"><div class="ts-clock" role="timer" aria-live="off"><span class="ts-digits">00:00</span></div><p class="ts-phase" role="status" aria-live="polite"></p></div>
         <div class="ts-panel">
           <div class="ts-options"><span class="ts-mode">◷ 기록 재기</span><label class="ts-voice"><input type="checkbox" data-ts-voice checked><span>10초마다 음성</span></label></div>
-          <div class="ts-actions"><button type="button" data-ts="toggle" class="ts-primary" data-suppress-game-speech>시작</button><button type="button" data-ts="lap" class="ts-lap" disabled>▦ 기록</button><button type="button" data-ts="reset" class="ts-reset">리셋</button></div>
+          <div class="ts-actions"><button type="button" data-ts="toggle" class="ts-primary" data-suppress-game-speech>시작</button><button type="button" data-ts="lap" class="ts-lap" disabled>▦ 기록</button><button type="button" data-ts="reset" class="ts-reset">리셋</button><button type="button" data-ts="decimals" class="ts-decimals" aria-pressed="false">소수점 OFF</button></div>
           <section class="ts-records" aria-label="도착 기록"><h3>▦ 도착 기록 <span>(1등과의 차이)</span></h3><p class="ts-empty">시작한 뒤 한 명씩 도착할 때마다 기록을 눌러요.</p><ol class="ts-laps" aria-label="도착 기록"></ol></section>
           <p class="ts-hint"><kbd>Space</kbd> 시작·정지 <span>·</span> <kbd>L</kbd> 기록 <span>·</span> <kbd>R</kbd> 리셋</p>
         </div>
@@ -30,7 +35,7 @@
     host.replaceChildren(root);
     const clock = root.querySelector('.ts-clock'), digits = root.querySelector('.ts-digits');
     const lapList = root.querySelector('.ts-laps'), empty = root.querySelector('.ts-empty');
-    const toggle = root.querySelector('[data-ts="toggle"]'), lapButton = root.querySelector('[data-ts="lap"]');
+    const toggle = root.querySelector('[data-ts="toggle"]'), lapButton = root.querySelector('[data-ts="lap"]'), decButton = root.querySelector('[data-ts="decimals"]');
     const phaseText = root.querySelector('.ts-phase'), voice = root.querySelector('[data-ts-voice]');
     const currentTime = () => running ? elapsed + performance.now() - startedAt : elapsed;
     function fitDigits() {
@@ -47,7 +52,7 @@
     }
     function paintClock() {
       const current = currentTime();
-      const text = format(current);
+      const text = format(current, showDecimals);
       digits.textContent = text;
       if (text.length !== lastLength) { lastLength = text.length; fitDigits(); }
       if (running && voice.checked) {
@@ -63,6 +68,10 @@
       toggle.setAttribute('aria-label', toggle.textContent);
       toggle.classList.toggle('clock-preparing', preparing);
       lapButton.disabled = !running;
+      if (decButton) {
+        decButton.setAttribute('aria-pressed', String(showDecimals));
+        decButton.textContent = showDecimals ? '소수점 ON' : '소수점 OFF';
+      }
       phaseText.textContent = preparing ? (phase === 'gap' ? '준비 음성이 끝났어요 · 시작 안내를 기다려요.' : phaseLabel(phase)) : running ? '측정 중' : elapsed > 0 ? '일시정지' : '';
       root.dataset.state = preparing ? 'preparing' : running ? 'running' : 'idle';
       paintClock();
@@ -72,7 +81,7 @@
       lapList.replaceChildren(...laps.map((lap, index) => {
         const item = document.createElement('li');
         const behindFirst = lap.total - (laps[laps.length - 1]?.total || 0);
-        item.innerHTML = `<span>${laps.length - index}등</span><b>${format(lap.total)}</b><small>${behindFirst ? '+' + format(behindFirst) : '기준 기록'}</small>`;
+        item.innerHTML = `<span>${laps.length - index}등</span><b>${format(lap.total, showDecimals)}</b><small>${behindFirst ? '+' + format(behindFirst, showDecimals) : '기준 기록'}</small>`;
         return item;
       }));
     }
@@ -119,6 +128,10 @@
       } else if (action === 'reset') {
         cancelReady(); stopTicker(); window.clockAudio?.stop?.();
         running = false; elapsed = 0; startedAt = 0; laps = []; lastVoice = 0;
+        paintState(); paintLaps(); window.playGameSound?.('tap');
+      } else if (action === 'decimals') {
+        showDecimals = !showDecimals;
+        try { window.localStorage.setItem(DECIMALS_KEY, showDecimals ? '1' : '0'); } catch (_) {}
         paintState(); paintLaps(); window.playGameSound?.('tap');
       }
     }
