@@ -83,7 +83,7 @@
     // The projected bounding sphere also leaves room for the existing bounce paths.
     const room = Math.max(1, lane / 2 - 10);
     const safeRadius = room * (PERSPECTIVE - 28) / Math.sqrt(PERSPECTIVE * PERSPECTIVE + room * room);
-    const size = Math.min(count === 2 ? 200 : 230, lane * 0.56, height * 0.52, safeRadius * 2 / Math.sqrt(3));
+    const size = Math.min(count === 2 ? 270 : 320, lane * 0.66, height * 0.72, safeRadius * 2 / Math.sqrt(3));
     const radius = Math.sqrt(3) * size / 2;
     const projectedRadius = radius * PERSPECTIVE / (PERSPECTIVE - 28 - radius);
     return {
@@ -339,6 +339,7 @@
       status.textContent = '개수를 고른 뒤 버튼을 눌러요.';
       geometry = null;
       measure();
+      $('.mdice-result')?.classList.remove('is-popup-open', 'is-winner-pop');
       setBusy(false);
     }
 
@@ -366,7 +367,7 @@
       if (resBox) {
         resBox.classList.remove('is-winner-pop');
         void resBox.offsetWidth;
-        resBox.classList.add('is-winner-pop');
+        resBox.classList.add('is-winner-pop', 'is-popup-open');
       }
       try { win.playGameSound?.('diceWin'); } catch (_) {}
       try { win.triggerGameFx?.('confetti', stage); } catch (_) {}
@@ -375,6 +376,7 @@
     }
 
     function roll() {
+      $('.mdice-result')?.classList.remove('is-popup-open', 'is-winner-pop');
       if (disposed || active || composing.size || doc.hidden) return;
       measure();
       const values = drawValues(count, win.crypto);
@@ -423,6 +425,8 @@
     }
 
     listen(rollButton, 'click', roll);
+    const resPopup = $('.mdice-result');
+    if (resPopup) listen(resPopup, 'click', () => resPopup.classList.remove('is-popup-open'));
     listen(saveButton, 'click', saveLabels);
     editorInputs.forEach(input => {
       const showDraft = () => {
