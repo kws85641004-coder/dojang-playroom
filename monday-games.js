@@ -638,7 +638,7 @@
       } else window.clockAudio?.stop?.();
       render();
       if (natural) {
-        window.showIfirstResultPopup?.(panel.querySelector('.mg-display'), '시간 종료!', '끝까지 도전한 모두에게 박수!', '#f97316');
+        window.showIfirstResultPopup?.(panel.querySelector('.mg-display'), '시간 종료!', '끝까지 도전한 모두에게 박수!', '#f97316', () => resetSignal());
       }
     }
     function resetSignal() {
@@ -741,7 +741,7 @@
           bombResult = '폭탄이 터졌어요! 모두 멈추고 다시 준비해요.';
           sound('bombBoom');
           render();
-          window.showIfirstResultPopup?.(panel.querySelector('.mg-display'), '💥 펑!!', '폭탄이 터졌어요! 모두 멈춰요!', '#ef4444');
+          window.showIfirstResultPopup?.(panel.querySelector('.mg-display'), '펑!!', '폭탄이 터졌어요! 모두 멈춰요!', '#ef4444', () => { stopTimer(); cancelBombPrep(); bombRunning = false; bombExploded = false; bombResult = ''; render(); });
           try { window.triggerGameFx?.('explosion', panel, { label: '💥 펑!!' }); } catch (_) {}
         }, duration);
         sound('tap'); render();
@@ -783,6 +783,9 @@
         const cur = Math.max(10, Math.min(600, Math.round((Number(options['signal-duration']) || 60) / 10) * 10));
         const next = Math.max(10, Math.min(600, cur + (action === 'signal-dur-plus' ? 10 : -10)));
         options['signal-duration'] = String(next);
+        signalConfig = null;
+        signalElapsed = 0;
+        signalState = 'idle';
         render();
         return;
       }

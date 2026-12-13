@@ -3891,3 +3891,76 @@ body.ifirst-fixed-1610 #app[data-context="equipment"] .mdice-result.is-popup-ope
   color: #13161f !important;
   border-color: #f3f2e9 !important;
 }
+
+/* =========================================================
+   v26: 시각적 크기 보정(숫자/기호 230px vs 한글 170px) + 불투명 팝업 + 팝업 닫힘 시 첫 화면 복귀
+   ========================================================= */
+
+/* 1) 숫자·기호(타이머·스톱워치·추첨 ?·주사위 숫자): 글꼴상 작게 보이므로 230px(TV 345px)로 확대 보정 */
+#app[data-context="equipment"] .reference-timer .timer-value,
+#app[data-context="equipment"] .ts-root .ts-digits,
+#app[data-context="equipment"] .reference-random .random-name-result,
+#app[data-context="equipment"] .mdice-result.is-popup-open .mdice-sum {
+  font-size: clamp(72px, min(25cqw, 34dvh), 230px) !important;
+  line-height: 1.04 !important;
+  font-weight: 950 !important;
+}
+body.ifirst-fixed-1610 #app[data-context="equipment"] .reference-timer .timer-value,
+body.ifirst-fixed-1610 #app[data-context="equipment"] .ts-root .ts-digits,
+body.ifirst-fixed-1610 #app[data-context="equipment"] .reference-random .random-name-result,
+body.ifirst-fixed-1610 #app[data-context="equipment"] .mdice-result.is-popup-open .mdice-sum {
+  font-size: 230px !important; /* 1920x1080 TV(1.5x)에서 345px — 한글 170px과 시각적 높이 일치 */
+  line-height: 1.04 !important;
+}
+
+/* 2) 한글 메인 텍스트(반응 도전·폭탄 게임) & 결과 팝업 제목: 170px(TV 255px)로 통일해 숫자/기호와 시각 크기 일치 */
+#app[data-context="equipment"] .mg-root:is([data-game="signal"],[data-game="bomb"]) .mg-giant,
+#app[data-context="equipment"] .mg-root[data-game="signal"] .mg-signal-movement,
+#app .ifirst-result-popup .ifirst-popup-title {
+  font-size: clamp(56px, min(18cqw, 26dvh), 170px) !important;
+  line-height: 1.06 !important;
+  font-weight: 950 !important;
+}
+body.ifirst-fixed-1610 #app[data-context="equipment"] .mg-root:is([data-game="signal"],[data-game="bomb"]) .mg-giant,
+body.ifirst-fixed-1610 #app[data-context="equipment"] .mg-root[data-game="signal"] .mg-signal-movement,
+body.ifirst-fixed-1610 #app .ifirst-result-popup .ifirst-popup-title,
+body.ifirst-fixed-1610 #app .ifirst-result-popup .ifirst-popup-title.is-short {
+  font-size: 170px !important; /* 1920x1080 TV(1.5x)에서 255px */
+  line-height: 1.06 !important;
+}
+
+/* 3) 팝업 배경 완전 불투명 처리(뒤 흐릿한 글자 잔상 0%) + 깔끔한 전면 배치 */
+#app .ifirst-result-popup,
+#app[data-context="equipment"] .mdice-result.is-popup-open {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 35 !important;
+  background: #0e1118 !important;
+  backdrop-filter: none !important;
+  border-radius: 16px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+}
+#app .ifirst-result-popup .ifirst-popup-title {
+  display: block !important;
+  width: 100% !important;
+  text-align: center !important;
+}
+body.ifirst-fixed-1610 #app .ifirst-result-popup .ifirst-popup-sub {
+  font-size: 48px !important;
+}
+
+/* 4) 추첨 중앙 정렬 보호 + 반응 도전/폭탄 게임 진행 중 이중 테두리 제거 */
+#app[data-context="equipment"] #randomNameResult.is-winner-pop {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+#app[data-context="equipment"] .mg-root[data-game="signal"] .mg-display[data-state="show"] .mg-stage,
+#app[data-context="equipment"] .mg-root[data-game="bomb"] .mg-display[data-state="exploded"] .mg-stage {
+  border: 0 !important;
+  background: transparent !important;
+}

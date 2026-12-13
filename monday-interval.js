@@ -150,7 +150,7 @@
     }
     function finish() {
       stop(true); status = 'finished'; remaining = 0;
-      window.clockAudio?.end?.('운동 완료!'); update(); window.showIfirstResultPopup?.(q('[data-mi-stage]'), '시간 종료!', '오늘의 인터벌 운동을 모두 마쳤어요!', '#f59e0b');
+      window.clockAudio?.end?.('운동 완료!'); update(); window.showIfirstResultPopup?.(q('[data-mi-stage]'), '시간 종료!', '오늘의 인터벌 운동을 모두 마쳤어요!', '#f59e0b', () => { round = 0; phase = 'work'; remaining = config.work * 1000; status = 'idle'; update(); });
     }
     function tick() {
       if (status !== 'running') return;
