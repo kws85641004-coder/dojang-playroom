@@ -10,6 +10,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -60,5 +61,11 @@ jobs:
           grep -q 'window.clearTimeout' monday-games.js
           test "$(grep -c 'cancelBombPrep' monday-games.js)" -ge 2
 
+      - name: Set up Chrome for E2E tests
+        id: setup-chrome
+        uses: browser-actions/setup-chrome@v1
+
       - name: Run tests
+        env:
+          CHROMIUM_BIN: ${{ steps.setup-chrome.outputs.chrome-path }}
         run: npm test
