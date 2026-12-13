@@ -1339,24 +1339,35 @@ body.ifirst-fixed-1610 #app .kick-settings-overlay { position: absolute !importa
   align-items: stretch !important;
 }
 
-/* 1) 스톱워치: 태블릿 1400x876 하단 단축키까지 안 잘리게 살짝 정돈 */
+/* 1) 스톱워치: 태블릿 1400x876 기준 중앙 숫자 300px + 하단 버튼·기록 한 화면 맞춤 */
 #app[data-context="equipment"] .ts-layout {
-  gap: 14px !important;
+  gap: 10px !important;
 }
 #app[data-context="equipment"] .ts-clock {
-  padding-block: clamp(12px, 2.2vh, 26px) !important;
+  padding-block: 4px 10px !important;
+}
+#app[data-context="equipment"] .ts-root .ts-digits {
+  font-size: clamp(64px, 23cqw, 300px) !important;
+  line-height: 1 !important;
 }
 #app[data-context="equipment"] .ts-panel {
-  padding-block: 14px 0 !important;
+  padding-block: 12px 0 !important;
   border-top: 1px solid #272b35 !important;
   gap: 10px !important;
 }
 #app[data-context="equipment"] .ts-actions button,
 #app[data-context="equipment"] .ts-actions .ts-reset {
-  min-height: 58px !important;
+  min-height: 54px !important;
+}
+#app[data-context="equipment"] .ts-records {
+  margin-top: 2px !important;
+  padding: 10px 14px !important;
+}
+#app[data-context="equipment"] .ts-empty {
+  margin: 8px 0 2px !important;
 }
 #app[data-context="equipment"] .ts-hint {
-  margin-top: 8px !important;
+  margin-top: 6px !important;
 }
 
 /* 2) 타이머: 상단 대형 숫자 + 가로 구분선 + 하단 버튼·프리셋 (1화면 맞춤) */
