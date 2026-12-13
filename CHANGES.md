@@ -1,14 +1,13 @@
-# 변경 이력 (v21 — 2026-12-13)
+# 변경 내역 (v22 — 2026-12-13)
 
-- **버전**: `20261213_dojang-playroom_제미나이_v21.zip` (캐시 쿼리 `?v=20261213-if40`)
-- **제외 파일**: `server.js` 및 `dodge-pack.css` 제외 (프론트엔드 전용 안전 오버레이 13개 파일, v17~v20 변경 사항 누적 포함)
+## 요약
+장비실 6개 화면(타이머 · 스톱워치 · 주사위 · 추첨·조 편성 · 반응 도전 · 폭탄 게임)의 하얀 구분선과 하단 1열 버튼 위치를 **주사위 화면 높이(카드 상단 482px / 1920×1080 TV 기준 723px)**로 1px 오차 없이 완전 통일했습니다.
 
-## 1. 장비실 6종 + 월요일 4종 주사위 기준 픽셀 단위 동일 좌표 통일 (`ifirst-upgrade.css`)
-- **동일한 카드 상단 패딩(`12px`) + 제목 라벨 `position: absolute` 배치**: 스톱워치(`.ts-heading`) 등이 위에서 세로 높이를 차지해 흰 구분선이 주사위보다 아래로 밀리던 원인을 제거했습니다.
-- **동일한 메인 화면 높이(`385px`, `padding: 0`, `margin: 0`)**: 주사위·스톱워치·타이머·추첨·반응 도전·폭탄 게임 및 월요일 인터벌·셔틀런·줄넘기 왕중왕전 모두 메인 화면 크기를 1px 오차 없이 통일했습니다.
-- **동일한 흰 구분선 위치(Y = `397px`) & 동일한 버튼 가로 1열 위치(Y = `411px~463px`, 높이 `52px`)**: 탭을 전환해도 흰 구분선과 버튼 줄이 위아래로 움직이지 않고 정확히 같은 자리에 고정됩니다.
-- **첫 화면 하단 삐져나옴 0px 완전 차단**: 버튼 줄 아래의 설정·기록·명단·칩 영역 위쪽 여백을 `96px`로 넓혀, 첫 화면(`1280×720`)에는 어떤 도구에서도 아래 설정 칸이 삐져나오지 않고 스크롤을 내렸을 때만 표시됩니다.
-
-## 2. 반응 도전 · 폭탄 게임 · 줄넘기 왕중왕전 버튼 래퍼 및 `우승 확정` 버튼 버그 수정 (`monday-games.js`, `ifirst-upgrade.css`)
-- `monday-games.js`의 `controlRow(controls, ...buttons)`가 2개 버튼만 받던 버그를 수정해, 줄넘기 왕중왕전의 `우승 확정` 버튼이 실제로 `리셋` 바로 옆 `.mg-control-row`에 렌더링되도록 고쳤습니다.
-- `.mg-controls` 래퍼를 세로(`column`)로 복원하고 내부 `.mg-control-row`만 가로 1열 버튼 바로 지정해, 반응 도전·폭탄 게임·왕중왕전의 버튼과 하단 설정 영역이 정확히 주사위와 같은 높이·위치에 놓이도록 수정했습니다.
+## 수정 파일 (프론트엔드 전용 13개 오버레이, `server.js` · `dodge-pack.css` 제외)
+- `ifirst-upgrade.css`:
+  - 주사위 이중 상·하단 패딩 제거(`.mdice-play { padding: 0 }`)
+  - 주사위 제목 클래스명 불일치 수정(`.mdice-displayhead`를 `position: absolute`로 띄워 0px 차지)
+  - 주사위 외곽 카드 내부 간격 제거(`.mdice-layout { display: flex; flex-direction: column; gap: 0 }`)
+  - `body.ifirst-fixed-1610` 우선순위 충돌을 포함해 6개 외곽 카드 상단 패딩 `16px`, 메인 고정 스테이지 `465px`, 하얀 구분선 `482px`, 하단 1열 버튼 `497~549px`(높이 `52px`)으로 완전 통일
+- `index.html`: 캐시 버스터 `?v=20261213-if41` 갱신
+- (v14~v21 누적 프론트엔드 파일 포함: `annual-timeline.css`, `annual-timeline.js`, `app.js`, `class-tools.js`, `monday-dice.js`, `monday-games.js`, `monday-interval.js`, `monday-shuttle.js`, `monday-wheel.js`, `tool-stopwatch.js`)
