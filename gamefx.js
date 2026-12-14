@@ -68,6 +68,21 @@
     });
   }
 
+  let audioUnlocked = false;
+  function unlockHardwareAudio(c) {
+    if (!c || (audioUnlocked && c.state === 'running')) return;
+    try {
+      if (typeof c.createBuffer === 'function' && typeof c.createBufferSource === 'function') {
+        const silent = c.createBuffer(1, 1, c.sampleRate || 22050);
+        const src = c.createBufferSource();
+        src.buffer = silent;
+        src.connect(c.destination);
+        src.start(0);
+        if (c.state === 'running') audioUnlocked = true;
+      }
+    } catch (_) {}
+  }
+
   function audio() {
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     if (!AudioContext) return null;
@@ -85,20 +100,69 @@
       speechMaster = ctx.createGain();
       speechMaster.connect(ctx.destination);
       clipBuffers.clear();
+      audioUnlocked = false;
     }
     applyAudioGains();
-    if (ctx.state === 'suspended') {
-      const resumed = ctx.resume();
-      if (resumed && resumed.catch) resumed.catch(() => {});
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+      try {
+        const resumed = ctx.resume();
+        if (resumed && typeof resumed.then === 'function') {
+          resumed.then(() => {
+            if (ctx && ctx.state === 'running') {
+              applyAudioGains();
+              unlockHardwareAudio(ctx);
+            }
+          }).catch(() => {});
+        }
+      } catch (_) {}
     }
+    unlockHardwareAudio(ctx);
     return ctx;
+  }
+  window.dojangGetSharedAudioContext = audio;
+
+  function withRunningAudio(fn) {
+    const c = audio();
+    if (!c) return;
+    if (c.state === 'running' || !c.state) {
+      try { fn(c); } catch (_) {}
+      return;
+    }
+    try {
+      const resumed = c.resume?.();
+      if (resumed && typeof resumed.then === 'function') {
+        resumed.then(() => {
+          if (!enabled || !ctx || ctx !== c) return;
+          applyAudioGains();
+          try { fn(c); } catch (_) {}
+        }).catch(() => {});
+        return;
+      }
+    } catch (_) {}
+    try { fn(c); } catch (_) {}
   }
 
   function applyAudioGains() {
     if (!ctx) return;
     const now = ctx.currentTime;
-    if (master) master.gain.setTargetAtTime(enabled ? settings.effectVolume / 100 * EFFECT_REFERENCE_GAIN : 0, now, 0.025);
-    if (speechMaster) speechMaster.gain.setTargetAtTime(enabled ? settings.speechVolume / 100 : 0, now, 0.025);
+    const fxTarget = enabled ? settings.effectVolume / 100 * EFFECT_REFERENCE_GAIN : 0;
+    const spTarget = enabled ? settings.speechVolume / 100 : 0;
+    if (master) {
+      try {
+        master.gain.cancelScheduledValues?.(now);
+        master.gain.setValueAtTime?.(fxTarget, now);
+      } catch (_) {
+        try { master.gain.setTargetAtTime?.(fxTarget, now, 0.01); } catch (_) {}
+      }
+    }
+    if (speechMaster) {
+      try {
+        speechMaster.gain.cancelScheduledValues?.(now);
+        speechMaster.gain.setValueAtTime?.(spTarget, now);
+      } catch (_) {
+        try { speechMaster.gain.setTargetAtTime?.(spTarget, now, 0.01); } catch (_) {}
+      }
+    }
   }
 
   function track(node) {
@@ -108,9 +172,7 @@
 
   function tone(freq = 760, duration = 0.11, wave = 'triangle', delay = 0, peak = 0.28) {
     if (!enabled) return;
-    try {
-      const c = audio();
-      if (!c) return;
+    withRunningAudio(c => {
       const oscillator = track(c.createOscillator());
       const gain = c.createGain();
       const at = c.currentTime + delay;
@@ -128,16 +190,14 @@
       };
       oscillator.start(at);
       oscillator.stop(at + duration + 0.01);
-    } catch (_) {}
+    });
   }
 
   function playSound(kind = 'tap') {
     if (!enabled) return;
     if (kind === 'whistle') {
       // Loud pea-whistle for dojang kick-combo cues: dual high partials + 34Hz trill + breath burst.
-      try {
-        const c = audio();
-        if (!c) return;
+      withRunningAudio(c => {
         const now = c.currentTime + 0.005;
         const dur = 0.42;
         const wGain = c.createGain();
@@ -192,9 +252,7 @@
         };
         lfo.start(now); osc1.start(now); osc2.start(now); noise.start(now);
         lfo.stop(now + dur + 0.02); osc1.stop(now + dur + 0.02); osc2.stop(now + dur + 0.02); noise.stop(now + dur + 0.02);
-      } catch (_) {
-        tone(2800, 0.36, 'sine', 0, 0.9);
-      }
+      });
     } else if (kind === 'cardFlip') {
       tone(340, 0.07, 'triangle', 0, 0.36);
       tone(680, 0.11, 'sine', 0.055, 0.42);
@@ -243,9 +301,7 @@
     } else if (kind === 'rouletteTick') {
       tone(1180, 0.028, 'triangle', 0, 0.22);
     } else if (kind === 'bombBoom') {
-      try {
-        const c = audio();
-        if (!c) return;
+      withRunningAudio(c => {
         const now = c.currentTime + 0.005;
         // 1) Deep sub-bass punchy boom
         const sub = track(c.createOscillator());
@@ -298,9 +354,7 @@
         };
         sub.start(now); noise.start(now); crack.start(now);
         sub.stop(now + 0.88); noise.stop(now + dur + 0.02); crack.stop(now + 0.26);
-      } catch (_) {
-        tone(120, 0.55, 'sawtooth', 0, 0.9);
-      }
+      });
     } else if (kind === 'wrong') {
       tone(310, 0.14, 'sawtooth', 0, 0.28);
       tone(215, 0.24, 'sawtooth', 0.13, 0.30);
@@ -560,7 +614,12 @@
       clearSpeechTimers(old);
       stopSource(old);
     }
-    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (_) {}
+    try {
+      const synth = window.speechSynthesis;
+      if (synth && (old?.utterance || synth.speaking || synth.pending)) {
+        synth.cancel();
+      }
+    } catch (_) {}
   }
 
   function silence() {
@@ -633,57 +692,20 @@
     } catch (_) { return []; }
   }
 
-  function nativeSpeech(item) {
-    if (activeSpeech !== item || !valid(item)) { finish(item, true); return; }
-    clearSpeechTimers(item);
-    stopSource(item);
-    try {
-      const synth = window.speechSynthesis;
-      const Utterance = window.SpeechSynthesisUtterance;
-      if (!synth || !Utterance) { finish(item, true); return; }
-      const utterance = new Utterance(item.text);
-      utterance.lang = 'ko-KR';
-      utterance.rate = settings.speechRate;
-      utterance.pitch = 1.05;
-      utterance.volume = settings.speechVolume / 100;
-      // Voices can arrive asynchronously: consult the current list for each cue.
-      const korean = koreanVoices();
-      const voice = korean.find(v => v.voiceURI === settings.voiceURI)
-        || korean.find(v => v.localService) || korean[0];
-      if (voice) utterance.voice = voice;
-      utterance.onend = () => finish(item);
-      utterance.onerror = () => finish(item, true);
-      item.utterance = utterance;
-      // Normal native speech completes on onend, not the bundled WAV duration.
-      // A generous watchdog only handles engines that never signal completion.
-      const timeout = item.kind === 'preparation' ? NATIVE_PREPARATION_WATCHDOG
-        : item.kind === 'tick' && item.seconds <= 10 ? 900 : Math.max(NATIVE_WATCHDOG, item.text.length * 180);
-      item.watchdog = setTimeout(() => {
-        if (activeSpeech !== item || item.failed) return;
-        finish(item, true);
-      }, timeout);
-      synth.speak(utterance);
-    } catch (_) { finish(item, true); }
-  }
-
-  function speak(item) {
-    if (!valid(item)) return;
-    activeSpeech = item;
-    if (item.clipSequence) { speakSequence(item); return; }
-    if (koreanVoices().length) { nativeSpeech(item); return; }
+  function playFallbackClip(item) {
     const name = clipNames[item.text] || (item.kind === 'end' ? 'end' : null);
     const bytes = name && clipBytes.get(name);
-    if (!bytes) { nativeSpeech(item); return; }
+    if (!bytes || item.clipTried) return false;
+    item.clipTried = true;
     try {
       const c = audio();
-      if (!c || typeof c.decodeAudioData !== 'function') { nativeSpeech(item); return; }
-      // Never let slow decoding delay a real-time cue indefinitely.
+      if (!c || typeof c.decodeAudioData !== 'function') return false;
       item.wait = setTimeout(() => {
         if (activeSpeech === item && !item.source && !item.failed) {
-          item.native = true;
-          nativeSpeech(item);
+          if (item.nativeTried) finish(item, true);
+          else { item.native = true; nativeSpeech(item); }
         }
-      }, 250);
+      }, 300);
       const decoded = clipBuffers.has(name)
         ? Promise.resolve(clipBuffers.get(name))
         : new Promise((resolve, reject) => {
@@ -695,29 +717,89 @@
         if (activeSpeech !== item || item.native || item.failed) return;
         clearTimeout(item.wait);
         if (!valid(item)) { finish(item, true); return; }
-        const source = track(c.createBufferSource());
-        source.buffer = buffer;
-        const rate = settings.speechRate;
-        if (source.playbackRate) source.playbackRate.value = rate;
-        source.connect(speechMaster);
-        item.source = source;
-        source.onended = () => finish(item);
-        const duration = Number(buffer.duration);
-        const expectedMs = Number.isFinite(duration) && duration > 0 ? duration / rate * 1000 : NATIVE_WATCHDOG;
-        // A missed buffer onended must not lock preparation or the speech queue.
-        const deadline = item.kind === 'preparation'
-          ? Math.max(0, item.fallbackMs - (Date.now() - item.startedAt), expectedMs)
-          : expectedMs + 100;
-        item.watchdog = setTimeout(() => finish(item, true), deadline);
-        source.start();
+        withRunningAudio(runningCtx => {
+          if (activeSpeech !== item || item.native || item.failed) return;
+          const source = track(runningCtx.createBufferSource());
+          source.buffer = buffer;
+          const rate = settings.speechRate;
+          if (source.playbackRate) source.playbackRate.value = rate;
+          source.connect(speechMaster);
+          item.source = source;
+          source.onended = () => finish(item);
+          const duration = Number(buffer.duration);
+          const expectedMs = Number.isFinite(duration) && duration > 0 ? duration / rate * 1000 : NATIVE_WATCHDOG;
+          const deadline = item.kind === 'preparation'
+            ? Math.max(0, item.fallbackMs - (Date.now() - item.startedAt), expectedMs)
+            : expectedMs + 100;
+          item.watchdog = setTimeout(() => finish(item, true), deadline);
+          source.start();
+        });
       }).catch(() => {
         clearTimeout(item.wait);
         if (activeSpeech === item && !item.native && !item.failed) {
-          item.native = true;
-          nativeSpeech(item);
+          if (item.nativeTried) finish(item, true);
+          else { item.native = true; nativeSpeech(item); }
         }
       });
-    } catch (_) { nativeSpeech(item); }
+      return true;
+    } catch (_) { return false; }
+  }
+
+  function nativeSpeech(item) {
+    if (activeSpeech !== item || !valid(item)) { finish(item, true); return; }
+    clearSpeechTimers(item);
+    stopSource(item);
+    item.nativeTried = true;
+    try {
+      const synth = window.speechSynthesis;
+      const Utterance = window.SpeechSynthesisUtterance;
+      if (!synth || !Utterance) {
+        if (!playFallbackClip(item)) finish(item, true);
+        return;
+      }
+      if (synth.paused && typeof synth.resume === 'function') {
+        try { synth.resume(); } catch (_) {}
+      }
+      const utterance = new Utterance(item.text);
+      utterance.lang = 'ko-KR';
+      utterance.rate = settings.speechRate;
+      utterance.pitch = 1.05;
+      utterance.volume = settings.speechVolume / 100;
+      // Voices can arrive asynchronously: consult the current list for each cue.
+      const korean = koreanVoices();
+      const voice = (settings.voiceURI ? korean.find(v => v.voiceURI === settings.voiceURI) : null)
+        || korean.find(v => v.default && v.localService)
+        || korean.find(v => v.localService)
+        || korean.find(v => v.default)
+        || null;
+      if (voice) utterance.voice = voice;
+      utterance.onend = () => finish(item);
+      utterance.onerror = () => {
+        if (activeSpeech === item && !item.failed && playFallbackClip(item)) return;
+        finish(item, true);
+      };
+      item.utterance = utterance;
+      // Normal native speech completes on onend, not the bundled WAV duration.
+      // A generous watchdog only handles engines that never signal completion.
+      const timeout = item.kind === 'preparation' ? NATIVE_PREPARATION_WATCHDOG
+        : item.kind === 'tick' && item.seconds <= 10 ? 900 : Math.max(NATIVE_WATCHDOG, item.text.length * 180);
+      item.watchdog = setTimeout(() => {
+        if (activeSpeech !== item || item.failed) return;
+        finish(item, true);
+      }, timeout);
+      synth.speak(utterance);
+    } catch (_) {
+      if (!playFallbackClip(item)) finish(item, true);
+    }
+  }
+
+  function speak(item) {
+    if (!valid(item)) return;
+    activeSpeech = item;
+    if (item.clipSequence) { speakSequence(item); return; }
+    if (koreanVoices().length) { nativeSpeech(item); return; }
+    if (playFallbackClip(item)) return;
+    nativeSpeech(item);
   }
 
   // A composed number uses the same cached one-to-ten WAVs as countdowns.
@@ -748,23 +830,26 @@
       Promise.all(item.clipSequence.map(decode)).then(buffers => {
         if (activeSpeech !== item || item.native || !valid(item)) return;
         clearTimeout(item.wait);
-        const rate = settings.speechRate;
-        let offset = 0.14; // Keep the short arrival beep distinct from the spoken number.
-        item.sources = [];
-        buffers.forEach((buffer, index) => {
-          const source = track(c.createBufferSource());
-          source.buffer = buffer;
-          if (source.playbackRate) source.playbackRate.value = rate;
-          source.connect(speechMaster);
-          item.sources.push(source);
-          if (!item.source) item.source = source;
-          source.onended = index === buffers.length - 1 ? () => finish(item) : () => {
-            nodes.delete(source); try { source.disconnect(); } catch (_) {}
-          };
-          source.start(c.currentTime + offset);
-          offset += buffer.duration / rate + 0.015;
+        withRunningAudio(runningCtx => {
+          if (activeSpeech !== item || item.native || !valid(item)) return;
+          const rate = settings.speechRate;
+          let offset = 0.14; // Keep the short arrival beep distinct from the spoken number.
+          item.sources = [];
+          buffers.forEach((buffer, index) => {
+            const source = track(runningCtx.createBufferSource());
+            source.buffer = buffer;
+            if (source.playbackRate) source.playbackRate.value = rate;
+            source.connect(speechMaster);
+            item.sources.push(source);
+            if (!item.source) item.source = source;
+            source.onended = index === buffers.length - 1 ? () => finish(item) : () => {
+              nodes.delete(source); try { source.disconnect(); } catch (_) {}
+            };
+            source.start(runningCtx.currentTime + offset);
+            offset += buffer.duration / rate + 0.015;
+          });
+          item.watchdog = setTimeout(() => finish(item, true), offset * 1000 + 100);
         });
-        item.watchdog = setTimeout(() => finish(item, true), offset * 1000 + 100);
       }).catch(() => {
         if (activeSpeech === item && !item.native) { item.native = true; nativeSpeech(item); }
       });
@@ -992,9 +1077,9 @@
   }
 
   function setEnabled(value) {
-    enabled = value;
+    enabled = Boolean(value);
     try { localStorage.setItem(STORAGE_KEY, enabled ? 'on' : 'off'); } catch (_) {}
-    if (!enabled) muteAudio();
+    if (!enabled) muteAudio(); else applyAudioGains();
     syncToggle();
   }
 
@@ -1047,7 +1132,8 @@
       lang: voice.lang,
       localService: Boolean(voice.localService)
     })),
-    enabled: () => enabled
+    enabled: () => enabled,
+    setEnabled
   };
 
   function initializeSettingsPanel() {
@@ -1095,8 +1181,8 @@
       voiceSelect.value = choices.some(voice => voice.voiceURI === selected) ? selected : '';
       if (voiceHint) voiceHint.textContent = choices.length
         ? '목소리 목록은 사용 중인 기기와 브라우저에 따라 달라요.'
-        : '선택 가능한 한국어 음성이 없어요. 타이머 준비·시작·종료는 기본 안내음으로 들을 수 있어요.';
-      if (testVoiceButton) testVoiceButton.disabled = !window.speechSynthesis || !window.SpeechSynthesisUtterance || !choices.length;
+        : '기기 기본 한국어 음성을 사용해요. 기기 음성 미지원 시 타이머 준비·시작·종료는 기본 안내음으로 들려요.';
+      if (testVoiceButton) testVoiceButton.disabled = !window.speechSynthesis || !window.SpeechSynthesisUtterance;
     }
 
     function openPanel() {
@@ -1131,8 +1217,16 @@
       try { localStorage.setItem('dojang-text-scale', String(textScale)); } catch (_) {}
       renderSettings();
     });
-    document.querySelector('#testEffectBtn')?.addEventListener('click', () => window.playGameSound('draw'));
-    testVoiceButton?.addEventListener('click', () => window.sayGame('안녕하세요. 음성 안내 테스트입니다.'));
+    document.querySelector('#testEffectBtn')?.addEventListener('click', () => {
+      if (!enabled) setEnabled(true);
+      try { audio(); } catch (_) {}
+      window.playGameSound('draw');
+    });
+    testVoiceButton?.addEventListener('click', () => {
+      if (!enabled) setEnabled(true);
+      try { audio(); } catch (_) {}
+      window.sayGame('안녕하세요. 음성 안내 테스트입니다.');
+    });
     if (window.speechSynthesis?.addEventListener) window.speechSynthesis.addEventListener('voiceschanged', populateVoices);
     window.addEventListener('storage', event => {
       if (event.key === SETTINGS_KEY) {
@@ -1193,6 +1287,35 @@
     if (!enabled) muteAudio(); else applyAudioGains();
     syncToggle();
   });
+  let speechPrimed = false;
+  function unlockOnGesture(event) {
+    if (event && event.isTrusted !== true) return;
+    if (!enabled) return;
+    try { audio(); } catch (_) {}
+    try {
+      const synth = window.speechSynthesis;
+      if (!synth) return;
+      if (typeof synth.getVoices === 'function') synth.getVoices();
+      if (synth.paused && typeof synth.resume === 'function') synth.resume();
+      if (!speechPrimed && !synth.speaking && !synth.pending && !activeSpeech && window.SpeechSynthesisUtterance) {
+        speechPrimed = true;
+        const u = new window.SpeechSynthesisUtterance('');
+        u.lang = 'ko-KR';
+        u.volume = 0;
+        synth.speak(u);
+      }
+    } catch (_) {}
+  }
+  ['pointerdown', 'touchstart', 'touchend', 'keydown'].forEach(evt => {
+    try { document.addEventListener(evt, unlockOnGesture, { capture: true, passive: true }); } catch (_) {}
+  });
+  try {
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && enabled && ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
+        try { ctx.resume?.().catch?.(() => {}); } catch (_) {}
+      }
+    });
+  } catch (_) {}
   window.addEventListener('pagehide', () => window.clockAudio.stop());
   document.addEventListener('DOMContentLoaded', syncToggle);
   initializeSettingsPanel();

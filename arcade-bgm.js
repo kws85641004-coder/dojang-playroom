@@ -1,6 +1,6 @@
 (function () {
   const STORAGE_KEY = 'dojang_arcade_bgm_v1';
-  const SOUND_KEY = 'dojang_sound_v1';
+  const SOUND_KEY = 'dojang-sound';
 
   const MP3_TRACKS = {
     'mp3-1': '/bgm-stairs-1.mp3',
@@ -110,6 +110,7 @@
   }
 
   function isAppMuted() {
+    if (window.dojangAudioSettings?.enabled && !window.dojangAudioSettings.enabled()) return true;
     const btn = document.getElementById('soundToggle');
     if (btn && btn.getAttribute('aria-pressed') === 'false') return true;
     try {
@@ -131,48 +132,92 @@
   let playing = false;
   let previewing = false;
 
-  function ensureAudio() {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return null;
-    if (!audioCtx || audioCtx.state === 'closed') {
-      audioCtx = new Ctx();
-      const comp = audioCtx.createDynamicsCompressor();
-      comp.threshold.value = -16;
-      comp.ratio.value = 4;
-      masterGain = audioCtx.createGain();
-      masterGain.gain.value = computeSynthGain();
-      masterGain.connect(comp);
-      comp.connect(audioCtx.destination);
+  function setupAudioGraph(c) {
+    const comp = c.createDynamicsCompressor();
+    comp.threshold.value = -16;
+    comp.ratio.value = 4;
+    masterGain = c.createGain();
+    masterGain.gain.value = computeSynthGain();
+    masterGain.connect(comp);
+    comp.connect(c.destination);
 
-      // Create 0.2s white noise buffer for snare/hi-hat
-      const len = Math.floor(audioCtx.sampleRate * 0.2);
-      noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-      const data = noiseBuf.getChannelData(0);
-      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    // Create 0.2s white noise buffer for snare/hi-hat
+    const len = Math.floor(c.sampleRate * 0.2);
+    noiseBuf = c.createBuffer(1, len, c.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  }
+
+  function unlockSilent(c) {
+    if (!c) return;
+    try {
+      const buf = c.createBuffer(1, 1, c.sampleRate || 22050);
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      src.connect(c.destination);
+      src.start(0);
+    } catch {}
+  }
+
+  function ensureAudio() {
+    const shared = typeof window.dojangGetSharedAudioContext === 'function'
+      ? window.dojangGetSharedAudioContext()
+      : null;
+    if (shared && shared.state !== 'closed') {
+      if (audioCtx !== shared || !masterGain) {
+        audioCtx = shared;
+        setupAudioGraph(audioCtx);
+      }
+    } else {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!audioCtx || audioCtx.state === 'closed') {
+        audioCtx = new Ctx();
+        setupAudioGraph(audioCtx);
+      }
     }
-    if (audioCtx.state === 'suspended') {
-      audioCtx.resume().catch(() => {});
+    if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
+      try {
+        const res = audioCtx.resume();
+        if (res && typeof res.then === 'function') {
+          res.then(() => {
+            if (audioCtx && audioCtx.state === 'running') {
+              syncGain();
+              unlockSilent(audioCtx);
+            }
+          }).catch(() => {});
+        }
+      } catch {}
     }
+    unlockSilent(audioCtx);
     return audioCtx;
   }
 
   function computeSynthGain() {
     if (!cfg.enabled || isAppMuted()) return 0;
-    return (cfg.volume / 100) * 0.28;
+    return (cfg.volume / 100) * 0.52;
   }
 
   function computeMp3Gain() {
     if (!cfg.enabled || isAppMuted()) return 0;
-    return (cfg.volume / 100) * 0.42;
+    return (cfg.volume / 100) * 0.68;
   }
 
   function syncGain() {
     if (masterGain && audioCtx) {
-      masterGain.gain.setTargetAtTime(computeSynthGain(), audioCtx.currentTime, 0.03);
+      const now = audioCtx.currentTime;
+      const target = computeSynthGain();
+      try {
+        masterGain.gain.cancelScheduledValues?.(now);
+        masterGain.gain.setValueAtTime?.(target, now);
+      } catch {
+        try { masterGain.gain.setTargetAtTime(target, now, 0.02); } catch {}
+      }
     }
     if (mp3Audio) {
-      mp3Audio.volume = computeMp3Gain();
-      if (computeMp3Gain() <= 0 && !mp3Audio.paused) mp3Audio.pause();
+      const vol = computeMp3Gain();
+      mp3Audio.volume = Math.max(0, Math.min(1, vol));
+      if (vol <= 0 && !mp3Audio.paused) mp3Audio.pause();
     }
   }
 
@@ -264,6 +309,14 @@
     stepTimer = setInterval(() => {
       if (!playing || activeMode !== 'synth' || !audioCtx) return;
       if (!cfg.enabled || isAppMuted()) return;
+      if (audioCtx.state && audioCtx.state !== 'running') {
+        try { audioCtx.resume?.().catch?.(() => {}); } catch {}
+        nextNoteTime = audioCtx.currentTime + 0.04;
+        return;
+      }
+      if (nextNoteTime < audioCtx.currentTime - 0.25) {
+        nextNoteTime = audioCtx.currentTime + 0.04;
+      }
       const curTheme = SYNTH_THEMES[activeTheme] || SYNTH_THEMES.race;
       const effectiveBpm = curTheme.bpm * tempoBoost;
       const stepDur = 60 / effectiveBpm / 4; // 16th note
@@ -402,11 +455,15 @@
         stop();
         return;
       }
+      if (isAppMuted() && typeof window.dojangAudioSettings?.setEnabled === 'function') {
+        window.dojangAudioSettings.setEnabled(true);
+      }
       if (!cfg.enabled) {
         cfg.enabled = true;
         saveSettings();
         syncUI();
       }
+      ensureAudio();
       play('race');
       previewing = true;
       updatePreviewBtn();
@@ -468,6 +525,27 @@
     });
     obs.observe(appEl, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-state', 'data-running'] });
   }
+
+  function unlockBgmOnGesture() {
+    if (!cfg.enabled || isAppMuted()) return;
+    try { ensureAudio(); } catch {}
+    if (playing && activeMode === 'mp3' && mp3Audio && mp3Audio.paused) {
+      try { mp3Audio.play().catch(() => {}); } catch {}
+    }
+  }
+  ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown'].forEach(evt => {
+    try { document.addEventListener(evt, unlockBgmOnGesture, { capture: true, passive: true }); } catch {}
+  });
+  try {
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && playing && cfg.enabled && !isAppMuted()) {
+        try { ensureAudio(); } catch {}
+        if (activeMode === 'mp3' && mp3Audio && mp3Audio.paused) {
+          try { mp3Audio.play().catch(() => {}); } catch {}
+        }
+      }
+    });
+  } catch {}
 
   window.addEventListener('pagehide', stop);
   document.addEventListener('DOMContentLoaded', () => {
