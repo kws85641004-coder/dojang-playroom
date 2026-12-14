@@ -770,7 +770,8 @@
     if (!liveRoom) return false;
     const btn = liveRoom.querySelector('#drawComboSeqBtn, .sport-heading button') || Array.from(liveRoom.querySelectorAll('button')).find(b => /뽑기|새\s*콤보|다음/.test(b.textContent || '') && !b.closest('.ifirst-combo-autobar'));
     if (btn && !btn.disabled) {
-      btn.click();
+      comboAuto._programmaticClick = true;
+      try { btn.click(); } finally { comboAuto._programmaticClick = false; }
       window.playGameSound?.('whistle');
       enhanceComboRoom();
       return true;
@@ -803,25 +804,25 @@
     const style = document.createElement('style');
     style.id = 'ifirst-combo-layout-style';
     style.textContent = `
-      #app .combo-room .sport-heading{flex-direction:column!important;align-items:center!important;text-align:center!important;gap:10px!important;margin-bottom:8px!important}
-      #app .combo-room .sport-heading h2{margin:2px 0!important}
-      #app .combo-room .sport-heading p{margin:2px 0 0!important}
+      #app .combo-room{padding-top:8px!important}
+      #app .combo-room .sport-heading{flex-direction:column!important;align-items:center!important;text-align:center!important;gap:6px!important;margin-bottom:6px!important}
+      #app .combo-room .sport-heading h2{margin:0!important;font-size:clamp(22px,2.4vw,30px)!important;color:#fff!important}
       #app .combo-room .combo-head-actions{display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:center!important;gap:10px!important;width:100%!important}
-      #app .combo-room .combo-total-pill{min-height:52px!important;padding:8px 18px!important}
-      #app .combo-room .combo-total-pill b{font-size:22px!important}
-      #app .combo-room #drawComboSeqBtn{min-height:56px!important;padding:10px 30px!important;font-size:24px!important;font-weight:950!important;border-radius:14px!important}
-      #app .combo-room #resetComboSeqBtn{min-height:56px!important;padding:10px 20px!important;font-size:19px!important;font-weight:900!important;border-radius:14px!important}
-      #app .combo-room .ifirst-combo-autobar{display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:center!important;gap:10px 14px!important;margin:0 auto 10px!important;padding:8px 14px!important;width:fit-content!important;max-width:100%!important}
-      #app .combo-room .ifirst-combo-autobar button{min-height:46px!important;padding:8px 18px!important;font-size:17px!important;font-weight:900!important;border-radius:11px!important}
-      #app .combo-room .ifirst-combo-autobar select{min-height:46px!important;padding:8px 12px!important;font-size:17px!important;font-weight:850!important;border-radius:11px!important}
+      #app .combo-room .combo-total-pill{min-height:48px!important;padding:6px 16px!important}
+      #app .combo-room .combo-total-pill b{font-size:21px!important}
+      #app .combo-room #drawComboSeqBtn{min-height:52px!important;padding:8px 26px!important;font-size:22px!important;font-weight:950!important;border-radius:14px!important}
+      #app .combo-room #resetComboSeqBtn{min-height:52px!important;padding:8px 18px!important;font-size:18px!important;font-weight:900!important;border-radius:14px!important}
+      #app .combo-room .ifirst-combo-autobar{display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:center!important;gap:10px 14px!important;margin:0 auto 8px!important;padding:6px 14px!important;width:fit-content!important;max-width:100%!important}
+      #app .combo-room .ifirst-combo-autobar button{min-height:42px!important;padding:6px 16px!important;font-size:16px!important;font-weight:900!important;border-radius:11px!important}
+      #app .combo-room .ifirst-combo-autobar select{min-height:42px!important;padding:6px 12px!important;font-size:16px!important;font-weight:850!important;border-radius:11px!important}
       #app .combo-room .ifirst-combo-meter,#app .combo-room .ifirst-combo-track{display:none!important}
-      #app .combo-room .combo-cards{display:flex!important;flex-wrap:wrap!important;align-items:stretch!important;justify-content:center!important;gap:16px!important;margin:8px 0 12px!important;padding:14px 6px!important;min-height:clamp(280px,40dvh,400px)!important}
-      #app .combo-room .combo-arcade-card{flex:1 1 260px!important;max-width:380px!important;min-height:clamp(240px,34dvh,340px)!important;padding:36px 22px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:14px!important}
-      #app .combo-room .combo-step-badge{font-size:16px!important;padding:6px 16px!important;margin-bottom:0!important}
-      #app .combo-room .combo-arcade-card h3{font-size:clamp(38px,4.6vw,60px)!important;line-height:1.25!important;word-break:keep-all!important}
-      #app .combo-room .combo-arrow{align-self:center!important;font-size:40px!important}
-      #app .combo-room .combo-empty-hint{font-size:clamp(22px,2.6vw,30px)!important;font-weight:850!important;text-align:center!important;align-self:center!important;word-break:keep-all!important}
-      @media(max-width:700px){#app .combo-room .combo-arcade-card{flex-basis:200px!important;min-height:200px!important;padding:26px 14px!important}#app .combo-room #drawComboSeqBtn{font-size:20px!important;padding:10px 18px!important}}
+      #app .combo-room .combo-cards{display:flex!important;flex-wrap:nowrap!important;align-items:stretch!important;justify-content:center!important;gap:12px!important;margin:6px 0 8px!important;padding:10px 6px!important;min-height:clamp(220px,36dvh,360px)!important;max-width:100%!important;overflow:hidden!important}
+      #app .combo-room .combo-arcade-card{flex:1 1 0!important;min-width:0!important;max-width:380px!important;min-height:clamp(200px,32dvh,320px)!important;padding:24px 16px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:12px!important;overflow:hidden!important}
+      #app .combo-room .combo-step-badge{font-size:15px!important;padding:5px 14px!important;margin-bottom:0!important;flex:none!important}
+      #app .combo-room .combo-arcade-card h3{margin:0!important;max-width:100%!important;font-size:clamp(24px,3.1vw,46px)!important;line-height:1.22!important;word-break:keep-all!important;overflow-wrap:anywhere!important;text-align:center!important}
+      #app .combo-room .combo-arrow{align-self:center!important;font-size:32px!important;flex:none!important}
+      #app .combo-room .combo-empty-hint{font-size:clamp(20px,2.4vw,28px)!important;font-weight:850!important;text-align:center!important;align-self:center!important;word-break:keep-all!important}
+      @media(max-width:720px){#app .combo-room .combo-cards{flex-wrap:wrap!important}#app .combo-room .combo-arcade-card{flex:1 1 180px!important;min-height:160px!important;padding:18px 12px!important}#app .combo-room #drawComboSeqBtn{font-size:19px!important;padding:8px 18px!important}}
     `;
     document.head.appendChild(style);
   }
@@ -1199,6 +1200,123 @@
   }
 
   /* =========================================================
+     7. 몸으로 말해요 방식 — 시작 버튼 클릭 시 전체화면 몰입 모드
+     ========================================================= */
+  const focusState = { selector: '', missingTimer: null };
+  function ensureFocusExitButton() {
+    let btn = document.getElementById('dojangFocusExitBtn');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.id = 'dojangFocusExitBtn';
+      btn.type = 'button';
+      btn.dataset.suppressGameSpeech = '';
+      btn.textContent = '✕ 나가기';
+      btn.setAttribute('aria-label', '전체화면 몰입 모드 나가기');
+      btn.addEventListener('click', () => exitFocusMode());
+      document.body.appendChild(btn);
+    }
+    return btn;
+  }
+  function clearFocusHostAttr() {
+    document.querySelectorAll('[data-dojang-focus-host]').forEach(el => el.removeAttribute('data-dojang-focus-host'));
+  }
+  function exitFocusMode() {
+    clearTimeout(focusState.missingTimer);
+    focusState.missingTimer = null;
+    focusState.selector = '';
+    clearFocusHostAttr();
+    document.body?.classList.remove('dojang-focus-mode');
+    document.getElementById('dojangFocusExitBtn')?.remove();
+  }
+  function syncFocusHost() {
+    if (!focusState.selector) return;
+    // 몸으로 말해요 전용 오버레이가 뜨면 중복 방지
+    if (document.querySelector('.ch-stage-overlay')) { exitFocusMode(); return; }
+    const target = document.querySelector(focusState.selector);
+    if (!target) {
+      if (!focusState.missingTimer) {
+        focusState.missingTimer = setTimeout(() => {
+          focusState.missingTimer = null;
+          if (focusState.selector && !document.querySelector(focusState.selector)) exitFocusMode();
+        }, 160);
+      }
+      return;
+    }
+    clearTimeout(focusState.missingTimer);
+    focusState.missingTimer = null;
+    if (target.getAttribute('data-dojang-focus-host') !== 'true') {
+      clearFocusHostAttr();
+      target.setAttribute('data-dojang-focus-host', 'true');
+    }
+    document.body?.classList.add('dojang-focus-mode');
+    ensureFocusExitButton();
+  }
+  function enterFocusMode(selector) {
+    if (!selector) return;
+    focusState.selector = selector;
+    syncFocusHost();
+    setTimeout(syncFocusHost, 0);
+    setTimeout(syncFocusHost, 60);
+  }
+  window.DojangFocusStage = {
+    enter: enterFocusMode,
+    exit: exitFocusMode,
+    isActive: () => Boolean(focusState.selector && document.body?.classList.contains('dojang-focus-mode'))
+  };
+
+  function isStartLabel(btn) {
+    const txt = (btn.textContent || '').replace(/\s+/g, ' ').trim();
+    return /시작|출발|계속하기|다시 도전|다시 대결|뽑기/.test(txt) && !/일시정지|취소|정지|종료|초기화|리셋/.test(txt);
+  }
+  function resolveFocusTrigger(btn) {
+    if (!btn || btn.disabled) return null;
+    if (btn.closest('.ch-root, .ch-stage-overlay')) return null;
+    if (btn.id === 'miToggle' && isStartLabel(btn)) return '#app .mi-stage';
+    if (btn.id === 'msToggle' && isStartLabel(btn)) return '#app .ms-stage';
+    if (btn.matches('[data-act="rope-toggle"], [data-act="signal-start"], [data-act="bomb-start"]') && isStartLabel(btn)) return '#app .mg-root';
+    if (btn.matches('.ps-listen-start')) return '#app .ps-listen-stage';
+    if (btn.matches('.ps-look-start-btn')) return '#app .ps-look-stage';
+    if (btn.id === 'toggleRoundTimerBtn' && isStartLabel(btn)) return '#app .referee-room';
+    if (btn.id === 'drawComboSeqBtn' && !comboAuto._programmaticClick) return '#app .combo-room';
+    if (btn.matches('[data-kc-auto-toggle]') && btn.getAttribute('aria-pressed') !== 'true') return '#app .combo-room';
+    if (btn.matches('[data-kc-toggle]') && isStartLabel(btn)) return '#app .ifirst-kc-stage';
+    if (btn.id === 'kickStartBtn' && isStartLabel(btn)) return '#app .kick-room';
+    if (btn.matches('[data-boss-start]') && isStartLabel(btn)) return '#app .boss-stage';
+    if (btn.matches('[data-relay-start]') && isStartLabel(btn)) return '#app .relay-stadium';
+    if (btn.matches('[data-pb-start]') && isStartLabel(btn)) return '#app .pb-stage';
+    if (btn.id === 'dodgeStartBtn' && isStartLabel(btn)) return '#app .dodge-match';
+    if (btn.matches('.reference-timer [data-action="toggle"]') && isStartLabel(btn)) return '#app .reference-timer';
+    if (btn.matches('[data-ts="toggle"]') && isStartLabel(btn)) return '#app .ts-stage';
+    return null;
+  }
+  function isFocusExitButton(btn) {
+    if (!btn) return false;
+    return btn.matches('#miReset, #msReset, #resetRoundTimerBtn, #resetComboSeqBtn, [data-kc-reset], #kickResetBtn, [data-boss-reset], [data-relay-reset], [data-pb-reset], #dodgeStopMatchBtn, .reference-timer [data-action="reset"], [data-ts="reset"], [data-act="rope-reset"], [data-act="signal-reset"], [data-act="bomb-stop"], [data-act="bomb-reset"], [data-switch-day], [data-thu-tab], [data-ml-tab], [data-ps-tab], [data-poomsae-contest-toggle], [data-go]')
+      || (btn.matches('.ps-listen-btn') && (btn.textContent || '').includes('초기화'));
+  }
+
+  document.addEventListener('click', e => {
+    const target = e.target;
+    // 경기장 선수·심판 설정 팝업: 다른 경기장 클릭 또는 외부 클릭 시 기존 팝업 즉시 닫기
+    const clickedDetails = target?.closest?.('details.arena-settings');
+    document.querySelectorAll('details.arena-settings[open]').forEach(d => {
+      if (d !== clickedDetails) d.open = false;
+    });
+    const btn = target?.closest?.('button');
+    if (!btn) return;
+    if (isFocusExitButton(btn)) {
+      if (focusState.selector) exitFocusMode();
+      return;
+    }
+    const sel = resolveFocusTrigger(btn);
+    if (sel) enterFocusMode(sel);
+  }, true);
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && focusState.selector) exitFocusMode();
+  });
+
+  /* =========================================================
      전역 감시자 및 초기화
      ========================================================= */
   let rafQueued = false;
@@ -1212,6 +1330,7 @@
     enhanceIntervalPresets();
     enhanceComboRoom();
     enhanceThursdayTabs();
+    syncFocusHost();
   }
   function scheduleRun() {
     if (rafQueued) return;

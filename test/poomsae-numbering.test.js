@@ -26,6 +26,7 @@ function browserChecks() {
   window.PoomsaeStudy.mount(host, { tab: 'learn' });
   for (let n = 1; n <= 8; n++) {
     const set = sets.find(item => item.id === 'taegeuk-' + n);
+    click('.ps-set-picker-toggle');
     click('[data-ps-set="' + set.id + '"]');
     const cards = all('[data-ps-card]');
     const expectedTotal = expectedActionCounts[n - 1] + 4;
@@ -38,6 +39,7 @@ function browserChecks() {
     const expectedNums = ['', '', ...Array.from({ length: expectedActionCounts[n - 1] }, (_, i) => (i + 1) + '번'), '', ''];
     equal(nums, expectedNums, set.id + ' sequential grouped action numbers');
     check(q('[data-ps-previous]').disabled, 'First photo previous disabled');
+    check(!q('.ps-top-position'), set.id + ' bookend has no yellow position button');
     cards[2].click();
     equal(q('.ps-ordinal').textContent, '1번', set.id + ' first action detail heading');
     equal(q('.ps-position').textContent, '1번 / ' + expectedActionCounts[n - 1] + '번', set.id + ' action position readout');
@@ -49,14 +51,22 @@ function browserChecks() {
   }
   equal(JSON.stringify(sets), original, 'Real datasets not mutated');
 
-  // Basic & required preserve original source numbering
+  // Basic & required hide numbers/category badges, and basic filters via right-side dropdown
   window.PoomsaeStudy.close();
   window.PoomsaeStudy.mount(host, { tab: 'basic' });
   const basic = sets.filter(set => set.id.startsWith('basic-')).flatMap(set => set.cards);
-  equal(all('.ps-gallery-number').map(node => node.textContent), basic.map(card => sourceNumber(card) + '번'), 'Basic source numbering retained');
+  equal(all('[data-ps-card]').length, basic.length, 'Basic shows all cards');
+  equal(all('.ps-gallery-number').length, 0, 'Basic hides gallery numbers');
+  equal(all('.ps-gallery-category').length, 0, 'Basic hides gallery category labels');
+  check(!q('.ps-top-position'), 'Basic hides main number box');
+  click('[data-ps-basic-picker]');
+  click('[data-ps-category="basic-block"]');
+  equal(all('[data-ps-card]').length, sets.find(set => set.id === 'basic-block').cards.length, 'Basic dropdown filters category');
   click('[data-ps-tab="required"]');
-  equal(all('.ps-gallery-number').map(node => node.textContent), sets.find(set => set.id === 'required').cards.map(card => sourceNumber(card) + '번'), 'Required source numbering retained');
-  checks.push('Basic and required unchanged');
+  equal(all('[data-ps-card]').length, sets.find(set => set.id === 'required').cards.length, 'Required shows all cards');
+  equal(all('.ps-gallery-number').length, 0, 'Required hides gallery numbers');
+  check(!q('.ps-top-position'), 'Required hides main number box');
+  checks.push('Basic and required updated cleanly');
 
   // Quiz tab (prompt -> reveal photo -> next -> range filter)
   click('[data-ps-tab="quiz"]');
