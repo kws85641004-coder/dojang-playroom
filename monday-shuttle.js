@@ -389,6 +389,8 @@
       if (disposed) return;
       cancelPending();
       silence();
+      root.hideIfirstResultPopup?.(q('[data-ms-stage]'));
+      const celBox = q('#msGoalCelebration'); if (celBox) celBox.hidden = true;
       status = 'idle'; completed = 0; deadline = 0; remaining = duration();
       phaseText = '시작을 누르면 즉시 출발해요. 신호마다 반대편 선으로 이동해요.';
       update();
