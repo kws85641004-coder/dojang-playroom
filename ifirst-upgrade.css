@@ -6468,3 +6468,23 @@ body.tv-safe-on:not(.ifirst-fixed-1610) #app.app-shell {
   min-height: calc(100dvh - (var(--tv-safe-y) * 2));
 }
 body.tv-safe-on .toast { bottom: calc(24px + var(--tv-safe-y, 0px)); }
+
+/* v43 요일 배너 큰 컨테이너 제거: 장비실처럼 배너 칸들이 바로 나란히 */
+#app .reference-day-banner,
+#app .program-header-wrap {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+}
+#app .reference-day-tabs,
+#app .ml-tools,
+#app .sparring-tabs {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+}

@@ -34,3 +34,8 @@ test('AGENTS.md에 화면 안전 여백 약속이 규칙으로 있다', () => {
   assert.match(agents, /위아래 안전 여백을 항상 유지/);
   assert.match(agents, /장비실 스타일\(이름만, 한 줄, 동일 디자인\)/);
 });
+
+test('요일 배너는 큰 컨테이너 없이 장비실처럼 칸이 바로 나란히 있다', () => {
+  assert.match(css, /#app \.reference-day-banner,\s*#app \.program-header-wrap \{\s*background: transparent !important;\s*border: 0 !important;/);
+  assert.match(css, /#app \.reference-day-tabs,\s*#app \.ml-tools,\s*#app \.sparring-tabs \{\s*background: transparent !important;\s*border: 0 !important;/);
+});
