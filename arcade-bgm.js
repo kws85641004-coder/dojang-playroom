@@ -94,16 +94,20 @@
   function loadSettings() {
     try {
       const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      const volume = raw.volume == null || raw.volume === '' || !Number.isFinite(Number(raw.volume))
+        ? 45
+        : Math.max(0, Math.min(100, Number(raw.volume)));
+      // One-time recovery: stored BGM off/0% from before the version field
+      // left BGM silent while the app toggle showed sound on.
+      const stuck = raw.version !== 2 && (raw.enabled === false || volume <= 0);
       return {
-        enabled: raw.enabled !== false,
-        // Number(null) is 0: a missing volume must fall back to 45, not mute.
-        volume: raw.volume == null || raw.volume === '' || !Number.isFinite(Number(raw.volume))
-          ? 45
-          : Math.max(0, Math.min(100, Number(raw.volume))),
-        preset: typeof raw.preset === 'string' ? raw.preset : 'auto'
+        enabled: stuck ? true : raw.enabled !== false,
+        volume: stuck && volume <= 0 ? 45 : volume,
+        preset: typeof raw.preset === 'string' ? raw.preset : 'auto',
+        version: 2
       };
     } catch {
-      return { enabled: true, volume: 45, preset: 'auto' };
+      return { enabled: true, volume: 45, preset: 'auto', version: 2 };
     }
   }
 

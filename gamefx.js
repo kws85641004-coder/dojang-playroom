@@ -15,7 +15,7 @@
     try {
       const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
       return {
-        effectVolume: stored.effectVolume == null ? DEFAULT_SETTINGS.effectVolume : clamp(stored.effectVolume, 0, 300, DEFAULT_SETTINGS.effectVolume) / (stored.version === 2 ? 1 : 3),
+        effectVolume: stored.effectVolume == null ? DEFAULT_SETTINGS.effectVolume : clamp(stored.effectVolume, 0, 300, DEFAULT_SETTINGS.effectVolume) / (stored.version >= 2 ? 1 : 3),
         speechVolume: clamp(stored.speechVolume, 0, 100, DEFAULT_SETTINGS.speechVolume),
         speechRate: clamp(stored.speechRate, 0.6, 1.4, DEFAULT_SETTINGS.speechRate),
         voiceURI: typeof stored.voiceURI === 'string' ? stored.voiceURI : '',
@@ -40,7 +40,15 @@
   let settings = loadSettings();
   try {
     const previous = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
-    if (previous && previous.version !== 2) localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...settings, version: 2 }));
+    // One-time recovery (v3): a stored 0% volume left the toggle showing
+    // "소리 켜짐" while every cue was silent, with no visible way back.
+    // Restore audible defaults once; a deliberate 0% set afterwards (stored
+    // as version 3) is respected.
+    if (enabled && (!previous || previous.version !== 3)) {
+      if (settings.effectVolume <= 0) settings.effectVolume = DEFAULT_SETTINGS.effectVolume;
+      if (settings.speechVolume <= 0) settings.speechVolume = DEFAULT_SETTINGS.speechVolume;
+    }
+    if (!previous || previous.version !== 3) localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...settings, version: 3 }));
   } catch (_) {}
   let ctx = null;
   let master = null;
@@ -151,25 +159,69 @@
   // without creating one outside a user gesture.
   window.dojangPeekSharedAudioContext = () => (ctx && ctx.state !== 'closed' ? ctx : null);
 
+  // Last-resort audible cue through a media element. If the AudioContext is
+  // stuck suspended (seen on Galaxy Tab Chrome/Samsung Internet even after a
+  // trusted tap), oscillator cues scheduled into it are never heard, while
+  // an <audio> element still plays after the same gesture.
+  let fallbackBeepUrl = null;
+  function fallbackBeep() {
+    if (!enabled || settings.effectVolume <= 0) return;
+    try {
+      if (!fallbackBeepUrl) {
+        const rate = 22050, dur = 0.18, n = Math.floor(rate * dur);
+        const bytes = new Uint8Array(44 + n * 2);
+        const view = new DataView(bytes.buffer);
+        const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) bytes[off + i] = str.charCodeAt(i); };
+        writeStr(0, 'RIFF'); view.setUint32(4, 36 + n * 2, true); writeStr(8, 'WAVEfmt ');
+        view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+        view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
+        view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+        writeStr(36, 'data'); view.setUint32(40, n * 2, true);
+        for (let i = 0; i < n; i++) {
+          const env = Math.min(1, i / 400) * Math.max(0, 1 - i / n);
+          view.setInt16(44 + i * 2, Math.round(Math.sin(2 * Math.PI * 880 * i / rate) * 0.6 * env * 32767), true);
+        }
+        let bin = '';
+        bytes.forEach(b => { bin += String.fromCharCode(b); });
+        fallbackBeepUrl = 'data:audio/wav;base64,' + btoa(bin);
+      }
+      const el = new Audio(fallbackBeepUrl);
+      el.volume = Math.min(1, settings.effectVolume / 100);
+      const played = el.play();
+      if (played && typeof played.catch === 'function') played.catch(() => {});
+    } catch (_) {}
+  }
+
   function withRunningAudio(fn) {
     const c = audio();
-    if (!c) return;
+    if (!c) { fallbackBeep(); return; }
     if (c.state === 'running' || !c.state) {
       try { fn(c); } catch (_) {}
       return;
     }
+    let settled = false;
+    const run = () => {
+      if (settled) return;
+      settled = true;
+      if (!enabled) return;
+      if (ctx && ctx.state === 'running') {
+        applyAudioGains();
+        try { fn(ctx); } catch (_) {}
+      } else {
+        fallbackBeep();
+      }
+    };
     try {
       const resumed = c.resume?.();
       if (resumed && typeof resumed.then === 'function') {
-        resumed.then(() => {
-          if (!enabled || !ctx || ctx !== c) return;
-          applyAudioGains();
-          try { fn(c); } catch (_) {}
-        }).catch(() => {});
+        resumed.then(run).catch(run);
+        // resume() can stay pending forever on a stuck context; do not let
+        // the cue vanish with it.
+        setTimeout(run, 300);
         return;
       }
     } catch (_) {}
-    try { fn(c); } catch (_) {}
+    run();
   }
 
   function applyAudioGains() {
@@ -675,6 +727,9 @@
       try { node.disconnect(); } catch (_) {}
     });
     nodes.clear();
+    // Zeroing the master gain must not become a permanent mute: restore the
+    // configured gains once the stopped nodes are gone.
+    setTimeout(() => { if (enabled) applyAudioGains(); }, 80);
   }
 
   function currentPreparation(p) {
@@ -1142,7 +1197,7 @@
       voiceURI: typeof changes.voiceURI === 'string' ? changes.voiceURI : settings.voiceURI,
       timerCountVoice: typeof changes.timerCountVoice === 'boolean' ? changes.timerCountVoice : settings.timerCountVoice
     };
-    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...settings, version: 2 })); } catch (_) {}
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...settings, version: 3 })); } catch (_) {}
     applyAudioGains();
     syncTimerVoiceControls();
     return { ...settings };
