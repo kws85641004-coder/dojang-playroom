@@ -4366,3 +4366,345 @@ body.ifirst-fixed-1610 #app .mg-root[data-mode="rope"] .mg-rope-move.is-idle {
   background: #181c27 !important;
   border-color: #2a3142 !important;
 }
+
+/* =========================================================
+   v29: 월~금 요일별 프로그램 상단 배치 압축 (장비실 수준 메인 화면 확대)
+   - 요일 선택 버튼 5개를 제목 줄 오른쪽에 작고 압축된 1줄 형태로 배치
+   - 프로그램 버튼은 슬림한 1줄만 유지 (월·수·목·금 공통)
+   - 확보된 세로 높이(약 96~115px)만큼 중앙 메인 화면을 장비실 수준으로 확대
+   - 기존 버튼 기능·하단 버튼 배치 유지, 16:9 TV(1280x720 / 1920x1080) 겹침·잘림 방지
+   ========================================================= */
+
+:root {
+  --ifirst-classroom-stage-h: clamp(380px, 60dvh, 520px);
+}
+body.ifirst-fixed-1610 {
+  --ifirst-classroom-stage-h: 454px;
+}
+
+/* 1) 요일 화면 공통 상단 여백 정리 */
+body.ifirst-fixed-1610 #app[data-context="classroom"] .main-content {
+  padding: 8px 18px 12px !important;
+}
+#app .program-header-wrap {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* 2) 요일 배너: 제목 줄(왼쪽) + 압축된 요일 선택 버튼(오른쪽) 단일 1줄 배치 (월~금 공통) */
+#app header.reference-day-banner,
+#app .reference-day-banner {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: nowrap !important;
+  gap: 12px !important;
+  padding: 4px 12px !important;
+  margin: 0 0 6px !important;
+  border-radius: 12px !important;
+  min-height: 0 !important;
+}
+#app .reference-day-heading {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 10px !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+#app .reference-day-heading #topBackHomeBtn {
+  flex: 0 0 auto !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 11px !important;
+  margin: 0 !important;
+  font-size: 13px !important;
+  font-weight: 850 !important;
+  line-height: 1 !important;
+  border-radius: 8px !important;
+  white-space: nowrap !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+#app .reference-day-heading h1 {
+  flex: 0 0 auto !important;
+  font-size: 22px !important;
+  line-height: 1.1 !important;
+  margin: 0 !important;
+  letter-spacing: -0.02em !important;
+  white-space: nowrap !important;
+}
+#app .reference-day-heading p {
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  font-size: 13px !important;
+  line-height: 1.2 !important;
+  margin: 0 !important;
+  color: #b4b9cb !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+#app .reference-day-heading p:empty {
+  display: none !important;
+}
+#app .reference-day-heading [data-poomsae-contest-toggle] {
+  flex: 0 0 auto !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 11px !important;
+  margin: 0 !important;
+  font-size: 13px !important;
+  font-weight: 850 !important;
+  line-height: 1 !important;
+  border-radius: 8px !important;
+  white-space: nowrap !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+/* 오른쪽 압축 요일 선택 버튼 5개 (월~금) */
+#app .reference-day-tabs {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 5px !important;
+  flex: 0 0 auto !important;
+  overflow: visible !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+#app .reference-day-tabs button,
+#app .reference-day-tabs button[data-switch-day] {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 11px !important;
+  margin: 0 !important;
+  font-size: 13px !important;
+  font-weight: 850 !important;
+  line-height: 1 !important;
+  border-radius: 8px !important;
+  border-bottom-width: 3px !important;
+  white-space: nowrap !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+/* 반응형(기기 맞춤) 좁은 화면에서만 배너 줄바꿈 허용 (16:9 TV 고정 모드는 항상 1줄 유지) */
+@media (max-width: 960px) {
+  body:not(.ifirst-fixed-1610) #app header.reference-day-banner,
+  body:not(.ifirst-fixed-1610) #app .reference-day-banner {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    padding: 6px 10px !important;
+  }
+  body:not(.ifirst-fixed-1610) #app .reference-day-heading {
+    flex: 1 1 100% !important;
+    flex-wrap: wrap !important;
+    gap: 6px 8px !important;
+  }
+  body:not(.ifirst-fixed-1610) #app .reference-day-tabs {
+    width: 100% !important;
+    overflow-x: auto !important;
+  }
+  body:not(.ifirst-fixed-1610) #app .reference-day-tabs button {
+    flex: 1 0 auto !important;
+  }
+}
+
+/* 3) 프로그램 버튼 1줄 슬림화 (월·수·목·금 공통) */
+#app .ml-tools {
+  margin: 0 0 7px !important;
+  padding: 0 !important;
+  gap: 7px !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+}
+#app .ml-tools button {
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 0 12px !important;
+  font-size: 17px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  border-radius: 10px !important;
+  border-bottom-width: 3px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  white-space: nowrap !important;
+}
+
+#app .sparring-tabs {
+  margin: 0 0 7px !important;
+  padding: 0 !important;
+  gap: 6px !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+}
+#app .sparring-tabs button {
+  flex: 1 1 0 !important;
+  min-width: max-content !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 0 10px !important;
+  font-size: 15px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  border-radius: 10px !important;
+  border-bottom-width: 3px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  white-space: nowrap !important;
+}
+
+#app .friday-subbar {
+  margin: 0 0 7px !important;
+  gap: 8px !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+}
+#app .friday-back-btn {
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 12px !important;
+  font-size: 14px !important;
+  border-radius: 10px !important;
+  white-space: nowrap !important;
+}
+#app .friday-switch-pills {
+  padding: 3px !important;
+  border-radius: 11px !important;
+}
+#app .friday-switch-pills button {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 13px !important;
+  font-size: 14px !important;
+  border-radius: 8px !important;
+  white-space: nowrap !important;
+}
+
+#app .ps-nav {
+  gap: 5px !important;
+  padding-bottom: 0 !important;
+}
+#app .ps-nav .ps-tab {
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 0 8px !important;
+  font-size: clamp(13px, 1.3vw, 15px) !important;
+  line-height: 1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+/* 4) 확보한 높이만큼 중앙 메인 화면을 장비실 수준으로 확대 (월~금 전체) */
+/* 월요일 4종: 16:9 TV(1280x720) 한 화면에 454px 스테이지 + 흰선 + 52px 하단 버튼 100% 수납 */
+#app .mi-clock,
+#app .ms-shuttle,
+#app .mw-root,
+#app .mg-root[data-mode="rope"] .mg-panel,
+body.ifirst-fixed-1610 #app .mi-clock,
+body.ifirst-fixed-1610 #app .ms-shuttle,
+body.ifirst-fixed-1610 #app .mw-root,
+body.ifirst-fixed-1610 #app .mg-root[data-mode="rope"] .mg-panel {
+  padding: 12px 22px 24px !important;
+}
+#app .mi-stage,
+#app .ms-stage,
+#app .ms-stage[data-tier],
+#app .ms-stage[data-state],
+#app .mw-root .mw-play,
+#app .mg-root[data-mode="rope"] .mg-display {
+  height: var(--ifirst-classroom-stage-h) !important;
+  min-height: var(--ifirst-classroom-stage-h) !important;
+  max-height: var(--ifirst-classroom-stage-h) !important;
+}
+#app .mi-actions,
+#app .ms-actions,
+#app .mw-root .ml-wheel-picker,
+#app .mg-root[data-mode="rope"] .mg-controls {
+  padding-top: 12px !important;
+}
+#app .mw-root .mw-stage,
+#app .mw-root .mw-wheel {
+  width: 444px !important;
+  height: 444px !important;
+  max-width: 444px !important;
+  max-height: 444px !important;
+}
+
+/* 화요일: 빈 영역도 장비실 수준 메인 높이 확보 */
+#app .tuesday-empty-stage {
+  min-height: calc(var(--ifirst-classroom-stage-h) + 96px) !important;
+}
+
+/* 수요일 품새 스튜디오: 확보된 세로 공간으로 사진·퀴즈·보고맞추기 중앙 영역 확대 + 16:9 1화면 맞춤 */
+body.ifirst-fixed-1610 #app .ps-studio {
+  padding: 10px 14px 12px !important;
+  gap: 8px !important;
+  min-height: 575px !important;
+}
+body.ifirst-fixed-1610 #app .ps-studio .ps-filters {
+  gap: 5px !important;
+}
+body.ifirst-fixed-1610 #app .ps-studio .ps-set-tab {
+  min-height: 42px !important;
+  padding: 4px 8px !important;
+}
+body.ifirst-fixed-1610 #app .ps-studio .ps-detail {
+  padding: 8px 14px 10px !important;
+  gap: 8px !important;
+}
+body.ifirst-fixed-1610 #app .ps-studio .ps-detail-photo {
+  height: 332px !important;
+  min-height: 310px !important;
+}
+body.ifirst-fixed-1610 #app .ps-studio .ps-detail-controls button {
+  min-height: 48px !important;
+}
+body.ifirst-fixed-1610 #app .ps-quiz-stage,
+body.ifirst-fixed-1610 #app .ps-look-stage,
+body.ifirst-fixed-1610 #app .ps-listen-stage {
+  min-height: 515px !important;
+}
+body.ifirst-fixed-1610 #app .ps-quiz-answer-photo,
+body.ifirst-fixed-1610 #app .ps-look-photo {
+  height: 320px !important;
+}
+
+/* 목요일 겨루기·콤보·QR 게임: 확보된 100px+ 공간으로 메인 전광판·카드 영역 확대 */
+body.ifirst-fixed-1610 #app .referee-room {
+  padding: 12px 14px !important;
+}
+body.ifirst-fixed-1610 #app .referee-room .round-console.round-console-centered {
+  padding: 10px 16px !important;
+  margin-bottom: 8px !important;
+}
+body.ifirst-fixed-1610 #app .referee-room .arena-toolbar {
+  margin-bottom: 8px !important;
+}
+
+/* 금요일 허브 & 게임: 확보된 공간으로 배너 카드 및 게임 화면 확대 */
+body.ifirst-fixed-1610 #app .friday-hub {
+  padding: 4px 0 8px !important;
+  gap: 14px !important;
+}
+body.ifirst-fixed-1610 #app .friday-banner-card {
+  min-height: 430px !important;
+}
+

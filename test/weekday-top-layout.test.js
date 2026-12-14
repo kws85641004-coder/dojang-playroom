@@ -1,0 +1,248 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { spawn } = require('node:child_process');
+
+const root = path.join(__dirname, '..');
+
+function findBrowser() {
+  const candidates = [
+    process.env.CHROMIUM_BIN,
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable'
+  ].filter(Boolean);
+  return candidates.find(bin => fs.existsSync(bin)) || null;
+}
+
+const browserBin = findBrowser();
+
+function delay(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+async function startServer() {
+  const port = 3900 + Math.floor(Math.random() * 400);
+  const dataFile = path.join(os.tmpdir(), `ifirst-weekday-layout-${Date.now()}-${Math.random().toString(36).slice(2)}.json`);
+  const proc = spawn(process.execPath, [path.join(root, 'server.js')], {
+    cwd: root,
+    env: { ...process.env, PORT: String(port), NODE_ENV: 'test', VEHICLE_DATA_FILE: dataFile },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  let logs = '';
+  proc.stdout.on('data', d => { logs += d.toString(); });
+  proc.stderr.on('data', d => { logs += d.toString(); });
+  const baseUrl = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 60; i++) {
+    try {
+      const r = await fetch(`${baseUrl}/_app/health`);
+      if (r.ok) return { proc, baseUrl, dataFile };
+    } catch (_) {}
+    await delay(100);
+  }
+  proc.kill();
+  throw new Error('Server failed to start: ' + logs);
+}
+
+test('CSS defines compact single-row weekday banner and enlarged classroom stage', () => {
+  const css = fs.readFileSync(path.join(root, 'ifirst-upgrade.css'), 'utf8');
+  assert.match(css, /--ifirst-classroom-stage-h:\s*454px;/, '16:9 fixed classroom stage height defined');
+  assert.match(css, /#app header\.reference-day-banner,[\s\S]*?flex-direction:\s*row\s*!important;/, 'weekday banner uses horizontal row layout');
+  assert.match(css, /#app \.reference-day-tabs\s*\{[\s\S]*?flex:\s*0 0 auto\s*!important;/, 'weekday day tabs stay compact on the right');
+});
+
+test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/clipping, and equipment-level main stage', { timeout: 90000, skip: !browserBin }, async () => {
+  const srv = await startServer();
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ifirst-weekday-e2e-'));
+  const browser = spawn(browserBin, [
+    '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
+    '--window-size=1280,720',
+    '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'
+  ], { stdio: 'ignore' });
+  let socket;
+  try {
+    const portFile = path.join(profile, 'DevToolsActivePort');
+    for (let i = 0; !fs.existsSync(portFile) && i < 100; i++) await delay(50);
+    assert.ok(fs.existsSync(portFile), 'Browser CDP started');
+    const cdpPort = fs.readFileSync(portFile, 'utf8').split('\n')[0];
+    const pages = await (await fetch(`http://127.0.0.1:${cdpPort}/json/list`)).json();
+    socket = new WebSocket(pages.find(p => p.type === 'page').webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      socket.addEventListener('open', resolve, { once: true });
+      socket.addEventListener('error', reject, { once: true });
+    });
+
+    let seq = 0;
+    const pending = new Map();
+    socket.addEventListener('message', ev => {
+      const msg = JSON.parse(ev.data);
+      if (msg.id && pending.has(msg.id)) {
+        const { resolve, reject } = pending.get(msg.id);
+        pending.delete(msg.id);
+        if (msg.error) reject(new Error(msg.error.message));
+        else resolve(msg.result);
+      }
+    });
+    const send = (method, params = {}) => new Promise((resolve, reject) => {
+      const id = ++seq;
+      pending.set(id, { resolve, reject });
+      socket.send(JSON.stringify({ id, method, params }));
+    });
+    const evalJS = async expr => {
+      const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
+      if (r.exceptionDetails) throw new Error(r.exceptionDetails.text + ': ' + JSON.stringify(r.exceptionDetails.exception));
+      return r.result.value;
+    };
+
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+    await send('Page.navigate', { url: srv.baseUrl });
+    await delay(1000);
+
+    const inspectBannerAndStage = `(() => {
+      const ws = document.querySelector('#app > .workspace');
+      if (ws) ws.scrollTop = 0;
+      const rect = el => {
+        if (!el) return null;
+        const b = el.getBoundingClientRect();
+        return {
+          x: Math.round(b.left), y: Math.round(b.top),
+          w: Math.round(b.width), h: Math.round(b.height),
+          right: Math.round(b.right), bottom: Math.round(b.bottom),
+          visibleH: Math.round(Math.max(0, Math.min(720, b.bottom) - Math.max(0, b.top)))
+        };
+      };
+      const banner = document.querySelector('#app header.reference-day-banner');
+      const heading = document.querySelector('#app .reference-day-heading');
+      const tabs = document.querySelector('#app .reference-day-tabs');
+      const issues = [];
+      let sameRow = false;
+      if (banner && heading && tabs) {
+        const br = banner.getBoundingClientRect();
+        const hr = heading.getBoundingClientRect();
+        const tr = tabs.getBoundingClientRect();
+        sameRow = Math.abs(hr.top - tr.top) <= 8 && tr.left >= hr.right - 2;
+        if (tabs.scrollWidth > tabs.clientWidth + 2) issues.push('day-tabs-overflow');
+        const items = [...banner.querySelectorAll('button, h1, p')].filter(el => {
+          const cs = getComputedStyle(el);
+          const r = el.getBoundingClientRect();
+          return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+        });
+        for (let i = 0; i < items.length; i++) {
+          const a = items[i].getBoundingClientRect();
+          if (a.left < -1 || a.right > 1281 || a.right > br.right + 2) {
+            issues.push('clip:' + items[i].textContent.trim());
+          }
+          for (let j = i + 1; j < items.length; j++) {
+            const b = items[j].getBoundingClientRect();
+            const overlap = !(a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1);
+            if (overlap) issues.push('overlap:' + items[i].textContent.trim() + '|' + items[j].textContent.trim());
+          }
+        }
+      }
+      const progNav = document.querySelector('#app .ml-tools, #app .ps-nav, #app .sparring-tabs, #app .friday-subbar');
+      const mainCard = document.querySelector('#app .reference-timer, #app .mi-clock, #app .ms-shuttle, #app .mw-root, #app .mg-panel, #app .tuesday-empty-stage, #app .ps-studio, #app .pc, #app .referee-room, #app .combo-room, #app .friday-hub, #app .roy-friday-dodge, #app .ch-root');
+      const mainStage = document.querySelector('#app .rt-display, #app .mi-stage, #app .ms-stage, #app .mw-play, #app .mg-display, #app .ps-detail, #app .arena-stage, #app .friday-banner-grid');
+      const bottomCtrl = document.querySelector('#app .rt-settings .timer-controls, #app .mi-actions, #app .ms-actions, #app .mw-root .ml-wheel-picker, #app .mg-control-row');
+      return {
+        banner: rect(banner),
+        sameRow,
+        issues,
+        progNav: rect(progNav),
+        mainCard: rect(mainCard),
+        mainStage: rect(mainStage),
+        bottomCtrl: rect(bottomCtrl),
+        appScrollWidth: document.querySelector('#app')?.scrollWidth || 0
+      };
+    })()`;
+
+    // Baseline: Equipment timer
+    await evalJS(`document.querySelector('[data-room="equipment"]').click()`);
+    await delay(150);
+    await evalJS(`document.querySelector('[data-room-action="tool:timer"]').click()`);
+    await delay(300);
+    const eq = await evalJS(inspectBannerAndStage);
+    assert.ok(eq.mainStage.visibleH >= 460, 'Equipment baseline stage is ~465px');
+
+    // Monday: all 4 programs
+    await evalJS(`window.openClassroomDay('월요일')`);
+    await delay(350);
+    for (const tab of ['interval', 'shuttle', 'exercise', 'games']) {
+      await evalJS(`document.querySelector('[data-ml-tab="${tab}"]').click()`);
+      await delay(250);
+      const m = await evalJS(inspectBannerAndStage);
+      assert.equal(m.sameRow, true, `Monday ${tab}: day tabs sit on the same row as title`);
+      assert.ok(m.banner.h <= 52, `Monday ${tab}: compact banner height (${m.banner.h})`);
+      assert.deepEqual(m.issues, [], `Monday ${tab}: no overlap or clipping in banner`);
+      assert.ok(m.progNav && m.progNav.h <= 46, `Monday ${tab}: single slim program nav row`);
+      assert.ok(m.mainCard.visibleH >= eq.mainCard.visibleH - 30, `Monday ${tab}: main card approaches equipment height (${m.mainCard.visibleH} vs ${eq.mainCard.visibleH})`);
+      assert.ok(m.mainStage.visibleH >= 445, `Monday ${tab}: main stage visibly enlarged (${m.mainStage.visibleH})`);
+      assert.ok(m.bottomCtrl && m.bottomCtrl.bottom <= 720 && m.bottomCtrl.visibleH >= 48, `Monday ${tab}: bottom controls fully visible in 16:9 viewport`);
+      assert.ok(m.appScrollWidth <= 1280, `Monday ${tab}: no horizontal overflow`);
+    }
+
+    // Switch via compact day buttons (Tue -> Wed -> Thu -> Fri) to verify button functionality too
+    await evalJS(`document.querySelector('[data-switch-day="화요일"]').click()`);
+    await delay(250);
+    const tue = await evalJS(inspectBannerAndStage);
+    assert.equal(tue.sameRow, true, 'Tuesday: compact single-row banner');
+    assert.ok(tue.banner.h <= 52, 'Tuesday: compact banner height');
+    assert.deepEqual(tue.issues, [], 'Tuesday: no banner overlap/clipping');
+    assert.ok(tue.mainCard.y <= 140 && tue.mainCard.visibleH >= 540, 'Tuesday: main area enlarged');
+
+    await evalJS(`document.querySelector('[data-switch-day="수요일"]').click()`);
+    await delay(350);
+    const wed = await evalJS(inspectBannerAndStage);
+    assert.equal(wed.sameRow, true, 'Wednesday: compact single-row banner with contest toggle');
+    assert.ok(wed.banner.h <= 52, 'Wednesday: compact banner height');
+    assert.deepEqual(wed.issues, [], 'Wednesday: no banner overlap/clipping');
+    assert.ok(wed.mainCard.visibleH >= 570, `Wednesday: main studio enlarged (${wed.mainCard.visibleH})`);
+
+    // Wednesday contest toggle state (longer button text)
+    await evalJS(`document.querySelector('[data-poomsae-contest-toggle]').click()`);
+    await delay(300);
+    const wedContest = await evalJS(inspectBannerAndStage);
+    assert.equal(wedContest.sameRow, true, 'Wednesday contest mode: single-row banner preserved');
+    assert.deepEqual(wedContest.issues, [], 'Wednesday contest mode: no overlap/clipping even with longer back label');
+
+    await evalJS(`document.querySelector('[data-switch-day="목요일"]').click()`);
+    await delay(350);
+    const thu = await evalJS(inspectBannerAndStage);
+    assert.equal(thu.sameRow, true, 'Thursday: compact single-row banner');
+    assert.ok(thu.banner.h <= 52, 'Thursday: compact banner height');
+    assert.deepEqual(thu.issues, [], 'Thursday: no banner overlap/clipping');
+    assert.ok(thu.progNav && thu.progNav.h <= 46, 'Thursday: single slim program nav row');
+    assert.ok(thu.mainCard.bottom <= 720, `Thursday referee 10-court board fits in 16:9 viewport (bottom=${thu.mainCard.bottom})`);
+
+    await evalJS(`document.querySelector('[data-switch-day="금요일"]').click()`);
+    await delay(300);
+    const friHub = await evalJS(inspectBannerAndStage);
+    assert.equal(friHub.sameRow, true, 'Friday hub: compact single-row banner');
+    assert.ok(friHub.banner.h <= 52, 'Friday hub: compact banner height');
+    assert.deepEqual(friHub.issues, [], 'Friday hub: no banner overlap/clipping');
+    assert.ok(friHub.mainCard.bottom <= 720, `Friday hub fits cleanly in 16:9 viewport (bottom=${friHub.mainCard.bottom})`);
+
+    await evalJS(`document.querySelector('[data-friday-choice="dodge"]').click()`);
+    await delay(300);
+    const friDodge = await evalJS(inspectBannerAndStage);
+    assert.equal(friDodge.sameRow, true, 'Friday dodgeball: compact single-row banner');
+    assert.deepEqual(friDodge.issues, [], 'Friday dodgeball: no banner overlap/clipping');
+    assert.ok(friDodge.mainCard.visibleH >= 530, `Friday dodgeball main card enlarged (${friDodge.mainCard.visibleH})`);
+
+    await evalJS(`document.querySelector('[data-friday-switch="charades"]').click()`);
+    await delay(300);
+    const friCharades = await evalJS(inspectBannerAndStage);
+    assert.equal(friCharades.sameRow, true, 'Friday charades: compact single-row banner');
+    assert.deepEqual(friCharades.issues, [], 'Friday charades: no banner overlap/clipping');
+    assert.ok(friCharades.mainCard.visibleH >= 530, `Friday charades main card enlarged (${friCharades.mainCard.visibleH})`);
+  } finally {
+    try { socket?.close(); } catch (_) {}
+    try { browser.kill(); } catch (_) {}
+    try { srv.proc.kill(); } catch (_) {}
+    await fs.promises.rm(profile, { recursive: true, force: true }).catch(() => {});
+    await fs.promises.rm(srv.dataFile, { force: true }).catch(() => {});
+  }
+});
