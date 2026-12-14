@@ -253,9 +253,16 @@ test('printed cards retain flip/shuffle SFX, selection, hidden contents and admi
   assert.equal((h.root.innerHTML.match(/is-facedown/g) || []).length, 3);
   const card = h.root.querySelectorAll('[data-pick-draft]')[0]; card.onclick();
   assert.deepEqual(h.effects, ['cardFlip']);
-  assert.equal((h.root.innerHTML.match(/is-selected/g) || []).length, 1);
+  assert.equal((h.root.innerHTML.match(/is-selected/g) || []).length, 0, 'flipping a card reveals it without selecting it');
+  assert.equal(h.state.currentPowerId, null, 'flipping alone does not lock currentPowerId');
+  assert.equal(h.root.innerHTML.includes('선택 확정'), false, 'no selected badge shown before explicit selection');
   assert.equal((h.root.innerHTML.match(/is-facedown/g) || []).length, 2);
   assert.equal(h.root.innerHTML.includes('is-just-flipped'), true);
+  const revealedCard = h.root.querySelectorAll('[data-pick-draft]')[0]; revealedCard.onclick();
+  assert.deepEqual(h.effects, ['cardFlip', 'cardJoy']);
+  assert.equal((h.root.innerHTML.match(/is-selected/g) || []).length, 1, 'second click confirms selection');
+  assert.equal(h.root.innerHTML.includes('is-just-selected'), true, 'explicit selection triggers confirm animation class');
+  assert.equal(h.state.currentPowerId, revealedCard.dataset.pickDraft);
   h.click('#rerollThreeBtn'); assert.equal(h.effects.at(-1), 'cardShuffle');
   assert.equal((h.root.innerHTML.match(/is-shuffling"/g) || []).length, 3);
   assert.equal(h.state.currentPowerId, null);

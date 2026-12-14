@@ -21,14 +21,24 @@
 }
 #app .roy-friday-dodge .dp-card:hover { transform: translateY(-4px); }
 #app .roy-friday-dodge .dp-card.is-selected {
-  outline: 3px solid #fff6b8;
+  border-color: #fde047 !important;
+  outline: 3px solid #fef08a;
   outline-offset: 4px;
-  box-shadow: 0 0 22px color-mix(in srgb, var(--power) 75%, #ffe066), 0 0 46px color-mix(in srgb, var(--power) 42%, transparent);
+  background:
+    radial-gradient(ellipse at 50% 14%, rgba(254, 240, 138, 0.36), rgba(249, 115, 22, 0.16) 46%, transparent 72%),
+    radial-gradient(circle at 50% 88%, color-mix(in srgb, var(--power) 28%, transparent), transparent 60%),
+    linear-gradient(155deg, #322147 0%, #1c1430 58%, #120f22 100%) !important;
+  box-shadow:
+    0 0 0 2px rgba(250, 204, 21, 0.55),
+    0 0 28px rgba(250, 204, 21, 0.72),
+    0 0 56px color-mix(in srgb, var(--power) 48%, rgba(249, 115, 22, 0.42)),
+    inset 0 0 28px rgba(254, 240, 138, 0.22);
   animation: dodgeCardJoyPop .68s cubic-bezier(.22, 1.35, .36, 1) both, dodgeCardJoyFloat 2.1s ease-in-out .68s infinite;
 }
 #app .roy-friday-dodge .dp-card.is-selected::before {
-  border-color: #fff3a6;
-  box-shadow: inset 0 0 22px color-mix(in srgb, var(--power) 32%, transparent);
+  inset: 7px;
+  border: 2px solid rgba(254, 240, 138, 0.9);
+  box-shadow: inset 0 0 26px rgba(250, 204, 21, 0.28);
 }
 #app .roy-friday-dodge .dp-card::after { content: "✦"; inset: auto 8px 7px auto; font-size: 16px; background: none; }
 #app .roy-friday-dodge .dp-card.is-selected::after {
@@ -37,8 +47,41 @@
   font-size: 22px;
   animation: dodgeSparkleSpin 1.4s ease-in-out infinite;
 }
+#app .roy-friday-dodge .dp-card.is-selected .dp-card-number {
+  margin-right: 22px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fef08a 0%, #f59e0b 100%);
+  color: #1f1304;
+  font-size: 13px;
+  font-weight: 950;
+  letter-spacing: -0.01em;
+  box-shadow: 0 3px 12px rgba(250, 204, 21, 0.5);
+}
+#app .roy-friday-dodge .dp-card.is-selected .dp-card-title {
+  color: #fffbeb;
+  text-shadow: 0 0 20px rgba(254, 240, 138, 0.75), 0 3px 10px rgba(0, 0, 0, 0.65);
+}
+#app .roy-friday-dodge .dp-card.is-selected .dp-card-action {
+  border-top: 0;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #fde047 0%, #f97316 100%);
+  color: #1b1005;
+  font-size: 16px;
+  font-weight: 950;
+  box-shadow: 0 6px 18px rgba(249, 115, 22, 0.45);
+}
+#app .roy-friday-dodge .dp-hand.has-selected .dp-card:not(.is-selected):not(.is-facedown) {
+  opacity: 0.72;
+  filter: saturate(0.76);
+}
+#app .roy-friday-dodge .dp-hand.has-selected .dp-card:not(.is-selected):not(.is-facedown):hover {
+  opacity: 1;
+  filter: none;
+}
 @keyframes dodgeCardJoyPop {
-  0% { transform: scale(.94) translateY(0) rotate(0deg); }
+  0% { transform: scale(.92) translateY(0) rotate(0deg); }
   28% { transform: scale(1.07) translateY(-10px) rotate(-1.5deg); }
   52% { transform: scale(1.03) translateY(-4px) rotate(1.5deg); }
   74% { transform: scale(1.05) translateY(-7px) rotate(-.6deg); }
@@ -46,18 +89,18 @@
 }
 @keyframes dodgeCardJoyFloat {
   0%, 100% { transform: scale(1.02) translateY(-4px); }
-  50% { transform: scale(1.03) translateY(-8px); }
+  50% { transform: scale(1.035) translateY(-9px); }
 }
 @keyframes dodgeSparkleSpin {
   0%, 100% { transform: scale(1) rotate(0deg); opacity: 1; }
   50% { transform: scale(1.3) rotate(18deg); opacity: .82; }
 }
-#app .roy-friday-dodge .dp-card-title { flex: none; font-size: clamp(24px, 2.4vw, 32px); line-height: 1.18; margin: 10px 0 8px; max-height: none; overflow: visible; }
-#app .roy-friday-dodge .dp-card-description { display: grid; align-items: center; flex: 1 1 auto; min-height: 0; overflow: visible; font-size: clamp(17px, 1.55vw, 20px); line-height: 1.42; padding-block: 4px; }
-#app .roy-friday-dodge .dp-card-tags { flex: none; justify-content: center; margin: 8px 0; gap: 5px; }
+#app .roy-friday-dodge .dp-card-title { flex: none; font-size: clamp(23px, 2.25vw, 30px); line-height: 1.16; margin: 8px 0 6px; max-height: none; overflow: visible; }
+#app .roy-friday-dodge .dp-card-description { display: grid; align-items: center; flex: 1 1 auto; min-height: 0; overflow: visible; font-size: clamp(16px, 1.45vw, 19px); line-height: 1.38; padding-block: 2px; }
+#app .roy-friday-dodge .dp-card-tags { flex: none; justify-content: center; margin: 6px 0; gap: 5px; }
 #app .roy-friday-dodge .dp-card-tags span,
-#app .roy-friday-dodge .dp-card-tags strong { font-size: 13px; padding: 3px 7px; }
-#app .roy-friday-dodge .dp-card-action { flex: none; font-size: 18px; padding-top: 9px; margin-top: 0; }
+#app .roy-friday-dodge .dp-card-tags strong { font-size: 13px; padding: 3px 8px; }
+#app .roy-friday-dodge .dp-card-action { flex: none; font-size: 17px; padding-top: 8px; margin-top: 0; }
 #app .roy-friday-dodge .dp-card-back-cta { box-sizing: border-box; padding: 9px; }
 #app .roy-friday-dodge .dp-card-number { font-size: 12px; }
 #app .roy-friday-dodge.dp-lab { padding: 18px; }
