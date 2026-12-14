@@ -6451,3 +6451,9 @@ body.ifirst-fixed-1610 #app .mw-result.mw-has-result.mw-result-xlong .mw-result-
     padding: 4px 4px 8px !important;
   }
 }
+/* v41 보정: 요일·프로그램 배너 줄 높이를 장비실 배너(62px) 안에 맞춤 */
+#app .reference-day-tabs,
+#app .ml-tools,
+#app .sparring-tabs {
+  padding: 0 !important;
+}
