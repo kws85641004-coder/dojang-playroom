@@ -153,8 +153,8 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
           }
         }
       }
-      const progNav = document.querySelector('#app .ml-tools, #app .ps-nav, #app .sparring-tabs, #app .friday-subbar');
-      const mainCard = document.querySelector('#app .reference-timer, #app .mi-clock, #app .ms-shuttle, #app .mw-root, #app .mg-panel, #app .tuesday-empty-stage, #app .ps-studio, #app .pc, #app .referee-room, #app .combo-room, #app .friday-hub, #app .roy-friday-dodge, #app .ch-root');
+      const progNav = document.querySelector('#app .ml-tools, #app .ps-nav, #app .sparring-tabs, #app .friday-subbar, #app .weekday-subbar');
+      const mainCard = document.querySelector('#app .weekday-hub, #app .reference-timer, #app .mi-clock, #app .ms-shuttle, #app .mw-root, #app .mg-panel, #app .tuesday-empty-stage, #app .ps-studio, #app .pc, #app .referee-room, #app .combo-room, #app .friday-hub, #app .roy-friday-dodge, #app .ch-root');
       const mainStage = document.querySelector('#app .rt-display, #app .mi-stage, #app .ms-stage, #app .mw-play, #app .mg-display, #app .ps-detail, #app .arena-stage, #app .friday-banner-grid');
       const bottomCtrl = document.querySelector('#app .rt-settings .timer-controls, #app .mi-actions, #app .ms-actions, #app .mw-root .ml-wheel-picker, #app .mg-control-row');
       return {
@@ -233,18 +233,25 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
     assert.equal(tue.sameRow, true, 'Tuesday: single-row banner');
     assert.ok(tue.banner.h >= 52 && tue.banner.h <= 66, 'Tuesday: equipment-matched banner height');
     assert.deepEqual(tue.issues, [], 'Tuesday: no banner overlap/clipping');
-    assert.ok(tue.mainCard.y <= 155 && tue.mainCard.visibleH >= 520, 'Tuesday: main area enlarged');
+    assert.ok(tue.mainCard.y <= 155 && tue.mainCard.visibleH >= 520, 'Tuesday: hub main area enlarged');
+    assert.ok(tue.mainCard.bottom <= 720, `Tuesday: hub fits in 16:9 viewport (bottom=${tue.mainCard.bottom})`);
 
     await evalJS(`document.querySelector('[data-switch-day="수요일"]').click()`);
     await delay(350);
     const wed = await evalJS(inspectBannerAndStage);
-    assert.equal(wed.sameRow, true, 'Wednesday: single-row banner with contest toggle');
+    assert.equal(wed.sameRow, true, 'Wednesday: single-row banner');
     assert.ok(wed.banner.h >= 52 && wed.banner.h <= 66, 'Wednesday: equipment-matched banner height');
     assert.deepEqual(wed.issues, [], 'Wednesday: no banner overlap/clipping');
-    assert.ok(wed.mainCard.visibleH >= 550, `Wednesday: main studio enlarged (${wed.mainCard.visibleH})`);
+    assert.ok(wed.mainCard.visibleH >= 500 && wed.mainCard.bottom <= 720, `Wednesday: hub fits one 16:9 screen (${JSON.stringify(wed.mainCard)})`);
+    await evalJS(`document.querySelector('[data-weekday-choice="learn"]').click()`);
+    await delay(400);
+    const wedLearn = await evalJS(inspectBannerAndStage);
+    assert.ok(wedLearn.progNav && wedLearn.progNav.h >= 42 && wedLearn.progNav.h <= 52, `Wednesday: single subbar row (${wedLearn.progNav?.h})`);
+    const wedFocus = await evalJS(`(() => { const b = document.querySelector('[data-ps-focus-btn]'); const r = b?.getBoundingClientRect(); return r ? { bottom: Math.round(r.bottom), visible: r.width > 0 && r.height > 0 } : null; })()`);
+    assert.ok(wedFocus?.visible && wedFocus.bottom <= 720, `Wednesday: 큰화면 button visible in viewport (${JSON.stringify(wedFocus)})`);
 
     // Wednesday contest toggle state (longer button text)
-    await evalJS(`document.querySelector('[data-poomsae-contest-toggle]').click()`);
+    await evalJS(`document.querySelector('[data-weekday-switch="contest"]').click()`);
     await delay(300);
     const wedContest = await evalJS(inspectBannerAndStage);
     assert.equal(wedContest.sameRow, true, 'Wednesday contest mode: single-row banner preserved');
@@ -252,11 +259,15 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
 
     await evalJS(`document.querySelector('[data-switch-day="목요일"]').click()`);
     await delay(350);
+    const thuHub = await evalJS(inspectBannerAndStage);
+    assert.ok(thuHub.mainCard.bottom <= 720, `Thursday: hub fits in 16:9 viewport (bottom=${thuHub.mainCard.bottom})`);
+    await evalJS(`document.querySelector('[data-weekday-choice="referee"]').click()`);
+    await delay(450);
     const thu = await evalJS(inspectBannerAndStage);
     assert.equal(thu.sameRow, true, 'Thursday: single-row banner');
     assert.ok(thu.banner.h >= 52 && thu.banner.h <= 66, 'Thursday: equipment-matched banner height');
     assert.deepEqual(thu.issues, [], 'Thursday: no banner overlap/clipping');
-    assert.ok(thu.progNav && thu.progNav.h >= 42 && thu.progNav.h <= 52, 'Thursday: single program nav row');
+    assert.ok(thu.progNav && thu.progNav.h >= 42 && thu.progNav.h <= 52, `Thursday: single subbar row (${thu.progNav?.h})`);
 
     // Thursday referee board: round timer sits inline with controls and is visible together with all 10 courts
     const refCheck = await evalJS(`(() => {
@@ -283,7 +294,7 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
     assert.ok(refCheck.lastCardBottom <= 718, `Thursday round clock + all 10 courts fit together in 16:9 viewport (${JSON.stringify(refCheck)})`);
 
     // Thursday relay & boss: scrolled main stage + primary buttons fit in one screen and START is never covered
-    await evalJS(`document.querySelector('[data-thu-tab="relay"]').click()`);
+    await evalJS(`document.querySelector('[data-weekday-switch="relay"]').click()`);
     await delay(300);
     const relayCheck = await evalJS(`(() => {
       const ws = document.querySelector('#app > .workspace');

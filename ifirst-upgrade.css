@@ -6662,9 +6662,18 @@ body.dojang-focus-mode #app :has([data-dojang-focus-host="true"]) {
   position: static !important;
   overflow: visible !important;
   contain: none !important;
+  /* container-type 조상(.mi-main 등)은 fixed/absolute 자손의 기준 상자가 되어
+     호스트가 그 조상 크기 안에 갇힌다. 전체화면 동안만 컨테이너를 푼다. */
+  container-type: none !important;
   transform: none !important;
+  filter: none !important;
+  perspective: none !important;
+  will-change: auto !important;
 }
-body.dojang-focus-mode [data-dojang-focus-host="true"] {
+/* #app[data-context]까지 포함해야 #app .mi-stage 같은 ID 규칙과
+   장비실 카드 규칙(body.ifirst-fixed-1610 #app[data-context="equipment"] .mdice-layout.md-layout의
+   position:relative 등)에 이긴다. 주사위·타이머처럼 장비실 카드 자체가 호스트인 경우 필수. */
+body.dojang-focus-mode #app[data-context] [data-dojang-focus-host="true"] {
   position: fixed !important;
   inset: 0 !important;
   z-index: 2350 !important;
@@ -6679,12 +6688,14 @@ body.dojang-focus-mode [data-dojang-focus-host="true"] {
   background: radial-gradient(circle at 50% 25%, #1d2238 0%, #101320 65%, #090b12 100%) !important;
   display: flex !important;
   flex-direction: column !important;
-  justify-content: center !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
   box-sizing: border-box !important;
 }
-body.ifirst-fixed-1610.dojang-focus-mode #app [data-dojang-focus-host="true"] {
+body.dojang-focus-mode #app [data-dojang-focus-host="true"] {
+  justify-content: center !important;
+}
+body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] [data-dojang-focus-host="true"] {
   position: absolute !important;
   inset: 0 !important;
   width: 100% !important;
@@ -6745,7 +6756,6 @@ body.dojang-focus-mode #app .referee-room[data-dojang-focus-host="true"] .arena-
   flex-direction: column !important;
   justify-content: center !important;
 }
-body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] .mg-setup,
 body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] .mg-hint {
   display: none !important;
 }
@@ -6783,10 +6793,367 @@ body.dojang-focus-mode #app .ifirst-kc-stage[data-dojang-focus-host="true"] {
   max-width: none !important;
   justify-content: center !important;
 }
-body.dojang-focus-mode #app .mi-stage[data-dojang-focus-host="true"],
-body.dojang-focus-mode #app .ms-stage[data-dojang-focus-host="true"],
 body.dojang-focus-mode #app .ts-stage[data-dojang-focus-host="true"] {
   align-items: center !important;
   justify-content: center !important;
+}
+
+/* =========================================================
+   v45: 주사위·룰렛·왕중왕전·반응도전·폭탄·인터벌·서킷·셔틀런 전체화면
+   - 호스트는 버튼까지 품은 활동 루트, 설정 패널은 숨기고 메인+주요 버튼만 중앙 크게
+   - 16:10 태블릿 / 16:9 TV 잘림: 호스트 패딩(위 56~58px+안전여백, 아래 20px+안전여백)
+     안에서 flex로 채우고, 큰 텍스트는 clamp+overflow-wrap으로 자동 축소/줄바꿈
+   ========================================================= */
+
+/* --- 인터벌 · 서킷 (.mi-clock) --- */
+body.dojang-focus-mode #app .mi-clock[data-dojang-focus-host="true"] {
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  overflow: hidden !important;
+}
+body.dojang-focus-mode #app .mi-clock[data-dojang-focus-host="true"] :is(.mi-settings, .ml-safety, .mi-heading) {
+  display: none !important;
+}
+body.dojang-focus-mode #app .mi-clock[data-dojang-focus-host="true"] .mi-main {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+}
+body.dojang-focus-mode #app .mi-clock[data-dojang-focus-host="true"] .mi-progress-line {
+  position: static !important;
+  width: min(1020px, 100%) !important;
+  opacity: 1 !important;
+}
+body.dojang-focus-mode #app .mi-clock[data-dojang-focus-host="true"] .mi-stage {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  width: min(1100px, 100%) !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+}
+body.dojang-focus-mode #app .mi-clock[data-dojang-focus-host="true"] .mi-stage #miClock {
+  font-size: clamp(72px, min(24cqw, 34dvh), 230px) !important;
+  line-height: 1.02 !important;
+  max-width: 100% !important;
+}
+body.dojang-focus-mode #app .mi-clock[data-dojang-focus-host="true"] .mi-stage #miClock.mi-clock-ready {
+  font-size: clamp(48px, min(14cqw, 20dvh), 150px) !important;
+}
+body.dojang-focus-mode #app .mi-clock[data-dojang-focus-host="true"] .mi-stage.mi-is-active #miExercise {
+  font-size: clamp(30px, min(6cqw, 9dvh), 64px) !important;
+  max-width: 100% !important;
+  overflow-wrap: anywhere !important;
+  text-wrap: balance !important;
+}
+body.dojang-focus-mode #app .mi-clock[data-dojang-focus-host="true"] .mi-actions,
+body.dojang-focus-mode #app .mi-clock[data-dojang-focus-host="true"] .mi-mode-switch {
+  width: min(880px, 100%) !important;
+  margin-inline: auto !important;
+}
+body.dojang-focus-mode #app .mi-clock[data-dojang-focus-host="true"] .mi-actions > button {
+  height: 64px !important;
+  min-height: 64px !important;
+  font-size: 22px !important;
+  padding: 0 24px !important;
+}
+body.dojang-focus-mode #app .mi-clock[data-dojang-focus-host="true"] .mi-actions #miToggle {
+  flex: 1.5 1 auto !important;
+}
+body.dojang-focus-mode #app .mi-clock[data-dojang-focus-host="true"] .mi-mode-switch {
+  margin-top: 8px !important;
+}
+body.dojang-focus-mode #app .mi-clock[data-dojang-focus-host="true"] .mi-mode-switch button {
+  padding: 7px 10px !important;
+}
+body.dojang-focus-mode #app .mi-clock[data-dojang-focus-host="true"] .mi-mode-switch button b {
+  font-size: 18px !important;
+}
+
+/* --- 셔틀런 (.ms-shuttle) --- */
+body.dojang-focus-mode #app .ms-shuttle[data-dojang-focus-host="true"] {
+  justify-content: flex-start !important;
+  overflow: hidden !important;
+}
+body.dojang-focus-mode #app .ms-shuttle[data-dojang-focus-host="true"] :is(.ms-heading, .ms-sidebar, .ms-details, .ms-count-note, .ms-definition) {
+  display: none !important;
+}
+body.dojang-focus-mode #app .ms-shuttle[data-dojang-focus-host="true"] .ms-layout {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+}
+body.dojang-focus-mode #app .ms-shuttle[data-dojang-focus-host="true"] .ms-main {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  width: min(1040px, 100%) !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+body.dojang-focus-mode #app .ms-shuttle[data-dojang-focus-host="true"] .ms-stage {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  width: 100% !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+}
+body.dojang-focus-mode #app .ms-shuttle[data-dojang-focus-host="true"] .ms-round strong {
+  font-size: clamp(90px, min(22cqw, 32dvh), 240px) !important;
+  max-width: 100% !important;
+}
+body.dojang-focus-mode #app .ms-shuttle[data-dojang-focus-host="true"] .ms-actions {
+  width: min(760px, 100%) !important;
+  margin: 12px auto 0 !important;
+  padding-top: 0 !important;
+  border-top: 0 !important;
+}
+body.dojang-focus-mode #app .ms-shuttle[data-dojang-focus-host="true"] .ms-actions > button {
+  height: 64px !important;
+  min-height: 64px !important;
+  font-size: 24px !important;
+  padding: 0 28px !important;
+}
+body.dojang-focus-mode #app .ms-shuttle[data-dojang-focus-host="true"] .ms-actions .ms-primary {
+  flex: 1 1 auto !important;
+}
+
+/* --- 왕중왕전 · 반응도전 · 폭탄게임 (.mg-root) --- */
+body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] {
+  justify-content: flex-start !important;
+  overflow: hidden !important;
+}
+body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] :is(.mg-kicker, .mg-control-title, .mg-chips, .mg-settings, .mg-display-footer, .mg-duration-pill) {
+  display: none !important;
+}
+body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] .mg-panel {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] .mg-display {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  width: 100% !important;
+  overflow: hidden !important;
+}
+body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] .mg-metrics {
+  position: static !important;
+  width: min(1040px, 100%) !important;
+  margin: 0 auto !important;
+  padding: 0 4px 4px !important;
+  opacity: 1 !important;
+}
+body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] .mg-metric b {
+  font-size: clamp(22px, 3vw, 36px) !important;
+}
+body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] .mg-stage {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  padding: 8px 12px !important;
+  overflow: hidden !important;
+}
+body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] .mg-giant,
+body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] .mg-signal-movement {
+  font-size: clamp(56px, min(17cqw, 30dvh), 190px) !important;
+  max-width: 100% !important;
+  overflow-wrap: anywhere !important;
+  text-wrap: balance !important;
+}
+body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] .mg-rope-move,
+body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] .mg-rope-move.is-idle {
+  font-size: clamp(52px, min(14cqw, 26dvh), 170px) !important;
+}
+body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] .mg-display[data-state="finished"] .mg-rope-move {
+  font-size: clamp(44px, min(11cqw, 22dvh), 140px) !important;
+}
+body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] .mg-bomb-visual {
+  font-size: clamp(72px, 11vw, 132px) !important;
+}
+body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] .mg-controls {
+  width: min(980px, 100%) !important;
+  margin: 0 auto !important;
+  padding: 0 !important;
+  border-top: 0 !important;
+  gap: 8px !important;
+}
+body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] .mg-control-row {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 10px !important;
+  width: 100% !important;
+}
+body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] .mg-control-row > button {
+  height: 64px !important;
+  min-height: 64px !important;
+  font-size: 22px !important;
+  padding: 0 26px !important;
+  white-space: nowrap !important;
+}
+body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] .mg-control-row > .mg-primary {
+  flex: 1.5 1 auto !important;
+  font-size: 25px !important;
+}
+/* 참가자 탈락 기록은 진행 중에도 눌러야 하므로 명단은 접지 않고 가로로 압축한다 */
+body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] .mg-roster {
+  margin: 2px 0 0 !important;
+  padding: 8px 10px !important;
+}
+body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] .mg-roster h3 {
+  margin: 0 0 6px !important;
+}
+body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] .mg-roster-list {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+  max-height: 96px !important;
+  overflow-y: auto !important;
+  margin: 0 !important;
+}
+body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] .mg-roster-item {
+  flex: 1 1 220px !important;
+  padding: 5px 8px !important;
+}
+
+/* --- 주사위 (.mdice-layout) --- */
+body.dojang-focus-mode #app .mdice-layout[data-dojang-focus-host="true"] {
+  justify-content: flex-start !important;
+  overflow: hidden !important;
+}
+body.dojang-focus-mode #app .mdice-layout[data-dojang-focus-host="true"] :is(.mdice-kind, .mdice-countpanel, .mdice-status, .mdice-reference, .mdice-count-guide) {
+  display: none !important;
+}
+body.dojang-focus-mode #app .mdice-layout[data-dojang-focus-host="true"] .mdice-play {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  width: 100% !important;
+}
+body.dojang-focus-mode #app .mdice-layout[data-dojang-focus-host="true"] .mdice-stage {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  width: min(1100px, 100%) !important;
+  margin: 0 auto !important;
+}
+body.dojang-focus-mode #app .mdice-layout[data-dojang-focus-host="true"] .mdice-settings {
+  width: 100% !important;
+  margin: 0 !important;
+}
+body.dojang-focus-mode #app .mdice-layout[data-dojang-focus-host="true"] .mdice-console {
+  display: flex !important;
+  justify-content: center !important;
+  padding-top: 14px !important;
+}
+body.dojang-focus-mode #app .mdice-layout[data-dojang-focus-host="true"] .mdice-roll {
+  flex: 0 1 auto !important;
+  width: auto !important;
+  min-width: min(440px, 92%) !important;
+  height: 68px !important;
+  min-height: 68px !important;
+  font-size: 24px !important;
+  padding: 0 32px !important;
+}
+body.dojang-focus-mode #app .mdice-layout[data-dojang-focus-host="true"] .mdice-result.is-popup-open .mdice-sum {
+  font-size: clamp(72px, min(20cqw, 28dvh), 200px) !important;
+  max-width: 100% !important;
+}
+body.dojang-focus-mode #app .mdice-layout[data-dojang-focus-host="true"] .mdice-result.is-popup-open .mdice-exercise {
+  font-size: clamp(28px, 5vw, 52px) !important;
+  max-width: 100% !important;
+  overflow-wrap: anywhere !important;
+  text-wrap: balance !important;
+}
+
+/* --- 룰렛 (.mw-root) --- */
+body.dojang-focus-mode #app .mw-root[data-dojang-focus-host="true"] {
+  justify-content: flex-start !important;
+  overflow: hidden !important;
+}
+body.dojang-focus-mode #app .mw-root[data-dojang-focus-host="true"] :is(.mw-controls, .ml-wheel-picker, .mw-panelhead, .mw-status) {
+  display: none !important;
+}
+body.dojang-focus-mode #app .mw-root[data-dojang-focus-host="true"] .mw-layout {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+}
+body.dojang-focus-mode #app .mw-root[data-dojang-focus-host="true"] .mw-play {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  width: 100% !important;
+  justify-content: center !important;
+  gap: 10px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  overflow: hidden !important;
+}
+body.dojang-focus-mode #app .mw-root[data-dojang-focus-host="true"] .mw-stage {
+  position: relative !important;
+  flex: 0 1 auto !important;
+  width: min(500px, 92%, 66dvh) !important;
+  height: auto !important;
+  max-width: 500px !important;
+  max-height: 500px !important;
+  aspect-ratio: 1 !important;
+  margin: 0 auto !important;
+}
+body.dojang-focus-mode #app .mw-root[data-dojang-focus-host="true"] .mw-wheel {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+}
+body.dojang-focus-mode #app .mw-root[data-dojang-focus-host="true"] .mw-hub-spin {
+  width: 104px !important;
+  height: 104px !important;
+  min-width: 104px !important;
+  min-height: 104px !important;
+  font-size: 22px !important;
+}
+body.dojang-focus-mode #app .mw-root[data-dojang-focus-host="true"] .mw-result {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  width: min(780px, 96%) !important;
+  margin: 0 auto !important;
+  padding: 10px 18px !important;
+}
+body.dojang-focus-mode #app .mw-root[data-dojang-focus-host="true"] .mw-result-value {
+  font-size: clamp(28px, 4.5vw, 48px) !important;
+  max-width: 100% !important;
+  overflow-wrap: anywhere !important;
+  text-wrap: balance !important;
+}
+body.dojang-focus-mode #app .mw-root[data-dojang-focus-host="true"] .mw-has-result .mw-result-value {
+  font-size: clamp(32px, 5vw, 56px) !important;
 }
 

@@ -387,3 +387,35 @@
 .pc-chip-reconnect:hover { background: #e0f2fe; border-color: #38bdf8; }
 .pc-judge-card-btns { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 6px; }
 .pc-slot-reconnect-btn { font-size: 12px; padding: 6px 10px; }
+
+/* === v45: 대회 만들기 시 전체화면 몰입 모드 ===
+   화면 약속: 16:10/16:9 모두 주요 버튼·핵심 텍스트 잘림 없이 위아래 안전 여백 유지.
+   호스트 상단(나가기 버튼 자리+TV 안전 여백)·하단 패딩은 ifirst 공통 규칙을 따르고,
+   내용이 길면 호스트 안에서만 스크롤한다. 큰 이름·제목은 길이에 따라 줄어든다. */
+body.dojang-focus-mode #app .pc-coach-stage[data-dojang-focus-host="true"] {
+  justify-content: flex-start !important;
+  overflow-y: auto !important;
+}
+body.dojang-focus-mode #app .pc-coach-stage[data-dojang-focus-host="true"] > * {
+  width: 100%;
+  flex: none;
+}
+body.dojang-focus-mode #app .pc-coach-stage[data-dojang-focus-host="true"] .pc-heading {
+  padding-right: 120px; /* 나가기 버튼과 겹치지 않게 */
+}
+body.dojang-focus-mode #app .pc-coach-stage[data-dojang-focus-host="true"] .pc-heading h2 {
+  font-size: clamp(22px, min(2.4vw, 5dvh), 32px);
+  overflow-wrap: anywhere;
+}
+body.dojang-focus-mode #app .pc-coach-stage[data-dojang-focus-host="true"] .pc-sb-name {
+  font-size: clamp(34px, min(4.6vw, 9dvh), 64px);
+  overflow-wrap: anywhere;
+}
+body.dojang-focus-mode #app .pc-coach-stage[data-dojang-focus-host="true"] .pc-draw-side strong {
+  font-size: clamp(24px, min(3vw, 6dvh), 36px);
+  overflow-wrap: anywhere;
+}
+body.dojang-focus-mode #app .pc-coach-stage[data-dojang-focus-host="true"] .pc-podium strong {
+  font-size: clamp(24px, min(3vw, 6dvh), 36px);
+  overflow-wrap: anywhere;
+}

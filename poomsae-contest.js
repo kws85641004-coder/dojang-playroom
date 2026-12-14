@@ -60,6 +60,7 @@
 
     host.classList.add('pc');
     if (judge) host.classList.add('pc-judge-mode');
+    else host.classList.add('pc-coach-stage'); // v45: 대회 만들기 시 전체화면 몰입 호스트
 
     function save() {
       if (!judge) try { if (credentials) sessionStorage.setItem(STORAGE, JSON.stringify(credentials)); else sessionStorage.removeItem(STORAGE); } catch {}
@@ -91,8 +92,12 @@
       return value;
     }
 
+    function exitFocusStageIfOurs() {
+      if (!judge && host.getAttribute?.('data-dojang-focus-host') === 'true') window.DojangFocusStage?.exit();
+    }
+
     function merge(value) {
-      if (value.closed) { credentials = null; state = null; qrModalOpen = false; drawModalMatchId = null; save(); return; }
+      if (value.closed) { credentials = null; state = null; qrModalOpen = false; drawModalMatchId = null; save(); exitFocusStageIfOurs(); return; }
       if (!judge && value.coachToken) credentials = { id: value.id, token: value.coachToken, judgeTokens: value.judgeTokens };
       else if (!judge && value.judgeTokens) credentials.judgeTokens = value.judgeTokens;
       save();
@@ -783,6 +788,9 @@
         host.querySelector('.pc-notice').textContent = notice;
         return;
       }
+      /* v45: 대회 만들기를 누르면 전체화면 몰입 모드로 들어간다.
+         호스트 요소 자체가 몰입 대상이라 생성·재렌더·폴링에도 몰입이 이어진다. */
+      window.DojangFocusStage?.enter('#app .pc-coach-stage');
       enqueue(async () => {
         const value = await request('', {
           title: String(data.get('title')),
@@ -828,12 +836,13 @@
 
     function destroy() {
       if (dead) return;
+      exitFocusStageIfOurs();
       dead = true; cancelCue?.(); finishCue?.(); cancelCue = null; finishCue = null;
       generation++; clearTimeout(pollTimer); controller?.abort();
       host.removeEventListener('click', click); host.removeEventListener('change', change);
       host.removeEventListener('submit', submit); document.removeEventListener('visibilitychange', visibility);
       const lock = wake; wake = null; lock?.release().catch(() => {});
-      observer?.disconnect(); host.classList.remove('pc', 'pc-judge-mode');
+      observer?.disconnect(); host.classList.remove('pc', 'pc-judge-mode', 'pc-coach-stage');
       if (host.__poomsaeContest === api) delete host.__poomsaeContest;
       if (judge) window.DojangPhoneOrientation?.stop();
     }
