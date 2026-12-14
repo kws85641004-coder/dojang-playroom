@@ -52,7 +52,7 @@ test('session capabilities, reconnect persistence, date validation, and static a
   assert.equal((await fetch(`${baseUrl}/playroom.css?v=20261210-room6`)).status, 200);
   assert.equal((await fetch(`${baseUrl}/app.js?v=20261210-room6`)).status, 200);
   assert.match(html, /data-room="classroom"/);
-  assert.match(html, /추첨·조 편성/);
+  assert.match(html, /추첨·조편성/);
   for (const removed of ['monday-activities.js', 'monday-studio.js', 'dodgeplus.js', 'dodge-pack.js', 'reference-theme.css', 'classroom-reference.css']) {
     assert.equal((await fetch(`${baseUrl}/${removed}`)).status, 404, `removed duplicate must not be served: ${removed}`);
     assert.ok(!localAssets.includes(`/${removed}`), `removed duplicate must not be linked: ${removed}`);
