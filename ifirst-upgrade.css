@@ -5585,6 +5585,150 @@ body.ifirst-fixed-1610 #app .ps-quiz-answer-photo {
   font-size: 16px !important;
 }
 
+/* =========================================================
+   v34: 목요일 겨루기 심판 전광판 — 라운드 타이머 + 1~10경기장 스코어 1화면 동시 표시
+   - playroom.css의 #app .round-console { flex-direction: column } 우선순위 덮어쓰기
+   - 라운드 타이머(01:30)와 조작 버튼을 1줄 가로 바에 통합 + 전광판 툴바 1줄 압축
+   - 스크롤 시에도(또는 기본 화면에서도) 시간과 1~10경기장 스코어가 동시에 선명하게 보임
+   ========================================================= */
+#app .referee-room,
+body.ifirst-fixed-1610 #app .referee-room {
+  gap: 8px !important;
+}
+#app .referee-room .round-console.round-console-centered,
+body.ifirst-fixed-1610 #app .referee-room .round-console.round-console-centered {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 0 6px !important;
+  padding: 8px 18px !important;
+  gap: 14px !important;
+  border-radius: 14px !important;
+}
+#app .referee-room .round-centered-clock-wrap {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 12px !important;
+  flex: 0 0 auto !important;
+}
+#app .referee-room .round-centered-tag {
+  font-size: 13px !important;
+  font-weight: 850 !important;
+  color: #94a3b8 !important;
+  white-space: nowrap !important;
+}
+#app .referee-room .round-console.round-console-centered .round-clock,
+body.ifirst-fixed-1610 #app .referee-room .round-console.round-console-centered .round-clock {
+  width: auto !important;
+  min-width: 148px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: clamp(38px, 4.1vw, 54px) !important;
+  line-height: 1 !important;
+  letter-spacing: -0.02em !important;
+  color: #fde047 !important;
+  text-align: left !important;
+}
+#app .referee-room .round-centered-controls {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+  flex: 1 1 auto !important;
+}
+#app .referee-room .round-centered-controls button,
+#app .referee-room .round-custom-inline input {
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 0 13px !important;
+  font-size: 15px !important;
+  white-space: nowrap !important;
+}
+#app .referee-room .round-custom-inline {
+  margin-left: 4px !important;
+  padding-left: 10px !important;
+  gap: 6px !important;
+  flex-shrink: 0 !important;
+}
+#app .referee-room .round-custom-inline input {
+  width: 60px !important;
+  padding: 0 6px !important;
+}
+#app .referee-room .arena-toolbar,
+body.ifirst-fixed-1610 #app .referee-room .arena-toolbar {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  margin: 0 0 6px !important;
+  padding: 2px 2px !important;
+}
+#app .referee-room .arena-toolbar > div:first-child {
+  display: flex !important;
+  align-items: baseline !important;
+  gap: 10px !important;
+  min-width: 0 !important;
+}
+#app .referee-room .arena-toolbar h2 {
+  font-size: 20px !important;
+  margin: 0 !important;
+  white-space: nowrap !important;
+}
+#app .referee-room .arena-toolbar p {
+  display: none !important;
+}
+#app .referee-room .arena-toolbar > div:last-child {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+#app .referee-room .arena-toolbar button {
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 11px !important;
+  font-size: 13.5px !important;
+  white-space: nowrap !important;
+}
+#app .arena-fixed-10 .arena-grid-5x2 {
+  gap: 7px !important;
+}
+#app .arena-card-scoreonly header {
+  padding: 6px 8px !important;
+}
+#app .arena-card-scoreonly .arena-scores-clean > .arena-blue,
+#app .arena-card-scoreonly .arena-scores-clean > .arena-red {
+  min-height: 92px !important;
+  padding: 5px 5px 7px !important;
+}
+#app .arena-card-scoreonly .arena-scores-clean strong {
+  font-size: clamp(38px, 3.6vw, 54px) !important;
+}
+#app .arena-card-scoreonly details summary {
+  padding: 4px 8px !important;
+  font-size: 12px !important;
+}
+@media (max-width: 960px) {
+  #app .referee-room .round-console.round-console-centered,
+  #app .referee-room .arena-toolbar {
+    flex-wrap: wrap !important;
+  }
+  #app .referee-room .round-centered-controls,
+  #app .referee-room .arena-toolbar > div:last-child {
+    flex-wrap: wrap !important;
+  }
+}
+
+
 
 
 
