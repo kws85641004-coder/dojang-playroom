@@ -13,6 +13,7 @@
 
 ## 배포 (2026-12-14부터: 웹앱은 작업한 에이전트가 배포까지)
 
+- 실서비스 주소는 https://dojang-playroom.onrender.com 이다. 배포 후 검증은 이 주소로 한다.
 - Render 자동 배포는 **After CI Checks Pass**로 설정돼 있다. `main`에 머지해도 GitHub CI가 전부 통과한 뒤에만 배포되고, CI가 하나라도 실패하면 배포되지 않는다.
 - **일반 UI·게임 수정**은 작업한 에이전트(주로 Antigravity/Gemini)가 배포까지 맡는다. 순서는 이렇다.
   1. 브랜치에서 작업하고 테스트와 CI 통과를 확인한다.
