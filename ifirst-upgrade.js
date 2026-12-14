@@ -13,7 +13,7 @@
   const LOGO_URL = '/assets/install/ifirst-logo.png?v=20261211-if2';
   const ASPECT_KEY = 'ifirst_aspect_mode_v1';
   const TV_SAFE_KEY = 'ifirst_tv_safe_area_v1';
-  const TV_SAFE_FACTOR = 0.93;
+  const TV_SAFE_FACTOR = 1;
   const WAKE_KEY = 'ifirst_wakelock_v1';
   const BRANCH_KEY = 'ifirst_branch_v1';
   const KICK_COUNT_KEY = 'ifirst_kick_count_v1';
