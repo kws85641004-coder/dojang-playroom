@@ -5286,4 +5286,118 @@ body.ifirst-fixed-1610 {
   }
 }
 
+/* =========================================================
+   v31: 월요일 인터벌 실행 화면 텍스트 잘림·겹침 완전 수정
+   - body.ifirst-fixed-1610 구규칙(112px) 덮어쓰기 → 운동명/타이머/다음운동 안전 비율 확보
+   - 상단 우측 '세트 / 전체 남은 시간' 배지 영역(50px) 분리로 겹침 0% 보장
+   - 월요일 셔틀런·왕중왕전 실행 중 긴 동작명 잘림·겹침 함께 예방
+   ========================================================= */
+#app .mi-progress-line {
+  position: absolute !important;
+  top: 6px !important;
+  right: 10px !important;
+  left: auto !important;
+  bottom: auto !important;
+  width: auto !important;
+  max-width: calc(100% - 20px) !important;
+  z-index: 4 !important;
+  opacity: 0.94 !important;
+  pointer-events: none !important;
+}
+#app .mi-progress-line .mi-progress-copy {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 12px !important;
+  width: auto !important;
+  padding: 5px 14px !important;
+  border-radius: 999px !important;
+  background: rgba(15, 23, 42, 0.78) !important;
+  border: 1px solid rgba(148, 163, 184, 0.24) !important;
+  white-space: nowrap !important;
+}
+#app .mi-progress-line .mi-progress-copy b,
+#app .mi-progress-line .mi-progress-copy strong {
+  font-size: 18px !important;
+  font-weight: 850 !important;
+  color: #f8fafc !important;
+}
+#app .mi-progress-line .mi-progress-copy > span {
+  font-size: 15px !important;
+  color: #cbd5e1 !important;
+}
+#app .mi-stage,
+body.ifirst-fixed-1610 #app .mi-stage {
+  padding: 50px 16px 14px !important;
+  box-sizing: border-box !important;
+  justify-content: center !important;
+  gap: 4px !important;
+}
+#app .mi-stage.mi-is-active #miExercise,
+body.ifirst-fixed-1610 #app .mi-stage.mi-is-active #miExercise {
+  display: block !important;
+  order: 1 !important;
+  max-width: 100% !important;
+  font-size: clamp(34px, min(5.2cqw, 7.8dvh), 58px) !important;
+  line-height: 1.18 !important;
+  font-weight: 950 !important;
+  color: #fde047 !important;
+  margin: 0 0 6px !important;
+  padding: 0 10px !important;
+  text-align: center !important;
+  word-break: keep-all !important;
+  overflow-wrap: break-word !important;
+}
+body.ifirst-fixed-1610 #app .mi-stage.mi-is-active #miExercise {
+  font-size: 56px !important;
+}
+#app .mi-stage.mi-is-active #miClock,
+body.ifirst-fixed-1610 #app .mi-stage.mi-is-active #miClock {
+  order: 2 !important;
+  font-size: clamp(72px, min(20cqw, 26dvh), 182px) !important;
+  line-height: 1.0 !important;
+  font-weight: 950 !important;
+  color: #f3f2e9 !important;
+  margin: 2px 0 8px !important;
+}
+body.ifirst-fixed-1610 #app .mi-stage.mi-is-active #miClock {
+  font-size: 178px !important;
+}
+#app .mi-stage.mi-is-active #miNext,
+body.ifirst-fixed-1610 #app .mi-stage.mi-is-active #miNext {
+  display: block !important;
+  order: 3 !important;
+  font-size: 20px !important;
+  line-height: 1.25 !important;
+  color: #cbd5e1 !important;
+  margin: 4px 0 0 !important;
+  padding: 0 10px !important;
+  max-width: 100% !important;
+  text-align: center !important;
+  word-break: keep-all !important;
+}
+
+/* 월요일 셔틀런 · 왕중왕전 실행 중 상/하단 메트릭 겹침·긴 동작명 잘림 방지 */
+#app .ms-stage,
+#app .ms-stage[data-tier],
+#app .ms-stage[data-state] {
+  padding: 44px 16px 14px !important;
+  box-sizing: border-box !important;
+}
+#app .mg-root[data-mode="rope"] .mg-stage {
+  padding: 14px 16px 56px !important;
+  box-sizing: border-box !important;
+}
+#app .mg-root[data-mode="rope"] .mg-rope-move:not(.is-idle),
+body.ifirst-fixed-1610 #app .mg-root[data-mode="rope"] .mg-rope-move:not(.is-idle) {
+  font-size: clamp(54px, min(11cqw, 18dvh), 124px) !important;
+  line-height: 1.12 !important;
+  max-width: 100% !important;
+  padding: 0 10px !important;
+  text-align: center !important;
+  word-break: keep-all !important;
+}
+
+
 

@@ -182,6 +182,38 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
       assert.ok(m.mainStage.visibleH >= 425, `Monday ${tab}: main stage visibly enlarged (${m.mainStage.visibleH})`);
       assert.ok(m.bottomCtrl && m.bottomCtrl.bottom <= 720 && m.bottomCtrl.visibleH >= 48, `Monday ${tab}: bottom controls fully visible in 16:9 viewport`);
       assert.ok(m.appScrollWidth <= 1280, `Monday ${tab}: no horizontal overflow`);
+      if (tab === 'interval') {
+        const iv = await evalJS(`(() => {
+          const stage = document.querySelector('#app .mi-stage');
+          stage.classList.add('mi-work', 'mi-is-active');
+          const clk = document.querySelector('#miClock');
+          clk.classList.remove('mi-clock-ready');
+          clk.textContent = '00:27';
+          const ex = document.querySelector('#miExercise');
+          const next = document.querySelector('#miNext');
+          const prog = document.querySelector('#app .mi-progress-line .mi-progress-copy');
+          const rStage = stage.getBoundingClientRect();
+          const rEx = ex.getBoundingClientRect();
+          const rClk = clk.getBoundingClientRect();
+          const rNext = next.getBoundingClientRect();
+          const rProg = prog.getBoundingClientRect();
+          const overlap = (a, b) => !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+          return {
+            stageTop: Math.round(rStage.top), stageBottom: Math.round(rStage.bottom),
+            exTop: Math.round(rEx.top), exBottom: Math.round(rEx.bottom), exFont: Math.round(parseFloat(getComputedStyle(ex).fontSize)),
+            clkTop: Math.round(rClk.top), clkBottom: Math.round(rClk.bottom),
+            nextBottom: Math.round(rNext.bottom),
+            progBottom: Math.round(rProg.bottom),
+            overlapProgEx: overlap(rProg, rEx),
+            overlapExClk: overlap(rEx, rClk)
+          };
+        })()`);
+        assert.equal(iv.overlapProgEx, false, `Monday interval: progress badge must not overlap exercise title (${JSON.stringify(iv)})`);
+        assert.equal(iv.overlapExClk, false, `Monday interval: exercise title must not overlap clock (${JSON.stringify(iv)})`);
+        assert.ok(iv.exTop >= iv.stageTop + 4, `Monday interval: exercise title not clipped at top (${JSON.stringify(iv)})`);
+        assert.ok(iv.exTop >= iv.progBottom + 4, `Monday interval: exercise title sits below progress badge (${JSON.stringify(iv)})`);
+        assert.ok(iv.nextBottom <= iv.stageBottom + 2, `Monday interval: next-exercise line not clipped at bottom (${JSON.stringify(iv)})`);
+      }
     }
 
     // Switch via day buttons (Tue -> Wed -> Thu -> Fri) to verify button functionality too
