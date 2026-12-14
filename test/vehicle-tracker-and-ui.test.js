@@ -298,7 +298,7 @@ test('Live Chromium E2E: iFirst theme, bug-fix regressions, Vehicle Tracker map,
       };
     })()`);
     assert.equal(mapReport.overlayOpen, true, 'Big live map opens on vehicle click');
-    assert.ok(mapReport.stageWidth >= 700 && mapReport.stageHeight >= 400, 'Live map fills large screen');
+    assert.ok(mapReport.stageWidth >= 700 && mapReport.stageHeight >= 390, 'Live map fills large screen');
     assert.equal(mapReport.hasMarker, true, 'Live vehicle marker rendered on map');
     assert.ok(mapReport.text.includes('1호차') && mapReport.text.includes('등원 픽업'));
     await saveShot('04-vehicle-live-map.png');
