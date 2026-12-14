@@ -5399,5 +5399,192 @@ body.ifirst-fixed-1610 #app .mg-root[data-mode="rope"] .mg-rope-move:not(.is-idl
   word-break: keep-all !important;
 }
 
+/* =========================================================
+   v32: 웹앱 전수 점검 일괄 보정
+   - 화면 비율 · 버튼 크기 통일 · 텍스트 쏠림/잘림/테두리 밀착 해소
+   ========================================================= */
+
+/* 1) 홈 장비실 폴더 팝업(8개 카드): 넓은 화면 4열 2행으로 스크롤 없이 한눈에 표시 */
+@media (min-width: 1060px) {
+  #app .room-choice-grid:has(> :nth-child(7)),
+  body.ifirst-fixed-1610 #app .room-choice-grid:has(> :nth-child(7)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+  #app .room-choice-grid:has(> :nth-child(7)) .room-choice {
+    min-height: 186px !important;
+    padding: 16px 16px 14px !important;
+    gap: 8px !important;
+  }
+  #app .room-choice-grid:has(> :nth-child(7)) .room-choice strong {
+    font-size: 22px !important;
+  }
+  #app .room-choice-grid:has(> :nth-child(7)) .room-choice .folder-description {
+    font-size: 13.5px !important;
+    line-height: 1.42 !important;
+  }
+}
+
+/* 2) 장비실 초등관 와이파이 QR: 입력칸 좌측 쏠림 해소 + 보안 방식 드롭다운 글자 잘림 방지 */
+#app .wifi-settings-form {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.3fr) minmax(0, 1.25fr) !important;
+  gap: 14px !important;
+  width: 100% !important;
+  align-items: end !important;
+}
+#app .wifi-settings-form > label {
+  min-width: 0 !important;
+  width: 100% !important;
+}
+#app .wifi-settings-form input,
+#app .wifi-settings-form select {
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+@media (max-width: 780px) {
+  #app .wifi-settings-form {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* 3) 장비실 반응 도전: 긴 2줄 동작명 상·하단 여유 확보 및 중앙 정렬 */
+#app[data-context="equipment"] .mg-root[data-game="signal"] .mg-stage {
+  padding: 20px 18px 54px !important;
+  box-sizing: border-box !important;
+}
+#app[data-context="equipment"] .mg-root[data-game="signal"] .mg-signal-movement,
+body.ifirst-fixed-1610 #app[data-context="equipment"] .mg-root[data-game="signal"] .mg-signal-movement {
+  font-size: clamp(58px, min(11cqw, 18dvh), 132px) !important;
+  line-height: 1.14 !important;
+  max-width: 100% !important;
+  text-align: center !important;
+  word-break: keep-all !important;
+}
+
+/* 4) 월요일 왕중왕전: 하단 지표(동작·경과 시간·다음 동작까지) 좌측 쏠림 해소 → 균등 중앙 정렬 */
+#app .mg-root[data-mode="rope"] .mg-metrics {
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 44px !important;
+  padding: 0 24px !important;
+}
+#app .mg-root[data-mode="rope"] .mg-metrics > *,
+#app .mg-root[data-mode="rope"] .mg-metric,
+#app .mg-root[data-mode="rope"] .mg-metric:last-child {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  max-width: none !important;
+  margin: 0 !important;
+  text-align: center !important;
+}
+
+/* 5) 수요일 품새(듣고 맞추기 · 품새 퀴즈): 테두리 밀착 해소 + 정답 공개 후 버튼 1화면 수납 */
+#app .ps-listen-status-box {
+  padding: 14px 28px !important;
+  max-width: min(880px, 100%) !important;
+  box-sizing: border-box !important;
+}
+#app .ps-listen-phase-big {
+  padding: 0 4px !important;
+  word-break: keep-all !important;
+}
+#app .ps-quiz-card {
+  padding: 14px 20px !important;
+  min-height: 292px !important;
+  gap: 8px !important;
+}
+#app .ps-quiz-answer-photo,
+body.ifirst-fixed-1610 #app .ps-quiz-answer-photo {
+  max-height: 208px !important;
+}
+#app .ps-quiz-answer-photo img {
+  max-height: 202px !important;
+}
+#app .ps-quiz-answer-title {
+  margin: 2px 0 0 !important;
+  font-size: clamp(24px, 2.8vw, 34px) !important;
+}
+#app .ps-quiz-scope {
+  margin-top: 28px !important;
+}
+
+/* 6) 금요일 능력 피구: 상단 음성 버튼 크기 통일 + 선택 배지 고대비 + 경기 화면 1화면 수납 */
+#app .roy-friday-dodge .dodge-ready-controls [data-timer-voice-toggle],
+#app .roy-friday-dodge .dodge-ready-controls .ifirst-timer-voice-btn {
+  min-height: 48px !important;
+  height: 48px !important;
+  padding: 0 16px !important;
+  font-size: 15px !important;
+  font-weight: 850 !important;
+  white-space: nowrap !important;
+}
+#app .roy-friday-dodge .dp-card.is-selected .dp-card-number {
+  background: linear-gradient(135deg, #1b172c, #2f2348) !important;
+  color: #fde047 !important;
+  border: 1.5px solid #fde047 !important;
+  box-shadow: 0 4px 14px rgba(250, 204, 21, 0.42) !important;
+}
+#app .dodge-match,
+#app .dodge-match-arcade {
+  padding: 14px 20px 16px !important;
+}
+#app .dodge-match h2 {
+  font-size: 24px !important;
+  margin: 2px 0 !important;
+}
+#app .dodge-match-status {
+  font-size: 16px !important;
+  margin: 2px auto 0 !important;
+  min-height: 20px !important;
+}
+#app .dodge-match .dodge-match-clock,
+#app .dodge-match-arcade .dodge-match-clock {
+  font-size: clamp(82px, 14cqw, 134px) !important;
+  line-height: 0.98 !important;
+  margin: 4px 0 8px !important;
+}
+#app .dodge-match-progress {
+  margin: 0 auto 10px !important;
+}
+#app .dodge-match .dodge-active-power {
+  padding: 10px 18px !important;
+  margin: 0 auto 12px !important;
+}
+#app .dodge-match .dodge-active-power h3 {
+  font-size: 24px !important;
+  margin: 2px 0 4px !important;
+}
+#app .dodge-match .dodge-active-power p {
+  font-size: 17px !important;
+  line-height: 1.32 !important;
+  margin: 0 !important;
+}
+#app .dodge-match-actions {
+  gap: 10px !important;
+  margin-top: 2px !important;
+}
+
+/* 7) 금요일 몸으로 말해요: 본문 전체 폭 확장 + 세로 간격 정돈으로 1화면 균형 확보 */
+#app .ch-setup-wrap {
+  width: 100% !important;
+  max-width: none !important;
+  gap: 8px !important;
+}
+#app .ch-setup-title h2 {
+  font-size: clamp(22px, 2.3vw, 28px) !important;
+}
+#app .ch-card {
+  padding: 10px 16px !important;
+}
+#app .ch-card-label {
+  margin: 0 0 7px !important;
+  font-size: 16px !important;
+}
+
+
 
 
