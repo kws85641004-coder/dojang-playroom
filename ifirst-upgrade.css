@@ -5899,11 +5899,12 @@ body.ifirst-fixed-1610 #app .room-home .folder-card > strong {
     height: 50px !important;
     min-height: 50px !important;
     padding: 4px 6px 8px !important;
-    font-size: 17px !important;
+    font-size: clamp(14px, 1.35vw, 17px) !important;
     font-weight: 900 !important;
     line-height: 1.15 !important;
-    white-space: normal !important;
-    word-break: keep-all !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
     text-align: center !important;
     display: flex !important;
     align-items: center !important;
@@ -6177,5 +6178,17 @@ body.ifirst-fixed-1610 #app .ifirst-kc-counter strong {
   }
   #app .ifirst-kc-actions {
     flex-wrap: wrap !important;
+  }
+}
+
+/* 장비실 상단 배너: 좁은 화면에서도 텍스트 한 줄 유지 */
+#app .reference-tool-nav button {
+  white-space: nowrap !important;
+}
+@media (max-width: 960px) {
+  #app .reference-tool-nav button {
+    font-size: 15px !important;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
   }
 }
