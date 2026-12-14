@@ -329,10 +329,14 @@
      ========================================================= */
   let fxCtx = null;
   function audioAllowed() {
+    // gamefx owns the sound state; only fall back to the toggle's aria state
+    // when its settings API is unavailable, so a stale aria-pressed cannot
+    // keep these effects muted after sound is turned back on.
+    if (typeof window.dojangAudioSettings?.enabled === 'function') {
+      return window.dojangAudioSettings.enabled();
+    }
     const btn = document.getElementById('soundToggle');
-    if (btn && btn.getAttribute('aria-pressed') === 'false') return false;
-    if (window.dojangAudioSettings?.enabled && !window.dojangAudioSettings.enabled()) return false;
-    return true;
+    return !btn || btn.getAttribute('aria-pressed') !== 'false';
   }
   function fxGainScale() {
     const pct = Number(window.dojangAudioSettings?.get?.().effectVolume ?? 100);
@@ -346,6 +350,9 @@
           fxCtx = shared;
           return fxCtx;
         }
+        // Shared context not created yet (no user activation): never create a
+        // separate pre-gesture context that would stay suspended.
+        return fxCtx && fxCtx.state !== 'closed' ? fxCtx : null;
       }
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return null;
@@ -365,6 +372,9 @@
   }
   document.addEventListener('pointerdown', getCtx, { passive: true });
   document.addEventListener('touchstart', getCtx, { passive: true });
+  // Definite activation gestures on Samsung Internet:
+  document.addEventListener('touchend', getCtx, { passive: true });
+  document.addEventListener('click', getCtx, { passive: true });
 
   function tone(ctx, type, freqStart, freqEnd, startAt, dur, vol) {
     const osc = ctx.createOscillator(), g = ctx.createGain();
@@ -757,34 +767,82 @@
       if (document.hidden) return;
       if (!liveRoom.querySelector('.ifirst-combo-autobar')) enhanceComboRoom();
       const left = Math.max(0, comboAuto.nextAt - Date.now()), total = comboAuto.seconds * 1000;
-      const fill = liveRoom.querySelector('.ifirst-combo-track i'), label = liveRoom.querySelector('.ifirst-combo-meter span');
-      if (fill) fill.style.width = `${Math.min(100, Math.max(0, (1 - left / total) * 100))}%`;
-      if (label) label.textContent = `다음 콤보까지 ${(left / 1000).toFixed(1)}초`;
       if (left <= 0) {
         comboAuto.nextAt = Date.now() + total;
         triggerComboDraw(liveRoom);
       }
     }, 100);
   }
+  /* v36 콤보 배치: [콤보 횟수 칸][3동작 콤보 뽑기][초기화] 중앙 1줄,
+     그 바로 아래 [자동 넘기기][간격]만(로딩바 없음), 발차기 카드·글자 확대.
+     ifirst-upgrade.css를 건드리지 않기 위해 콤보 전용 스타일만 여기서 주입한다. */
+  function ensureComboLayoutStyle() {
+    if (document.getElementById('ifirst-combo-layout-style')) return;
+    const style = document.createElement('style');
+    style.id = 'ifirst-combo-layout-style';
+    style.textContent = `
+      #app .combo-room .sport-heading{flex-direction:column!important;align-items:center!important;text-align:center!important;gap:10px!important;margin-bottom:8px!important}
+      #app .combo-room .sport-heading h2{margin:2px 0!important}
+      #app .combo-room .sport-heading p{margin:2px 0 0!important}
+      #app .combo-room .combo-head-actions{display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:center!important;gap:10px!important;width:100%!important}
+      #app .combo-room .combo-total-pill{min-height:52px!important;padding:8px 18px!important}
+      #app .combo-room .combo-total-pill b{font-size:22px!important}
+      #app .combo-room #drawComboSeqBtn{min-height:56px!important;padding:10px 30px!important;font-size:24px!important;font-weight:950!important;border-radius:14px!important}
+      #app .combo-room #resetComboSeqBtn{min-height:56px!important;padding:10px 20px!important;font-size:19px!important;font-weight:900!important;border-radius:14px!important}
+      #app .combo-room .ifirst-combo-autobar{display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:center!important;gap:10px 14px!important;margin:0 auto 10px!important;padding:8px 14px!important;width:fit-content!important;max-width:100%!important}
+      #app .combo-room .ifirst-combo-autobar button{min-height:46px!important;padding:8px 18px!important;font-size:17px!important;font-weight:900!important;border-radius:11px!important}
+      #app .combo-room .ifirst-combo-autobar select{min-height:46px!important;padding:8px 12px!important;font-size:17px!important;font-weight:850!important;border-radius:11px!important}
+      #app .combo-room .ifirst-combo-meter,#app .combo-room .ifirst-combo-track{display:none!important}
+      #app .combo-room .combo-cards{display:flex!important;flex-wrap:wrap!important;align-items:stretch!important;justify-content:center!important;gap:16px!important;margin:8px 0 12px!important;padding:14px 6px!important;min-height:clamp(280px,40dvh,400px)!important}
+      #app .combo-room .combo-arcade-card{flex:1 1 260px!important;max-width:380px!important;min-height:clamp(240px,34dvh,340px)!important;padding:36px 22px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:14px!important}
+      #app .combo-room .combo-step-badge{font-size:16px!important;padding:6px 16px!important;margin-bottom:0!important}
+      #app .combo-room .combo-arcade-card h3{font-size:clamp(38px,4.6vw,60px)!important;line-height:1.25!important;word-break:keep-all!important}
+      #app .combo-room .combo-arrow{align-self:center!important;font-size:40px!important}
+      #app .combo-room .combo-empty-hint{font-size:clamp(22px,2.6vw,30px)!important;font-weight:850!important;text-align:center!important;align-self:center!important;word-break:keep-all!important}
+      @media(max-width:700px){#app .combo-room .combo-arcade-card{flex-basis:200px!important;min-height:200px!important;padding:26px 14px!important}#app .combo-room #drawComboSeqBtn{font-size:20px!important;padding:10px 18px!important}}
+    `;
+    document.head.appendChild(style);
+  }
   function enhanceComboRoom() {
     const room = document.querySelector('#app .combo-room');
     if (!room) { if (comboAuto.enabled) stopComboAuto(); return; }
-    if (room.querySelector('.ifirst-combo-autobar')) return;
-    const bar = document.createElement('div');
-    bar.className = 'ifirst-combo-autobar';
-    bar.dataset.suppressGameSpeech = '';
-    bar.innerHTML = `<button type="button" data-kc-auto-toggle aria-pressed="${comboAuto.enabled}">${comboAuto.enabled ? '자동 넘기기: 켜짐' : '자동 넘기기: 꺼짐'}</button><label style="display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:800">간격<select data-kc-auto-sec>${[2, 3, 4, 5, 6, 8, 10].map(s => `<option value="${s}" ${s === comboAuto.seconds ? 'selected' : ''}>${s}초</option>`).join('')}</select></label><div class="ifirst-combo-meter"><span>${comboAuto.enabled ? '자동 넘기기 진행 중 · 휘슬 신호음' : '자동 넘기기를 켜면 설정한 초마다 휘슬 소리와 함께 새 콤보가 계속 넘어가요.'}</span><div class="ifirst-combo-track"><i></i></div></div>`;
-    const cards = room.querySelector('.combo-cards');
-    if (cards) room.insertBefore(bar, cards); else room.appendChild(bar);
-    const toggleBtn = bar.querySelector('[data-kc-auto-toggle]'), secSel = bar.querySelector('[data-kc-auto-sec]');
-    toggleBtn.addEventListener('click', () => {
-      if (comboAuto.enabled) {
-        stopComboAuto(); toggleBtn.setAttribute('aria-pressed', 'false'); toggleBtn.textContent = '자동 넘기기: 꺼짐';
-        const l = bar.querySelector('.ifirst-combo-meter span'), f = bar.querySelector('.ifirst-combo-track i');
-        if (l) l.textContent = '자동 넘기기가 멈췄어요.'; if (f) f.style.width = '0%';
-      } else { startComboAuto(room); toggleBtn.setAttribute('aria-pressed', 'true'); toggleBtn.textContent = '자동 넘기기: 켜짐'; }
-    });
-    secSel.addEventListener('change', () => { comboAuto.seconds = Number(secSel.value) || 4; if (comboAuto.enabled) startComboAuto(room); });
+    ensureComboLayoutStyle();
+    /* 중앙 1줄 순서 고정: 콤보 횟수 칸 · 뽑기 · 초기화(뽑기 바로 옆) */
+    const header = room.querySelector('.sport-heading');
+    const actions = room.querySelector('.combo-head-actions');
+    const drawBtn = room.querySelector('#drawComboSeqBtn');
+    const resetBtn = room.querySelector('#resetComboSeqBtn');
+    if (actions && drawBtn && resetBtn) {
+      let pill = actions.querySelector('.combo-total-pill');
+      if (!pill) {
+        pill = document.createElement('span');
+        pill.className = 'combo-total-pill ifirst-combo-count-pill';
+        pill.innerHTML = '<b>🔥 0 COMBO</b><small>🟢 WARM-UP COMBO</small>';
+      }
+      const desired = [pill, drawBtn, resetBtn];
+      const current = Array.from(actions.children);
+      if (current.length !== desired.length || desired.some((el, i) => current[i] !== el)) {
+        desired.forEach(el => actions.appendChild(el));
+      }
+    }
+    let bar = room.querySelector('.ifirst-combo-autobar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.className = 'ifirst-combo-autobar';
+      bar.dataset.suppressGameSpeech = '';
+      bar.innerHTML = `<button type="button" data-kc-auto-toggle aria-pressed="${comboAuto.enabled}">${comboAuto.enabled ? '자동 넘기기: 켜짐' : '자동 넘기기: 꺼짐'}</button><label style="display:inline-flex;align-items:center;gap:8px;font-size:16px;font-weight:850">간격<select data-kc-auto-sec>${[2, 3, 4, 5, 6, 8, 10].map(s => `<option value="${s}" ${s === comboAuto.seconds ? 'selected' : ''}>${s}초</option>`).join('')}</select></label>`;
+      const toggleBtn = bar.querySelector('[data-kc-auto-toggle]'), secSel = bar.querySelector('[data-kc-auto-sec]');
+      toggleBtn.addEventListener('click', () => {
+        if (comboAuto.enabled) {
+          stopComboAuto(); toggleBtn.setAttribute('aria-pressed', 'false'); toggleBtn.textContent = '자동 넘기기: 꺼짐';
+        } else { startComboAuto(room); toggleBtn.setAttribute('aria-pressed', 'true'); toggleBtn.textContent = '자동 넘기기: 켜짐'; }
+      });
+      secSel.addEventListener('change', () => { comboAuto.seconds = Number(secSel.value) || 4; if (comboAuto.enabled) startComboAuto(room); });
+    }
+    bar.querySelector('.ifirst-combo-meter')?.remove();
+    /* 자동 넘기기·간격 칸은 뽑기 버튼 바로 아래(헤더 다음)에 둔다 */
+    if (header && header.nextElementSibling !== bar) header.after(bar);
+    else if (!header && !bar.parentNode) room.appendChild(bar);
   }
   document.addEventListener('click', e => {
     if (!e.isTrusted) return;

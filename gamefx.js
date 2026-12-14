@@ -69,6 +69,17 @@
   }
 
   let audioUnlocked = false;
+  let gestureResumeAttemptAt = 0;
+  // Samsung Internet does not treat pointerdown/touchstart as audio
+  // activation. Creating the context then leaves it suspended forever on
+  // some builds, so never create it before the first real activation
+  // (touchend/click/keydown set hasBeenActive).
+  function activationPending() {
+    try {
+      const ua = navigator.userActivation;
+      return Boolean(ua) && ua.hasBeenActive === false;
+    } catch (_) { return false; }
+  }
   function unlockHardwareAudio(c) {
     if (!c || (audioUnlocked && c.state === 'running')) return;
     try {
@@ -83,9 +94,24 @@
     } catch (_) {}
   }
 
-  function audio() {
+  function audio(fromGesture = false) {
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     if (!AudioContext) return null;
+    if (ctx && ctx.state === 'running') gestureResumeAttemptAt = 0;
+    // A context that stayed suspended through a previous trusted gesture is
+    // stuck (created pre-activation): close it and build a fresh one inside
+    // this gesture instead of calling resume() on it forever.
+    if (fromGesture && ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')
+        && gestureResumeAttemptAt && Date.now() - gestureResumeAttemptAt > 350) {
+      try { ctx.close?.(); } catch (_) {}
+      ctx = null;
+      master = null;
+      effectsCompressor = null;
+      speechMaster = null;
+      nodes.clear();
+      gestureResumeAttemptAt = 0;
+    }
+    if ((!ctx || ctx.state === 'closed') && activationPending()) return null;
     if (!ctx || ctx.state === 'closed') {
       ctx = new AudioContext();
       master = ctx.createGain();
@@ -104,6 +130,7 @@
     }
     applyAudioGains();
     if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+      if (fromGesture && !gestureResumeAttemptAt) gestureResumeAttemptAt = Date.now();
       try {
         const resumed = ctx.resume();
         if (resumed && typeof resumed.then === 'function') {
@@ -120,6 +147,9 @@
     return ctx;
   }
   window.dojangGetSharedAudioContext = audio;
+  // Non-creating peek so background loops can detect a replaced context
+  // without creating one outside a user gesture.
+  window.dojangPeekSharedAudioContext = () => (ctx && ctx.state !== 'closed' ? ctx : null);
 
   function withRunningAudio(fn) {
     const c = audio();
@@ -151,6 +181,9 @@
       try {
         master.gain.cancelScheduledValues?.(now);
         master.gain.setValueAtTime?.(fxTarget, now);
+        // Also set the intrinsic value: after silence() zeroed the gain while
+        // suspended, some Samsung builds keep the scheduled 0 audible.
+        master.gain.value = fxTarget;
       } catch (_) {
         try { master.gain.setTargetAtTime?.(fxTarget, now, 0.01); } catch (_) {}
       }
@@ -159,6 +192,7 @@
       try {
         speechMaster.gain.cancelScheduledValues?.(now);
         speechMaster.gain.setValueAtTime?.(spTarget, now);
+        speechMaster.gain.value = spTarget;
       } catch (_) {
         try { speechMaster.gain.setTargetAtTime?.(spTarget, now, 0.01); } catch (_) {}
       }
@@ -757,6 +791,17 @@
         if (!playFallbackClip(item)) finish(item, true);
         return;
       }
+      // A wedged engine (e.g. an earlier utterance that never ends on Samsung
+      // Internet) queues every new cue behind it forever. Cancel and retry
+      // after a beat; speaking immediately after cancel() is swallowed.
+      if ((synth.speaking || synth.pending) && !item.cancelRetried) {
+        item.cancelRetried = true;
+        try { synth.cancel(); } catch (_) {}
+        setTimeout(() => {
+          if (activeSpeech === item && valid(item)) nativeSpeech(item);
+        }, 90);
+        return;
+      }
       if (synth.paused && typeof synth.resume === 'function') {
         try { synth.resume(); } catch (_) {}
       }
@@ -1079,7 +1124,13 @@
   function setEnabled(value) {
     enabled = Boolean(value);
     try { localStorage.setItem(STORAGE_KEY, enabled ? 'on' : 'off'); } catch (_) {}
-    if (!enabled) muteAudio(); else applyAudioGains();
+    if (!enabled) muteAudio();
+    else {
+      // Turning sound on happens inside a tap: create/resume the context in
+      // that same gesture so the next cue is not stuck suspended.
+      try { audio(true); } catch (_) {}
+      applyAudioGains();
+    }
     syncToggle();
   }
 
@@ -1219,12 +1270,15 @@
     });
     document.querySelector('#testEffectBtn')?.addEventListener('click', () => {
       if (!enabled) setEnabled(true);
-      try { audio(); } catch (_) {}
+      // A stored 0% volume must not make the test button itself silent.
+      if (settings.effectVolume <= 0) { setSettings({ effectVolume: DEFAULT_SETTINGS.effectVolume }); renderSettings(); }
+      try { audio(true); } catch (_) {}
       window.playGameSound('draw');
     });
     testVoiceButton?.addEventListener('click', () => {
       if (!enabled) setEnabled(true);
-      try { audio(); } catch (_) {}
+      if (settings.speechVolume <= 0) { setSettings({ speechVolume: DEFAULT_SETTINGS.speechVolume }); renderSettings(); }
+      try { audio(true); } catch (_) {}
       window.sayGame('안녕하세요. 음성 안내 테스트입니다.');
     });
     if (window.speechSynthesis?.addEventListener) window.speechSynthesis.addEventListener('voiceschanged', populateVoices);
@@ -1267,7 +1321,7 @@
       : isChoose ? '능력을 선택했어요.' : null;
     // Unlock/resume audio synchronously in the trusted gesture. Navigation handlers
     // may stop clocks (and silence the shared context) before this event finishes.
-    try { audio(); } catch (_) {}
+    try { audio(true); } catch (_) {}
     setTimeout(() => {
       if (clickContext === context) clickContext = null;
       // Play after bubbling handlers have completed their timer/audio cleanup.
@@ -1287,26 +1341,24 @@
     if (!enabled) muteAudio(); else applyAudioGains();
     syncToggle();
   });
-  let speechPrimed = false;
   function unlockOnGesture(event) {
     if (event && event.isTrusted !== true) return;
     if (!enabled) return;
-    try { audio(); } catch (_) {}
+    // Only touchend/click/keydown are definite audio-activation gestures on
+    // Samsung Internet; pointerdown/touchstart may only resume an existing
+    // context (audio() refuses to create one before activation).
+    const definite = !event || event.type === 'touchend' || event.type === 'click' || event.type === 'keydown';
+    try { audio(definite); } catch (_) {}
     try {
       const synth = window.speechSynthesis;
       if (!synth) return;
       if (typeof synth.getVoices === 'function') synth.getVoices();
       if (synth.paused && typeof synth.resume === 'function') synth.resume();
-      if (!speechPrimed && !synth.speaking && !synth.pending && !activeSpeech && window.SpeechSynthesisUtterance) {
-        speechPrimed = true;
-        const u = new window.SpeechSynthesisUtterance('');
-        u.lang = 'ko-KR';
-        u.volume = 0;
-        synth.speak(u);
-      }
+      // Never prime with an empty utterance: on Samsung Internet it can wedge
+      // the TTS engine in "speaking" state and mute every later cue.
     } catch (_) {}
   }
-  ['pointerdown', 'touchstart', 'touchend', 'keydown'].forEach(evt => {
+  ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown'].forEach(evt => {
     try { document.addEventListener(evt, unlockOnGesture, { capture: true, passive: true }); } catch (_) {}
   });
   try {

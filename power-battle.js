@@ -44,6 +44,7 @@
 
     // Last impact display
     let lastImpact = null; // { power, actor, side, isNewRecord, grade, at }
+    let lastHitKey = '';
     let recentLog = [];
     let winnerText = '';
 
@@ -79,6 +80,7 @@
       blueHits = 0;
       redHits = 0;
       lastImpact = null;
+      lastHitKey = '';
       recentLog = [];
       winnerText = '';
       elapsedMs = 0;
@@ -138,11 +140,14 @@
 
       const key = String(teamNum || actorLabel);
       if (!teamBest[key]) {
-        teamBest[key] = { label: actorLabel, team: Number(teamNum) || 0, best: 0, last: 0, hits: 0 };
+        teamBest[key] = { label: actorLabel, team: Number(teamNum) || 0, best: 0, last: 0, hits: 0, total: 0 };
       }
+      teamBest[key].label = actorLabel;
       teamBest[key].last = power;
       teamBest[key].hits += 1;
+      teamBest[key].total = (teamBest[key].total || 0) + power;
       if (power > teamBest[key].best) teamBest[key].best = power;
+      lastHitKey = key;
 
       if (side === 'blue') {
         bluePower += power;
@@ -175,7 +180,122 @@
     }
 
     function getSortedLeaderboard() {
-      return Object.values(teamBest).sort((a, b) => b.best - a.best || b.last - a.last);
+      return Object.values(teamBest).sort((a, b) => b.best - a.best || (b.total || 0) - (a.total || 0) || b.last - a.last);
+    }
+
+    // 연결된 팀 + 이미 측정 기록이 있는 팀을 합쳐 팀별 측정 화면 목록을 만든다
+    function getTeamCards() {
+      const byKey = {};
+      Object.values(ctx.getPeople?.() || {}).forEach(person => {
+        const team = Number(person.team) || 0;
+        if (!team) return;
+        const key = String(team);
+        byKey[key] = {
+          key, team, label: person.name || `${team}팀`,
+          best: 0, last: 0, hits: 0, total: 0, connected: true
+        };
+      });
+      Object.entries(teamBest).forEach(([key, item]) => {
+        if (byKey[key]) {
+          Object.assign(byKey[key], {
+            best: item.best, last: item.last, hits: item.hits, total: item.total || 0
+          });
+        } else {
+          byKey[key] = { key, connected: false, total: 0, ...item };
+        }
+      });
+      const cards = Object.values(byKey).sort((a, b) => (a.team || 999) - (b.team || 999) || a.label.localeCompare(b.label));
+      // 최고 파워 기준 실시간 순위 (동점은 같은 순위)
+      const ranked = cards.filter(c => c.best > 0).sort((a, b) => b.best - a.best || b.total - a.total);
+      ranked.forEach((card, idx) => {
+        card.rank = idx > 0 && ranked[idx - 1].best === card.best ? ranked[idx - 1].rank : idx + 1;
+      });
+      return cards;
+    }
+
+    function teamCardsHtml() {
+      const cards = getTeamCards();
+      if (!cards.length) {
+        return Array.from({ length: 4 }, (_, i) => `
+          <div class="pb-team-card is-ghost">
+            <div class="pb-card-head"><strong>${i + 1}팀</strong><span class="pb-card-rank">연결 대기</span></div>
+            <div class="pb-card-num-row"><strong class="pb-card-num">0</strong><span>/ ${MAX_POWER}</span></div>
+            <div class="pb-card-gauge"><div class="pb-card-gauge-fill" style="--pb-w:0%"></div></div>
+            <div class="pb-card-grade">📱 QR로 연결하면 여기에 측정 화면이 떠요</div>
+            <div class="pb-card-foot">최고 0 · 0회</div>
+          </div>
+        `).join('');
+      }
+      return cards.map(card => {
+        const grade = getPowerGrade(card.last || 0);
+        const side = card.team ? (card.team % 2 === 1 ? 'blue' : 'red') : 'none';
+        const pct = Math.min(100, ((card.last || 0) / MAX_POWER) * 100);
+        const medal = card.rank === 1 ? '👑 1위' : card.rank === 2 ? '🥈 2위' : card.rank === 3 ? '🥉 3위' : card.rank ? `${card.rank}위` : '측정 전';
+        return `
+          <div class="pb-team-card is-${side} ${card.rank === 1 ? 'is-leader' : ''} ${card.key === lastHitKey ? 'is-last-hit' : ''}" data-pb-card="${esc(card.key)}" style="--pb-card-color:${grade.color}">
+            <div class="pb-card-head">
+              <strong>${card.team ? (side === 'blue' ? '🔵' : '🔴') : '⚡'} ${esc(card.label)}</strong>
+              <span class="pb-card-rank">${medal}</span>
+            </div>
+            <div class="pb-card-num-row">
+              <strong class="pb-card-num">${card.last || 0}</strong><span>/ ${MAX_POWER}</span>
+              ${card.connected ? '<i class="pb-card-conn" title="연결됨"></i>' : ''}
+            </div>
+            <div class="pb-card-gauge"><div class="pb-card-gauge-fill" data-tier="${grade.tier}" style="--pb-w:${pct.toFixed(1)}%"></div></div>
+            <div class="pb-card-grade">${card.hits ? `${grade.icon} ${grade.label}` : '⚡ 첫 발차기 대기 중'}</div>
+            <div class="pb-card-foot">최고 <b>${card.best}</b> · ${card.hits}회 · 합계 ${(card.total || 0).toLocaleString()}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function teamGridClass() {
+      const count = getTeamCards().length;
+      return count > 8 ? 'is-many' : count <= 4 ? 'is-few' : '';
+    }
+
+    // 종료 후 최종 순위표
+    function rankingTableHtml() {
+      const rows = getSortedLeaderboard();
+      if (!rows.length) {
+        return '<div class="pb-rank-empty">측정된 기록이 없어요. 다시 대결해 보세요!</div>';
+      }
+      let rank = 0;
+      const body = rows.map((item, idx) => {
+        if (idx === 0 || rows[idx - 1].best !== item.best) rank = idx + 1;
+        const g = getPowerGrade(item.best);
+        const medal = rank === 1 ? '👑' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `${rank}위`;
+        const side = item.team ? (item.team % 2 === 1 ? '🔵' : '🔴') : '⚡';
+        return `
+          <tr class="${rank === 1 ? 'is-first' : ''}">
+            <td class="pb-table-rank">${medal}</td>
+            <td class="pb-table-name">${side} ${esc(item.label)}</td>
+            <td class="pb-table-best">${g.icon} ${item.best}</td>
+            <td>${item.last}</td>
+            <td>${item.hits}회</td>
+            <td>${(item.total || 0).toLocaleString()}</td>
+            <td>${g.label}</td>
+          </tr>
+        `;
+      }).join('');
+      return `
+        <div class="pb-table-wrap">
+          <table class="pb-ranking-table">
+            <thead><tr><th>순위</th><th>팀</th><th>최고 파워</th><th>최근</th><th>횟수</th><th>합계</th><th>등급</th></tr></thead>
+            <tbody>${body}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function paintTeamCards() {
+      const grid = host.querySelector('[data-pb-team-grid]');
+      if (grid) {
+        grid.className = `pb-team-grid ${teamGridClass()}`;
+        grid.innerHTML = teamCardsHtml();
+      }
+      const countEl = host.querySelector('[data-pb-team-count]');
+      if (countEl) countEl.textContent = `${getTeamCards().length}팀 측정 화면`;
     }
 
     function paintLive(heavyHit, isNewRecord) {
@@ -242,25 +362,8 @@
         if (rSub) rSub.textContent = `최고 ${redBest} · ${redHits}회`;
         if (bBeam) bBeam.style.width = `${bluePct}%`;
         if (rBeam) rBeam.style.width = `${100 - bluePct}%`;
-      } else {
-        const rankList = host.querySelector('[data-pb-rank-list]');
-        if (rankList) {
-          const rows = getSortedLeaderboard();
-          rankList.innerHTML = rows.length
-            ? rows.slice(0, 8).map((item, idx) => {
-                const g = getPowerGrade(item.best);
-                const medal = idx === 0 ? '👑' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}위`;
-                return `
-                  <div class="pb-rank-item ${idx === 0 ? 'is-first' : ''}">
-                    <span class="pb-rank-pos">${medal}</span>
-                    <span class="pb-rank-name">${esc(item.label)}</span>
-                    <span class="pb-rank-meta">${g.icon} 최고 <b>${item.best}</b> <small>(최근 ${item.last})</small></span>
-                  </div>
-                `;
-              }).join('')
-            : '<div class="pb-rank-empty">발차기를 차면 실시간 파워 순위가 여기에 올라와요!</div>';
-        }
       }
+      paintTeamCards();
 
       const logEl = host.querySelector('[data-pb-log]');
       if (logEl) {
@@ -336,7 +439,6 @@
       const curTier = lastImpact?.grade?.tier || 1;
       const totalTeamPower = bluePower + redPower;
       const bluePct = totalTeamPower > 0 ? Math.max(8, Math.min(92, (bluePower / totalTeamPower) * 100)) : 50;
-      const rows = getSortedLeaderboard();
 
       host.innerHTML = `
         <section class="pb-room">
@@ -380,7 +482,7 @@
               👑 NEW RECORD!! 신기록 경신!!
             </div>
 
-            <div class="pb-meter-hero">
+            <div class="pb-meter-hero pb-impact-strip">
               <div class="pb-meter-actor" data-pb-actor>${lastImpact ? `${esc(lastImpact.actor)}의 발차기!` : '강하게 한 방 차 보세요!'}</div>
               <div class="pb-meter-value-row">
                 <strong class="pb-meter-num" data-pb-power-num style="color:${lastImpact ? lastImpact.grade.color : '#f8fafc'}">${lastImpact ? lastImpact.power : 0}</strong>
@@ -389,7 +491,6 @@
               <div class="pb-grade-badge" data-pb-grade style="${lastImpact ? `border-color:${lastImpact.grade.color};color:${lastImpact.grade.color}` : ''}">
                 ${lastImpact ? `${lastImpact.grade.icon} ${lastImpact.grade.label}` : '⚡ 파워 측정 대기'}
               </div>
-
               <div class="pb-gauge-shell">
                 <div class="pb-gauge-fill" data-pb-meter-fill data-tier="${curTier}" style="width:${pct}%"></div>
                 <div class="pb-gauge-ticks">
@@ -418,31 +519,28 @@
                   <div class="pb-beam-red" data-pb-beam-red style="width:${100 - bluePct}%"></div>
                 </div>
               </div>
-            ` : `
-              <div class="pb-rank-panel">
-                <div class="pb-rank-head">🏆 실시간 팀별 최고 파워 순위</div>
-                <div class="pb-rank-list" data-pb-rank-list>
-                  ${rows.length ? rows.slice(0, 8).map((item, idx) => {
-                    const g = getPowerGrade(item.best);
-                    const medal = idx === 0 ? '👑' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}위`;
-                    return `
-                      <div class="pb-rank-item ${idx === 0 ? 'is-first' : ''}">
-                        <span class="pb-rank-pos">${medal}</span>
-                        <span class="pb-rank-name">${esc(item.label)}</span>
-                        <span class="pb-rank-meta">${g.icon} 최고 <b>${item.best}</b> <small>(최근 ${item.last})</small></span>
-                      </div>
-                    `;
-                  }).join('') : '<div class="pb-rank-empty">발차기를 차면 실시간 파워 순위가 여기에 올라와요!</div>'}
-                </div>
-              </div>
-            `}
+            ` : ''}
 
             ${status === 'finished' ? `
               <div class="pb-finish-banner">
                 <strong>${esc(winnerText)}</strong>
                 <span>${mode === 'best' ? `총 ${Object.keys(teamBest).length}팀 참가` : `최고 단발: 청 ${blueBest} · 홍 ${redBest}`}</span>
               </div>
-            ` : ''}
+              <div class="pb-rank-panel pb-final-panel">
+                <div class="pb-rank-head">🏆 최종 순위표 (최고 파워 순)</div>
+                ${rankingTableHtml()}
+              </div>
+            ` : `
+              <div class="pb-teams-panel">
+                <div class="pb-teams-head">
+                  <span>📟 팀별 측정 화면</span>
+                  <small data-pb-team-count>${getTeamCards().length}팀 측정 화면</small>
+                </div>
+                <div class="pb-team-grid ${teamGridClass()}" data-pb-team-grid>
+                  ${teamCardsHtml()}
+                </div>
+              </div>
+            `}
 
             <div class="pb-log" data-pb-log>
               ${recentLog.length ? recentLog.map(item => `<span class="pb-log-chip is-${item.side} ${item.isNewRecord ? 'is-rec' : ''}">${item.grade.icon} ${esc(item.actor)} <b>${item.power}</b></span>`).join('') : '<span class="pb-log-empty">시작 후 QR 휴대폰을 차면 실시간 파워가 측정돼요!</span>'}
@@ -543,6 +641,7 @@
           const c = getTeamCounts();
           el.textContent = `QR 연결 ${c.total}팀 (🔵${c.blue} · 🔴${c.red})`;
         }
+        paintTeamCards();
       },
       isConnected() { return Boolean(!disposed && host.isConnected); },
       cleanup() {

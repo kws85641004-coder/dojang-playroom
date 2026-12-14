@@ -48,3 +48,31 @@
 .mi-clock{color:#f7f5ed;font-family:var(--title)}.mi-main{display:flex;flex-direction:column}.mi-stage{flex:1}.mi-state{display:flex;gap:12px;justify-content:center;align-items:center;min-height:48px}.mi-state span{font-size:17px;color:#adb6c6}.mi-state span:empty{display:none}.mi-stage h3{line-height:1.3}.mi-actions button{font-family:inherit}.mi-clock .mi-input-unit input{appearance:textfield;min-height:38px;border:0;text-align:center;font-weight:900}.mi-input-unit input::-webkit-inner-spin-button{appearance:none}.mi-input-unit input::-webkit-outer-spin-button{appearance:none}.mi-setting-row label small{display:none}.mi-stepper button{min-height:38px}.mi-presets{display:flex;border-bottom:1px solid #373d49}.mi-presets button{flex:1}.mi-presets small{display:block;color:#a8b2c4}.mi-more summary{font-weight:850}.mi-list-label{display:block;margin:14px 0 7px;font-size:17px}.mi-settings #miTitle,.mi-settings textarea{width:100%;background:#10141c;color:#f7f5ed;font-size:19px;padding:12px;border:1px solid #474d60}.mi-settings textarea{min-height:125px}.mi-settings #miApply{width:100%;font-size:19px;min-height:48px}.mi-settings.mi-dirty #miApply{background:#ed3949;color:white}.mi-clock button:focus-visible{outline:3px solid #f7d76d;outline-offset:3px}
 @media(max-width:850px){.mi-clock{grid-template-columns:1fr;padding:18px;gap:18px}.mi-digit,.mi-ready .mi-digit{font-size:clamp(80px,29cqw,240px)}.mi-settings{padding:0;border:0}.mi-stage{padding-top:8px}.mi-state b{font-size:36px}.mi-actions{margin-top:10px}.mi-fields{gap:10px}.mi-stage h3{font-size:27px}.mi-progress-copy{gap:8px}.mi-progress-copy b{font-size:20px}.mi-progress-copy>span{font-size:16px}.mi-clock>.ml-safety{font-size:14px}}
 @media(orientation:landscape) and (min-width:900px) and (max-height:850px){.mi-stage{padding-top:8px}.mi-digit,.mi-ready .mi-digit{font-size:clamp(100px,28cqw,250px);margin:4px 0 12px}.mi-stage h3{padding-top:9px;margin-top:5px;font-size:26px}.mi-stage .mi-preparation{min-height:0;margin-top:4px}}
+
+/* v36: 준비 시작 배지 + 시간 아래 작은 텍스트(miNext) 잘림 수정 + 운동 순서 행 편집기.
+   monday-interval.css는 ifirst-upgrade.css보다 먼저 로드되므로(index.html 26행 vs 243행),
+   #app 규칙을 이기려면 더 높은 specificity와 !important가 필요하다. */
+.mi-phase-badge{display:none}
+#app .mi-clock .mi-main .mi-stage.mi-is-active{padding:48px 16px 12px!important;gap:2px!important;justify-content:center!important}
+#app .mi-clock .mi-main .mi-stage>*{flex-shrink:0!important;min-height:0}
+#app .mi-clock .mi-main .mi-stage.mi-is-active .mi-phase-badge{display:inline-flex!important;order:0!important;align-items:center;justify-content:center;margin:0 0 4px;padding:4px 18px;border-radius:999px;background:#2a3142;color:#f3f2e9;font-size:20px;line-height:1.3;font-weight:900;letter-spacing:.02em;white-space:nowrap}
+#app .mi-clock .mi-main .mi-stage.mi-work .mi-phase-badge{background:var(--ref-red,#ed3949);color:#100e12}
+#app .mi-clock .mi-main .mi-stage.mi-rest .mi-phase-badge{background:#2563eb;color:#eff6ff}
+#app .mi-clock .mi-main .mi-stage.mi-prep .mi-phase-badge{background:#fde047;color:#1c1917}
+#app .mi-clock .mi-main .mi-stage.mi-is-active #miExercise{order:1!important;font-size:clamp(30px,min(4.8cqw,6.2dvh),52px)!important;line-height:1.15!important;margin:4px 0 2px!important;padding:0 10px!important;max-width:100%!important;text-align:center;word-break:keep-all;overflow-wrap:break-word}
+#app .mi-clock .mi-main .mi-stage.mi-is-active #miClock{order:2!important;font-size:clamp(64px,min(17cqw,21dvh),164px)!important;line-height:1!important;margin:2px 0!important}
+#app .mi-clock .mi-main .mi-stage.mi-is-active #miNext{order:3!important;display:block!important;font-size:clamp(16px,2.2dvh,20px)!important;line-height:1.3!important;margin:4px 0 0!important;padding:0 8px!important;max-width:100%!important;text-align:center;word-break:keep-all;overflow-wrap:break-word;color:#cbd5e1!important}
+/* 운동 순서 행 편집기(이름 + 횟수 + 삭제) */
+.mi-exercises-sync{display:none!important}
+.mi-clock .mi-exercise-rows{display:grid;gap:8px;margin:0 0 8px}
+.mi-clock .mi-exercise-row{display:grid;grid-template-columns:30px minmax(0,1fr) 104px 42px;gap:8px;align-items:center}
+.mi-clock .mi-exercise-order{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:999px;background:#262c38;color:#f1f1e9;font-size:15px;font-weight:900}
+.mi-clock .mi-exercise-row input{min-width:0;width:100%;box-sizing:border-box;background:#10141c;color:#f7f5ed;font-size:18px;padding:10px 12px;border:1px solid #474d60;border-radius:9px}
+.mi-clock .mi-exercise-reps{display:flex;align-items:center;gap:4px}
+.mi-clock .mi-exercise-reps input{text-align:center;padding:10px 4px}
+.mi-clock .mi-exercise-reps span{font-size:16px;color:#bfc6d5}
+.mi-clock .mi-exercise-row [data-mi-remove]{width:42px;height:44px;padding:0;border:1px solid #424a5a;border-radius:9px;background:#262c38;color:#f1f1e9;font-size:22px;font-weight:900;line-height:1;cursor:pointer}
+.mi-clock .mi-exercise-row [data-mi-remove]:disabled{opacity:.35;cursor:default}
+.mi-clock .mi-add-exercise{width:100%;min-height:46px;margin:2px 0 4px;border:1px dashed #4b5568;border-radius:9px;background:transparent;color:#f1f1e9;font-size:17px;font-weight:850;cursor:pointer}
+.mi-clock .mi-add-exercise:disabled{opacity:.35;cursor:default}
+@media(max-width:560px){.mi-clock .mi-exercise-row{grid-template-columns:26px minmax(0,1fr) 88px 38px;gap:6px}.mi-clock .mi-exercise-row input{font-size:16px;padding:9px 8px}}

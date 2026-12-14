@@ -7,6 +7,50 @@
       .replace(/"/g, '&quot;');
   }
 
+  // 도복 입은 달리기 캐릭터 (팔다리 스윙은 CSS 애니메이션)
+  function runnerSvg() {
+    return `
+      <svg class="relay-char" viewBox="0 0 64 84" aria-hidden="true" focusable="false">
+        <ellipse class="relay-char-shadow" cx="32" cy="79" rx="19" ry="4"></ellipse>
+        <g class="relay-speed-lines" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+          <line x1="1" y1="30" x2="13" y2="30"></line>
+          <line x1="0" y1="42" x2="15" y2="42"></line>
+          <line x1="2" y1="54" x2="13" y2="54"></line>
+        </g>
+        <g class="relay-char-body">
+          <g class="relay-limb relay-arm-back">
+            <line x1="29" y1="31" x2="20" y2="45" stroke="#f8fafc" stroke-width="8" stroke-linecap="round"></line>
+            <circle cx="19" cy="47" r="4" fill="#fcd9b8"></circle>
+          </g>
+          <g class="relay-limb relay-leg-back">
+            <polyline points="30,50 22,66 17,73" fill="none" stroke="#e2e8f0" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"></polyline>
+            <ellipse cx="15" cy="75" rx="6" ry="3.4" fill="#1e293b"></ellipse>
+          </g>
+          <path d="M27 26 L45 26 L47 52 L25 52 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.6"></path>
+          <path d="M31 26 L36 38 L41 26" fill="none" stroke="#94a3b8" stroke-width="2.4" stroke-linejoin="round"></path>
+          <rect x="25" y="45" width="22" height="6" rx="2" fill="currentColor"></rect>
+          <circle cx="37" cy="15" r="10" fill="#fcd9b8"></circle>
+          <path d="M27 14 a10 10 0 0 1 20 0 l0 -3 a10 8 0 0 0 -20 0 Z" fill="#1f2937"></path>
+          <rect x="27" y="10" width="20" height="5" rx="2.4" fill="currentColor"></rect>
+          <circle cx="41" cy="17" r="1.7" fill="#1f2937"></circle>
+          <path d="M40 22 q3 2 6 0" fill="none" stroke="#b45309" stroke-width="1.8" stroke-linecap="round"></path>
+          <g class="relay-limb relay-leg-front">
+            <polyline points="41,50 49,63 55,69" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"></polyline>
+            <ellipse cx="57" cy="71" rx="6" ry="3.4" fill="#1e293b"></ellipse>
+          </g>
+          <g class="relay-limb relay-arm-front">
+            <line x1="44" y1="31" x2="53" y2="43" stroke="#ffffff" stroke-width="8" stroke-linecap="round"></line>
+            <circle cx="54" cy="45" r="4" fill="#fcd9b8"></circle>
+          </g>
+        </g>
+      </svg>`;
+  }
+
+  function runnerLeft(pct) {
+    // 캐릭터 너비(64px)만큼 빼서 0%~100% 구간 안에 온전히 들어오게 한다
+    return `calc(${pct.toFixed(1)}% - ${(pct * 0.64).toFixed(1)}px)`;
+  }
+
   let activeInstance = null;
 
   function mount(host, ctx = {}) {
@@ -99,6 +143,15 @@
         runnerEl.classList.remove('is-dash');
         void runnerEl.offsetWidth;
         runnerEl.classList.add('is-dash');
+        const trackEl = runnerEl.closest('.relay-track-bar');
+        if (trackEl) {
+          const dust = document.createElement('span');
+          dust.className = 'relay-dust';
+          dust.textContent = '💨';
+          dust.style.left = runnerEl.style.left;
+          trackEl.appendChild(dust);
+          setTimeout(() => dust.remove(), 620);
+        }
       }
 
       if (blueScore >= targetSteps || redScore >= targetSteps) {
@@ -125,8 +178,8 @@
       const rRun = host.querySelector('[data-relay-runner="red"]');
       if (bFill) bFill.style.width = `${bPct.toFixed(1)}%`;
       if (rFill) rFill.style.width = `${rPct.toFixed(1)}%`;
-      if (bRun) bRun.style.left = `calc(${bPct.toFixed(1)}% - 26px)`;
-      if (rRun) rRun.style.left = `calc(${rPct.toFixed(1)}% - 26px)`;
+      if (bRun) bRun.style.left = runnerLeft(bPct);
+      if (rRun) rRun.style.left = runnerLeft(rPct);
 
       const bScoreEl = host.querySelector('[data-relay-score="blue"]');
       const rScoreEl = host.querySelector('[data-relay-score="red"]');
@@ -148,7 +201,7 @@
       if (feedEl) {
         feedEl.innerHTML = feed.length
           ? feed.map(f => `<span class="relay-feed-chip is-${f.side}">${esc(f.text)}</span>`).join('')
-          : '<span class="relay-feed-empty">발차기 센서나 아래 청·홍 버튼으로 캐릭터를 결승선까지 달리게 하세요!</span>';
+          : '<span class="relay-feed-empty">발차기 센서나 청·홍 버튼으로 캐릭터를 결승선까지 달리게 하세요!</span>';
       }
     }
 
@@ -273,7 +326,7 @@
                 <div class="relay-track-bar">
                   <div class="relay-track-marks" aria-hidden="true"><span>START</span><span>25%</span><span>50%</span><span>75%</span><span>🏁</span></div>
                   <div class="relay-track-fill is-blue" data-relay-fill="blue" style="width:${bPct.toFixed(1)}%"></div>
-                  <div class="relay-runner is-blue" data-relay-runner="blue" style="left:calc(${bPct.toFixed(1)}% - 26px)">🥋</div>
+                  <div class="relay-runner is-blue ${status === 'finished' ? (winner === 'blue' ? 'is-winner' : winner === 'red' ? 'is-loser' : '') : ''}" data-relay-runner="blue" style="left:${runnerLeft(bPct)}">${runnerSvg()}</div>
                 </div>
               </div>
 
@@ -286,7 +339,7 @@
                 <div class="relay-track-bar">
                   <div class="relay-track-marks" aria-hidden="true"><span>START</span><span>25%</span><span>50%</span><span>75%</span><span>🏁</span></div>
                   <div class="relay-track-fill is-red" data-relay-fill="red" style="width:${rPct.toFixed(1)}%"></div>
-                  <div class="relay-runner is-red" data-relay-runner="red" style="left:calc(${rPct.toFixed(1)}% - 26px)">🥋</div>
+                  <div class="relay-runner is-red ${status === 'finished' ? (winner === 'red' ? 'is-winner' : winner === 'blue' ? 'is-loser' : '') : ''}" data-relay-runner="red" style="left:${runnerLeft(rPct)}">${runnerSvg()}</div>
                 </div>
               </div>
             </div>
@@ -298,20 +351,22 @@
               </div>
             ` : ''}
 
-            <div class="relay-feed" data-relay-feed>
-              ${feed.length
-                ? feed.map(f => `<span class="relay-feed-chip is-${f.side}">${esc(f.text)}</span>`).join('')
-                : '<span class="relay-feed-empty">발차기 센서나 아래 청·홍 버튼으로 캐릭터를 결승선까지 달리게 하세요!</span>'}
-            </div>
+            <div class="relay-bottom-bar">
+              <div class="relay-feed" data-relay-feed>
+                ${feed.length
+                  ? feed.map(f => `<span class="relay-feed-chip is-${f.side}">${esc(f.text)}</span>`).join('')
+                  : '<span class="relay-feed-empty">발차기 센서나 청·홍 버튼으로 캐릭터를 결승선까지 달리게 하세요!</span>'}
+              </div>
 
-            <div class="relay-touch-pad">
-              <button type="button" class="relay-boost-btn is-blue" data-relay-boost="blue" ${status !== 'running' ? 'disabled' : ''}>🔵 청팀 전진! (+1)</button>
-              <button type="button" class="relay-boost-btn is-red" data-relay-boost="red" ${status !== 'running' ? 'disabled' : ''}>🔴 홍팀 전진! (+1)</button>
-            </div>
+              <div class="relay-touch-pad">
+                <button type="button" class="relay-boost-btn is-blue" data-relay-boost="blue" ${status !== 'running' ? 'disabled' : ''}>🔵 청팀 전진! (+1)</button>
+                <button type="button" class="relay-boost-btn is-red" data-relay-boost="red" ${status !== 'running' ? 'disabled' : ''}>🔴 홍팀 전진! (+1)</button>
+              </div>
 
-            <div class="relay-actions">
-              <button type="button" class="relay-btn is-primary" data-relay-start>${locked ? '일시정지' : status === 'finished' ? '🔄 다시 대결!' : '🏁 릴레이 출발!'}</button>
-              <button type="button" class="relay-btn" data-relay-reset>초기화</button>
+              <div class="relay-actions">
+                <button type="button" class="relay-btn is-primary" data-relay-start>${locked ? '일시정지' : status === 'finished' ? '🔄 다시 대결!' : '🏁 릴레이 출발!'}</button>
+                <button type="button" class="relay-btn" data-relay-reset>초기화</button>
+              </div>
             </div>
 
             <form class="relay-settings-bar" data-relay-settings>

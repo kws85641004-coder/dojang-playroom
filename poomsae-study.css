@@ -125,3 +125,84 @@
   margin-bottom: 8px;
   box-shadow: 0 8px 20px rgba(239, 68, 68, 0.35);
 }
+
+/* === v36: 품새 배우기 버튼 축소·색 구분 + 동작 옆 칸 품새 선택 목록 === */
+/* 탭/장 버튼은 index·ifirst의 큰 버튼 규칙보다 우선하도록 html body #app 접두 사용 */
+html body #app .ps-studio.ps-learn-active{gap:6px!important}
+html body #app .ps-studio.ps-learn-active .ps-nav{gap:5px!important}
+html body #app .ps-studio.ps-learn-active .ps-nav .ps-tab{height:34px!important;min-height:34px!important;padding:4px 6px!important;font-size:14px!important;border-top:3px solid var(--ps-tab-color,#526276)!important;color:var(--ps-tab-color,#f6f7fb)!important;background:#1b2836!important}
+html body #app .ps-studio.ps-learn-active .ps-nav .ps-tab[aria-pressed=true]{background:var(--ps-tab-color,#71d7e5)!important;border-color:var(--ps-tab-color,#71d7e5)!important;color:#101827!important;font-weight:950!important}
+.ps-studio.ps-learn-active .ps-nav .ps-tab:nth-child(1){--ps-tab-color:#fda4af}
+.ps-studio.ps-learn-active .ps-nav .ps-tab:nth-child(2){--ps-tab-color:#fde68a}
+.ps-studio.ps-learn-active .ps-nav .ps-tab:nth-child(3){--ps-tab-color:#6ee7b7}
+.ps-studio.ps-learn-active .ps-nav .ps-tab:nth-child(4){--ps-tab-color:#7dd3fc}
+.ps-studio.ps-learn-active .ps-nav .ps-tab:nth-child(5){--ps-tab-color:#c4b5fd}
+.ps-studio.ps-learn-active .ps-nav .ps-tab:nth-child(6){--ps-tab-color:#f9a8d4}
+.ps-studio.ps-learn-active .ps-nav .ps-tab:nth-child(7){--ps-tab-color:#fdba74}
+.ps-studio.ps-learn-active .ps-nav .ps-tab:nth-child(8){--ps-tab-color:#5eead4}
+html body #app .ps-studio.ps-learn-active .ps-filters{gap:5px!important}
+html body #app .ps-studio.ps-learn-active .ps-filters .ps-set-tab{min-height:34px!important;height:34px!important;min-width:52px!important;padding:3px 8px!important;border:1.5px solid var(--ps-set-color,#526276)!important;color:var(--ps-set-color,#f6f7fb)!important;background:#182635!important}
+html body #app .ps-studio.ps-learn-active .ps-filters .ps-set-tab strong{font-size:19px!important;line-height:1!important}
+html body #app .ps-studio.ps-learn-active .ps-filters .ps-set-tab span{font-size:13px!important}
+html body #app .ps-studio.ps-learn-active .ps-filters .ps-set-tab[aria-pressed=true]{background:var(--ps-set-color,#71d7e5)!important;color:#101827!important}
+.ps-studio.ps-learn-active .ps-set-tab:nth-child(1){--ps-set-color:#fda4af}
+.ps-studio.ps-learn-active .ps-set-tab:nth-child(2){--ps-set-color:#fdba74}
+.ps-studio.ps-learn-active .ps-set-tab:nth-child(3){--ps-set-color:#fde68a}
+.ps-studio.ps-learn-active .ps-set-tab:nth-child(4){--ps-set-color:#6ee7b7}
+.ps-studio.ps-learn-active .ps-set-tab:nth-child(5){--ps-set-color:#5eead4}
+.ps-studio.ps-learn-active .ps-set-tab:nth-child(6){--ps-set-color:#7dd3fc}
+.ps-studio.ps-learn-active .ps-set-tab:nth-child(7){--ps-set-color:#c4b5fd}
+.ps-studio.ps-learn-active .ps-set-tab:nth-child(8){--ps-set-color:#f9a8d4}
+html body #app .ps-studio.ps-learn-active .ps-heading{padding:0 2px!important}
+html body #app .ps-studio.ps-learn-active .ps-heading h2{font-size:21px!important}
+html body #app .ps-studio.ps-learn-active .ps-heading p{font-size:13px!important}
+html body #app .ps-studio.ps-learn-active .ps-bottom-bar{grid-template-columns:88px minmax(0,1fr) 88px!important;gap:6px!important}
+html body #app .ps-studio.ps-learn-active .ps-bottom-bar .ps-nav-side{height:38px!important;min-height:38px!important;padding:5px 4px!important;font-size:13px!important}
+html body #app .ps-studio.ps-learn-active .ps-bottom-bar .ps-nav-prev{background:#334155!important;border-color:#7dd3fc!important;color:#e0f2fe!important}
+html body #app .ps-studio.ps-learn-active .ps-bottom-bar .ps-nav-next{background:#f59e0b!important;border-color:#fde68a!important;color:#1c1304!important}
+html body #app .ps-studio.ps-learn-active .ps-learning-workspace .ps-gallery-card{flex-basis:104px!important;width:104px!important;padding:5px!important}
+html body #app .ps-studio.ps-learn-active .ps-learning-workspace .ps-thumb{height:58px!important}
+html body #app .ps-studio.ps-learn-active .ps-learning-workspace .ps-gallery-number{font-size:15px!important}
+/* 동작 메인 텍스트 옆 네모 칸: 누를 수 있음을 색·▾로 표시 */
+.ps-studio .ps-detail{position:relative}
+html body #app .ps-studio.ps-learn-active .ps-set-picker-toggle{min-height:34px!important;padding:5px 10px!important;border-radius:8px!important;font-size:15px!important;font-weight:900!important;cursor:pointer!important}
+html body #app .ps-studio.ps-learn-active .ps-top-position.ps-set-picker-toggle{background:#3b2f12!important;border:1.5px solid #facc15!important;color:#fef08a!important}
+html body #app .ps-studio.ps-learn-active .ps-current-set,html body #app .ps-studio.ps-learn-active .ps-linked-pill.ps-set-picker-toggle{display:inline-flex!important;align-items:center!important;justify-content:center!important;max-width:100%!important;white-space:nowrap!important;background:#12303d!important;border:1.5px solid #38bdf8!important;color:#bae6fd!important}
+.ps-studio.ps-learn-active .ps-set-picker-toggle::after{content:" ▾";font-size:12px}
+.ps-studio.ps-learn-active .ps-set-picker-toggle[aria-expanded=true]::after{content:" ▴"}
+.ps-studio .ps-set-picker{position:absolute;z-index:6;top:58px;left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 16px));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:12px;border:2px solid #facc15;border-radius:14px;background:#101c29f5;box-shadow:0 18px 44px rgba(0,0,0,.5)}
+.ps-studio .ps-set-picker-title{grid-column:1/-1;text-align:center;font-size:15px;font-weight:900;color:#fef08a}
+html body #app .ps-studio .ps-set-picker .ps-set-picker-item{min-height:44px!important;padding:7px 6px!important;font-size:17px!important;font-weight:900!important;border:1.5px solid var(--ps-set-color,#526276)!important;color:var(--ps-set-color,#fff)!important;background:#1b2836!important;border-radius:10px!important}
+html body #app .ps-studio .ps-set-picker .ps-set-picker-item[aria-pressed=true]{background:var(--ps-set-color,#facc15)!important;color:#101827!important}
+.ps-studio .ps-set-picker-item:nth-of-type(1){--ps-set-color:#fda4af}
+.ps-studio .ps-set-picker-item:nth-of-type(2){--ps-set-color:#fdba74}
+.ps-studio .ps-set-picker-item:nth-of-type(3){--ps-set-color:#fde68a}
+.ps-studio .ps-set-picker-item:nth-of-type(4){--ps-set-color:#6ee7b7}
+.ps-studio .ps-set-picker-item:nth-of-type(5){--ps-set-color:#5eead4}
+.ps-studio .ps-set-picker-item:nth-of-type(6){--ps-set-color:#7dd3fc}
+.ps-studio .ps-set-picker-item:nth-of-type(7){--ps-set-color:#c4b5fd}
+.ps-studio .ps-set-picker-item:nth-of-type(8){--ps-set-color:#f9a8d4}
+@media(max-width:700px){.ps-studio .ps-set-picker{grid-template-columns:repeat(2,minmax(0,1fr));top:52px}html body #app .ps-studio.ps-learn-active .ps-nav .ps-tab{font-size:12px!important;padding:4px 3px!important}}
+
+/* === v36: 듣고 맞추기 정답 후 아래 주요 버튼 가려짐 수정 ===
+   정답 피드백이 추가돼도 전체 높이가 늘지 않도록 피드백 자리를 미리 확보하고,
+   선택지·버튼 높이를 줄여 [상태+선택지+주요 버튼+기출 범위]가 한 화면에 수납되게 한다. */
+html body #app .ps-studio.ps-listen-active{gap:6px!important}
+html body #app .ps-studio.ps-listen-active .ps-heading{padding:0 2px!important}
+html body #app .ps-studio.ps-listen-active .ps-heading h2{font-size:21px!important}
+html body #app .ps-studio.ps-listen-active .ps-heading p{font-size:13px!important}
+html body #app .ps-studio.ps-listen-active .ps-body{min-height:0!important}
+html body #app .ps-studio.ps-listen-active .ps-listen-stage{min-height:0!important;height:100%!important;justify-content:flex-start!important;gap:10px!important;padding:12px 16px!important}
+html body #app .ps-studio.ps-listen-active .ps-listen-status-box{min-height:66px!important;gap:3px!important;flex:none!important}
+html body #app .ps-studio.ps-listen-active .ps-listen-phase-big{font-size:clamp(21px,2.4vw,30px)!important;line-height:1.2!important}
+html body #app .ps-studio.ps-listen-active .ps-listen-feedback{font-size:clamp(17px,2vw,23px)!important;line-height:1.2!important}
+html body #app .ps-studio.ps-listen-active .ps-streak-badge{margin-bottom:0!important;padding:3px 11px!important;font-size:13px!important}
+html body #app .ps-studio.ps-listen-active .ps-listen-choices{gap:10px!important;flex:none!important}
+html body #app .ps-studio.ps-listen-active .ps-listen-choice,html body #app .ps-studio.ps-listen-active .ps-listen-choice-placeholder{min-height:70px!important;padding:10px 14px!important;font-size:clamp(21px,2.6vw,32px)!important}
+html body #app .ps-studio.ps-listen-active .ps-listen-stage.is-answered .ps-listen-choice{min-height:62px!important}
+html body #app .ps-studio.ps-listen-active .ps-choice-num{width:32px!important;height:32px!important;font-size:16px!important}
+html body #app .ps-studio.ps-listen-active .ps-listen-bar{flex:none!important;gap:8px!important;padding-top:10px!important}
+html body #app .ps-studio.ps-listen-active .ps-listen-bar>*{min-height:46px!important;font-size:16px!important}
+html body #app .ps-studio.ps-listen-active .ps-listen-bar .ps-listen-start{font-size:18px!important}
+html body #app .ps-studio.ps-listen-active .ps-range-bar{flex:none!important;padding-top:8px!important;gap:6px!important}
+html body #app .ps-studio.ps-listen-active .ps-range-btn{min-height:34px!important;min-width:48px!important;padding:4px 9px!important;font-size:13px!important}

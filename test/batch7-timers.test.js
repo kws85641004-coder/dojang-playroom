@@ -232,7 +232,7 @@ test('batch7: interval removes adjustable prep time and starts only after ready 
   h.click('#miReset'); h.click('#miToggle'); assert.equal(h.q('#miClock').textContent, '00:10');
   h.tool.configure({ prep: 5, work: 10, rest: 3, rounds: 2 }); h.click('#miToggle');
   assert.equal(h.q('#miToggle').textContent, '일시정지'); assert.equal(h.q('#miPhase').textContent, '준비 중');
-  assert.equal(h.q('#miTotalRemaining').textContent, '00:26');
+  assert.equal(h.q('#miTotalRemaining').textContent, '00:29');
   h.finishPreparation(); h.advance(1234); h.click('#miToggle'); assert.equal(h.q('#miToggle').textContent, '계속하기'); h.advance(5000); h.click('#miToggle'); h.advance(8866);
   assert.equal(h.q('#miPhase').textContent, '휴식'); assert.equal(h.q('#miClock').textContent, '00:03');
   h.stall(26000); assert.equal(h.q('#miPhase').textContent, '모두 완료!');
@@ -242,10 +242,10 @@ test('batch7: interval removes adjustable prep time and starts only after ready 
 test('batch7: interval catches up across work/rest without drift and pauses on hidden screen', () => {
   const h = mountTool('monday-interval.js', 'MondayInterval'); h.tool.configure({ prep: 0, work: 10, rest: 5, rounds: 3 }); h.click('#miToggle');
   h.finishPreparation();
-  h.stall(17345); assert.equal(h.q('#miClock').textContent, '00:08'); assert.equal(h.q('#miRound').textContent, '2 / 3 세트');
+  h.stall(17345); assert.equal(h.q('#miPhase').textContent, '준비 시작'); assert.equal(h.q('#miClock').textContent, '00:01'); assert.equal(h.q('#miRound').textContent, '2 / 3 세트');
   h.document.hidden = true; h.document.emit('visibilitychange'); assert.equal(h.q('#miToggle').textContent, '계속하기');
-  h.advance(5000); assert.equal(h.q('#miClock').textContent, '00:08');
-  h.document.hidden = false; h.click('#miToggle'); h.jumpWall(900000); h.stall(27655); assert.equal(h.q('#miPhase').textContent, '모두 완료!');
+  h.advance(5000); assert.equal(h.q('#miClock').textContent, '00:01');
+  h.document.hidden = false; h.click('#miToggle'); h.jumpWall(900000); h.stall(34000); assert.equal(h.q('#miPhase').textContent, '모두 완료!');
 });
 
 test('batch7: stopwatch waits for preparation audio, then preserves precise pause/laps/reset and audio absence', () => {

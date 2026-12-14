@@ -44,6 +44,16 @@
 
     function currentBoss() { return BOSSES[bossIdx] || BOSSES[0]; }
 
+    // 체력 구간별 모습 단계: 멀쩡 → 상처 → 분노 → 빈사 (격파/패배는 상태가 우선)
+    function phaseFor(pct) {
+      if (status === 'victory') return 'victory';
+      if (status === 'defeat') return 'defeat';
+      if (pct <= 20) return 'critical';
+      if (pct <= 50) return 'enraged';
+      if (pct <= 75) return 'scratched';
+      return 'normal';
+    }
+
     function clearTimers() {
       if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
       if (typeof cancelPrep === 'function') { try { cancelPrep(); } catch {} cancelPrep = null; }
@@ -195,10 +205,24 @@
       const pct = maxHp > 0 ? Math.max(0, Math.min(100, (hp / maxHp) * 100)) : 0;
       const arena = host.querySelector('.boss-arena');
       if (arena) {
-        arena.dataset.phase = status === 'victory' ? 'victory' : status === 'defeat' ? 'defeat' : pct <= 20 ? 'critical' : pct <= 50 ? 'enraged' : 'normal';
+        arena.dataset.phase = phaseFor(pct);
+      }
+      const phaseBadgeEl = host.querySelector('[data-boss-phase-badge]');
+      if (phaseBadgeEl && status === 'running') {
+        phaseBadgeEl.textContent = pct <= 20
+          ? '🔴 빈사 상태! 최후의 일격!'
+          : pct <= 50
+            ? '🟠 보스 분노 모드! 전력 질주!'
+            : pct <= 75
+              ? '🩹 상처 입은 보스! 계속 공격!'
+              : raidMode === 'power'
+                ? `🛡️ 파워 방어막 (${minPower}+ 관통)`
+                : '🟢 협동 공격 개시!';
       }
       const fill = host.querySelector('[data-boss-hp-fill]');
       if (fill) fill.style.width = `${pct.toFixed(1)}%`;
+      const track = host.querySelector('.boss-hp-track');
+      if (track) track.setAttribute('aria-valuenow', String(hp));
       const hpTxt = host.querySelector('[data-boss-hp-text]');
       if (hpTxt) hpTxt.textContent = `${hp.toLocaleString()} / ${maxHp.toLocaleString()} (${Math.ceil(pct)}%)`;
       const clock = host.querySelector('[data-boss-clock]');
@@ -298,7 +322,7 @@
       if (disposed) return;
       const b = currentBoss();
       const pct = maxHp > 0 ? Math.max(0, Math.min(100, (hp / maxHp) * 100)) : 0;
-      const phase = status === 'victory' ? 'victory' : status === 'defeat' ? 'defeat' : pct <= 20 ? 'critical' : pct <= 50 ? 'enraged' : 'normal';
+      const phase = phaseFor(pct);
       const phaseBadge = status === 'victory'
         ? '🏆 보스 격파 대성공!!'
         : status === 'defeat'
@@ -306,12 +330,14 @@
           : status === 'preparing'
             ? '⚡ 곧 전투 시작!'
             : pct <= 20
-              ? '🔴 최후의 일격! 조금만 더!'
+              ? '🔴 빈사 상태! 최후의 일격!'
               : pct <= 50
                 ? '🟠 보스 분노 모드! 전력 질주!'
-                : raidMode === 'power'
-                  ? `🛡️ 파워 방어막 (${minPower}+ 관통)`
-                  : '🟢 협동 공격 개시!';
+                : pct <= 75
+                  ? '🩹 상처 입은 보스! 계속 공격!'
+                  : raidMode === 'power'
+                    ? `🛡️ 파워 방어막 (${minPower}+ 관통)`
+                    : '🟢 협동 공격 개시!';
 
       const sessionCode = ctx.getSessionCode?.() || '';
       const qrUrl = sessionCode ? `${location.origin}/join?code=${encodeURIComponent(sessionCode)}&mode=kick` : '';
@@ -344,9 +370,9 @@
             </div>
           ` : ''}
 
-          <div class="boss-arena boss-arena-fullbg ${raidMode === 'power' ? 'is-power-mode' : ''}" data-phase="${phase}" style="--boss-accent:${b.accent};--boss-bg:url('${b.img}')">
+          <div class="boss-arena ${raidMode === 'power' ? 'is-power-mode' : ''}" data-phase="${phase}" data-boss="${b.id}" style="--boss-accent:${b.accent}">
             <div class="boss-top-strip">
-              <span class="boss-phase-badge">${phaseBadge}</span>
+              <span class="boss-phase-badge" data-boss-phase-badge>${phaseBadge}</span>
               <div class="boss-clock ${status === 'running' && leftMs <= 10000 ? 'is-urgent' : ''}" data-boss-clock>${(Math.max(0, leftMs) / 1000).toFixed(1)}초</div>
               <span class="boss-hit-pill">${raidMode === 'power' ? '' : '누적 타격 '}<b data-boss-hits>${raidMode === 'power' ? `강타 ${totalHits}회 · 막힘 ${blockedHits}회` : `${totalHits}회`}</b></span>
             </div>
@@ -369,8 +395,17 @@
             </div>
 
             <div class="boss-hero-stage">
+              <div class="boss-scene" aria-hidden="true">
+                <span class="boss-scene-orb"></span>
+                <span class="boss-scene-far"></span>
+                <span class="boss-scene-near"></span>
+                <span class="boss-scene-particles"></span>
+                <span class="boss-scene-ground"></span>
+              </div>
               <div class="boss-avatar boss-sprite-wrap ${status === 'victory' ? 'is-defeated' : status === 'running' ? 'is-alive' : ''}">
                 <img src="${b.sprite}" alt="${esc(b.name)} 보스 몬스터" class="boss-sprite-img">
+                <span class="boss-wounds" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="boss-sweat" aria-hidden="true">💦</span>
                 ${status === 'victory' ? '<span class="boss-ko-stamp">K.O!!</span>' : ''}
               </div>
               ${status === 'victory' ? `
@@ -388,16 +423,18 @@
               ` : `<p class="boss-desc">${raidMode === 'power' ? `약한 발차기는 튕겨낸다! 파워 ${minPower} 이상 강타로 보스의 방어막을 깨뜨려라!` : esc(b.desc)}</p>`}
             </div>
 
-            <div class="boss-feed" data-boss-feed>
-              ${feed.length
-                ? feed.map(f => `<span class="boss-feed-item ${f.superCrit ? 'is-super' : f.crit ? 'is-crit' : f.blocked ? 'is-blocked' : ''}">${esc(f.text)}</span>`).join('')
-                : `<span class="boss-feed-empty">${raidMode === 'power' ? `파워 ${minPower} 이상 강타로 보스 방어막을 뚫어 보세요!` : '발차기를 차면 실시간 데미지가 여기에 떠요!'}</span>`}
-            </div>
+            <div class="boss-bottom-row">
+              <div class="boss-feed" data-boss-feed>
+                ${feed.length
+                  ? feed.map(f => `<span class="boss-feed-item ${f.superCrit ? 'is-super' : f.crit ? 'is-crit' : f.blocked ? 'is-blocked' : ''}">${esc(f.text)}</span>`).join('')
+                  : `<span class="boss-feed-empty">${raidMode === 'power' ? `파워 ${minPower} 이상 강타로 보스 방어막을 뚫어 보세요!` : '발차기를 차면 실시간 데미지가 여기에 떠요!'}</span>`}
+              </div>
 
-            <div class="boss-actions">
-              <button type="button" class="boss-btn is-primary" data-boss-start>${status === 'running' || status === 'preparing' ? '일시정지' : status === 'victory' || status === 'defeat' ? '다시 도전!' : '⚔️ 보스전 시작!'}</button>
-              <button type="button" class="boss-btn is-hit-btn" data-boss-manual ${status !== 'running' ? 'disabled' : ''}>${raidMode === 'power' ? '⚡ 수동 파워 킥' : '💥 수동 타격 (+150)'}</button>
-              <button type="button" class="boss-btn" data-boss-reset>초기화</button>
+              <div class="boss-actions">
+                <button type="button" class="boss-btn is-primary" data-boss-start>${status === 'running' || status === 'preparing' ? '일시정지' : status === 'victory' || status === 'defeat' ? '다시 도전!' : '⚔️ 보스전 시작!'}</button>
+                <button type="button" class="boss-btn is-hit-btn" data-boss-manual ${status !== 'running' ? 'disabled' : ''}>${raidMode === 'power' ? '⚡ 수동 파워 킥' : '💥 수동 타격 (+150)'}</button>
+                <button type="button" class="boss-btn" data-boss-reset>초기화</button>
+              </div>
             </div>
           </div>
 
@@ -417,7 +454,7 @@
             <div class="boss-roster-grid">
               ${BOSSES.map((item, i) => `
                 <button type="button" class="boss-choice ${i === bossIdx ? 'is-selected' : ''}" data-boss-pick="${i}" ${locked ? 'disabled' : ''}>
-                  <img src="${item.img}" alt="${esc(item.name)}" class="boss-choice-thumb" width="76" height="76">
+                  <img src="${item.sprite}" alt="${esc(item.name)}" class="boss-choice-thumb" width="76" height="76" style="--boss-accent:${item.accent}">
                   <strong>${esc(item.name)}</strong>
                   <small>${item.tier} · HP ${item.hp.toLocaleString()} · ${item.sec}초</small>
                 </button>

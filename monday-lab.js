@@ -3,7 +3,7 @@
   'use strict';
   let activeClose=null;
   const tools=[
-    ['interval','인터벌','운동 · 휴식 시간 설정'],
+    ['interval','인터벌','운동 순서 · 횟수 · 휴식 설정'],
     ['shuttle','셔틀런','단계별 가속 · 왕복 카운트'],
     ['exercise','운동 룰렛','달리기 · 근력 · 유연성 뽑기'],
     ['games','왕중왕전','팀 줄넘기 · 라운드 · 최종 순위']
