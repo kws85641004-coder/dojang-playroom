@@ -293,12 +293,23 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
     assert.equal(dodgeCheck.selAfterFlip, 0, 'Flipping a card does not mark it selected');
     assert.equal(dodgeCheck.selAfterConfirm, 1, 'Clicking a revealed card confirms selection');
 
+    // Friday dodgeball active match fits ability + controls cleanly in 16:9 viewport
+    const dodgeMatch = await evalJS(`(async () => {
+      [...document.querySelectorAll('#app button')].find(b => b.textContent.includes('피구 시작'))?.click();
+      await new Promise(r => setTimeout(r, 250));
+      const acts = document.querySelector('#app .dodge-match-actions');
+      return { actsBottom: acts ? Math.round(acts.getBoundingClientRect().bottom) : 9999 };
+    })()`);
+    assert.ok(dodgeMatch.actsBottom <= 718, `Friday dodgeball match controls fit in 16:9 viewport (bottom=${dodgeMatch.actsBottom})`);
+
     await evalJS(`document.querySelector('[data-friday-switch="charades"]').click()`);
     await delay(300);
     const friCharades = await evalJS(inspectBannerAndStage);
     assert.equal(friCharades.sameRow, true, 'Friday charades: single-row banner');
     assert.deepEqual(friCharades.issues, [], 'Friday charades: no banner overlap/clipping');
     assert.ok(friCharades.mainCard.visibleH >= 510, `Friday charades main card enlarged (${friCharades.mainCard.visibleH})`);
+    const chWidth = await evalJS(`Math.round(document.querySelector('#app .ch-setup-wrap')?.getBoundingClientRect().width || 0)`);
+    assert.ok(chWidth >= 1160, `Friday charades setup uses full classroom width (${chWidth}px)`);
   } finally {
     try { socket?.close(); } catch (_) {}
     try { browser.kill(); } catch (_) {}
