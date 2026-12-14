@@ -230,21 +230,26 @@ test('batch7: interval removes adjustable prep time and starts only after ready 
   h.advance(1234); h.click('#miToggle'); h.advance(6000); h.click('#miToggle'); h.advance(8866);
   assert.equal(h.q('#miPhase').textContent, '모두 완료!'); assert.equal(h.audio.filter(([name]) => name === 'end').length, 1);
   h.click('#miReset'); h.click('#miToggle'); assert.equal(h.q('#miClock').textContent, '00:10');
+  // v40: 인터벌은 휴식 없이 바로 다음 운동으로 넘어간다(휴식은 서킷 전용).
   h.tool.configure({ prep: 5, work: 10, rest: 3, rounds: 2 }); h.click('#miToggle');
   assert.equal(h.q('#miToggle').textContent, '일시정지'); assert.equal(h.q('#miPhase').textContent, '준비 중');
-  assert.equal(h.q('#miTotalRemaining').textContent, '00:29');
+  assert.equal(h.q('#miTotalRemaining').textContent, '00:20');
   h.finishPreparation(); h.advance(1234); h.click('#miToggle'); assert.equal(h.q('#miToggle').textContent, '계속하기'); h.advance(5000); h.click('#miToggle'); h.advance(8866);
-  assert.equal(h.q('#miPhase').textContent, '휴식'); assert.equal(h.q('#miClock').textContent, '00:03');
+  assert.equal(h.q('#miPhase').textContent, '운동'); assert.equal(h.q('#miClock').textContent, '00:10');
   h.stall(26000); assert.equal(h.q('#miPhase').textContent, '모두 완료!');
   h.tool.close(); assert.equal(h.jobs.size, 0);
 });
 
-test('batch7: interval catches up across work/rest without drift and pauses on hidden screen', () => {
-  const h = mountTool('monday-interval.js', 'MondayInterval'); h.tool.configure({ prep: 0, work: 10, rest: 5, rounds: 3 }); h.click('#miToggle');
+test('batch7: circuit catches up across work/rest without drift and pauses on hidden screen', () => {
+  const h = mountTool('monday-interval.js', 'MondayInterval');
+  h.tool.configure({ mode: 'circuit', rest: 5, repeats: 1, exercises: [
+    { name: '스쿼트', seconds: 10 }, { name: '점프', seconds: 10 }, { name: '균형', seconds: 10 }
+  ] }); h.click('#miToggle');
   h.finishPreparation();
-  h.stall(17345); assert.equal(h.q('#miPhase').textContent, '준비 시작'); assert.equal(h.q('#miClock').textContent, '00:01'); assert.equal(h.q('#miRound').textContent, '2 / 3 세트');
+  // 운동 10초 + 휴식 5초 + 다음 운동 2.345초 경과 지점
+  h.stall(17345); assert.equal(h.q('#miPhase').textContent, '운동'); assert.equal(h.q('#miClock').textContent, '00:08'); assert.equal(h.q('#miExercise').textContent, '점프');
   h.document.hidden = true; h.document.emit('visibilitychange'); assert.equal(h.q('#miToggle').textContent, '계속하기');
-  h.advance(5000); assert.equal(h.q('#miClock').textContent, '00:01');
+  h.advance(5000); assert.equal(h.q('#miClock').textContent, '00:08');
   h.document.hidden = false; h.click('#miToggle'); h.jumpWall(900000); h.stall(34000); assert.equal(h.q('#miPhase').textContent, '모두 완료!');
 });
 

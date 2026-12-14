@@ -6252,3 +6252,57 @@ body.ifirst-fixed-1610 #app .ifirst-result-popup .ifirst-popup-sub {
 #app .ms-goal-trophy {
   font-size: clamp(44px, 9dvh, 76px) !important;
 }
+
+/* =========================================================
+   v40: 운동 룰렛 결과 텍스트 · 셔틀런 목표 텍스트 넘침 방지 + 셔틀런 진행 시간
+   - 룰렛 결과 오버레이는 v39 팝업과 별개 요소라 긴 운동명이 고정 대형 글자로 넘쳤다.
+   ========================================================= */
+#app .mw-result.mw-has-result {
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  max-width: 100% !important;
+}
+#app .mw-result.mw-has-result .mw-result-value {
+  box-sizing: border-box !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow-wrap: anywhere !important;
+  word-break: keep-all !important;
+  text-wrap: balance;
+  font-size: clamp(40px, min(11vw, 16dvh), 120px) !important;
+}
+#app .mw-result.mw-has-result.mw-result-long .mw-result-value {
+  font-size: clamp(34px, min(8.4vw, 14dvh), 92px) !important;
+}
+#app .mw-result.mw-has-result.mw-result-xlong .mw-result-value {
+  font-size: clamp(28px, min(6.8vw, 12dvh), 72px) !important;
+}
+body.ifirst-fixed-1610 #app .mw-result.mw-has-result .mw-result-value { font-size: 104px !important; }
+body.ifirst-fixed-1610 #app .mw-result.mw-has-result.mw-result-long .mw-result-value { font-size: 84px !important; }
+body.ifirst-fixed-1610 #app .mw-result.mw-has-result.mw-result-xlong .mw-result-value { font-size: 68px !important; }
+#app .mw-root .mw-wheel { overflow: hidden !important; }
+#app .ifirst-result-popup .ifirst-popup-title,
+#app .ifirst-result-popup .ifirst-popup-sub,
+#app .ms-goal-title,
+#app .ms-goal-sub {
+  overflow-wrap: anywhere !important;
+}
+#app .ms-stage { overflow: hidden !important; }
+#app .ms-elapsed {
+  position: absolute !important;
+  right: clamp(12px, 2vw, 24px) !important;
+  bottom: clamp(10px, 2dvh, 20px) !important;
+  z-index: 5 !important;
+  font-size: clamp(24px, min(3.4vw, 5dvh), 44px) !important;
+  font-weight: 950 !important;
+  line-height: 1 !important;
+  font-variant-numeric: tabular-nums !important;
+  color: #a7ebcf !important;
+  background: rgba(10, 16, 14, 0.6) !important;
+  border: 1px solid rgba(167, 235, 207, 0.45) !important;
+  border-radius: 12px !important;
+  padding: 8px 14px !important;
+  pointer-events: none !important;
+}
+#app .ms-round { max-width: 100% !important; flex-wrap: wrap !important; }
+#app .ms-round > span { white-space: nowrap !important; }

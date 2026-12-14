@@ -212,3 +212,15 @@
   .ms-sidebar { grid-template-columns: minmax(0, 1fr) !important; }
   .ms-settings { grid-template-columns: minmax(0, 1fr) !important; }
 }
+
+/* v40: 진행 시간 오른쪽 아래 + 카운트 라벨은 숫자 오른쪽에 편도/왕복만 */
+.ms-stage { position: relative; }
+.ms-elapsed {
+  position: absolute; right: clamp(14px, 2vw, 26px); bottom: clamp(12px, 2vw, 22px);
+  font-size: clamp(26px, 3vw, 44px); font-weight: 950; line-height: 1;
+  font-variant-numeric: tabular-nums; color: var(--ms-mint);
+  background: rgba(10, 16, 14, 0.55); border: 1px solid rgba(167, 235, 207, 0.4);
+  border-radius: 12px; padding: 8px 14px; pointer-events: none;
+}
+.ms-round { flex-wrap: wrap; max-width: 100%; }
+.ms-round > span { white-space: nowrap; }
