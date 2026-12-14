@@ -653,9 +653,9 @@ function connectEvents(){
   });
 }
 
-function dayHeaderShell(activeDay, subtitle){
-  const names={'월요일':'체력 수업','화요일':'도구 수업','수요일':'품새 수련','목요일':'겨루기 대회','금요일':'금요일 게임'};
-  return `<header id="royUnifiedDayBanner" class="reference-day-banner" data-day="${esc(activeDay)}"><div class="reference-day-heading"><button type="button" id="topBackHomeBtn" aria-label="수업 프로그램 선택">← 프로그램</button><h1>${esc(names[activeDay]||activeDay)}</h1><p>${subtitle?esc(subtitle):''}</p></div><nav class="reference-day-tabs" aria-label="요일별 수업">${stageDays.map(d=>`<button type="button" data-switch-day="${d}" aria-pressed="${d===activeDay}">${d}</button>`).join('')}</nav></header>`;
+function dayHeaderShell(activeDay){
+  // 장비실 상단 배너와 동일하게 이름만 있는 버튼 한 줄로 맞춘다(부수 제목 없음).
+  return `<header id="royUnifiedDayBanner" class="reference-day-banner" data-day="${esc(activeDay)}"><div class="reference-day-heading"><button type="button" id="topBackHomeBtn" class="back-link" aria-label="수업 프로그램 선택">← 프로그램</button></div><nav class="reference-tool-nav reference-day-tabs" aria-label="요일별 수업">${stageDays.map(d=>`<button type="button" data-switch-day="${d}" aria-pressed="${d===activeDay}">${d}</button>`).join('')}</nav></header>`;
 }
 
 function wireDaySwitcher(rootEl){
@@ -707,21 +707,21 @@ function showView(view){
       return;
     }
     if(chosenDay==='화요일'){
-      main.innerHTML=`<div class="program-view" data-day="화요일" aria-label="화요일 수업"><div id="royUnifiedBannerWrap" class="program-header-wrap">${dayHeaderShell('화요일','')}</div><div id="activityRoot" class="tuesday-empty-stage" aria-label="화요일 빈 영역"></div></div>`;
+      main.innerHTML=`<div class="program-view" data-day="화요일" aria-label="화요일 수업"><div id="royUnifiedBannerWrap" class="program-header-wrap">${dayHeaderShell('화요일')}</div><div id="activityRoot" class="tuesday-empty-stage" aria-label="화요일 빈 영역"></div></div>`;
       wireDaySwitcher(main);
       applyScrollLayout();
       return;
     }
     if(chosenDay==='금요일'){
       if(!state.draftChoiceIds.length) rollThreeChoices();
-      main.innerHTML=`<div class="program-view">${dayHeaderShell('금요일','능력 피구 · 몸으로 말해요')}<div id="activityRoot"></div></div>`;
+      main.innerHTML=`<div class="program-view">${dayHeaderShell('금요일')}<div id="activityRoot"></div></div>`;
       wireDaySwitcher(main);
       renderFridaySection();
       applyScrollLayout();
       return;
     }
     if(chosenDay==='수요일'){
-      main.innerHTML=`<div class="program-view">${dayHeaderShell('수요일','품새 퀴즈 · 품새 배우기 · 듣고 맞추기')}<div id="activityRoot"></div></div>`;
+      main.innerHTML=`<div class="program-view">${dayHeaderShell('수요일')}<div id="activityRoot"></div></div>`;
       wireDaySwitcher(main);
       const host=main.querySelector('#activityRoot');
       const toggle=document.createElement('button');
@@ -755,7 +755,7 @@ function showView(view){
       const wrap = document.createElement('div');
       wrap.id = 'royUnifiedBannerWrap';
       wrap.className = 'program-header-wrap';
-      wrap.innerHTML = dayHeaderShell(chosenDay, '오늘의 수련 활동');
+      wrap.innerHTML = dayHeaderShell(chosenDay);
       main.prepend(wrap);
       wireDaySwitcher(main);
     }
@@ -767,7 +767,7 @@ function showView(view){
   const utility=['timer','stopwatch','drill','instrument','toolbox'].includes(view);
   const currentTool=view==='drill'?'dice':view==='instrument'?state.instrument:view==='toolbox'?(classTools.tab==='teams'?'random':classTools.tab):view;
   const topNav=utility?(operations?operationsNavHtml(currentTool):referenceToolNavHtml(currentTool)):'';
-  main.innerHTML=`<div class="activity-view${utility?' utility-view':''}">${fromDay?dayHeaderShell(chosenDay,'오늘의 수련 활동'):`<div class="utility-topline"><button class="back-link" data-back>← ${operations?'출석 기록':'장비실'}</button>${topNav}</div>`}<div id="activityRoot"></div></div>`;
+  main.innerHTML=`<div class="activity-view${utility?' utility-view':''}">${fromDay?dayHeaderShell(chosenDay):`<div class="utility-topline"><button class="back-link" data-back>← ${operations?'출석 기록':'장비실'}</button>${topNav}</div>`}<div id="activityRoot"></div></div>`;
   const back=main.querySelector('[data-back]');
   if(back)back.onclick=()=>openRoom(operations?'operations':'equipment');
   if(fromDay)wireDaySwitcher(main);
@@ -864,7 +864,7 @@ function drawDrill(){
   state.instrumentCleanup=typeof result==='function'?result:()=>result?.close?.();
 }
 function referenceToolNavHtml(current){
-  return `<nav class="reference-tool-nav" aria-label="장비실"><strong>장비실</strong>${[['timer','타이머'],['stopwatch','스톱워치'],['dice','주사위'],['random','추첨·조 편성'],['signal','반응 도전'],['bomb','폭탄 게임'],['vehicle','차량 추적'],['wifi','초등관 와이파이 QR']].map(([id,title])=>`<button type="button" data-reference-tool="${id}" aria-pressed="${id===current}">${title}</button>`).join('')}</nav>`;
+  return `<nav class="reference-tool-nav" aria-label="장비실"><strong>장비실</strong>${[['timer','타이머'],['stopwatch','스톱워치'],['dice','주사위'],['random','추첨·조편성'],['signal','반응 도전'],['bomb','폭탄 게임'],['vehicle','차량 추적'],['wifi','와이파이 QR']].map(([id,title])=>`<button type="button" data-reference-tool="${id}" aria-pressed="${id===current}">${title}</button>`).join('')}</nav>`;
 }
 function bindReferenceToolNav(host){host.querySelectorAll('[data-reference-tool]').forEach(button=>button.onclick=()=>window.openToolboxUtility(button.dataset.referenceTool,{context:'equipment'}));}
 window.referenceToolNavHtml=referenceToolNavHtml;
@@ -1752,7 +1752,7 @@ function renderThursdayStudio(){
   const courtCols = 5;
 
   r.innerHTML = `<div class="sparring-room">
-    ${dayHeaderShell('목요일','실시간 심판 전광판 · 발차기 콤보 · 타격 챌린지')}
+    ${dayHeaderShell('목요일')}
     <nav class="sparring-tabs" aria-label="겨루기 프로그램">${[['referee','심판 전광판'],['combo','발차기 콤보'],['kick','타격 챌린지'],['boss','🐉 보스 격파'],['relay','🏃 릴레이 대결'],['power','⚡ 파워 대결']].map(([id,label])=>`<button type="button" data-thu-tab="${id}" aria-pressed="${state.thursdayTab===id}">${label}</button>`).join('')}</nav>
     ${state.thursdayTab==='kick'?'<div id="thursdayKickMount"></div>':state.thursdayTab==='boss'?'<div id="thursdayBossMount"></div>':state.thursdayTab==='relay'?'<div id="thursdayRelayMount"></div>':state.thursdayTab==='power'?'<div id="thursdayPowerMount"></div>':state.thursdayTab==='combo'?`
     ${(()=>{const total=state.comboTotal||0;const base=Math.max(0,total-state.comboSeq.length);const tier=total>=49?6:total>=37?5:total>=28?4:total>=19?3:total>=10?2:1;const tierLabel=tier===6?'👑 LEGENDARY MASTER!':tier===5?'🔴 SUPER NOVA!':tier===4?'🟠 FIRE COMBO!':tier===3?'🟣 HYPER COMBO!':tier===2?'🔵 SPEED COMBO!':'🟢 WARM-UP COMBO';return `<section class="combo-room combo-tiered" data-combo-tier="${tier}"><header class="sport-heading"><div><span>발차기 수련 · 연속 기록 도전</span><h2>발차기 콤보</h2><p>자동 넘기기나 뽑기를 누를수록 콤보 숫자가 계속 쌓여요!</p></div><div class="combo-head-actions">${total>0?`<span class="combo-total-pill"><b>🔥 ${total} COMBO</b><small>${tierLabel}</small></span>`:''}<button type="button" id="drawComboSeqBtn" class="sport-primary">3동작 콤보 뽑기</button><button type="button" id="resetComboSeqBtn">초기화</button></div></header>

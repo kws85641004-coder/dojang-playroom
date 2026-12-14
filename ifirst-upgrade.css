@@ -6306,3 +6306,154 @@ body.ifirst-fixed-1610 #app .mw-result.mw-has-result.mw-result-xlong .mw-result-
 }
 #app .ms-round { max-width: 100% !important; flex-wrap: wrap !important; }
 #app .ms-round > span { white-space: nowrap !important; }
+
+/* =========================================================
+   v41: 요일 프로그램 상단 배너 = 장비실 상단 배너와 동일
+   - 이름만 있는 버튼 한 줄, 부수 제목(체력 수업/오늘의 수련 활동 등) 삭제
+   - 장비실 배너 텍스트 한 줄 고정(잘림/2줄/겹침 방지)
+   ========================================================= */
+#app .reference-day-banner {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 12px !important;
+  height: 62px !important;
+  min-height: 62px !important;
+  padding: 4px 12px !important;
+  margin: 0 0 8px !important;
+  border-radius: 14px !important;
+  box-sizing: border-box !important;
+}
+#app .reference-day-heading {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 10px !important;
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+#app .reference-day-heading h1,
+#app .reference-day-heading p {
+  display: none !important;
+}
+#app .reference-day-heading #topBackHomeBtn,
+#app .utility-topline > .back-link {
+  flex: 0 0 auto !important;
+  height: 50px !important;
+  min-height: 50px !important;
+  padding: 0 16px !important;
+  margin: 0 !important;
+  font-size: 18px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  border-radius: 11px !important;
+  white-space: nowrap !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+#app .reference-day-heading [data-poomsae-contest-toggle] {
+  flex: 0 0 auto !important;
+  height: 50px !important;
+  min-height: 50px !important;
+  padding: 0 14px !important;
+  margin: 0 !important;
+  font-size: 15px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  border-radius: 11px !important;
+  white-space: nowrap !important;
+}
+/* 장비실·요일·프로그램 배너 버튼 공통 모양/텍스트 */
+#app .reference-tool-nav,
+#app .reference-day-tabs,
+#app .ml-tools,
+#app .sparring-tabs {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 6px !important;
+  border-radius: 14px !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+#app .ml-tools,
+#app .sparring-tabs {
+  margin: 0 0 8px !important;
+}
+#app .reference-tool-nav button,
+#app .reference-day-tabs button,
+#app .reference-day-tabs button[data-switch-day],
+#app .ml-tools button,
+#app .sparring-tabs button {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  width: auto !important;
+  height: 50px !important;
+  min-height: 50px !important;
+  padding: 4px 6px 8px !important;
+  margin: 0 !important;
+  font-size: clamp(14px, 1.35vw, 18px) !important;
+  font-weight: 900 !important;
+  line-height: 1.15 !important;
+  border-radius: 11px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  text-align: center !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+}
+#app .reference-day-tabs [data-switch-day="월요일"] { --tab: #a871ed; }
+#app .reference-day-tabs [data-switch-day="화요일"] { --tab: #f7be30; }
+#app .reference-day-tabs [data-switch-day="수요일"] { --tab: #55c9e8; }
+#app .reference-day-tabs [data-switch-day="목요일"] { --tab: #ff9158; }
+#app .reference-day-tabs [data-switch-day="금요일"] { --tab: #ee8cb4; }
+#app .reference-day-tabs button[aria-pressed="true"],
+#app .ml-tools button[aria-pressed="true"],
+#app .sparring-tabs button[aria-pressed="true"] {
+  background: var(--tab, #f7f5ed) !important;
+  border-color: var(--tab, #f7f5ed) !important;
+  color: #14151e !important;
+}
+@media (max-width: 960px) {
+  #app .reference-day-banner {
+    height: auto !important;
+    min-height: 56px !important;
+    padding: 4px 8px !important;
+    gap: 8px !important;
+  }
+  #app .reference-day-heading #topBackHomeBtn,
+  #app .utility-topline > .back-link {
+    height: 46px !important;
+    min-height: 46px !important;
+    padding: 0 10px !important;
+    font-size: 15px !important;
+  }
+  #app .reference-tool-nav button,
+  #app .reference-day-tabs button,
+  #app .ml-tools button,
+  #app .sparring-tabs button {
+    height: 46px !important;
+    min-height: 46px !important;
+    font-size: 15px !important;
+    padding: 4px 4px 8px !important;
+  }
+}
+/* v41 보정: 요일·프로그램 배너 줄 높이를 장비실 배너(62px) 안에 맞춤 */
+#app .reference-day-tabs,
+#app .ml-tools,
+#app .sparring-tabs {
+  padding: 0 !important;
+}

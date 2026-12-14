@@ -52,6 +52,16 @@ test('CSS defines compact single-row weekday banner and enlarged classroom stage
   assert.match(css, /--ifirst-classroom-stage-h:\s*454px;/, '16:9 fixed classroom stage height defined');
   assert.match(css, /#app header\.reference-day-banner,[\s\S]*?flex-direction:\s*row\s*!important;/, 'weekday banner uses horizontal row layout');
   assert.match(css, /#app \.reference-day-tabs\s*\{[\s\S]*?flex:\s*0 0 auto\s*!important;/, 'weekday day tabs stay compact on the right');
+  // v41: 요일 배너는 장비실 배너와 동일하게 이름만 있는 버튼 한 줄, 부수 제목 없음
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.doesNotMatch(app, /오늘의 수련 활동|체력 수업/, 'no incidental day banner titles');
+  assert.match(app, /class="reference-tool-nav reference-day-tabs"/, 'day tabs reuse equipment banner nav');
+  assert.match(app, /\['wifi','와이파이 QR'\]/, 'equipment wifi label shortened so it cannot wrap');
+  assert.match(app, /\['random','추첨·조편성'\]/, 'equipment random label has no stray space');
+  const v41 = css.slice(css.indexOf('v41: 요일 프로그램'));
+  assert.ok(v41.length > 0, 'v41 banner section exists');
+  assert.match(v41, /\.reference-day-heading h1,[\s\S]*?display:\s*none\s*!important;/, 'day heading title hidden');
+  assert.match(v41, /\.reference-tool-nav button,[\s\S]*?white-space:\s*nowrap\s*!important;/, 'banner buttons stay on one line');
 });
 
 test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/clipping, and equipment-level main stage', { timeout: 90000, skip: !browserBin }, async () => {
