@@ -175,7 +175,7 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
     await evalJS(`document.querySelector('[data-room-action="tool:timer"]').click()`);
     await delay(300);
     const eq = await evalJS(inspectBannerAndStage);
-    assert.ok(eq.mainStage.visibleH >= 425, 'Equipment baseline stage is ~465px');
+    assert.ok(eq.mainStage.visibleH >= 460, 'Equipment baseline stage is ~465px');
 
     // Monday: all 4 programs
     await evalJS(`window.openClassroomDay('월요일')`);
@@ -189,8 +189,8 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
       assert.deepEqual(m.issues, [], `Monday ${tab}: no overlap or clipping in banner`);
       assert.ok(m.progNav && m.progNav.h >= 42 && m.progNav.h <= 52, `Monday ${tab}: single equipment-matched program nav row (${m.progNav?.h})`);
       assert.ok(m.mainCard.visibleH >= eq.mainCard.visibleH - 60, `Monday ${tab}: main card enlarged (${m.mainCard.visibleH} vs ${eq.mainCard.visibleH})`);
-      assert.ok(m.mainStage.visibleH >= 395, `Monday ${tab}: main stage visibly enlarged (${m.mainStage.visibleH})`);
-      assert.ok(m.bottomCtrl && m.bottomCtrl.bottom <= 720 && m.bottomCtrl.visibleH >= 44, `Monday ${tab}: bottom controls fully visible in 16:9 viewport`);
+      assert.ok(m.mainStage.visibleH >= 425, `Monday ${tab}: main stage visibly enlarged (${m.mainStage.visibleH})`);
+      assert.ok(m.bottomCtrl && m.bottomCtrl.bottom <= 720 && m.bottomCtrl.visibleH >= 48, `Monday ${tab}: bottom controls fully visible in 16:9 viewport`);
       assert.ok(m.appScrollWidth <= 1280, `Monday ${tab}: no horizontal overflow`);
       if (tab === 'interval') {
         const iv = await evalJS(`(() => {
@@ -233,7 +233,7 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
     assert.equal(tue.sameRow, true, 'Tuesday: single-row banner');
     assert.ok(tue.banner.h >= 44 && tue.banner.h <= 56, 'Tuesday: equipment-matched banner height');
     assert.deepEqual(tue.issues, [], 'Tuesday: no banner overlap/clipping');
-    assert.ok(tue.mainCard.y <= 155 && tue.mainCard.visibleH >= 480, 'Tuesday: main area enlarged');
+    assert.ok(tue.mainCard.y <= 155 && tue.mainCard.visibleH >= 520, 'Tuesday: main area enlarged');
 
     await evalJS(`document.querySelector('[data-switch-day="수요일"]').click()`);
     await delay(350);
@@ -241,7 +241,7 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
     assert.equal(wed.sameRow, true, 'Wednesday: single-row banner with contest toggle');
     assert.ok(wed.banner.h >= 44 && wed.banner.h <= 56, 'Wednesday: equipment-matched banner height');
     assert.deepEqual(wed.issues, [], 'Wednesday: no banner overlap/clipping');
-    assert.ok(wed.mainCard.visibleH >= 510, `Wednesday: main studio enlarged (${wed.mainCard.visibleH})`);
+    assert.ok(wed.mainCard.visibleH >= 550, `Wednesday: main studio enlarged (${wed.mainCard.visibleH})`);
 
     // Wednesday contest toggle state (longer button text)
     await evalJS(`document.querySelector('[data-poomsae-contest-toggle]').click()`);
@@ -341,9 +341,9 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
     const friCharades = await evalJS(inspectBannerAndStage);
     assert.equal(friCharades.sameRow, true, 'Friday charades: single-row banner');
     assert.deepEqual(friCharades.issues, [], 'Friday charades: no banner overlap/clipping');
-    assert.ok(friCharades.mainCard.visibleH >= 475, `Friday charades main card enlarged (${friCharades.mainCard.visibleH})`);
+    assert.ok(friCharades.mainCard.visibleH >= 510, `Friday charades main card enlarged (${friCharades.mainCard.visibleH})`);
     const chWidth = await evalJS(`Math.round(document.querySelector('#app .ch-setup-wrap')?.getBoundingClientRect().width || 0)`);
-    assert.ok(chWidth >= 1070, `Friday charades setup uses full classroom width (${chWidth}px)`);
+    assert.ok(chWidth >= 1160, `Friday charades setup uses full classroom width (${chWidth}px)`);
   } finally {
     try { socket?.close(); } catch (_) {}
     try { browser.kill(); } catch (_) {}

@@ -495,7 +495,8 @@
     }
     if (!useFixed) { document.documentElement.style.removeProperty('--ifirst-scale'); return; }
     const vw = window.innerWidth || FIXED_W, vh = window.innerHeight || FIXED_H;
-    const safeFactor = getTvSafeArea() ? TV_SAFE_FACTOR : 1;
+    // 16:9 화면(TV 직접 연결)은 잘림이 없어 꽉 채우고, 16:10 태블릿 미러링에서만 줄인다.
+    const safeFactor = getTvSafeArea() && (vw / vh) < 1.75 ? TV_SAFE_FACTOR : 1;
     const scale = String(Number((Math.max(0.2, Math.min(vw / FIXED_W, vh / FIXED_H)) * safeFactor).toFixed(4)));
     if (document.documentElement.style.getPropertyValue('--ifirst-scale') !== scale) {
       document.documentElement.style.setProperty('--ifirst-scale', scale);
