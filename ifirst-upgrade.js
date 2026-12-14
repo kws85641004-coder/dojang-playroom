@@ -12,6 +12,8 @@
 
   const LOGO_URL = '/assets/install/ifirst-logo.png?v=20261211-if2';
   const ASPECT_KEY = 'ifirst_aspect_mode_v1';
+  const TV_SAFE_KEY = 'ifirst_tv_safe_area_v1';
+  const TV_SAFE_FACTOR = 0.93;
   const WAKE_KEY = 'ifirst_wakelock_v1';
   const BRANCH_KEY = 'ifirst_branch_v1';
   const KICK_COUNT_KEY = 'ifirst_kick_count_v1';
@@ -452,6 +454,15 @@
     applyAspectMode();
     paintAspectSettings();
   }
+  function getTvSafeArea() {
+    try { return localStorage.getItem(TV_SAFE_KEY) !== 'off'; }
+    catch (_) { return true; }
+  }
+  function setTvSafeArea(on) {
+    try { localStorage.setItem(TV_SAFE_KEY, on ? 'on' : 'off'); } catch (_) {}
+    applyAspectMode();
+    paintAspectSettings();
+  }
   function isPhoneJoinRoute() {
     const p = location.pathname, qs = new URLSearchParams(location.search);
     if (p === '/join' || qs.has('poomsaeJudge') || qs.has('code')) return true;
@@ -468,6 +479,7 @@
     const useFixed = getAspectMode() === 'fixed' && !isPhoneJoinRoute();
     document.documentElement.classList.toggle('ifirst-fixed-1610', useFixed);
     document.body.classList.toggle('ifirst-fixed-1610', useFixed);
+    document.body.classList.toggle('tv-safe-on', getTvSafeArea() && !isPhoneJoinRoute());
     updateViewportMeta(useFixed);
     const scaleInput = document.getElementById('textScaleInput');
     if (scaleInput) {
@@ -483,7 +495,9 @@
     }
     if (!useFixed) { document.documentElement.style.removeProperty('--ifirst-scale'); return; }
     const vw = window.innerWidth || FIXED_W, vh = window.innerHeight || FIXED_H;
-    const scale = String(Number(Math.max(0.2, Math.min(vw / FIXED_W, vh / FIXED_H)).toFixed(4)));
+    // 16:9 화면(TV 직접 연결)은 잘림이 없어 꽉 채우고, 16:10 태블릿 미러링에서만 줄인다.
+    const safeFactor = getTvSafeArea() && (vw / vh) < 1.75 ? TV_SAFE_FACTOR : 1;
+    const scale = String(Number((Math.max(0.2, Math.min(vw / FIXED_W, vh / FIXED_H)) * safeFactor).toFixed(4)));
     if (document.documentElement.style.getPropertyValue('--ifirst-scale') !== scale) {
       document.documentElement.style.setProperty('--ifirst-scale', scale);
     }
@@ -493,9 +507,17 @@
     document.querySelectorAll('[data-ifirst-aspect]').forEach(btn => {
       btn.setAttribute('aria-pressed', String(btn.dataset.ifirstAspect === mode));
     });
+    const safeOn = getTvSafeArea();
+    document.querySelectorAll('[data-tv-safe]').forEach(btn => {
+      btn.setAttribute('aria-pressed', String((btn.dataset.tvSafe === 'on') === safeOn));
+    });
+    const safeStatus = document.getElementById('tvSafeStatus');
+    if (safeStatus) safeStatus.textContent = safeOn ? '켜짐' : '꺼짐';
   }
   function initAspectSettings() {
     document.addEventListener('click', e => {
+      const safeBtn = e.target?.closest?.('[data-tv-safe]');
+      if (safeBtn) { setTvSafeArea(safeBtn.dataset.tvSafe === 'on'); return; }
       const btn = e.target?.closest?.('[data-ifirst-aspect]');
       if (!btn) return;
       setAspectMode(btn.dataset.ifirstAspect);
