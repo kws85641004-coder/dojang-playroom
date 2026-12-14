@@ -155,6 +155,9 @@
           sfxCtx = shared;
           return sfxCtx;
         }
+        // Shared context not created yet (no user activation): never create a
+        // separate pre-gesture context that would stay suspended.
+        return sfxCtx && sfxCtx.state !== 'closed' ? sfxCtx : null;
       }
       const Ctx = global.AudioContext || global.webkitAudioContext;
       if (!Ctx) return null;
@@ -167,14 +170,19 @@
   }
 
   function isSoundEnabled() {
-    if (global.dojangAudioSettings?.enabled && !global.dojangAudioSettings.enabled()) return false;
+    // gamefx owns the sound state; a stale aria-pressed must not keep this
+    // game muted after sound is turned back on.
+    if (typeof global.dojangAudioSettings?.enabled === 'function') {
+      return global.dojangAudioSettings.enabled();
+    }
     const btn = document.getElementById('soundToggle');
     return !btn || btn.getAttribute('aria-pressed') !== 'false';
   }
 
   function effectGainScale() {
+    const fromSettings = global.dojangAudioSettings?.get?.().effectVolume;
     const slider = document.getElementById('effectVolumeInput');
-    const pct = slider ? Number(slider.value) : 100;
+    const pct = fromSettings != null ? Number(fromSettings) : slider ? Number(slider.value) : 100;
     const clamped = Number.isFinite(pct) ? Math.max(0, Math.min(300, pct)) : 100;
     return Math.min(1.4, (clamped / 100) * 0.45);
   }

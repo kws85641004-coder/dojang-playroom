@@ -592,3 +592,366 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* ============================================================
+   v36: 캐릭터와 분리된 테마 배경 + 큰 몬스터 무대 + 체력 구간 변화
+   (ifirst-upgrade.css가 뒤에서 #app !important로 축소하므로,
+    같은 규칙은 더 높은 특이도로 여기서 다시 확정한다)
+   ============================================================ */
+#app .boss-raid-room { max-width: none !important; width: 100%; gap: 10px !important; }
+#app .boss-raid-room .boss-raid-head { padding: 8px 14px !important; }
+#app .boss-raid-room .boss-raid-head h2 { font-size: 21px; }
+#app .boss-raid-room .boss-arena {
+  padding: 12px 16px 14px !important;
+  gap: 8px !important;
+  background: linear-gradient(180deg, #0b1120, #070d18);
+}
+#app .boss-raid-room .boss-clock { font-size: clamp(30px, 3.6vw, 42px) !important; line-height: 1.05 !important; }
+#app .boss-raid-room .boss-hp-block { gap: 4px !important; }
+#app .boss-raid-room .boss-hp-track { height: 24px !important; }
+#app .boss-raid-room .boss-hero-stage {
+  min-height: clamp(360px, 56vh, 620px) !important;
+  gap: 0 !important;
+  border-radius: 22px;
+  border: 2px solid color-mix(in srgb, var(--boss-accent, #34d399) 55%, transparent);
+  overflow: hidden;
+  isolation: isolate;
+}
+#app .boss-raid-room .boss-sprite-wrap {
+  width: clamp(320px, 52vh, 580px) !important;
+  max-width: 92%;
+  z-index: 2;
+}
+#app .boss-raid-room .boss-feed { min-height: 0 !important; }
+#app .boss-raid-room .boss-actions { gap: 8px !important; flex-wrap: nowrap; }
+#app .boss-raid-room .boss-actions .boss-btn {
+  min-height: 44px !important;
+  padding: 9px 18px !important;
+  font-size: 15px !important;
+  white-space: nowrap;
+}
+#app .boss-raid-room .boss-roster-panel { margin-top: 0 !important; }
+#app .boss-raid-room .boss-desc { font-size: 14px !important; }
+
+/* --- 보스별 테마 배경 (캐릭터 일러스트를 재사용하지 않는 순수 CSS 장면) --- */
+.boss-arena[data-boss="golem"] {
+  --scene-sky: radial-gradient(ellipse 70% 55% at 50% 26%, rgba(52, 211, 153, 0.34), transparent 70%), linear-gradient(180deg, #06392a 0%, #04231b 55%, #02120d 100%);
+  --scene-orb: radial-gradient(circle, rgba(167, 243, 208, 0.95) 0%, rgba(52, 211, 153, 0.55) 42%, transparent 72%);
+  --scene-far: #065f46;
+  --scene-near: #022c22;
+  --scene-particle: #6ee7b7;
+}
+.boss-arena[data-boss="tiger"] {
+  --scene-sky: radial-gradient(ellipse 75% 58% at 50% 30%, rgba(249, 115, 22, 0.42), transparent 72%), linear-gradient(180deg, #7c2d12 0%, #431407 58%, #1c0a05 100%);
+  --scene-orb: radial-gradient(circle, #fff7ed 0%, #fdba74 34%, rgba(249, 115, 22, 0.65) 58%, transparent 74%);
+  --scene-far: #7c2d12;
+  --scene-near: #2a0e04;
+  --scene-particle: #fdba74;
+}
+.boss-arena[data-boss="dragon"] {
+  --scene-sky: radial-gradient(ellipse 72% 55% at 50% 24%, rgba(56, 189, 248, 0.36), transparent 70%), linear-gradient(180deg, #0c2a4d 0%, #08203c 55%, #04101f 100%);
+  --scene-orb: radial-gradient(circle, #f0f9ff 0%, #bae6fd 38%, rgba(56, 189, 248, 0.5) 62%, transparent 75%);
+  --scene-far: #164e7e;
+  --scene-near: #071a30;
+  --scene-particle: #7dd3fc;
+}
+.boss-arena[data-boss="demon"] {
+  --scene-sky: radial-gradient(ellipse 72% 55% at 50% 24%, rgba(168, 85, 247, 0.36), transparent 70%), linear-gradient(180deg, #2e1065 0%, #1d0a42 55%, #0b0518 100%);
+  --scene-orb: radial-gradient(circle, #faf5ff 0%, #e9d5ff 40%, rgba(168, 85, 247, 0.5) 64%, transparent 76%);
+  --scene-far: #4c1d95;
+  --scene-near: #150826;
+  --scene-particle: #d8b4fe;
+}
+
+.boss-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: var(--scene-sky);
+  transition: filter 0.5s ease;
+}
+.boss-scene::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 60% 50% at 50% 46%, transparent 55%, rgba(239, 68, 68, 0.30) 100%);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  pointer-events: none;
+}
+.boss-scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 78% 68% at 50% 44%, transparent 58%, rgba(0, 0, 0, 0.52) 100%);
+  pointer-events: none;
+}
+.boss-arena[data-phase="enraged"] .boss-scene { filter: saturate(1.3) brightness(0.92); }
+.boss-arena[data-phase="enraged"] .boss-scene::before { opacity: 0.55; }
+.boss-arena[data-phase="critical"] .boss-scene { filter: saturate(1.45) brightness(0.82) hue-rotate(-10deg); }
+.boss-arena[data-phase="critical"] .boss-scene::before { opacity: 1; animation: bossCriticalPulse 0.9s ease-in-out infinite; }
+@keyframes bossCriticalPulse {
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 1; }
+}
+
+.boss-scene-orb {
+  position: absolute;
+  top: 4%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: clamp(170px, 30%, 340px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--scene-orb);
+  opacity: 0.9;
+}
+.boss-arena[data-boss="tiger"] .boss-scene-orb { top: 9%; width: clamp(190px, 34%, 380px); }
+.boss-arena[data-boss="dragon"] .boss-scene-orb { left: 24%; width: clamp(120px, 20%, 220px); }
+.boss-arena[data-boss="demon"] .boss-scene-orb { left: 76%; top: 2%; width: clamp(120px, 20%, 220px); }
+
+.boss-scene-far,
+.boss-scene-near {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+.boss-scene-far {
+  bottom: 16%;
+  height: 40%;
+  background: var(--scene-far);
+  opacity: 0.55;
+  clip-path: polygon(0 100%, 0 62%, 9% 38%, 17% 58%, 27% 26%, 38% 55%, 48% 34%, 59% 60%, 70% 28%, 81% 56%, 90% 40%, 100% 60%, 100% 100%);
+}
+.boss-scene-near {
+  bottom: 0;
+  height: 30%;
+  background: var(--scene-near);
+  opacity: 0.92;
+  clip-path: polygon(0 100%, 0 48%, 12% 66%, 24% 42%, 38% 68%, 52% 50%, 66% 70%, 79% 44%, 90% 64%, 100% 50%, 100% 100%);
+}
+/* 골렘: 양옆 크리스털 기둥 / 대마왕: 성곽 실루엣 */
+.boss-arena[data-boss="golem"] .boss-scene-near {
+  clip-path: polygon(0 100%, 0 18%, 4% 44%, 7% 8%, 11% 46%, 15% 78%, 85% 78%, 89% 46%, 93% 8%, 96% 44%, 100% 18%, 100% 100%);
+}
+.boss-arena[data-boss="demon"] .boss-scene-near {
+  clip-path: polygon(0 100%, 0 55%, 6% 55%, 6% 34%, 10% 22%, 14% 34%, 14% 58%, 86% 58%, 86% 34%, 90% 22%, 94% 34%, 94% 55%, 100% 55%, 100% 100%);
+}
+.boss-arena[data-boss="dragon"] .boss-scene-far {
+  clip-path: polygon(0 100%, 0 74%, 14% 52%, 30% 72%, 45% 48%, 62% 74%, 78% 50%, 100% 72%, 100% 100%);
+}
+
+.boss-scene-particles {
+  position: absolute;
+  inset: -40px 0;
+  background-image:
+    radial-gradient(circle, var(--scene-particle) 0 2px, transparent 3px),
+    radial-gradient(circle, var(--scene-particle) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle, #ffffff 0 1px, transparent 2px);
+  background-size: 210px 190px, 150px 170px, 260px 230px;
+  background-position: 20px 30px, 90px 110px, 150px 60px;
+  opacity: 0.75;
+  animation: bossParticleDrift 9s linear infinite;
+}
+@keyframes bossParticleDrift {
+  from { transform: translateY(24px); }
+  to { transform: translateY(-24px); }
+}
+
+.boss-scene-ground {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: 2%;
+  height: 17%;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse 52% 62% at 50% 50%, rgba(0, 0, 0, 0.62), transparent 72%),
+    radial-gradient(ellipse 88% 90% at 50% 50%, color-mix(in srgb, var(--boss-accent, #34d399) 34%, transparent), transparent 70%);
+}
+
+/* 설명/결과는 무대 위 오버레이로 띄워 몬스터 높이를 확보 */
+.boss-hero-stage .boss-desc {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 3;
+  width: max-content;
+  max-width: 94%;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: rgba(2, 6, 23, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(4px);
+}
+.boss-hero-stage .boss-result-banner {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 4;
+  width: max-content;
+  max-width: 94%;
+  backdrop-filter: blur(4px);
+}
+.boss-float-dmg { z-index: 5; }
+
+/* --- 체력 구간별 몬스터 모습 --- */
+.boss-sprite-img { transition: filter 0.45s ease; }
+.boss-sprite-wrap::before {
+  content: '';
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+  border: 3px dashed rgba(249, 115, 22, 0.75);
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  pointer-events: none;
+}
+.boss-arena[data-phase="enraged"] .boss-sprite-wrap::before {
+  opacity: 0.6;
+  animation: bossAuraSpin 7s linear infinite;
+}
+.boss-arena[data-phase="critical"] .boss-sprite-wrap::before {
+  opacity: 0.9;
+  border-color: rgba(239, 68, 68, 0.9);
+  animation: bossAuraSpin 3.2s linear infinite;
+}
+@keyframes bossAuraSpin { to { transform: rotate(360deg); } }
+
+.boss-arena[data-phase="scratched"] .boss-sprite-img {
+  filter: saturate(0.82) contrast(1.08) brightness(0.96) drop-shadow(0 20px 34px rgba(0, 0, 0, 0.72));
+}
+.boss-arena[data-phase="enraged"] .boss-sprite-img {
+  filter: saturate(1.28) hue-rotate(-12deg) contrast(1.12) drop-shadow(0 0 30px rgba(239, 68, 68, 0.55)) drop-shadow(0 20px 34px rgba(0, 0, 0, 0.72));
+  animation: bossTremble 0.5s ease-in-out infinite;
+}
+.boss-arena[data-phase="critical"] .boss-sprite-img {
+  filter: saturate(0.55) hue-rotate(-18deg) contrast(1.22) brightness(0.88) drop-shadow(0 0 36px rgba(239, 68, 68, 0.75)) drop-shadow(0 20px 34px rgba(0, 0, 0, 0.78));
+  animation: bossTrembleCritical 0.28s ease-in-out infinite;
+}
+@keyframes bossTremble {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  25% { transform: translate(-3px, 1px) rotate(-0.7deg); }
+  75% { transform: translate(3px, -1px) rotate(0.7deg); }
+}
+@keyframes bossTrembleCritical {
+  0%, 100% { transform: translate(0, 4px) rotate(-2deg) scale(0.97); }
+  25% { transform: translate(-5px, 2px) rotate(-3deg) scale(0.97); }
+  75% { transform: translate(5px, 6px) rotate(-1deg) scale(0.97); }
+}
+
+/* 상처(할퀸 자국): 구간이 깊어질수록 진해지고 커진다 */
+.boss-wounds {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.45s ease, transform 0.45s ease;
+  pointer-events: none;
+}
+.boss-wounds i {
+  position: absolute;
+  width: 34%;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #f87171 22%, #dc2626 55%, #7f1d1d 82%, transparent);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.45);
+}
+.boss-wounds i::before,
+.boss-wounds i::after {
+  content: '';
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  height: 100%;
+  border-radius: 999px;
+  background: inherit;
+}
+.boss-wounds i::before { top: -10px; }
+.boss-wounds i::after { top: 10px; }
+.boss-wounds i:nth-child(1) { top: 30%; left: 16%; transform: rotate(-32deg); }
+.boss-wounds i:nth-child(2) { top: 44%; left: 52%; transform: rotate(24deg); }
+.boss-wounds i:nth-child(3) { top: 60%; left: 28%; width: 26%; transform: rotate(-18deg); }
+.boss-arena[data-phase="scratched"] .boss-wounds { opacity: 0.75; }
+.boss-arena[data-phase="enraged"] .boss-wounds { opacity: 0.95; transform: scale(1.06); }
+.boss-arena[data-phase="critical"] .boss-wounds { opacity: 1; transform: scale(1.14); }
+
+.boss-sweat {
+  position: absolute;
+  top: 7%;
+  right: 10%;
+  font-size: clamp(26px, 4vh, 40px);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+.boss-arena[data-phase="scratched"] .boss-sweat,
+.boss-arena[data-phase="critical"] .boss-sweat {
+  opacity: 1;
+  animation: bossSweatBob 0.8s ease-in-out infinite;
+}
+@keyframes bossSweatBob {
+  0%, 100% { transform: translateY(0) rotate(-6deg); }
+  50% { transform: translateY(7px) rotate(6deg); }
+}
+
+/* HP 바 색도 구간을 따라간다 */
+.boss-arena[data-phase="scratched"] .boss-hp-fill {
+  background: linear-gradient(90deg, #f59e0b, #facc15);
+}
+.boss-arena[data-phase="enraged"] .boss-hp-fill {
+  background: linear-gradient(90deg, #dc2626, #f97316);
+}
+.boss-arena[data-phase="critical"] .boss-hp-fill {
+  background: linear-gradient(90deg, #991b1b, #ef4444);
+  animation: bossHpPulse 0.7s ease-in-out infinite;
+}
+.boss-arena[data-phase="victory"] .boss-hp-fill {
+  background: linear-gradient(90deg, #facc15, #fde047);
+}
+@keyframes bossHpPulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.45); }
+}
+.boss-arena[data-phase="scratched"] { border-color: #f59e0b; }
+
+/* 하단: 피드 + 버튼 1줄 */
+.boss-bottom-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.boss-bottom-row .boss-feed {
+  flex: 1 1 260px;
+  justify-content: flex-start;
+  max-height: 36px;
+  overflow: hidden;
+}
+
+/* 선택 썸네일: 투명 캐릭터 + 테마 글로우 */
+.boss-choice-thumb {
+  object-fit: contain;
+  background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--boss-accent, #34d399) 42%, transparent), rgba(2, 6, 23, 0.9) 78%);
+}
+
+@media (max-width: 760px) {
+  #app .boss-raid-room .boss-sprite-wrap { width: min(88vw, 52vh) !important; }
+  #app .boss-raid-room .boss-actions { flex-wrap: wrap; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boss-scene-particles,
+  .boss-arena[data-phase="critical"] .boss-scene::before,
+  .boss-arena[data-phase="enraged"] .boss-sprite-wrap::before,
+  .boss-arena[data-phase="critical"] .boss-sprite-wrap::before,
+  .boss-arena[data-phase="enraged"] .boss-sprite-img,
+  .boss-arena[data-phase="critical"] .boss-sprite-img,
+  .boss-arena[data-phase="scratched"] .boss-sweat,
+  .boss-arena[data-phase="critical"] .boss-sweat,
+  .boss-arena[data-phase="critical"] .boss-hp-fill {
+    animation: none !important;
+  }
+}

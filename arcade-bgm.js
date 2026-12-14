@@ -96,7 +96,10 @@
       const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
       return {
         enabled: raw.enabled !== false,
-        volume: Number.isFinite(Number(raw.volume)) ? Math.max(0, Math.min(100, Number(raw.volume))) : 45,
+        // Number(null) is 0: a missing volume must fall back to 45, not mute.
+        volume: raw.volume == null || raw.volume === '' || !Number.isFinite(Number(raw.volume))
+          ? 45
+          : Math.max(0, Math.min(100, Number(raw.volume))),
         preset: typeof raw.preset === 'string' ? raw.preset : 'auto'
       };
     } catch {
@@ -110,7 +113,11 @@
   }
 
   function isAppMuted() {
-    if (window.dojangAudioSettings?.enabled && !window.dojangAudioSettings.enabled()) return true;
+    // gamefx owns the sound state; a stale aria-pressed/localStorage value
+    // must not keep BGM muted after the user turned sound back on.
+    if (typeof window.dojangAudioSettings?.enabled === 'function') {
+      return !window.dojangAudioSettings.enabled();
+    }
     const btn = document.getElementById('soundToggle');
     if (btn && btn.getAttribute('aria-pressed') === 'false') return true;
     try {
@@ -131,6 +138,9 @@
   let mp3Audio = null;
   let playing = false;
   let previewing = false;
+  let pendingTheme = null; // synth play requested before audio activation
+  let mutedTheme = null; // theme to restart when global sound comes back on
+  let lastSynthGain = null;
 
   function setupAudioGraph(c) {
     const comp = c.createDynamicsCompressor();
@@ -138,6 +148,7 @@
     comp.ratio.value = 4;
     masterGain = c.createGain();
     masterGain.gain.value = computeSynthGain();
+    lastSynthGain = masterGain.gain.value;
     masterGain.connect(comp);
     comp.connect(c.destination);
 
@@ -160,14 +171,18 @@
   }
 
   function ensureAudio() {
-    const shared = typeof window.dojangGetSharedAudioContext === 'function'
-      ? window.dojangGetSharedAudioContext()
-      : null;
+    const hasShared = typeof window.dojangGetSharedAudioContext === 'function';
+    const shared = hasShared ? window.dojangGetSharedAudioContext() : null;
     if (shared && shared.state !== 'closed') {
       if (audioCtx !== shared || !masterGain) {
         audioCtx = shared;
         setupAudioGraph(audioCtx);
       }
+    } else if (hasShared) {
+      // Shared context not created yet (no user activation): do not create a
+      // second, pre-gesture context here — it would stay suspended and the
+      // scheduler would keep playing into it. Caller retries on a gesture.
+      return null;
     } else {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return null;
@@ -207,9 +222,11 @@
     if (masterGain && audioCtx) {
       const now = audioCtx.currentTime;
       const target = computeSynthGain();
+      lastSynthGain = target;
       try {
         masterGain.gain.cancelScheduledValues?.(now);
         masterGain.gain.setValueAtTime?.(target, now);
+        masterGain.gain.value = target;
       } catch {
         try { masterGain.gain.setTargetAtTime(target, now, 0.02); } catch {}
       }
@@ -296,7 +313,7 @@
 
   function startSynth(themeKey) {
     const c = ensureAudio();
-    if (!c) return;
+    if (!c) return false;
     const theme = SYNTH_THEMES[themeKey] || SYNTH_THEMES.race;
     activeTheme = themeKey;
     activeMode = 'synth';
@@ -309,6 +326,18 @@
     stepTimer = setInterval(() => {
       if (!playing || activeMode !== 'synth' || !audioCtx) return;
       if (!cfg.enabled || isAppMuted()) return;
+      // gamefx may have replaced a stuck context: rebuild the graph on the
+      // new one instead of scheduling into the closed/suspended old one.
+      const sharedNow = typeof window.dojangPeekSharedAudioContext === 'function'
+        ? window.dojangPeekSharedAudioContext()
+        : null;
+      if ((sharedNow && sharedNow !== audioCtx) || audioCtx.state === 'closed') {
+        if (!ensureAudio()) return;
+        nextNoteTime = audioCtx.currentTime + 0.04;
+      }
+      // Gain may have been computed as 0 while muted at graph setup; keep it
+      // in step with the current settings instead of staying silent.
+      if (computeSynthGain() !== lastSynthGain) syncGain();
       if (audioCtx.state && audioCtx.state !== 'running') {
         try { audioCtx.resume?.().catch?.(() => {}); } catch {}
         nextNoteTime = audioCtx.currentTime + 0.04;
@@ -330,6 +359,7 @@
         }
       }
     }, 30);
+    return true;
   }
 
   function startMp3(trackKey) {
@@ -352,7 +382,7 @@
     if (cfg.enabled && !isAppMuted()) {
       mp3Audio.play().catch(() => {
         // Fallback to synth if MP3 fails to load/play
-        startSynth('race');
+        if (!startSynth('race')) pendingTheme = 'race';
       });
     }
   }
@@ -378,15 +408,23 @@
   function play(theme = 'race') {
     previewing = false;
     updatePreviewBtn();
-    if (!cfg.enabled || isAppMuted()) { stopInternal(); return; }
+    if (!cfg.enabled || isAppMuted()) { pendingTheme = null; stopInternal(); return; }
     const target = resolveTrack(theme);
     stopInternal();
-    if (target.mode === 'mp3') startMp3(target.key);
-    else startSynth(target.key);
+    if (target.mode === 'mp3') { pendingTheme = null; startMp3(target.key); }
+    else if (!startSynth(target.key)) {
+      // No activated AudioContext yet (e.g. auto-started by a DOM observer):
+      // remember the request and start it on the next user gesture.
+      pendingTheme = theme;
+    } else {
+      pendingTheme = null;
+    }
   }
 
   function stop() {
     previewing = false;
+    pendingTheme = null;
+    mutedTheme = null;
     stopInternal();
     updatePreviewBtn();
   }
@@ -463,6 +501,11 @@
         saveSettings();
         syncUI();
       }
+      if (cfg.volume <= 0) {
+        cfg.volume = 45;
+        saveSettings();
+        syncUI();
+      }
       ensureAudio();
       play('race');
       previewing = true;
@@ -472,8 +515,18 @@
     // Global sound toggle sync
     document.getElementById('soundToggle')?.addEventListener('click', () => {
       setTimeout(() => {
-        if (isAppMuted()) stop();
-        else syncGain();
+        if (isAppMuted()) {
+          if (playing && activeTheme) mutedTheme = activeTheme;
+          previewing = false;
+          stopInternal();
+          updatePreviewBtn();
+        } else if (mutedTheme) {
+          const theme = mutedTheme;
+          mutedTheme = null;
+          play(theme);
+        } else {
+          syncGain();
+        }
       }, 20);
     });
 
@@ -529,6 +582,13 @@
   function unlockBgmOnGesture() {
     if (!cfg.enabled || isAppMuted()) return;
     try { ensureAudio(); } catch {}
+    if (pendingTheme) {
+      const theme = pendingTheme;
+      pendingTheme = null;
+      play(theme);
+      return;
+    }
+    if (playing && activeMode === 'synth') syncGain();
     if (playing && activeMode === 'mp3' && mp3Audio && mp3Audio.paused) {
       try { mp3Audio.play().catch(() => {}); } catch {}
     }

@@ -378,3 +378,246 @@
   background: #0284c7 !important;
   border-color: #38bdf8 !important;
 }
+
+/* ============================================================
+   v36: 큰 트랙 + 도복 캐릭터 달리기 + 아래 칸 축소·1줄 가로 배치
+   (ifirst-upgrade.css의 #app !important 축소 규칙을 더 높은 특이도로 확정)
+   ============================================================ */
+#app .relay-room { max-width: none !important; width: 100%; gap: 10px !important; }
+#app .relay-room .relay-head { padding: 8px 14px !important; }
+#app .relay-room .relay-head h2 { font-size: 21px; }
+#app .relay-room .relay-stadium { padding: 12px 16px 14px !important; gap: 8px !important; }
+#app .relay-room .relay-clock { font-size: clamp(30px, 3.6vw, 42px); line-height: 1.05; }
+#app .relay-room .relay-tracks { gap: 10px !important; }
+#app .relay-room .relay-lane { padding: 8px 14px 10px !important; gap: 4px !important; }
+#app .relay-room .relay-lane-head strong { font-size: 18px !important; }
+#app .relay-room .relay-lane-head b { font-size: 20px !important; }
+#app .relay-room .relay-track-bar { height: clamp(96px, 15vh, 128px) !important; }
+#app .relay-room .relay-track-marks { inset: 0 42px 0 76px !important; }
+#app .relay-room .relay-runner {
+  width: 64px !important;
+  height: 84px !important;
+  font-size: 0 !important;
+}
+#app .relay-room .relay-feed { min-height: 0 !important; }
+#app .relay-room .relay-touch-pad { gap: 8px !important; }
+#app .relay-room .relay-boost-btn {
+  padding: 10px 14px !important;
+  font-size: 16px !important;
+  border-radius: 13px !important;
+  white-space: nowrap;
+}
+#app .relay-room .relay-actions { flex-wrap: nowrap; gap: 8px; }
+#app .relay-room .relay-actions .relay-btn {
+  min-height: 42px !important;
+  padding: 8px 16px !important;
+  font-size: 15px;
+  white-space: nowrap;
+}
+#app .relay-room .relay-settings-bar { margin-top: 0 !important; }
+
+/* --- 트랙 장면: 하늘 + 지면 + 출발선/결승 체크무늬 --- */
+.relay-lane.is-blue {
+  background: linear-gradient(180deg, rgba(37, 99, 235, 0.30), rgba(15, 23, 42, 0.88) 78%);
+}
+.relay-lane.is-red {
+  background: linear-gradient(180deg, rgba(220, 38, 38, 0.30), rgba(15, 23, 42, 0.88) 78%);
+}
+.relay-track-bar {
+  border-radius: 18px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0 26px, transparent 26px 52px) bottom 12px left 0 / 100% 4px no-repeat,
+    linear-gradient(180deg, rgba(125, 211, 252, 0.14) 0%, rgba(15, 23, 42, 0.25) 58%, rgba(120, 72, 32, 0.55) 59%, rgba(69, 40, 18, 0.85) 100%),
+    rgba(2, 6, 23, 0.85);
+}
+.relay-track-bar::before {
+  content: '';
+  position: absolute;
+  left: 68px;
+  top: 8px;
+  bottom: 8px;
+  border-left: 3px dashed rgba(255, 255, 255, 0.55);
+  z-index: 1;
+}
+.relay-track-bar::after {
+  content: '🏁';
+  position: absolute;
+  right: 6px;
+  top: 4px;
+  font-size: 22px;
+  z-index: 2;
+  pointer-events: none;
+}
+.relay-track-marks {
+  align-items: flex-start;
+  padding-top: 6px;
+  color: rgba(226, 232, 240, 0.5);
+}
+.relay-track-fill {
+  top: auto;
+  bottom: 7px;
+  height: 15px;
+  border-radius: 999px;
+  z-index: 1;
+}
+.relay-track-fill.is-blue {
+  background: repeating-linear-gradient(115deg, #2563eb 0 16px, #38bdf8 16px 32px);
+}
+.relay-track-fill.is-red {
+  background: repeating-linear-gradient(115deg, #dc2626 0 16px, #fb7185 16px 32px);
+}
+.relay-stadium[data-status="running"] .relay-track-fill {
+  animation: relayTrailFlow 0.5s linear infinite;
+}
+@keyframes relayTrailFlow {
+  from { background-position: 0 0; }
+  to { background-position: 45px 0; }
+}
+
+/* --- 도복 캐릭터 --- */
+.relay-runner {
+  top: auto;
+  bottom: 4px;
+  transform: none;
+  border-radius: 0;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none;
+  transition: left 0.34s cubic-bezier(.22, 1.2, .36, 1);
+  pointer-events: none;
+}
+.relay-runner.is-blue { color: #2563eb; }
+.relay-runner.is-red { color: #dc2626; }
+.relay-char {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.45));
+}
+.relay-char-shadow { fill: rgba(0, 0, 0, 0.38); }
+.relay-speed-lines { opacity: 0; transition: opacity 0.15s ease; }
+.relay-char-body {
+  transform-box: fill-box;
+  transform-origin: 50% 88%;
+  animation: relayIdleBob 1.7s ease-in-out infinite;
+}
+.relay-limb {
+  transform-box: fill-box;
+  transform-origin: 50% 6%;
+}
+@keyframes relayIdleBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+/* 달리는 중: 팔다리 교차 스윙 + 몸통 바운스/기울기 */
+.relay-stadium[data-status="running"] .relay-char-body {
+  animation: relayRunBob 0.36s ease-in-out infinite;
+}
+.relay-stadium[data-status="running"] .relay-arm-front,
+.relay-stadium[data-status="running"] .relay-leg-back {
+  animation: relaySwingA 0.36s ease-in-out infinite;
+}
+.relay-stadium[data-status="running"] .relay-arm-back,
+.relay-stadium[data-status="running"] .relay-leg-front {
+  animation: relaySwingB 0.36s ease-in-out infinite;
+}
+@keyframes relayRunBob {
+  0%, 100% { transform: translateY(0) rotate(5deg); }
+  50% { transform: translateY(-6px) rotate(7deg); }
+}
+@keyframes relaySwingA {
+  0%, 100% { transform: rotate(30deg); }
+  50% { transform: rotate(-30deg); }
+}
+@keyframes relaySwingB {
+  0%, 100% { transform: rotate(-30deg); }
+  50% { transform: rotate(30deg); }
+}
+/* 전진 순간: 앞으로 쭉 뻗는 대시 + 속도선 */
+.relay-runner.is-dash { animation: relayDashBurst 0.34s ease-out; }
+.relay-runner.is-dash .relay-speed-lines { opacity: 1; }
+@keyframes relayDashBurst {
+  0% { transform: translateX(0) scale(1); }
+  40% { transform: translateX(10px) translateY(-7px) scale(1.14) rotate(4deg); }
+  100% { transform: translateX(0) scale(1); }
+}
+.relay-dust {
+  position: absolute;
+  bottom: 8px;
+  z-index: 2;
+  font-size: 24px;
+  pointer-events: none;
+  animation: relayDustPuff 0.6s ease-out forwards;
+}
+@keyframes relayDustPuff {
+  0% { opacity: 0.95; transform: translate(-6px, 0) scale(0.7); }
+  100% { opacity: 0; transform: translate(-38px, -14px) scale(1.5); }
+}
+/* 종료: 우승 캐릭터 점프, 패배 캐릭터는 축 처짐 */
+.relay-runner.is-winner .relay-char-body { animation: relayWinJump 0.55s ease-in-out infinite; }
+.relay-runner.is-winner .relay-arm-front { animation: relayWinArm 0.55s ease-in-out infinite; }
+.relay-runner.is-loser .relay-char { filter: grayscale(0.55) brightness(0.85) drop-shadow(0 6px 8px rgba(0, 0, 0, 0.45)); }
+.relay-runner.is-loser .relay-char-body { animation: none; transform: rotate(-4deg) translateY(3px); }
+@keyframes relayWinJump {
+  0%, 100% { transform: translateY(0); }
+  45% { transform: translateY(-16px) rotate(-3deg); }
+}
+@keyframes relayWinArm {
+  0%, 100% { transform: rotate(-150deg); }
+  50% { transform: rotate(-118deg); }
+}
+
+/* --- 아래 칸: 피드 + 전진 버튼 + 출발/초기화 1줄 가로 배치 --- */
+.relay-bottom-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+.relay-bottom-bar .relay-feed {
+  flex: 1 1 180px;
+  min-width: 0;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  max-height: 34px;
+}
+.relay-bottom-bar .relay-feed-chip,
+.relay-bottom-bar .relay-feed-empty {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.relay-bottom-bar .relay-touch-pad {
+  display: flex;
+  flex: 0 0 auto;
+}
+.relay-bottom-bar .relay-actions { flex: 0 0 auto; }
+
+/* 설정 바도 얇은 1줄로 */
+.relay-settings-bar {
+  padding: 7px 12px;
+  gap: 6px 14px;
+  border-radius: 13px;
+}
+.relay-setting-label { font-size: 12px; }
+.relay-chip-btn { padding: 5px 10px; font-size: 13px; }
+.relay-preset-row input { width: 56px; padding: 4px 6px; font-size: 13px; }
+.relay-apply-btn { padding: 6px 13px !important; font-size: 13px !important; }
+
+@media (max-width: 980px) {
+  .relay-bottom-bar { flex-wrap: wrap; }
+  .relay-bottom-bar .relay-feed { flex-basis: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .relay-char-body,
+  .relay-limb,
+  .relay-runner.is-dash,
+  .relay-dust,
+  .relay-stadium[data-status="running"] .relay-track-fill {
+    animation: none !important;
+  }
+  .relay-runner { transition: none; }
+}
