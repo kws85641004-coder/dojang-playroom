@@ -39,3 +39,8 @@ test('요일 배너는 큰 컨테이너 없이 장비실처럼 칸이 바로 나
   assert.match(css, /#app \.reference-day-banner,\s*#app \.program-header-wrap \{\s*background: transparent !important;\s*border: 0 !important;/);
   assert.match(css, /#app \.reference-day-tabs,\s*#app \.ml-tools,\s*#app \.sparring-tabs \{\s*background: transparent !important;\s*border: 0 !important;/);
 });
+
+test('배너 텍스트 아래 밑줄이 없고 선택은 배경색으로만 구분한다', () => {
+  assert.match(css, /#app \.reference-tool-nav button::after,[\s\S]*?display: none !important;/);
+  assert.match(css, /border-bottom-width: 1px !important;\s*text-decoration: none !important;/);
+});

@@ -6488,3 +6488,31 @@ body.tv-safe-on .toast { bottom: calc(24px + var(--tv-safe-y, 0px)); }
   padding: 0 !important;
   border-radius: 0 !important;
 }
+
+/* v43 배너 텍스트 아래 밑줄 제거: 선택 상태는 배경/색으로만 구분 */
+#app .reference-tool-nav button::after,
+#app .reference-day-tabs button::after,
+#app .ml-tools button::after,
+#app .sparring-tabs button::after {
+  display: none !important;
+  content: none !important;
+}
+#app .reference-tool-nav button,
+#app .reference-day-tabs button,
+#app .ml-tools button,
+#app .sparring-tabs button {
+  border-bottom-width: 1px !important;
+  text-decoration: none !important;
+}
+#app .reference-tool-nav button,
+#app .reference-day-tabs button,
+#app .ml-tools button,
+#app .sparring-tabs button {
+  border-color: #3a3d52 !important;
+}
+#app .reference-tool-nav button[aria-pressed="true"],
+#app .reference-day-tabs button[aria-pressed="true"],
+#app .ml-tools button[aria-pressed="true"],
+#app .sparring-tabs button[aria-pressed="true"] {
+  border-color: var(--tab, #f7f5ed) !important;
+}
