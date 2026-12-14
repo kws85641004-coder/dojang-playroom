@@ -236,6 +236,10 @@
       });
       tone(1318.5, 0.26, 'sine', 0.24, 0.34);
       tone(1567.98, 0.30, 'sine', 0.30, 0.32);
+    } else if (kind === 'fanfare') {
+      [[523.25, 0, 0.11], [659.25, 0.09, 0.11], [783.99, 0.18, 0.12], [1046.5, 0.27, 0.34], [1318.5, 0.31, 0.34], [1567.98, 0.36, 0.38]].forEach(([f, d, dur], idx) => {
+        tone(f, dur, idx >= 4 ? 'sine' : 'triangle', d, idx >= 3 ? 0.46 : 0.42);
+      });
     } else if (kind === 'rouletteTick') {
       tone(1180, 0.028, 'triangle', 0, 0.22);
     } else if (kind === 'bombBoom') {

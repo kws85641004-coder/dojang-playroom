@@ -362,27 +362,31 @@
   }
   function playKickBuzzer(force) {
     if (!force && !audioAllowed()) return;
+    const scale = fxGainScale(); if (!force && scale <= 0) return;
     const ctx = getCtx(); if (!ctx) return;
-    const v = 0.45 * Math.max(0.5, fxGainScale()), t = ctx.currentTime + 0.005;
+    const v = 0.45 * (force ? Math.max(0.5, scale) : scale), t = ctx.currentTime + 0.005;
     tone(ctx, 'square', 1760, 1720, t, 0.13, v);
     tone(ctx, 'sawtooth', 880, 860, t, 0.13, v * 0.55);
   }
   function playStepCompleteChime() {
     if (!audioAllowed()) return;
+    const scale = fxGainScale(); if (scale <= 0) return;
     const ctx = getCtx(); if (!ctx) return;
-    const v = 0.35 * Math.max(0.5, fxGainScale()), t = ctx.currentTime + 0.01;
+    const v = 0.35 * scale, t = ctx.currentTime + 0.01;
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(ctx, 'triangle', f, f, t + i * 0.09, 0.24, v));
   }
   function playDodgeDealSound() {
     if (!audioAllowed()) return;
+    const scale = fxGainScale(); if (scale <= 0) return;
     const ctx = getCtx(); if (!ctx) return;
-    const v = 0.28 * Math.max(0.5, fxGainScale()), t = ctx.currentTime + 0.01;
+    const v = 0.28 * scale, t = ctx.currentTime + 0.01;
     [0, 0.1, 0.2].forEach((offset, i) => tone(ctx, 'triangle', 360 + i * 110, 740 + i * 140, t + offset, 0.11, v));
   }
   function playDodgePickSound(tier) {
     if (!audioAllowed()) return;
+    const scale = fxGainScale(); if (scale <= 0) return;
     const ctx = getCtx(); if (!ctx) return;
-    const v = 0.34 * Math.max(0.5, fxGainScale()), t = ctx.currentTime + 0.005;
+    const v = 0.34 * scale, t = ctx.currentTime + 0.005;
     if (tier === 'legend') {
       tone(ctx, 'sawtooth', 140, 70, t, 0.28, v * 0.85);
       [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(ctx, 'triangle', f, f * 1.01, t + i * 0.055, 0.32, v));
@@ -394,8 +398,9 @@
   }
   function playDodgeConfirmSound(tier) {
     if (!audioAllowed()) return;
+    const scale = fxGainScale(); if (scale <= 0) return;
     const ctx = getCtx(); if (!ctx) return;
-    const v = 0.42 * Math.max(0.5, fxGainScale()), t = ctx.currentTime + 0.01;
+    const v = 0.42 * scale, t = ctx.currentTime + 0.01;
     tone(ctx, 'square', 160, 58, t, 0.34, v * 0.8);
     const notes = tier === 'legend' ? [523.25, 659.25, 783.99, 1046.5, 1567.98] : [440, 554.37, 659.25, 880];
     notes.forEach((f, i) => tone(ctx, 'triangle', f, f, t + 0.05 + i * 0.075, 0.45, v));
