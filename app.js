@@ -108,6 +108,7 @@ const state={
   draftChoiceIds: [],
   dodgeRevealedIds: [],
   dodgeJustFlippedId: null,
+  dodgeJustSelectedId: null,
   dodgeShuffling: false,
   dodgeEditorOpen: false,
   editingPowerId: null,
@@ -1059,6 +1060,7 @@ function rollThreeChoices(withShuffleAnim=false){
   state.draftChoiceIds = src.slice(0,3).map(x=>x.id);
   state.dodgeRevealedIds = [];
   state.dodgeJustFlippedId = null;
+  state.dodgeJustSelectedId = null;
   state.currentPowerId = null;
   state.dodgeShuffling = Boolean(withShuffleAnim);
 }
@@ -1223,10 +1225,13 @@ function renderRoyFridayDodge(){
   state.dodgeShuffling = false;
   const justFlippedId = state.dodgeJustFlippedId;
   state.dodgeJustFlippedId = null;
-  r.innerHTML=`${showBar?fridaySubbarHtml('dodge'):''}<section class="roy-friday-dodge dp-lab"><header class="dodge-ready-heading"><div><h2 class="roy-power-heading">능력 피구</h2><p class="roy-power-intro">뒤집힌 능력 카드 중 하나를 눌러 이번 판 능력을 뽑아 보세요!</p></div><button type="button" id="openPowerEditorBtn">능력 편집</button></header>
+  const justSelectedId = state.dodgeJustSelectedId;
+  state.dodgeJustSelectedId = null;
+  const hasRevealed = state.dodgeRevealedIds.length > 0;
+  r.innerHTML=`${showBar?fridaySubbarHtml('dodge'):''}<section class="roy-friday-dodge dp-lab"><header class="dodge-ready-heading"><div><h2 class="roy-power-heading">능력 피구</h2><p class="roy-power-intro">카드를 뒤집어 능력을 확인한 뒤, 원하는 카드를 한 번 더 눌러 이번 판 능력을 확정하세요!</p></div><button type="button" id="openPowerEditorBtn">능력 편집</button></header>
     <div class="dodge-ready-controls"><button type="button" id="rerollThreeBtn">🃏 3가지 다시 뽑기</button><label for="dodgeSecInput">경기 시간 <span><input id="dodgeSecInput" type="number" min="5" max="999" value="${state.dodgeTimerSec}"> 초</span></label>${timerVoiceToggleButtonHtml()}<button type="button" id="dodgeStartBtn">피구 시작 →</button></div>
-    <div class="dp-hand ${shuffling ? 'is-shuffling-hand' : ''}">${threeCards.map((item,i)=>{const isRevealed=state.dodgeRevealedIds.includes(item.id);const isSelected=chosenPower && item.id===chosenPower.id;return window.DodgeCardFace.powerCard(item,i,{faceDown:!isRevealed,shuffling,justFlipped:justFlippedId===item.id,selected:Boolean(isSelected),choiceAttribute:'data-pick-draft',choiceValue:item.id,scopeLabel:'양팀 공통',backLabel:`능력 카드 ${i+1}`,number:isSelected?'✦ 선택된 능력':'능력 카드'});}).join('')}</div>
-    <p class="dodge-chosen-caption">${chosenPower ? `이번 판의 능력 <b>${esc(chosenPower.name)}</b><span>${esc(chosenPower.desc)}</span>` : `<b>뒤집힌 카드를 터치해 능력을 뽑아 주세요!</b><span>원하는 카드를 누르면 뒤집히면서 이번 판의 공통 능력이 정해져요.</span>`}</p></section>`;
+    <div class="dp-hand ${shuffling ? 'is-shuffling-hand' : ''} ${chosenPower ? 'has-selected' : ''}">${threeCards.map((item,i)=>{const isRevealed=state.dodgeRevealedIds.includes(item.id);const isSelected=Boolean(chosenPower && item.id===chosenPower.id);return window.DodgeCardFace.powerCard(item,i,{faceDown:!isRevealed,shuffling,justFlipped:justFlippedId===item.id,justSelected:isSelected && justSelectedId===item.id,selected:isSelected,choiceAttribute:'data-pick-draft',choiceValue:item.id,scopeLabel:'양팀 공통',backLabel:`능력 카드 ${i+1}`,number:isSelected?'👑 선택 확정':'능력 카드',action:isSelected?'✦ 이번 판 능력 확정 ✦':'이 능력 선택하기 →'});}).join('')}</div>
+    <p class="dodge-chosen-caption">${chosenPower ? `이번 판의 능력 <b>${esc(chosenPower.name)}</b><span>${esc(chosenPower.desc)}</span>` : hasRevealed ? `<b>마음에 드는 능력 카드를 한 번 더 눌러 선택해 주세요!</b><span>공개된 카드를 누르면 화려한 연출과 함께 이번 판의 공통 능력으로 확정돼요.</span>` : `<b>뒤집힌 카드를 터치해 능력을 확인해 주세요!</b><span>카드를 뒤집어 능력을 확인한 뒤, 원하는 카드를 다시 눌러 선택해요.</span>`}</p></section>`;
   if(showBar) wireFridaySubbar(r);
   window.syncTimerVoiceControls?.();
 
@@ -1240,8 +1245,10 @@ function renderRoyFridayDodge(){
     if(state.dodgePlaying||state.dodgeTimerRunning||state.dodgeTimerPreparing)return;
     state.dodgeTimerSec=Math.max(5,Math.min(999,Number($('#dodgeSecInput')?.value)||state.dodgeTimerSec));
     if(!state.currentPowerId && state.draftChoiceIds.length){
-      const autoId = state.draftChoiceIds[Math.floor(Math.random()*state.draftChoiceIds.length)];
-      state.dodgeRevealedIds = [autoId];
+      const pool = state.dodgeRevealedIds.filter(id => state.draftChoiceIds.includes(id));
+      const pickPool = pool.length ? pool : state.draftChoiceIds;
+      const autoId = pickPool[Math.floor(Math.random()*pickPool.length)];
+      if(!state.dodgeRevealedIds.includes(autoId)) state.dodgeRevealedIds.push(autoId);
       state.currentPowerId = autoId;
     }
     startDodgeMatch();
@@ -1255,11 +1262,11 @@ function renderRoyFridayDodge(){
         state.dodgeRevealedIds.push(pickedId);
         state.dodgeJustFlippedId = pickedId;
         window.playGameSound?.('cardFlip');
-        setTimeout(() => window.playGameSound?.('cardJoy'), 160);
       } else {
+        state.currentPowerId = pickedId;
+        state.dodgeJustSelectedId = pickedId;
         window.playGameSound?.('cardJoy');
       }
-      state.currentPowerId = pickedId;
       renderRoyFridayDodge();
     };
   });

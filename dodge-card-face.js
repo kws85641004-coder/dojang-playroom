@@ -23,7 +23,7 @@
     }
     const action = options.action || (selected ? '선택한 능력' : '이 능력 선택하기 →');
     const scope = options.scopeLabel || root.DodgeDeck.scopeLabel(record.scope);
-    return `<button type="button" class="dp-card dp-power-${tier.className}${selected ? ' is-selected' : ''}${options.justFlipped ? ' is-just-flipped' : ''}" style="--dc-i:${i}" ${attribute}="${escape(value)}" aria-pressed="${selected}"${options.disabled ? ' disabled' : ''}>
+    return `<button type="button" class="dp-card dp-power-${tier.className}${selected ? ' is-selected' : ''}${options.justFlipped ? ' is-just-flipped' : ''}${options.justSelected ? ' is-just-selected' : ''}" style="--dc-i:${i}" ${attribute}="${escape(value)}" aria-pressed="${selected}"${options.disabled ? ' disabled' : ''}>
       <span class="dp-card-cap"><span class="dp-tier-badge">${escape(tier.label)}</span>${options.number == null ? '' : `<span class="dp-card-number">${escape(options.number)}</span>`}</span>
       <strong class="dp-card-title">${escape(record.name)}</strong>
       <span class="dp-card-description">${escape(record.desc || record.description || '능력 설명을 입력해 주세요.')}</span>

@@ -339,18 +339,30 @@ test('Live Chromium E2E: all 10 classroom upgrades on tablet (1280x800) and phon
     assert.equal(dodgeBefore.faceDown, 3);
     assert.equal(dodgeBefore.hasVoiceBtn, true);
 
-    // Click first card -> flips face-up & selected
+    // Click first card once -> flips face-up without selecting; click again -> confirms selection
     await cdp.evalJs(`(() => { document.querySelector('.dp-hand [data-pick-draft]')?.click(); })()`);
     await delay(350);
-    const dodgeAfter = await cdp.evalJs(`(() => {
+    const dodgeAfterFlip = await cdp.evalJs(`(() => {
       const cards = [...document.querySelectorAll('.dp-hand [data-pick-draft]')];
       return {
         selected: cards.filter(c => c.classList.contains('is-selected')).length,
         faceDown: cards.filter(c => c.classList.contains('is-facedown')).length
       };
     })()`);
-    assert.equal(dodgeAfter.selected, 1);
-    assert.equal(dodgeAfter.faceDown, 2);
+    assert.equal(dodgeAfterFlip.selected, 0);
+    assert.equal(dodgeAfterFlip.faceDown, 2);
+
+    await cdp.evalJs(`(() => { document.querySelector('.dp-hand [data-pick-draft]')?.click(); })()`);
+    await delay(350);
+    const dodgeAfterSelect = await cdp.evalJs(`(() => {
+      const cards = [...document.querySelectorAll('.dp-hand [data-pick-draft]')];
+      return {
+        selected: cards.filter(c => c.classList.contains('is-selected')).length,
+        faceDown: cards.filter(c => c.classList.contains('is-facedown')).length
+      };
+    })()`);
+    assert.equal(dodgeAfterSelect.selected, 1);
+    assert.equal(dodgeAfterSelect.faceDown, 2);
 
     // 4. Charades: reset button & 3-round exclusion
     await cdp.evalJs(`window.openClassroomDay('금요일')`);

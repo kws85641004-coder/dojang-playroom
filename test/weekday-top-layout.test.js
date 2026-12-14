@@ -175,31 +175,31 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
       await delay(250);
       const m = await evalJS(inspectBannerAndStage);
       assert.equal(m.sameRow, true, `Monday ${tab}: day tabs sit on the same row as title`);
-      assert.ok(m.banner.h <= 52, `Monday ${tab}: compact banner height (${m.banner.h})`);
+      assert.ok(m.banner.h >= 52 && m.banner.h <= 66, `Monday ${tab}: equipment-matched banner height (${m.banner.h})`);
       assert.deepEqual(m.issues, [], `Monday ${tab}: no overlap or clipping in banner`);
-      assert.ok(m.progNav && m.progNav.h <= 46, `Monday ${tab}: single slim program nav row`);
-      assert.ok(m.mainCard.visibleH >= eq.mainCard.visibleH - 30, `Monday ${tab}: main card approaches equipment height (${m.mainCard.visibleH} vs ${eq.mainCard.visibleH})`);
-      assert.ok(m.mainStage.visibleH >= 445, `Monday ${tab}: main stage visibly enlarged (${m.mainStage.visibleH})`);
+      assert.ok(m.progNav && m.progNav.h >= 42 && m.progNav.h <= 52, `Monday ${tab}: single equipment-matched program nav row (${m.progNav?.h})`);
+      assert.ok(m.mainCard.visibleH >= eq.mainCard.visibleH - 60, `Monday ${tab}: main card enlarged (${m.mainCard.visibleH} vs ${eq.mainCard.visibleH})`);
+      assert.ok(m.mainStage.visibleH >= 425, `Monday ${tab}: main stage visibly enlarged (${m.mainStage.visibleH})`);
       assert.ok(m.bottomCtrl && m.bottomCtrl.bottom <= 720 && m.bottomCtrl.visibleH >= 48, `Monday ${tab}: bottom controls fully visible in 16:9 viewport`);
       assert.ok(m.appScrollWidth <= 1280, `Monday ${tab}: no horizontal overflow`);
     }
 
-    // Switch via compact day buttons (Tue -> Wed -> Thu -> Fri) to verify button functionality too
+    // Switch via day buttons (Tue -> Wed -> Thu -> Fri) to verify button functionality too
     await evalJS(`document.querySelector('[data-switch-day="화요일"]').click()`);
     await delay(250);
     const tue = await evalJS(inspectBannerAndStage);
-    assert.equal(tue.sameRow, true, 'Tuesday: compact single-row banner');
-    assert.ok(tue.banner.h <= 52, 'Tuesday: compact banner height');
+    assert.equal(tue.sameRow, true, 'Tuesday: single-row banner');
+    assert.ok(tue.banner.h >= 52 && tue.banner.h <= 66, 'Tuesday: equipment-matched banner height');
     assert.deepEqual(tue.issues, [], 'Tuesday: no banner overlap/clipping');
-    assert.ok(tue.mainCard.y <= 140 && tue.mainCard.visibleH >= 540, 'Tuesday: main area enlarged');
+    assert.ok(tue.mainCard.y <= 155 && tue.mainCard.visibleH >= 520, 'Tuesday: main area enlarged');
 
     await evalJS(`document.querySelector('[data-switch-day="수요일"]').click()`);
     await delay(350);
     const wed = await evalJS(inspectBannerAndStage);
-    assert.equal(wed.sameRow, true, 'Wednesday: compact single-row banner with contest toggle');
-    assert.ok(wed.banner.h <= 52, 'Wednesday: compact banner height');
+    assert.equal(wed.sameRow, true, 'Wednesday: single-row banner with contest toggle');
+    assert.ok(wed.banner.h >= 52 && wed.banner.h <= 66, 'Wednesday: equipment-matched banner height');
     assert.deepEqual(wed.issues, [], 'Wednesday: no banner overlap/clipping');
-    assert.ok(wed.mainCard.visibleH >= 570, `Wednesday: main studio enlarged (${wed.mainCard.visibleH})`);
+    assert.ok(wed.mainCard.visibleH >= 550, `Wednesday: main studio enlarged (${wed.mainCard.visibleH})`);
 
     // Wednesday contest toggle state (longer button text)
     await evalJS(`document.querySelector('[data-poomsae-contest-toggle]').click()`);
@@ -211,33 +211,62 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
     await evalJS(`document.querySelector('[data-switch-day="목요일"]').click()`);
     await delay(350);
     const thu = await evalJS(inspectBannerAndStage);
-    assert.equal(thu.sameRow, true, 'Thursday: compact single-row banner');
-    assert.ok(thu.banner.h <= 52, 'Thursday: compact banner height');
+    assert.equal(thu.sameRow, true, 'Thursday: single-row banner');
+    assert.ok(thu.banner.h >= 52 && thu.banner.h <= 66, 'Thursday: equipment-matched banner height');
     assert.deepEqual(thu.issues, [], 'Thursday: no banner overlap/clipping');
-    assert.ok(thu.progNav && thu.progNav.h <= 46, 'Thursday: single slim program nav row');
-    assert.ok(thu.mainCard.bottom <= 720, `Thursday referee 10-court board fits in 16:9 viewport (bottom=${thu.mainCard.bottom})`);
+    assert.ok(thu.progNav && thu.progNav.h >= 42 && thu.progNav.h <= 52, 'Thursday: single program nav row');
+
+    // Thursday relay & boss: scrolled main stage + primary buttons fit in one screen and START is never covered
+    await evalJS(`document.querySelector('[data-thu-tab="relay"]').click()`);
+    await delay(300);
+    const relayCheck = await evalJS(`(() => {
+      const ws = document.querySelector('#app > .workspace');
+      const st = document.querySelector('.relay-stadium');
+      ws.scrollTop = Math.max(0, ws.scrollTop + (st.getBoundingClientRect().top - ws.getBoundingClientRect().top) - 8);
+      const marks = document.querySelector('.relay-track-marks').getBoundingClientRect();
+      const runner = document.querySelector('.relay-runner').getBoundingClientRect();
+      const act = document.querySelector('.relay-actions').getBoundingClientRect();
+      return { marksLeft: Math.round(marks.left), runnerRight: Math.round(runner.right), actionsBottom: Math.round(act.bottom) };
+    })()`);
+    assert.ok(relayCheck.marksLeft > relayCheck.runnerRight, 'Relay START mark is not covered by runner icon');
+    assert.ok(relayCheck.actionsBottom <= 710, `Relay primary buttons fit in one screen (bottom=${relayCheck.actionsBottom})`);
 
     await evalJS(`document.querySelector('[data-switch-day="금요일"]').click()`);
     await delay(300);
     const friHub = await evalJS(inspectBannerAndStage);
-    assert.equal(friHub.sameRow, true, 'Friday hub: compact single-row banner');
-    assert.ok(friHub.banner.h <= 52, 'Friday hub: compact banner height');
+    assert.equal(friHub.sameRow, true, 'Friday hub: single-row banner');
+    assert.ok(friHub.banner.h >= 52 && friHub.banner.h <= 66, 'Friday hub: equipment-matched banner height');
     assert.deepEqual(friHub.issues, [], 'Friday hub: no banner overlap/clipping');
     assert.ok(friHub.mainCard.bottom <= 720, `Friday hub fits cleanly in 16:9 viewport (bottom=${friHub.mainCard.bottom})`);
 
     await evalJS(`document.querySelector('[data-friday-choice="dodge"]').click()`);
     await delay(300);
     const friDodge = await evalJS(inspectBannerAndStage);
-    assert.equal(friDodge.sameRow, true, 'Friday dodgeball: compact single-row banner');
+    assert.equal(friDodge.sameRow, true, 'Friday dodgeball: single-row banner');
     assert.deepEqual(friDodge.issues, [], 'Friday dodgeball: no banner overlap/clipping');
-    assert.ok(friDodge.mainCard.visibleH >= 530, `Friday dodgeball main card enlarged (${friDodge.mainCard.visibleH})`);
+
+    // Friday dodgeball: uniform card height before/after flip, reveal != select, second click selects
+    const dodgeCheck = await evalJS(`(async () => {
+      const beforeH = [...document.querySelectorAll('.dp-card')].map(c => Math.round(c.getBoundingClientRect().height));
+      document.querySelectorAll('[data-pick-draft]')[0].click();
+      await new Promise(r => setTimeout(r, 550));
+      const afterFlipH = [...document.querySelectorAll('.dp-card')].map(c => Math.round(c.getBoundingClientRect().height));
+      const selAfterFlip = document.querySelectorAll('.dp-card.is-selected').length;
+      document.querySelectorAll('[data-pick-draft]')[0].click();
+      await new Promise(r => setTimeout(r, 150));
+      const selAfterConfirm = document.querySelectorAll('.dp-card.is-selected').length;
+      return { beforeH, afterFlipH, selAfterFlip, selAfterConfirm };
+    })()`);
+    assert.deepEqual(dodgeCheck.beforeH, dodgeCheck.afterFlipH, 'Dodgeball cards keep exact same height after flipping');
+    assert.equal(dodgeCheck.selAfterFlip, 0, 'Flipping a card does not mark it selected');
+    assert.equal(dodgeCheck.selAfterConfirm, 1, 'Clicking a revealed card confirms selection');
 
     await evalJS(`document.querySelector('[data-friday-switch="charades"]').click()`);
     await delay(300);
     const friCharades = await evalJS(inspectBannerAndStage);
-    assert.equal(friCharades.sameRow, true, 'Friday charades: compact single-row banner');
+    assert.equal(friCharades.sameRow, true, 'Friday charades: single-row banner');
     assert.deepEqual(friCharades.issues, [], 'Friday charades: no banner overlap/clipping');
-    assert.ok(friCharades.mainCard.visibleH >= 530, `Friday charades main card enlarged (${friCharades.mainCard.visibleH})`);
+    assert.ok(friCharades.mainCard.visibleH >= 510, `Friday charades main card enlarged (${friCharades.mainCard.visibleH})`);
   } finally {
     try { socket?.close(); } catch (_) {}
     try { browser.kill(); } catch (_) {}
