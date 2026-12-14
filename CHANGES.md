@@ -1,3 +1,22 @@
+# v35 변경 내역 (2026-12-14, `?v=20261214-if54`)
+
+## 갤럭시 탭 S7+ 삼성 브라우저 효과음·배경음·음성안내 무음 원인 전수 수정
+1. **단일 공유 `AudioContext` 통합 및 제스처 하드웨어 언락 (`gamefx.js`, `arcade-bgm.js`, `ifirst-upgrade.js`, `charades-game.js`, `index.html`)**
+   - 앱 전체에서 5개 `AudioContext`를 제각각 열어 안드로이드·삼성 브라우저 오디오 자동재생 잠금에 걸리던 구조를 `window.dojangGetSharedAudioContext()` 단일 컨텍스트로 통합.
+   - `pointerdown`/`touchstart`/`touchend`/`keydown` 첫 사용자 터치 시 무음 1샘플 버퍼 재생 + `resume()`으로 하드웨어 오디오를 확실히 열고, `'suspended'`/`'interrupted'` 상태에서 음표를 버리지 않고 `resume()` 완료 뒤 재생하도록 `withRunningAudio()` 적용.
+   - `silence()` 직후 `applyAudioGains()`가 `cancelScheduledValues` + `setValueAtTime`으로 즉시 게인을 복구해 짧은 클릭음·알림음이 먹히지 않도록 수정.
+2. **배경음(BGM) 설정 키 불일치·정지 버그·볼륨 수정 (`arcade-bgm.js`)**
+   - `SOUND_KEY` 오타(`dojang_sound_v1` → `dojang-sound`)를 수정하고 `window.dojangAudioSettings.enabled()`와 동기화.
+   - `AudioContext`가 `suspended`일 때 신스 루프의 `nextNoteTime`이 영구 정지하거나 복귀 시 음이 몰려 터지던 버그 수정, 탭 복귀(`visibilitychange`)·터치 시 신스/MP3 자동 재개 추가, 태블릿 스피커 기준 신스·MP3 기본 출력 보정.
+3. **음성안내(TTS) 삼성 브라우저 삼킴·일시정지·비활성화 해결 (`gamefx.js`, `poomsae-study.js`, `index.html`)**
+   - 재생 중이 아닐 때 불필요하게 `speechSynthesis.cancel()`을 호출해 직후 `speak()`가 안드로이드 TTS에서 삼켜지던 버그 수정.
+   - 신뢰 사용자 터치 1회 시 `speechSynthesis` 워밍업, `synth.paused` 시 `synth.resume()` 호출, 네트워크 전용 보이스 강제 선택 방지(로컬·기본 한국어 음성 우선), 오류 시 번들 WAV(`/assets/audio/ready.wav`, `go.wav`, `end.wav`) 자동 폴백, 음성 목록 지연 로드 시에도 `#testSpeechBtn` 비활성화 해제.
+   - 설정창 테스트 버튼(`효과음 들어보기`, `음성 안내 들어보기`, `🎵 BGM 미리 듣기`) 클릭 시 전체 음소거 상태여도 자동 해제 후 즉시 소리 재생.
+4. **캐시 버전 동기화 (`index.html`, `test/poomsae-photo-cache.test.js`)**
+   - `?v=20261214-if54` 적용. `annual-timeline.js`·`server.js` 미수정.
+
+---
+
 # v34 변경 내역 (2026-12-14, `?v=20261214-if53`)
 
 ## 목요일 겨루기 심판 전광판 — 시간과 1~10경기장 스코어 한 화면 동시 표시

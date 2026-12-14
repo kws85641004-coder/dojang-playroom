@@ -340,14 +340,31 @@
   }
   function getCtx() {
     try {
+      if (typeof window.dojangGetSharedAudioContext === 'function') {
+        const shared = window.dojangGetSharedAudioContext();
+        if (shared && shared.state !== 'closed') {
+          fxCtx = shared;
+          return fxCtx;
+        }
+      }
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return null;
       if (!fxCtx || fxCtx.state === 'closed') fxCtx = new Ctx();
-      if (fxCtx.state === 'suspended') fxCtx.resume();
+      if (fxCtx.state === 'suspended' || fxCtx.state === 'interrupted') fxCtx.resume().catch(() => {});
       return fxCtx;
     } catch (_) { return null; }
   }
+  function withRunningCtx(fn) {
+    const ctx = getCtx();
+    if (!ctx) return;
+    if (ctx.state && ctx.state !== 'running' && typeof ctx.resume === 'function') {
+      ctx.resume().then(() => { try { fn(ctx); } catch (_) {} }).catch(() => {});
+      return;
+    }
+    try { fn(ctx); } catch (_) {}
+  }
   document.addEventListener('pointerdown', getCtx, { passive: true });
+  document.addEventListener('touchstart', getCtx, { passive: true });
 
   function tone(ctx, type, freqStart, freqEnd, startAt, dur, vol) {
     const osc = ctx.createOscillator(), g = ctx.createGain();
@@ -363,47 +380,52 @@
   function playKickBuzzer(force) {
     if (!force && !audioAllowed()) return;
     const scale = fxGainScale(); if (!force && scale <= 0) return;
-    const ctx = getCtx(); if (!ctx) return;
-    const v = 0.45 * (force ? Math.max(0.5, scale) : scale), t = ctx.currentTime + 0.005;
-    tone(ctx, 'square', 1760, 1720, t, 0.13, v);
-    tone(ctx, 'sawtooth', 880, 860, t, 0.13, v * 0.55);
+    withRunningCtx(ctx => {
+      const v = 0.45 * (force ? Math.max(0.5, scale) : scale), t = ctx.currentTime + 0.005;
+      tone(ctx, 'square', 1760, 1720, t, 0.13, v);
+      tone(ctx, 'sawtooth', 880, 860, t, 0.13, v * 0.55);
+    });
   }
   function playStepCompleteChime() {
     if (!audioAllowed()) return;
     const scale = fxGainScale(); if (scale <= 0) return;
-    const ctx = getCtx(); if (!ctx) return;
-    const v = 0.35 * scale, t = ctx.currentTime + 0.01;
-    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(ctx, 'triangle', f, f, t + i * 0.09, 0.24, v));
+    withRunningCtx(ctx => {
+      const v = 0.35 * scale, t = ctx.currentTime + 0.01;
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(ctx, 'triangle', f, f, t + i * 0.09, 0.24, v));
+    });
   }
   function playDodgeDealSound() {
     if (!audioAllowed()) return;
     const scale = fxGainScale(); if (scale <= 0) return;
-    const ctx = getCtx(); if (!ctx) return;
-    const v = 0.28 * scale, t = ctx.currentTime + 0.01;
-    [0, 0.1, 0.2].forEach((offset, i) => tone(ctx, 'triangle', 360 + i * 110, 740 + i * 140, t + offset, 0.11, v));
+    withRunningCtx(ctx => {
+      const v = 0.28 * scale, t = ctx.currentTime + 0.01;
+      [0, 0.1, 0.2].forEach((offset, i) => tone(ctx, 'triangle', 360 + i * 110, 740 + i * 140, t + offset, 0.11, v));
+    });
   }
   function playDodgePickSound(tier) {
     if (!audioAllowed()) return;
     const scale = fxGainScale(); if (scale <= 0) return;
-    const ctx = getCtx(); if (!ctx) return;
-    const v = 0.34 * scale, t = ctx.currentTime + 0.005;
-    if (tier === 'legend') {
-      tone(ctx, 'sawtooth', 140, 70, t, 0.28, v * 0.85);
-      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(ctx, 'triangle', f, f * 1.01, t + i * 0.055, 0.32, v));
-    } else if (tier === 'epic') {
-      [440, 554.37, 659.25, 880].forEach((f, i) => tone(ctx, 'triangle', f, f, t + i * 0.05, 0.24, v));
-    } else {
-      [523.25, 659.25, 783.99].forEach((f, i) => tone(ctx, 'sine', f, f, t + i * 0.045, 0.18, v));
-    }
+    withRunningCtx(ctx => {
+      const v = 0.34 * scale, t = ctx.currentTime + 0.005;
+      if (tier === 'legend') {
+        tone(ctx, 'sawtooth', 140, 70, t, 0.28, v * 0.85);
+        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(ctx, 'triangle', f, f * 1.01, t + i * 0.055, 0.32, v));
+      } else if (tier === 'epic') {
+        [440, 554.37, 659.25, 880].forEach((f, i) => tone(ctx, 'triangle', f, f, t + i * 0.05, 0.24, v));
+      } else {
+        [523.25, 659.25, 783.99].forEach((f, i) => tone(ctx, 'sine', f, f, t + i * 0.045, 0.18, v));
+      }
+    });
   }
   function playDodgeConfirmSound(tier) {
     if (!audioAllowed()) return;
     const scale = fxGainScale(); if (scale <= 0) return;
-    const ctx = getCtx(); if (!ctx) return;
-    const v = 0.42 * scale, t = ctx.currentTime + 0.01;
-    tone(ctx, 'square', 160, 58, t, 0.34, v * 0.8);
-    const notes = tier === 'legend' ? [523.25, 659.25, 783.99, 1046.5, 1567.98] : [440, 554.37, 659.25, 880];
-    notes.forEach((f, i) => tone(ctx, 'triangle', f, f, t + 0.05 + i * 0.075, 0.45, v));
+    withRunningCtx(ctx => {
+      const v = 0.42 * scale, t = ctx.currentTime + 0.01;
+      tone(ctx, 'square', 160, 58, t, 0.34, v * 0.8);
+      const notes = tier === 'legend' ? [523.25, 659.25, 783.99, 1046.5, 1567.98] : [440, 554.37, 659.25, 880];
+      notes.forEach((f, i) => tone(ctx, 'triangle', f, f, t + 0.05 + i * 0.075, 0.45, v));
+    });
   }
 
   /* =========================================================

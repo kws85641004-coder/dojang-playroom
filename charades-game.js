@@ -149,10 +149,17 @@
   let sfxCtx = null;
   function getAudioCtx() {
     try {
+      if (typeof global.dojangGetSharedAudioContext === 'function') {
+        const shared = global.dojangGetSharedAudioContext();
+        if (shared && shared.state !== 'closed') {
+          sfxCtx = shared;
+          return sfxCtx;
+        }
+      }
       const Ctx = global.AudioContext || global.webkitAudioContext;
       if (!Ctx) return null;
       if (!sfxCtx || sfxCtx.state === 'closed') sfxCtx = new Ctx();
-      if (sfxCtx.state === 'suspended') sfxCtx.resume().catch(() => {});
+      if (sfxCtx.state === 'suspended' || sfxCtx.state === 'interrupted') sfxCtx.resume().catch(() => {});
       return sfxCtx;
     } catch (_) {
       return null;
@@ -160,6 +167,7 @@
   }
 
   function isSoundEnabled() {
+    if (global.dojangAudioSettings?.enabled && !global.dojangAudioSettings.enabled()) return false;
     const btn = document.getElementById('soundToggle');
     return !btn || btn.getAttribute('aria-pressed') !== 'false';
   }
@@ -171,11 +179,7 @@
     return Math.min(1.4, (clamped / 100) * 0.45);
   }
 
-  function playTone(freq, startOffset, duration, type = 'triangle', peak = 0.5, slideTo = null) {
-    if (!isSoundEnabled()) return;
-    const ctx = getAudioCtx();
-    const scale = effectGainScale();
-    if (!ctx || scale <= 0) return;
+  function scheduleTone(ctx, freq, startOffset, duration, type, peak, slideTo, scale) {
     const now = ctx.currentTime + startOffset;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -189,6 +193,21 @@
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + duration + 0.02);
+  }
+
+  function playTone(freq, startOffset, duration, type = 'triangle', peak = 0.5, slideTo = null) {
+    if (!isSoundEnabled()) return;
+    const ctx = getAudioCtx();
+    const scale = effectGainScale();
+    if (!ctx || scale <= 0) return;
+    if (ctx.state && ctx.state !== 'running' && typeof ctx.resume === 'function') {
+      ctx.resume().then(() => {
+        if (!isSoundEnabled()) return;
+        scheduleTone(ctx, freq, startOffset, duration, type, peak, slideTo, scale);
+      }).catch(() => {});
+      return;
+    }
+    scheduleTone(ctx, freq, startOffset, duration, type, peak, slideTo, scale);
   }
 
   const sfx = {
