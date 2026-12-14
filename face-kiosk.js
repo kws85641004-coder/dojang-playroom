@@ -45,10 +45,20 @@ let templatesVerifiedAt = 0;
 let captureGeneration = 0;
 let captureBusy = false;
 let delegatedCapture = null;
+let serverFaceStoreUnavailable = false;
 
 async function refreshTemplates() {
   const generation = kioskGeneration;
-  const data = await fetchJson('/api/face/profiles');
+  let data = null;
+  try {
+    data = await fetchJson('/api/face/profiles');
+    serverFaceStoreUnavailable = false;
+  } catch (error) {
+    // 서버 얼굴 보관함(FACE_STORE_KEY/FACE_STORE_DIR) 미설정(503) 시 카메라를 끄지 않고 기기 암호화 저장소로 폴백
+    if (error?.status !== 503) throw error;
+    serverFaceStoreUnavailable = true;
+    data = { profiles: [], excludedNames: [] };
+  }
   const local = await getAllTemplates();
   if (generation !== kioskGeneration || delegatedCapture) return;
   const excluded = new Set(data.excludedNames || []);
@@ -323,7 +333,11 @@ async function startCamera() {
     $('#cameraPlaceholder').hidden = true;
     $('#cameraBtn').textContent = '카메라 종료';
     if (!delegatedCapture) await refreshTemplates();
-    setStatus('준비됐어요', templates.length ? '화면을 보고 카메라 앞에 서 주세요.' : '등록된 얼굴이 아직 없어요. 사범님이 얼굴을 먼저 등록해 주세요.');
+    if (serverFaceStoreUnavailable) {
+      setStatus('준비됐어요 (기기 저장 모드)', templates.length ? '화면을 보고 카메라 앞에 서 주세요. (이 기기 암호화 저장소 사용 중)' : '등록된 얼굴이 아직 없어요. 등록 모드에서 얼굴을 먼저 등록해 주세요.');
+    } else {
+      setStatus('준비됐어요', templates.length ? '화면을 보고 카메라 앞에 서 주세요.' : '등록된 얼굴이 아직 없어요. 사범님이 얼굴을 먼저 등록해 주세요.');
+    }
     const startedStream = stream;
     const scan = async () => {
       await scanFrame();
@@ -333,7 +347,9 @@ async function startCamera() {
   } catch (error) {
     stream?.getTracks().forEach(track => track.stop());
     stream = null;
+    camera.srcObject = null;
     $('#cameraPlaceholder').hidden = false;
+    $('#cameraBtn').textContent = '카메라 시작';
     setStatus('카메라를 시작하지 못했어요', error.message || '카메라 권한과 네트워크를 확인해 주세요.');
   }
 }
@@ -541,16 +557,32 @@ async function captureEnrollment() {
     }
     if (!valid()) throw new Error('촬영 인증을 다시 확인해 주세요.');
     const vector = averagedEmbedding(samples);
-    const saved = await fetchJson('/api/face/profiles', { method: 'POST', body: JSON.stringify({ studentName: name, vector: Array.from(vector), snapshot, consent: true, revision: profileRevisions.get(name) || 0 }) });
-    if (generation !== captureGeneration) return;
-    profileRevisions.set(name, saved.profile.revision);
-    if (faceEncryptionKey) {
-      try { await putTemplate(name, vector); }
-      catch (_) { showMessage('서버에 저장했어요. 이 기기의 암호화 저장소는 다시 확인해 주세요.'); }
+    let savedLocallyOnly = false;
+    try {
+      const saved = await fetchJson('/api/face/profiles', { method: 'POST', body: JSON.stringify({ studentName: name, vector: Array.from(vector), snapshot, consent: true, revision: profileRevisions.get(name) || 0 }) });
+      if (generation !== captureGeneration) return;
+      serverFaceStoreUnavailable = false;
+      profileRevisions.set(name, saved.profile.revision);
+      if (faceEncryptionKey) {
+        try { await putTemplate(name, vector); }
+        catch (_) { showMessage('서버에 저장했어요. 이 기기의 암호화 저장소는 다시 확인해 주세요.'); }
+      }
+    } catch (error) {
+      if (error?.status !== 503 || delegatedCapture) throw error;
+      if (generation !== captureGeneration) return;
+      if (!faceEncryptionKey) throw new Error('PIN으로 키오스크를 먼저 열어 주세요.');
+      serverFaceStoreUnavailable = true;
+      await putTemplate(name, vector);
+      savedLocallyOnly = true;
     }
     if (!delegatedCapture) await refreshTemplates();
-    setStatus('얼굴 등록 완료', `${name}의 등록사진과 얼굴 특징값을 안전하게 저장했어요.`);
-    $('#enrollMessage').textContent = `${name} 등록이 완료됐어요. 다음 학생을 등록하거나 닫기를 눌러 주세요.`;
+    if (savedLocallyOnly) {
+      setStatus('얼굴 등록 완료 (기기 저장)', `${name}의 얼굴 특징값을 이 기기 암호화 저장소에 저장했어요.`);
+      $('#enrollMessage').textContent = `${name} 등록이 완료됐어요 (이 기기 암호화 저장소 저장). 바로 얼굴 출석을 사용할 수 있어요.`;
+    } else {
+      setStatus('얼굴 등록 완료', `${name}의 등록사진과 얼굴 특징값을 안전하게 저장했어요.`);
+      $('#enrollMessage').textContent = `${name} 등록이 완료됐어요. 다음 학생을 등록하거나 닫기를 눌러 주세요.`;
+    }
     if (delegatedCapture) window.parent.postMessage({ type: 'dojang-face-enrollment-saved', studentName: name }, location.origin);
   } catch (error) {
     if (generation === captureGeneration) $('#enrollMessage').textContent = error.message || '등록 중 문제가 생겼어요.';
@@ -594,6 +626,12 @@ $('#deleteFaceBtn').addEventListener('click', async () => {
   if (Date.now() > enrollAllowedUntil) return showMessage('PIN 확인이 만료됐어요. 다시 확인해 주세요.');
   if (!window.confirm(`${name}의 얼굴 인식을 중지할까요? 등록사진과 특징값은 보관되며 등록사진 보관함에서 복원할 수 있어요.`)) return;
   try {
+    if (serverFaceStoreUnavailable) {
+      await deleteTemplate(name);
+      await refreshTemplates();
+      $('#enrollMessage').textContent = `${name}의 이 기기 얼굴 등록을 삭제했어요.`;
+      return;
+    }
     // Descriptor-only local registrations are archived before their recognition is disabled.
     if (!profileRevisions.has(name)) {
       if (!$('#enrollConsent').checked) return showMessage('기존 얼굴값 보관에 대한 학생·보호자 동의를 확인해 주세요.');
@@ -605,7 +643,16 @@ $('#deleteFaceBtn').addEventListener('click', async () => {
     await fetchJson(`/api/face/profiles/${await faceProfileId(name)}`, { method: 'DELETE', body: JSON.stringify({ studentName: name, revision: profileRevisions.get(name) }) });
     await refreshTemplates();
     $('#enrollMessage').textContent = `${name}의 얼굴 인식을 중지했어요. 등록사진 보관함에서 복원할 수 있어요.`;
-  } catch (error) { $('#enrollMessage').textContent = error.message; }
+  } catch (error) {
+    if (error?.status === 503) {
+      serverFaceStoreUnavailable = true;
+      await deleteTemplate(name);
+      await refreshTemplates();
+      $('#enrollMessage').textContent = `${name}의 이 기기 얼굴 등록을 삭제했어요.`;
+      return;
+    }
+    $('#enrollMessage').textContent = error.message;
+  }
 });
 $('#confirmMatchBtn').addEventListener('click', handleConfirm);
 $('#rejectMatchBtn').addEventListener('click', () => {
@@ -630,6 +677,7 @@ $('#lockBtn').addEventListener('click', () => {
   setStatus('카메라 대기 중', '카메라를 시작하면 얼굴 출석을 할 수 있어요.');
   sessionStorage.removeItem(kioskTokenKey);
   faceEncryptionKey = null;
+  serverFaceStoreUnavailable = false;
   templates = [];
   connectPanel.hidden = false;
   mainPanel.hidden = true;

@@ -1,3 +1,15 @@
+# v35 변경 내역 (Muse 검수 대기 브랜치 · `face-kiosk.html?v=20261214-if54`)
+
+## 입구 얼굴 출석 키오스크: 카메라 켜졌다가 즉시 꺼지는 버그 수정
+1. **서버 얼굴 보관함 미설정(HTTP 503) 시 기기 암호화 저장소 안전 폴백 (`face-kiosk.js`)**
+   - Render 서버에 `FACE_STORE_KEY` / `FACE_STORE_DIR` 영구 디스크가 아직 설정되지 않아 `/api/face/profiles`가 `503`을 반환할 때, `startCamera()`가 방금 켠 카메라를 즉시 꺼버리던 문제를 수정.
+   - `503` 응답 시 카메라를 끄지 않고 태블릿 자체 AES-GCM 암호화 저장소(IndexedDB)로 폴백해 즉시 얼굴 등록·인식·출석 대기(`/api/face/arrival`)를 사용할 수 있도록 개선(인증 만료 `401` 등 다른 오류는 기존처럼 차단 유지).
+   - 서버에 `FACE_STORE_KEY` + 영구 디스크가 설정되면 자동으로 서버 동기화로 복귀.
+2. **카메라 시작 실패 시 버튼 상태 복구 (`face-kiosk.js`, `face-kiosk.html`)**
+   - `startCamera()` 실패 시 `camera.srcObject = null` 및 `#cameraBtn` 텍스트를 `'카메라 시작'`으로 정확히 복원.
+
+---
+
 # v34 변경 내역 (2026-12-14, `?v=20261214-if53`)
 
 ## 목요일 겨루기 심판 전광판 — 시간과 1~10경기장 스코어 한 화면 동시 표시
