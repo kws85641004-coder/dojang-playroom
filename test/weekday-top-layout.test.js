@@ -104,6 +104,7 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
     const evalJS = async expr => {
       const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.text + ': ' + JSON.stringify(r.exceptionDetails.exception));
+      if (r.result.value && r.result.value.banner !== undefined) console.log('::error::DIAG ' + JSON.stringify(r.result.value));
       return r.result.value;
     };
 
