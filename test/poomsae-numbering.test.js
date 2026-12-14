@@ -97,8 +97,9 @@ function browserChecks() {
   check(q('.ps-look-start-btn'), 'Look tab opens on idle start screen');
   q('.ps-look-start-btn').click();
   check(q('.ps-look-photo img'), 'Look tab displays basic action photo');
-  const lookBtns = all('.ps-look-btn');
-  lookBtns[0].click(); // 정답
+  const revealBtn2 = q('[data-ps-look-reveal]');
+  check(revealBtn2, 'Look tab reveal button exists');
+  revealBtn2.click(); // 정답
   check(q('.ps-look-answer-display.is-revealed')?.textContent.length > 0, 'Look tab reveals action name');
   checks.push('Listen and Look tabs work cleanly');
 
