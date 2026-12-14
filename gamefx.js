@@ -997,9 +997,9 @@
     if (old) clearTimeout(old.timer);
   }
 
-  function reset(initialSecondsOrNull) {
+  function reset(initialSecondsOrNull, preserveSpeech = false) {
     cancelPreparation();
-    silence();
+    if (!preserveSpeech) silence();
     clock.run++;
     clock.running = true;
     clock.ended = false;
@@ -1109,7 +1109,14 @@
       requestSpeech({text: `${unit === 'leg' ? '구간' : '왕복'} ${spokenNumber} 회`, kind: 'game', clipSequence: parts});
     },
     countUp(initialElapsedSeconds = 0) {
-      reset(null);
+      // startOnSpeechBegin cues ("시작") begin speaking inside prepare(),
+      // then onStart lands here synchronously. Resetting with silence()
+      // cancelled that cue before it was heard (stopwatch/rope start voice
+      // missing while the countdown timer, which never calls countUp, was
+      // fine). Detach the cue from the finished preparation and keep it.
+      const startCue = activeSpeech?.kind === 'preparation' && !preparation ? activeSpeech : null;
+      if (startCue) startCue.kind = 'game';
+      reset(null, Boolean(startCue));
       clock.duration = null;
       clock.spokenElapsed = Math.floor(Math.max(0, Number(initialElapsedSeconds) || 0) / 10) * 10;
     },
