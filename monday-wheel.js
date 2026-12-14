@@ -271,7 +271,7 @@
     function resetResult() {
       selected = -1;
       result.removeAttribute('data-winner');
-      result.classList.remove('mw-has-result');
+      result.classList.remove('mw-has-result', 'mw-result-long', 'mw-result-xlong');
       setText(resultCaption, '오늘은 어떤 운동을 할까요?');
       setText(resultValue, '돌려서 골라요');
       paths.forEach(path => path.classList.remove('mw-selected-slice'));
@@ -317,8 +317,8 @@
       paths = [];
       labels = [];
       const dense = entries.length >= 10;
-      const fontSize = dense ? 16 : entries.length === 9 ? 19 : entries.length >= 7 ? 21 : 24;
-      const capacity = dense ? 5 : 4;
+      const fontSize = dense ? 15 : entries.length === 9 ? 18 : entries.length >= 7 ? 20 : 23;
+      const capacity = dense ? 4 : 4;
       const lineLimit = 3;
       const lineGap = fontSize * (dense ? 1 : 1.18);
       entries.forEach((entry, index) => {
@@ -469,6 +469,9 @@
       paths[selected].classList.add('mw-selected-slice');
       labels[selected].classList.add('mw-selected-label');
       result.classList.add('mw-has-result');
+      const winnerLength = graphemes(entries[selected].value.trim()).length;
+      result.classList.toggle('mw-result-long', winnerLength > 8);
+      result.classList.toggle('mw-result-xlong', winnerLength > 12);
       setText(resultCaption, '오늘의 운동 · ' + (selected + 1) + '번 칸');
       setText(resultValue, entries[selected].value);
       result.setAttribute('data-winner', selected);

@@ -84,6 +84,7 @@
       notice = '저장된 설정을 읽지 못해 기본값으로 열었어요. 적용·저장 전까지 기존 저장값은 바꾸지 않아요.';
     }
     let status = 'idle', completed = 0, remaining = 0, deadline = 0;
+    let elapsedBase = 0, runStartedAt = 0;
     let timer = null, cancelPreparation = null, token = 0, disposed = false, audioOwned = false;
     let phaseText = '시작을 누르면 즉시 출발해요. 신호마다 반대편 선으로 이동해요.';
     let observer = null;
@@ -138,6 +139,7 @@
               <div class="ms-round"><strong id="msRounds">0</strong><span id="msCountLabel">완료 왕복</span></div>
               <div class="ms-direction" id="msDirection">첫 출발 전</div>
               <div class="ms-countdown"><span>다음 신호까지</span><strong id="msCountdown">9.0</strong><span>초</span></div>
+              <div class="ms-elapsed" id="msElapsed" role="timer" aria-label="진행 시간">00:00</div>
               <div class="ms-progress" id="msProgress" role="progressbar" aria-label="현재 편도 구간 진행" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="msProgressFill"></span></div>
               <p class="ms-next" id="msNext"></p>
               <p class="ms-phase" id="msPhase" role="status" aria-live="polite">${esc(phaseText)}</p>
@@ -208,7 +210,12 @@
         void roundsEl.offsetWidth;
         roundsEl.classList.add('ms-count-pop');
       }
-      q('#msCountLabel').textContent = `완료 ${config.voice === 'leg' ? '편도' : '왕복'}`;
+      q('#msCountLabel').textContent = config.voice === 'leg' ? '편도' : '왕복';
+      const elapsedEl = q('#msElapsed');
+      if (elapsedEl) {
+        const elapsedSec = Math.floor((elapsedBase + (status === 'running' ? Math.max(0, clockNow() - runStartedAt) : 0)) / 1000);
+        elapsedEl.textContent = `${String(Math.floor(elapsedSec / 60)).padStart(2, '0')}:${String(elapsedSec % 60).padStart(2, '0')}`;
+      }
       q('#msDirection').textContent = status === 'finished' ? '전체 표 진행 완료' : completed === 0 ? '첫 출발 전' : completed % 2 ? '다음 신호는 돌아오는 구간' : '왕복 도착 · 다음 출발';
       q('#msCountdown').textContent = secondsText(ms);
       q('#msProgress').setAttribute('aria-valuenow', String(Math.round(progress)));
@@ -236,6 +243,7 @@
       if (disposed) return;
       if (!live()) { close(); return; }
       if (status !== 'running' && status !== 'preparing') return;
+      if (status === 'running') elapsedBase += Math.max(0, clockNow() - runStartedAt);
       const wasPreparing = status === 'preparing';
       const left = status === 'running' ? deadline - clockNow() : remaining;
       cancelPending();
@@ -286,6 +294,7 @@
         }
         const reachedCount = countForMode(completed, config.voice);
         if (config.goal > 0 && reachedCount >= config.goal) {
+          elapsedBase += Math.max(0, clockNow() - runStartedAt);
           status = 'finished';
           root.DojangBGM?.stop?.();
           remaining = 0;
@@ -293,7 +302,7 @@
           phaseText = `목표 ${config.goal}회 달성! 정말 멋져요!`;
           update();
           const unit = config.voice === 'leg' ? '편도' : '왕복';
-          root.showIfirstResultPopup?.(q('[data-ms-stage]'), `목표 ${config.goal}회 달성!`, `${unit} ${reachedCount}회 완주 성공! 최고예요!`, '#34d399', () => { reset(); });
+          root.showIfirstResultPopup?.(q('[data-ms-stage]'), '목표 달성!', `${unit} ${reachedCount}회 완주 성공! 최고예요!`, '#34d399', () => { reset(); });
           try {
             root.playGameSound?.('fanfare');
             root.setTimeout(() => root.playGameSound?.('levelUp'), 350);
@@ -306,6 +315,7 @@
           return;
         }
         if (!next) {
+          elapsedBase += Math.max(0, clockNow() - runStartedAt);
           status = 'finished';
           root.DojangBGM?.stop?.();
           remaining = 0;
@@ -336,6 +346,7 @@
       const begin = () => {
         if (!live() || (status !== 'preparing' && status !== 'paused')) return;
         status = 'running';
+        runStartedAt = clockNow();
         deadline = clockNow() + remaining;
         phaseText = '신호마다 반대편 선으로 이동해요. 무리하지 말고 사범님 안내를 따라요.';
         audioOwned = true;
@@ -391,7 +402,7 @@
       silence();
       root.hideIfirstResultPopup?.(q('[data-ms-stage]'));
       const celBox = q('#msGoalCelebration'); if (celBox) celBox.hidden = true;
-      status = 'idle'; completed = 0; deadline = 0; remaining = duration();
+      status = 'idle'; completed = 0; deadline = 0; remaining = duration(); elapsedBase = 0;
       phaseText = '시작을 누르면 즉시 출발해요. 신호마다 반대편 선으로 이동해요.';
       update();
     }
@@ -404,7 +415,7 @@
       const fraction = duration() ? Math.max(0, Math.min(1, (status === 'running' ? deadline - clockNow() : remaining) / duration())) : 1;
       if (structuralChange) {
         cancelPending(); silence();
-        status = 'idle'; completed = 0; deadline = 0;
+        status = 'idle'; completed = 0; deadline = 0; elapsedBase = 0;
       }
       config = next;
       remaining = duration() * (structuralChange ? 1 : fraction);

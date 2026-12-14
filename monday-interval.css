@@ -76,3 +76,29 @@
 .mi-clock .mi-add-exercise{width:100%;min-height:46px;margin:2px 0 4px;border:1px dashed #4b5568;border-radius:9px;background:transparent;color:#f1f1e9;font-size:17px;font-weight:850;cursor:pointer}
 .mi-clock .mi-add-exercise:disabled{opacity:.35;cursor:default}
 @media(max-width:560px){.mi-clock .mi-exercise-row{grid-template-columns:26px minmax(0,1fr) 88px 38px;gap:6px}.mi-clock .mi-exercise-row input{font-size:16px;padding:9px 8px}}
+
+/* v40: 인터벌/서킷 선택 + 프리셋 + 운동별 시간·목표 행 */
+.mi-clock .mi-mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px auto 4px;width:100%;max-width:680px}
+.mi-clock .mi-mode-switch button{padding:12px 10px;border:1px solid #2e3441;border-radius:12px;background:#222633;color:#aeb4c1;font-family:inherit;cursor:pointer;text-align:center}
+.mi-clock .mi-mode-switch button b{display:block;font-size:clamp(18px,1.8vw,24px);font-weight:950}
+.mi-clock .mi-mode-switch button small{display:block;margin-top:3px;font-size:13px;font-weight:700;color:#8b93a5;word-break:keep-all}
+.mi-clock .mi-mode-switch button[aria-pressed="true"]{background:#2a3142;border-color:var(--ref-red,#ed3949);color:#f3f2e9;box-shadow:inset 0 0 0 1px var(--ref-red,#ed3949)}
+.mi-clock .mi-mode-switch button[aria-pressed="true"] small{color:#cbd5e1}
+.mi-clock .mi-exercise-seconds{display:flex;align-items:center;gap:4px}
+.mi-clock .mi-exercise-seconds input{text-align:center;padding:10px 4px}
+.mi-clock .mi-exercise-seconds span{font-size:16px;color:#bfc6d5}
+.mi-clock .mi-exercise-row.mi-row-circuit{grid-template-columns:30px minmax(0,1fr) 96px minmax(0,.8fr) 42px}
+.mi-clock .mi-preset-panel{margin:12px 0;padding:12px;border:1px solid #323847;border-radius:10px}
+.mi-clock .mi-preset-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:9px}
+.mi-clock .mi-preset-head h4{margin:0;font-size:17px;font-weight:900;color:#f1f1e9}
+.mi-clock .mi-preset-head small{font-size:12px;color:#8b93a5}
+.mi-clock .mi-preset-chips{display:flex;flex-wrap:wrap;gap:7px}
+.mi-clock .mi-preset-chip{display:inline-flex;align-items:stretch;max-width:100%}
+.mi-clock .mi-preset-chip>button:first-child{padding:8px 11px;border:1px solid #383e4b;border-radius:9px;background:#252a35;color:#f1f1e8;font-family:inherit;font-size:15px;font-weight:850;cursor:pointer;text-align:left;max-width:100%}
+.mi-clock .mi-preset-chip>button:first-child small{display:block;margin-top:2px;font-size:12px;font-weight:700;color:#a8b2c4;overflow-wrap:anywhere}
+.mi-clock .mi-preset-chip .mi-preset-del{width:32px;border:1px solid #383e4b;border-left:0;border-radius:0 9px 9px 0;background:#1d212c;color:#f1f1e9;font-size:17px;font-weight:900;cursor:pointer}
+.mi-clock .mi-preset-chip:has(.mi-preset-del)>button:first-child{border-radius:9px 0 0 9px}
+.mi-clock .mi-preset-save{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;margin-top:10px}
+.mi-clock .mi-preset-save input{min-width:0;background:#10141c;color:#f7f5ed;font-size:16px;padding:10px 12px;border:1px solid #474d60;border-radius:9px}
+.mi-clock .mi-preset-save button{padding:10px 14px;border:1px solid #424a5a;border-radius:9px;background:#262c38;color:#f1f1e9;font-family:inherit;font-size:15px;font-weight:850;cursor:pointer;white-space:nowrap}
+@media(max-width:560px){.mi-clock .mi-exercise-row.mi-row-circuit{grid-template-columns:26px minmax(0,1fr) 80px minmax(0,.75fr) 38px;gap:6px}.mi-clock .mi-mode-switch button small{font-size:12px}}
