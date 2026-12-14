@@ -248,6 +248,30 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
     assert.deepEqual(thu.issues, [], 'Thursday: no banner overlap/clipping');
     assert.ok(thu.progNav && thu.progNav.h >= 42 && thu.progNav.h <= 52, 'Thursday: single program nav row');
 
+    // Thursday referee board: round timer sits inline with controls and is visible together with all 10 courts
+    const refCheck = await evalJS(`(() => {
+      const ws = document.querySelector('#app > .workspace');
+      const room = document.querySelector('#app .referee-room');
+      ws.scrollTop = Math.max(0, ws.scrollTop + (room.getBoundingClientRect().top - ws.getBoundingClientRect().top) - 6);
+      const clock = document.querySelector('#app .round-clock').getBoundingClientRect();
+      const startBtn = document.querySelector('#toggleRoundTimerBtn').getBoundingClientRect();
+      const cards = [...document.querySelectorAll('#app .arena-card')];
+      const lastCard = cards[cards.length - 1].getBoundingClientRect();
+      const wsTop = ws.getBoundingClientRect().top;
+      return {
+        clockTop: Math.round(clock.top), clockBottom: Math.round(clock.bottom),
+        btnTop: Math.round(startBtn.top), btnBottom: Math.round(startBtn.bottom),
+        sameRow: Math.abs((clock.top + clock.bottom) / 2 - (startBtn.top + startBtn.bottom) / 2) <= 14,
+        wsTop: Math.round(wsTop),
+        courtCount: cards.length,
+        lastCardBottom: Math.round(lastCard.bottom)
+      };
+    })()`);
+    assert.equal(refCheck.courtCount, 10, 'Thursday referee board shows all 10 courts');
+    assert.equal(refCheck.sameRow, true, `Thursday round clock sits inline on same row as controls (${JSON.stringify(refCheck)})`);
+    assert.ok(refCheck.clockTop >= refCheck.wsTop - 2, `Thursday round clock visible at top (${JSON.stringify(refCheck)})`);
+    assert.ok(refCheck.lastCardBottom <= 718, `Thursday round clock + all 10 courts fit together in 16:9 viewport (${JSON.stringify(refCheck)})`);
+
     // Thursday relay & boss: scrolled main stage + primary buttons fit in one screen and START is never covered
     await evalJS(`document.querySelector('[data-thu-tab="relay"]').click()`);
     await delay(300);
