@@ -126,6 +126,7 @@ const state={
   dodgeTimerGapLeft: 2,
   fridayActivity: 'hub',
   fridayCleanup: null,
+  weekdayActivity: {'월요일':'hub','화요일':'hub','수요일':'hub','목요일':'hub'},
   session:'',coachToken:'',refereeTokens:{},refereeToken:'',events:null,people:{},arenas:makeEmptyArenas(),
   refereeCredential:'',refereeSeat:0,refereeBusy:false,refereeFeedback:'',
   joinCode:'',joinMode:'kick',joinCourt:1,joinTeam:null,joined:false,hits:0,best:0,lastPower:0,measured:false,lastHit:0,baseline:0,shakeWindow:[],name:'',scoresPosted:0,
@@ -341,7 +342,7 @@ async function boot(){
     connectionLabel=x.code;
     connectEvents();
     if(isKickVisible()) drawKick();
-    if(state.view==='week' && chosenDay==='목요일' && state.thursdayTab!=='kick') renderThursdayStudio();
+    if(state.view==='week' && chosenDay==='목요일' && state.weekdayActivity['목요일']!=='hub' && state.thursdayTab!=='kick') renderThursdayStudio();
   } catch { connectionLabel='오프라인'; toast('휴대폰 연결을 준비하지 못했어요. 요일별 수업은 그대로 사용할 수 있어요.'); }
   const chip=$('#sessionCode'); if(chip) chip.textContent=connectionLabel;
 }
@@ -578,8 +579,7 @@ function bind(){
       window.playGameSound?.('tap');
       if(!stageDays.includes(el.dataset.openDay)) return;
       chosenDay=el.dataset.openDay;
-      if(chosenDay==='목요일'){ thursdaySection='menu'; state.thursdayTab='referee'; }
-      if(chosenDay==='수요일') window.DojangPoomsaeStudio?.resetMode?.();
+      resetWeekdayHub(chosenDay);
       if(chosenDay==='금요일'){ state.fridayActivity='hub'; state.dodgeEditorOpen=false; state.dodgePlaying=false; rollThreeChoices(); }
       returnView='home';
       showView('week');
@@ -629,7 +629,7 @@ function connectEvents(){
         if(window.DojangBossRaid?.isActive?.()) window.DojangBossRaid.onPeopleChange();
         if(window.DojangRelayRace?.isActive?.()) window.DojangRelayRace.onPeopleChange();
         if(window.DojangPowerBattle?.isActive?.()) window.DojangPowerBattle.onPeopleChange();
-        if(state.view==='week' && chosenDay==='목요일' && state.thursdayTab!=='kick' && state.thursdayTab!=='boss' && state.thursdayTab!=='relay' && state.thursdayTab!=='power') renderThursdayStudio();
+        if(state.view==='week' && chosenDay==='목요일' && state.weekdayActivity['목요일']!=='hub' && state.thursdayTab!=='kick' && state.thursdayTab!=='boss' && state.thursdayTab!=='relay' && state.thursdayTab!=='power') renderThursdayStudio();
       }
       if(d.type==='join'){state.people[d.person.id]=d.person;if(isKickVisible())drawKick();if(window.DojangBossRaid?.isActive?.())window.DojangBossRaid.onPeopleChange();if(window.DojangRelayRace?.isActive?.())window.DojangRelayRace.onPeopleChange();if(window.DojangPowerBattle?.isActive?.())window.DojangPowerBattle.onPeopleChange();}
       if(d.type==='kick'){
@@ -648,7 +648,7 @@ function connectEvents(){
       if(d.type==='arena'){
         if(d.arenas) state.arenas=d.arenas;
         applyRoundArenaSnapshot(d.court);
-        if(state.view==='week' && chosenDay==='목요일' && state.thursdayTab==='referee') renderThursdayStudio();
+        if(state.view==='week' && chosenDay==='목요일' && state.weekdayActivity['목요일']!=='hub' && state.thursdayTab==='referee') renderThursdayStudio();
       }
   });
 }
@@ -667,13 +667,200 @@ function wireDaySwitcher(rootEl){
       window.playGameSound?.('tap');
       const targetDay = btn.dataset.switchDay;
       chosenDay = targetDay;
-      if(targetDay==='목요일'){ thursdaySection='menu'; state.thursdayTab='referee'; }
-      if(targetDay==='수요일') window.DojangPoomsaeStudio?.resetMode?.();
+      resetWeekdayHub(targetDay);
       if(targetDay==='금요일'){ state.fridayActivity='hub'; state.dodgeEditorOpen=false; state.dodgePlaying=false; rollThreeChoices(); }
       showView('week');
     };
   });
 }
+
+/* ===== 월~목 요일 허브 (금요일 friday-hub 디자인 일반화) =====
+   첫 화면은 큰 활동 배너, 배너를 누르면 기존 활동의 설정 화면이 바로 열리고
+   상단 subbar(← 활동 선택 + 전환 pills)로 허브 복귀·활동 전환을 한다.
+   기존 활동 화면 자체는 재작성하지 않고 기존 탭/도구 진입점을 그대로 연다. */
+const WEEKDAY_HUBS = {
+  '월요일': {
+    kicker: 'MONDAY TRAINING · 활동 선택',
+    title: '오늘 월요일은 어떤 훈련을 할까요?',
+    sub: '원하는 활동 배너를 눌러 바로 설정 화면으로 들어가요.',
+    badgePrefix: 'MONDAY',
+    legacyAttr: 'data-ml-tab',
+    items: [
+      {id:'interval', icon:'↻', title:'인터벌', desc:'운동과 휴식을 번갈아 진행해요. 서킷 모드와 운동별 시간까지 한 번에 설정해요.', tags:['인터벌 · 서킷','운동별 시간','카운트다운']},
+      {id:'shuttle', icon:'🏃', title:'셔틀런', desc:'단계마다 빨라지는 신호음에 맞춰 왕복하며 체력을 측정해요.', tags:['단계별 가속','왕복 카운트','기록 측정']},
+      {id:'exercise', icon:'🎡', title:'운동 룰렛', desc:'달리기 · 근력 · 유연성 운동을 룰렛으로 뽑아 바로 실시해요.', tags:['달리기 룰렛','근력 룰렛','유연성 룰렛']},
+      {id:'games', icon:'👑', title:'왕중왕전', desc:'팀 줄넘기 라운드를 거쳐 오늘의 최종 순위를 가려요.', tags:['팀 줄넘기','라운드 대결','최종 순위']}
+    ]
+  },
+  '화요일': {
+    kicker: 'TUESDAY TOOLS · 도구 수업',
+    title: '오늘 화요일은 어떤 도구를 쓸까요?',
+    sub: '수업에 필요한 도구 배너를 눌러 바로 시작해요. 장비실과 같은 도구를 이어서 사용해요.',
+    badgePrefix: 'TUESDAY',
+    legacyAttr: 'data-lesson-utility',
+    items: [
+      {id:'timer', icon:'◷', title:'타이머', desc:'정한 시간이 끝나면 큰 소리로 알려줘요.', tags:['카운트다운','프리셋','운동 · 휴식']},
+      {id:'stopwatch', icon:'◴', title:'스톱워치', desc:'경과 시간과 랩, 도착 순서를 기록해요.', tags:['랩 기록','도착 순서','음성 안내']},
+      {id:'dice', icon:'⚄', title:'주사위', desc:'주사위를 굴려 오늘의 운동과 횟수를 뽑아요.', tags:['숫자 주사위','운동 뽑기']},
+      {id:'random', icon:'✦', title:'추첨·조 편성', desc:'한 명 뽑기부터 팀 나누기까지 한곳에서 해요.', tags:['한 명 뽑기','팀 나누기']},
+      {id:'signal', icon:'⚡', title:'반응 도전', desc:'신호와 미션에 맞춰 빠르게 반응해요.', tags:['신호 반응','미션 도전']},
+      {id:'bomb', icon:'💣', title:'폭탄 게임', desc:'실물 도구를 옆 친구에게 전달해요. 터지면 들고 있는 친구가 미션을 해요.', tags:['전달 게임','미션 뽑기']}
+    ]
+  },
+  '수요일': {
+    kicker: 'WEDNESDAY POOMSAE · 활동 선택',
+    title: '오늘 수요일은 어떤 품새 활동을 할까요?',
+    sub: '원하는 활동 배너를 눌러 바로 설정 화면으로 들어가요.',
+    badgePrefix: 'WEDNESDAY',
+    legacyAttr: 'data-ps-tab',
+    items: [
+      {id:'basic', icon:'🥋', title:'기본동작', desc:'서기 · 막기 · 지르기 · 차기 기본을 사진으로 익혀요.', tags:['동작 사진','분류별 보기']},
+      {id:'learn', icon:'📖', title:'품새 배우기', desc:'태극 1~8장 동작을 한 장씩 따라 배워요.', tags:['태극 1~8장','동작 순서']},
+      {id:'quiz', icon:'❓', title:'품새 퀴즈', desc:'사진과 설명을 보고 동작 이름을 맞혀요.', tags:['기출 범위','정답 확인']},
+      {id:'listen', icon:'👂', title:'듣고 맞추기', desc:'동작 이름을 듣고 맞는 동작을 골라요.', tags:['음성 안내','연속 도전']},
+      {id:'look', icon:'👀', title:'보고 맞추기', desc:'사진을 보고 동작 이름을 빠르게 맞혀요.', tags:['큰 사진','시간 도전']},
+      {id:'required', icon:'⭐', title:'유급자 필수 동작', desc:'승급 심사에 꼭 필요한 동작만 모아 연습해요.', tags:['심사 대비','필수 동작']},
+      {id:'belt', icon:'🪢', title:'띠 묶는 법', desc:'띠를 바르게 묶는 순서를 단계별로 따라 해요.', tags:['단계별 사진']},
+      {id:'dobok', icon:'👕', title:'도복 정리 방법', desc:'도복을 깔끔하게 개고 정리하는 법을 배워요.', tags:['단계별 사진']},
+      {id:'contest', icon:'🏆', title:'품새 대회 · QR 채점', desc:'휴대폰 QR로 심판이 채점하는 품새 대회를 열어요.', tags:['QR 심판 접속','실시간 점수'], legacyAttr:'data-poomsae-contest-toggle', legacyBare:true, cta:'품새 대회 열기'}
+    ]
+  },
+  '목요일': {
+    kicker: 'THURSDAY SPARRING · 활동 선택',
+    title: '오늘 목요일은 어떤 대결을 할까요?',
+    sub: '원하는 활동 배너를 눌러 바로 설정 화면으로 들어가요.',
+    badgePrefix: 'THURSDAY',
+    legacyAttr: 'data-thu-tab',
+    items: [
+      {id:'referee', icon:'📺', title:'심판 전광판', desc:'10개 경기장 점수를 심판 휴대폰과 실시간으로 연결해요.', tags:['10경기장','QR 심판 접속','라운드 타이머']},
+      {id:'combo', icon:'🦶', title:'발차기 콤보', desc:'3동작 콤보를 뽑아 연속 발차기 미션에 도전해요.', tags:['3동작 뽑기','콤보 누적']},
+      {id:'kick', icon:'🎯', title:'타격 챌린지', desc:'휴대폰 센서로 발차기 횟수를 세어 팀 대결을 해요.', tags:['휴대폰 연결','팀 순위']},
+      {id:'boss', icon:'🐉', title:'보스 격파', desc:'모두의 발차기를 모아 보스 체력을 깎아 격파해요.', tags:['협동 대결','보스 체력']},
+      {id:'relay', icon:'🏃', title:'릴레이 대결', desc:'팀 릴레이 발차기로 먼저 결승선에 닿는 팀이 이겨요.', tags:['팀 릴레이','실시간 경주']},
+      {id:'power', icon:'⚡', title:'파워 대결', desc:'발차기 파워를 측정해 가장 강한 한 방을 가려요.', tags:['파워 측정','순위 대결']}
+    ]
+  }
+};
+let wednesdayContest = null;
+function weekdayHubItems(day){ return WEEKDAY_HUBS[day]?.items || []; }
+function resetWeekdayHub(day){
+  if(WEEKDAY_HUBS[day]) state.weekdayActivity[day] = 'hub';
+  if(day === '목요일'){ thursdaySection = 'menu'; state.thursdayTab = 'referee'; }
+  if(day === '수요일') window.DojangPoomsaeStudio?.resetMode?.();
+}
+function closeWednesdayActivity(){
+  if(wednesdayContest){ wednesdayContest.destroy?.(); wednesdayContest = null; }
+  window.DojangPoomsaeStudio?.close?.();
+}
+function weekdayLegacyAttrHtml(hub, item){
+  const attr = item.legacyAttr || hub.legacyAttr;
+  if(!attr) return '';
+  return item.legacyBare ? ` ${attr}` : ` ${attr}="${esc(item.id)}"`;
+}
+function weekdayHubHtml(day){
+  const hub = WEEKDAY_HUBS[day];
+  if(!hub) return '';
+  return `<section class="friday-hub weekday-hub" data-weekday-hub="${esc(day)}" data-hub-count="${hub.items.length}" aria-label="${esc(day)} 활동 선택">
+    <div class="friday-hub-head weekday-hub-head"><div><small>${esc(hub.kicker)}</small><h2>${esc(hub.title)}</h2><p>${esc(hub.sub)}</p></div></div>
+    <div class="friday-banner-grid weekday-banner-grid">
+      ${hub.items.map((item, i) => `<button type="button" class="friday-banner-card weekday-banner-card" data-weekday-choice="${esc(item.id)}"${weekdayLegacyAttrHtml(hub, item)}>
+        <div class="friday-banner-top"><span class="friday-banner-badge">${esc(hub.badgePrefix)} ${String(i + 1).padStart(2, '0')}</span><span class="friday-banner-icon" aria-hidden="true">${esc(item.icon)}</span></div>
+        <div class="friday-banner-body">
+          <h3>${esc(item.title)}</h3>
+          <p>${esc(item.desc)}</p>
+          <div class="friday-banner-tags">${item.tags.map(tag => `<span>${esc(tag)}</span>`).join('')}</div>
+        </div>
+        <div class="friday-banner-cta"><span>${esc(item.cta || item.title + ' 열기')}</span><i aria-hidden="true">→</i></div>
+      </button>`).join('')}
+    </div>
+  </section>`;
+}
+function weekdaySubbarHtml(day, active){
+  const hub = WEEKDAY_HUBS[day];
+  if(!hub) return '';
+  return `<div class="friday-subbar weekday-subbar" data-weekday-subbar="${esc(day)}"><button type="button" class="friday-back-btn weekday-back-btn" data-weekday-back>← ${esc(day)} 활동 선택</button><div class="friday-switch-pills weekday-switch-pills" role="tablist" aria-label="${esc(day)} 활동 전환">${hub.items.map(item => `<button type="button" data-weekday-switch="${esc(item.id)}"${weekdayLegacyAttrHtml(hub, item)} aria-pressed="${active === item.id}">${hub.items.length <= 6 ? esc(item.icon) + ' ' : ''}${esc(item.title)}</button>`).join('')}</div></div>`;
+}
+function wireWeekdayHub(container, day){
+  container.querySelectorAll('[data-weekday-choice]').forEach(btn => {
+    btn.onclick = () => openWeekdayActivity(day, btn.dataset.weekdayChoice);
+  });
+}
+function wireWeekdaySubbar(container, day){
+  container.querySelector('[data-weekday-back]')?.addEventListener('click', () => returnToWeekdayHub(day));
+  container.querySelectorAll('[data-weekday-switch]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if(btn.dataset.weekdaySwitch === state.weekdayActivity[day]) return;
+      openWeekdayActivity(day, btn.dataset.weekdaySwitch);
+    });
+  });
+}
+function returnToWeekdayHub(day){
+  window.playGameSound?.('tap');
+  state.weekdayActivity[day] = 'hub';
+  if(day === '월요일'){ window.MondayLab?.close?.(); renderWeekdaySection(day); return; }
+  if(day === '수요일'){ closeWednesdayActivity(); renderWeekdaySection(day); return; }
+  if(day === '목요일'){ stopKickBoardTimer(); stopRoundTimer(); renderThursdayStudio(); return; }
+  if(day === '화요일'){ chosenDay = '화요일'; showView('week'); }
+}
+function openWeekdayActivity(day, id){
+  const item = weekdayHubItems(day).find(entry => entry.id === id);
+  if(!item) return;
+  window.playGameSound?.('tap');
+  state.weekdayActivity[day] = id;
+  if(day === '화요일'){ window.openToolboxUtility?.(id, {context:'classroom'}); return; }
+  if(day === '목요일'){
+    if(state.thursdayTab === 'kick' && id !== 'kick') stopKickBoardTimer();
+    state.thursdayTab = id;
+    renderThursdayStudio();
+    return;
+  }
+  if(day === '수요일' && id !== 'contest' && !wednesdayContest){
+    // 스튜디오가 이미 떠 있으면 기존 탭 버튼을 눌러 장·범위 설정을 유지한다.
+    const studioTab = document.querySelector(`#activityRoot .ps-nav [data-ps-tab="${id}"]`);
+    if(studioTab){
+      document.querySelectorAll('#activityRoot [data-weekday-switch]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.weekdaySwitch === id)));
+      studioTab.click();
+      return;
+    }
+  }
+  renderWeekdaySection(day);
+}
+function renderWeekdaySection(day){
+  const r = $('#activityRoot');
+  if(!r || !WEEKDAY_HUBS[day]) return;
+  const activity = state.weekdayActivity[day] || 'hub';
+  if(day === '월요일'){
+    window.MondayLab?.close?.();
+    if(activity === 'hub'){ r.innerHTML = weekdayHubHtml(day); wireWeekdayHub(r, day); return; }
+    r.innerHTML = `${weekdaySubbarHtml(day, activity)}<div id="mondayLab" class="weekday-activity"></div>`;
+    wireWeekdaySubbar(r, day);
+    window.MondayLab?.mount(r.querySelector('#mondayLab'), {initialTab: activity, hideNav: true});
+    return;
+  }
+  if(day === '수요일'){
+    if(activity === 'hub'){ closeWednesdayActivity(); r.innerHTML = weekdayHubHtml(day); wireWeekdayHub(r, day); return; }
+    if(activity === 'contest'){
+      window.DojangPoomsaeStudio?.close?.();
+      if(wednesdayContest){ wednesdayContest.destroy?.(); wednesdayContest = null; }
+      r.innerHTML = `${weekdaySubbarHtml(day, activity)}<section class="ps-studio ps-contest-shell weekday-activity" aria-label="품새 대회 · QR 채점"><div id="poomsaeContestHost" class="ps-contest-host"></div></section>`;
+      wireWeekdaySubbar(r, day);
+      if(!window.PoomsaeContest){ toast('품새 대회 화면을 불러오지 못했어요. 새로고침해 주세요.'); return; }
+      wednesdayContest = window.PoomsaeContest.mount(r.querySelector('#poomsaeContestHost'));
+      return;
+    }
+    if(wednesdayContest){ wednesdayContest.destroy?.(); wednesdayContest = null; }
+    r.innerHTML = `${weekdaySubbarHtml(day, activity)}<div id="wednesdayStudioHost" class="weekday-activity weekday-activity--wednesday"></div>`;
+    wireWeekdaySubbar(r, day);
+    window.DojangPoomsaeStudio?.mount(r.querySelector('#wednesdayStudioHost'), {tab: activity, onOpenContest: () => openWeekdayActivity('수요일', 'contest')});
+    return;
+  }
+  // 화요일은 허브만 이 영역에 그리고, 도구 화면은 장비실 공통 화면으로 이동한다.
+  state.weekdayActivity[day] = 'hub';
+  r.innerHTML = weekdayHubHtml(day);
+  wireWeekdayHub(r, day);
+}
+window.renderWeekdaySection = renderWeekdaySection;
+window.openWeekdayActivity = openWeekdayActivity;
 
 function showView(view){
   closeRoom();
@@ -682,7 +869,7 @@ function showView(view){
   if(!['home','week','timer','stopwatch','toolbox','drill','dodge','kick','instrument'].includes(view)) view='home';
   if(state.view==='drill') window.MondayDice?.close?.();
   if(state.view==='stopwatch') window.ToolStopwatch?.close?.();
-  if(state.view==='week')window.MondayLab?.close?.();
+  if(state.view==='week'){window.MondayLab?.close?.();closeWednesdayActivity();}
   if(isKickVisible()) stopKickBoardTimer();
   stopRoundTimer();
   stopDodgeTimer();
@@ -706,12 +893,6 @@ function showView(view){
       applyScrollLayout();
       return;
     }
-    if(chosenDay==='화요일'){
-      main.innerHTML=`<div class="program-view" data-day="화요일" aria-label="화요일 수업"><div id="royUnifiedBannerWrap" class="program-header-wrap">${dayHeaderShell('화요일')}</div><div id="activityRoot" class="tuesday-empty-stage" aria-label="화요일 빈 영역"></div></div>`;
-      wireDaySwitcher(main);
-      applyScrollLayout();
-      return;
-    }
     if(chosenDay==='금요일'){
       if(!state.draftChoiceIds.length) rollThreeChoices();
       main.innerHTML=`<div class="program-view">${dayHeaderShell('금요일')}<div id="activityRoot"></div></div>`;
@@ -720,44 +901,10 @@ function showView(view){
       applyScrollLayout();
       return;
     }
-    if(chosenDay==='수요일'){
-      main.innerHTML=`<div class="program-view">${dayHeaderShell('수요일')}<div id="activityRoot"></div></div>`;
-      wireDaySwitcher(main);
-      const host=main.querySelector('#activityRoot');
-      let contest=null;
-      const STUDY_TABS=[['basic','기본동작'],['learn','품새 배우기'],['quiz','품새 퀴즈'],['listen','듣고 맞추기'],['look','보고 맞추기'],['required','유급자 필수 동작'],['belt','띠 묶는 법'],['dobok','도복 정리 방법']];
-      const mountStudy=(tab='learn')=>{
-        if(contest){ contest.destroy(); contest=null; }
-        window.DojangPoomsaeStudio?.mount(host,{tab,onOpenContest:openContest});
-        applyScrollLayout();
-      };
-      const openContest=()=>{
-        if(contest){ mountStudy('learn'); return; }
-        if(!window.PoomsaeContest){ toast('품새 대회 화면을 불러오지 못했어요. 새로고침해 주세요.'); return; }
-        window.DojangPoomsaeStudio?.close();
-        host.innerHTML=`<section class="ps-studio ps-contest-shell" aria-label="품새 대회 · QR 채점"><nav class="ps-nav" aria-label="품새 학습">${STUDY_TABS.map(([id,label])=>`<button type="button" class="ps-tab" data-ps-tab="${id}" aria-pressed="false">${label}</button>`).join('')}<button type="button" class="ps-tab ps-tab-contest" data-poomsae-contest-toggle aria-controls="activityRoot" aria-expanded="true" aria-pressed="true">품새 대회 · QR 채점</button></nav><div id="poomsaeContestHost" class="ps-contest-host"></div></section>`;
-        host.querySelectorAll('[data-ps-tab]').forEach(btn=>{
-          btn.onclick=()=>mountStudy(btn.dataset.psTab);
-        });
-        const backBtn=host.querySelector('[data-poomsae-contest-toggle]');
-        if(backBtn) backBtn.onclick=()=>mountStudy('learn');
-        contest=window.PoomsaeContest.mount(host.querySelector('#poomsaeContestHost'));
-        applyScrollLayout();
-      };
-      mountStudy('learn');
-      return;
-    }
-    if(typeof renderWeek==='function'){
-      renderWeek();
-      // Intervals belong to Monday, not the shared Tuesday equipment launcher.
-      main.querySelector('[data-lesson-utility="interval"]')?.remove();
-      const wrap = document.createElement('div');
-      wrap.id = 'royUnifiedBannerWrap';
-      wrap.className = 'program-header-wrap';
-      wrap.innerHTML = dayHeaderShell(chosenDay);
-      main.prepend(wrap);
-      wireDaySwitcher(main);
-    }
+    // 월·화·수: 허브 배너 또는 선택한 활동 화면(subbar 포함)을 같은 자리에서 그린다.
+    main.innerHTML=`<div class="program-view" data-day="${esc(chosenDay)}" aria-label="${esc(chosenDay)} 수업">${dayHeaderShell(chosenDay)}<div id="activityRoot"></div></div>`;
+    wireDaySwitcher(main);
+    renderWeekdaySection(chosenDay);
     applyScrollLayout();
     return;
   }
@@ -766,10 +913,12 @@ function showView(view){
   const utility=['timer','stopwatch','drill','instrument','toolbox'].includes(view);
   const currentTool=view==='drill'?'dice':view==='instrument'?state.instrument:view==='toolbox'?(classTools.tab==='teams'?'random':classTools.tab):view;
   const topNav=utility?(operations?operationsNavHtml(currentTool):referenceToolNavHtml(currentTool)):'';
-  main.innerHTML=`<div class="activity-view${utility?' utility-view':''}">${fromDay?dayHeaderShell(chosenDay):`<div class="utility-topline"><button class="back-link" data-back>← ${operations?'출석 기록':'장비실'}</button>${topNav}</div>`}<div id="activityRoot"></div></div>`;
+  const tuesdayTool=fromDay&&chosenDay==='화요일'&&utility&&state.weekdayActivity['화요일']!=='hub';
+  main.innerHTML=`<div class="activity-view${utility?' utility-view':''}">${fromDay?dayHeaderShell(chosenDay)+(tuesdayTool?weekdaySubbarHtml('화요일',state.weekdayActivity['화요일']):''):`<div class="utility-topline"><button class="back-link" data-back>← ${operations?'출석 기록':'장비실'}</button>${topNav}</div>`}<div id="activityRoot"></div></div>`;
   const back=main.querySelector('[data-back]');
   if(back)back.onclick=()=>openRoom(operations?'operations':'equipment');
   if(fromDay)wireDaySwitcher(main);
+  if(tuesdayTool)wireWeekdaySubbar(main,'화요일');
   bindReferenceToolNav(main);
   bindOperationsNav(main);
   if(view==='dodge'){renderRoyFridayDodge();return;}
@@ -888,8 +1037,7 @@ window.openToolboxUtility=(kind,options={})=>{
 window.openClassroomDay=(day)=>{
   if(!stageDays.includes(day))return;
   chosenDay=day;returnView='home';
-  if(day==='목요일')state.thursdayTab='referee';
-  if(day==='수요일')window.DojangPoomsaeStudio?.resetMode?.();
+  resetWeekdayHub(day);
   if(day==='금요일'){state.fridayActivity='hub';state.dodgeEditorOpen=false;state.dodgePlaying=false;rollThreeChoices();}
   showView('week');
 };
@@ -903,8 +1051,10 @@ window.openClassTool=(tab)=>{
 };
 window.openMondayProgram=(tab)=>{
   if(tab==='records')return window.openClassTool('records');
-  window.openClassroomDay('월요일');
-  main.querySelector(`[data-ml-tab="${tab}"]`)?.click();
+  if(!weekdayHubItems('월요일').some(item=>item.id===tab))tab='interval';
+  chosenDay='월요일';returnView='home';
+  state.weekdayActivity['월요일']=tab;
+  showView('week');
 };
 
 /* One folder launcher. Every card opens an existing implementation. */
@@ -949,7 +1099,7 @@ function openRoom(id){
   else if(kind==='day')window.openClassroomDay(target);
   else if(kind==='class')window.openClassTool(target);
   else if(kind==='monday')window.openMondayProgram(target);
-  else if(kind==='thursday'){window.openClassroomDay('목요일');state.thursdayTab=target;renderThursdayStudio();}
+  else if(kind==='thursday'){chosenDay='목요일';returnView='home';state.weekdayActivity['목요일']=target;state.thursdayTab=target;showView('week');}
   else if(kind==='url')location.href=target;
  });
 }
@@ -1750,6 +1900,16 @@ function bindCourtSettings(root){
 function renderThursdayStudio(){
   const r = document.querySelector('#main') || document.querySelector('#activityRoot');
   if(!r) return;
+  if(state.weekdayActivity['목요일'] === 'hub'){
+    clearInterval(state.courtPaintHandle);
+    r.innerHTML = `<div class="program-view" data-day="목요일" aria-label="목요일 수업">${dayHeaderShell('목요일')}<div id="activityRoot"></div></div>`;
+    wireDaySwitcher(r);
+    const host = r.querySelector('#activityRoot');
+    host.innerHTML = weekdayHubHtml('목요일');
+    wireWeekdayHub(host, '목요일');
+    return;
+  }
+  state.weekdayActivity['목요일'] = state.thursdayTab;
   const rt = state.roundTimer;
   const visibleCount = 10;
   state.visibleCourtsCount = 10;
@@ -1757,7 +1917,7 @@ function renderThursdayStudio(){
 
   r.innerHTML = `<div class="sparring-room">
     ${dayHeaderShell('목요일')}
-    <nav class="sparring-tabs" aria-label="겨루기 프로그램">${[['referee','심판 전광판'],['combo','발차기 콤보'],['kick','타격 챌린지'],['boss','🐉 보스 격파'],['relay','🏃 릴레이 대결'],['power','⚡ 파워 대결']].map(([id,label])=>`<button type="button" data-thu-tab="${id}" aria-pressed="${state.thursdayTab===id}">${label}</button>`).join('')}</nav>
+    ${weekdaySubbarHtml('목요일', state.thursdayTab)}
     ${state.thursdayTab==='kick'?'<div id="thursdayKickMount"></div>':state.thursdayTab==='boss'?'<div id="thursdayBossMount"></div>':state.thursdayTab==='relay'?'<div id="thursdayRelayMount"></div>':state.thursdayTab==='power'?'<div id="thursdayPowerMount"></div>':state.thursdayTab==='combo'?`
     ${(()=>{const total=state.comboTotal||0;const base=Math.max(0,total-state.comboSeq.length);const tier=total>=49?6:total>=37?5:total>=28?4:total>=19?3:total>=10?2:1;const tierLabel=tier===6?'👑 LEGENDARY MASTER!':tier===5?'🔴 SUPER NOVA!':tier===4?'🟠 FIRE COMBO!':tier===3?'🟣 HYPER COMBO!':tier===2?'🔵 SPEED COMBO!':'🟢 WARM-UP COMBO';return `<section class="combo-room combo-tiered" data-combo-tier="${tier}"><header class="sport-heading"><div><h2>발차기 콤보</h2></div><div class="combo-head-actions">${total>0?`<span class="combo-total-pill"><b>🔥 ${total} COMBO</b><small>${tierLabel}</small></span>`:''}<button type="button" id="drawComboSeqBtn" class="sport-primary">3동작 콤보 뽑기</button><button type="button" id="resetComboSeqBtn">초기화</button></div></header>
       <div class="combo-cards combo-arcade-cards">${state.comboSeq.length?state.comboSeq.map((m,i)=>`<article class="combo-arcade-card" style="--combo-i:${i}"><span class="combo-step-badge">COMBO ${base+i+1}</span><h3>${esc(m)}</h3></article>${i<state.comboSeq.length-1?'<div class="combo-arrow" aria-hidden="true">⚡</div>':''}`).join(''):'<p class="combo-empty-hint">⚡ [3동작 콤보 뽑기]를 누르면 멋진 연속 발차기 미션이 등장해요!</p>'}</div>`;})()}
@@ -1775,7 +1935,7 @@ function renderThursdayStudio(){
         <span class="round-custom-inline"><input id="customRoundSecInput" type="number" min="1" max="999" value="${rt.seconds}" aria-label="경기 시간(초)"><span>초</span><button type="button" id="applyRoundSecBtn">적용</button></span>
       </div>
     </section>
-    <header class="arena-toolbar"><div><h2>실시간 심판 전광판</h2><p>10개 경기장 고정 (5×2) · 심판 휴대폰과 실시간으로 연결돼요</p></div><div><button type="button" id="toggleCourtQrBtn" class="sport-primary" aria-expanded="${state.showCourtQrs}">📱 심판 접속</button><button type="button" id="refereeReconnectBtn">🔄 전체 심판 재접속</button><button type="button" id="toggleScoreRulesBtn" aria-expanded="${Boolean(state.showScoreRules)}">📋 득점 기준</button><button type="button" id="togglePenaltyGuideBtn" aria-expanded="${state.showPenaltyReasons}" aria-controls="sparringPenaltyGuide">${state.showPenaltyReasons?'감점 사유 숨기기':'감점 사유 보기'}</button><button type="button" id="resetAllRefereesBtn" class="arena-danger-btn">전체 심판 초기화</button></div></header>
+    <header class="arena-toolbar"><div><h2>실시간 심판 전광판</h2><p>10개 경기장 고정 (5×2) · 심판 휴대폰과 실시간으로 연결돼요</p></div><div><button type="button" id="refereeFocusBtn" class="sport-primary" aria-label="심판 전광판 큰화면으로 보기">⛶ 큰화면</button><button type="button" id="toggleCourtQrBtn" class="sport-primary" aria-expanded="${state.showCourtQrs}">📱 심판 접속</button><button type="button" id="refereeReconnectBtn">🔄 전체 심판 재접속</button><button type="button" id="toggleScoreRulesBtn" aria-expanded="${Boolean(state.showScoreRules)}">📋 득점 기준</button><button type="button" id="togglePenaltyGuideBtn" aria-expanded="${state.showPenaltyReasons}" aria-controls="sparringPenaltyGuide">${state.showPenaltyReasons?'감점 사유 숨기기':'감점 사유 보기'}</button><button type="button" id="resetAllRefereesBtn" class="arena-danger-btn">전체 심판 초기화</button></div></header>
     ${renderSparringPenaltyGuide()}
     <div class="arena-stage arena-stage-many arena-fixed-10">
       <div class="arena-grid arena-grid-5x2" style="--court-cols:${courtCols}">${Array.from({length:visibleCount},(_,i)=>renderCourtScoreboard(i+1)).join('')}</div>
@@ -1803,6 +1963,7 @@ function renderThursdayStudio(){
     </section>`}</div>`;
 
   wireDaySwitcher(r);
+  wireWeekdaySubbar(r, '목요일');
   bindCourtSettings(r);
   window.syncTimerVoiceControls?.();
   r.querySelector('#refereeReconnectBtn')?.addEventListener('click',async()=>{
@@ -1845,11 +2006,6 @@ function renderThursdayStudio(){
     if(toolbar){const status=document.createElement('small');status.setAttribute('data-wake-status','');status.textContent=screenWake.message;toolbar.append(status);}
     refreshScreenWakeLock();
   }
-  r.querySelectorAll('[data-thu-tab]').forEach(b => b.onclick = () => {
-    if(state.thursdayTab === 'kick' && b.dataset.thuTab !== 'kick') stopKickBoardTimer();
-    state.thursdayTab = b.dataset.thuTab;
-    renderThursdayStudio();
-  });
 
   if(state.thursdayTab === 'kick'){
     drawKick();
@@ -1945,6 +2101,8 @@ function renderThursdayStudio(){
     renderThursdayStudio();
   });
   r.querySelector('#toggleRoundTimerBtn')?.addEventListener('click', toggleRoundTimer);
+  /* v45: 라운드 시작 전에도 심판 전광판을 큰화면(전체화면 몰입)으로 본다 */
+  r.querySelector('#refereeFocusBtn')?.addEventListener('click', () => window.DojangFocusStage?.enter('#app .referee-room'));
   r.querySelector('#resetRoundTimerBtn')?.addEventListener('click', async () => {
     stopRoundTimer();
     rt.left = rt.seconds;

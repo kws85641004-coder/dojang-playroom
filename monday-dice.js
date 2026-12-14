@@ -308,7 +308,9 @@
       const width = rect.width || stage.clientWidth || 320;
       const height = rect.height || stage.clientHeight || 330;
       if (geometry && Math.abs(geometry.width - width) < 1 && Math.abs(geometry.height - height) < 1 && geometry.count === count) return;
-      if (active) finish(active);
+      // 전체화면 진입/종료처럼 굴리는 도중 무대 크기가 바뀌면 애니메이션을 즉시
+      // 끝내지 않는다. 지금 궤적(옛 지오메트리)을 마치고 finish()에서 다시 잰다.
+      if (active) return;
       geometry = geometryFor(width, height, count);
       stage.style.setProperty('--mdice-size', `${geometry.size}px`);
       stage.style.setProperty('--mdice-half', `${geometry.size / 2}px`);
@@ -363,6 +365,7 @@
       markResult(result.key);
       status.textContent = '결과가 나왔어요. 준비되면 한 번 더 굴려요.';
       setBusy(false);
+      measure(); // 굴리는 동안 바뀐 무대 크기(전체화면 등)를 결과 후 반영
       const resBox = $('.mdice-result');
       if (resBox) {
         resBox.classList.remove('is-winner-pop');

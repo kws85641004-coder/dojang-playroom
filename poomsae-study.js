@@ -6,6 +6,13 @@
     ['listen', '듣고 맞추기'], ['look', '보고 맞추기'],
     ['required', '유급자 필수 동작'], ['belt', '띠 묶는 법'], ['dobok', '도복 정리 방법']
   ];
+  /* v45: 탭별 큰화면(전체화면 몰입) 메인 스테이지. 선택자 기반이라
+     재렌더로 스테이지 요소가 교체돼도 몰입 호스트가 새 요소로 이어진다. */
+  const FOCUS_STAGE_SELECTORS = {
+    basic: '#app .ps-study-workspace', learn: '#app .ps-study-workspace', required: '#app .ps-study-workspace',
+    quiz: '#app .ps-quiz-stage', listen: '#app .ps-listen-stage', look: '#app .ps-look-stage',
+    belt: '#app .ps-care-workspace', dobok: '#app .ps-care-workspace'
+  };
   const CARE = {
     belt: [
       ['허리에 띠 감기', '띠 가운데를 허리에 대고 감싼 뒤, 양 끝을 앞으로 가져와요.'],
@@ -199,7 +206,18 @@
       state.selected = 0; state.quizItem = null; state.quizRevealed = false; state.answer = null; state.setPickerOpen = false; galleryScroll = 0;
       resetListenState(); resetLookState();
     }
-    function switchTab(tab) { stopAudio(true); clearLookTimers(); state.tab = tab; resetExercise(); render(); }
+    /* v45 큰화면: 현재 탭의 메인 스테이지를 전체화면 몰입 모드로 연다.
+       탭 전환·종료 시 우리 스테이지가 호스트일 때만 몰입을 푼다. */
+    function enterFocusStage() {
+      const selector = FOCUS_STAGE_SELECTORS[state.tab];
+      if (!selector || !root.querySelector(selector.replace('#app ', ''))) return;
+      global.DojangFocusStage?.enter(selector);
+    }
+    function exitFocusStageIfOurs() {
+      const hostEl = doc.querySelector?.('[data-dojang-focus-host="true"]');
+      if (hostEl && root && root.contains?.(hostEl)) global.DojangFocusStage?.exit();
+    }
+    function switchTab(tab) { exitFocusStageIfOurs(); stopAudio(true); clearLookTimers(); state.tab = tab; resetExercise(); render(); }
 
     /* 공통 기출 범위 선택 UI (1장~8장 다중 선택 + 전체) */
     function renderRangeBar(rangeSet, onChanged) {
@@ -243,6 +261,12 @@
         cb.setAttribute('aria-pressed', 'false');
         nav.append(cb);
       }
+      /* v45: 모든 탭 공통 큰화면 버튼(탭바 2줄째 오른쪽, 높이 추가 없음) */
+      const focusBtn = button('⛶ 큰화면', 'ps-focus-btn', enterFocusStage);
+      focusBtn.dataset.psFocusBtn = '';
+      focusBtn.dataset.psFocusTab = state.tab;
+      focusBtn.setAttribute('aria-label', TABS.find(([id]) => id === state.tab)[1] + ' 큰화면으로 보기');
+      nav.append(focusBtn);
       heading.replaceChildren();
       filters.replaceChildren();
       filters.hidden = true;
@@ -887,6 +911,7 @@
     root.append(nav, filters, heading, body); host.replaceChildren(root);
     const instance = { dispose() {
       if (disposed) return;
+      exitFocusStageIfOurs();
       stopAudio(true); clearLookTimers(); disposed = true; clearTimeout(dataTimer);
       rootListeners.forEach(r => r()); resizeObserver?.disconnect(); detachObserver?.disconnect();
       root.remove(); if (active === instance) active = null;

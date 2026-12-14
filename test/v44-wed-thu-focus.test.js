@@ -63,35 +63,53 @@ test('v44 Chromium E2E: Wednesday 9-tab 2-row, Thursday referee badge/popup, Kic
     await send('Page.enable');
     await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: baseUrl });
-    await delay(900);
+    for (let i = 0; i < 100; i++) {
+      if (await evalJS(`typeof window.openClassroomDay === 'function'`)) break;
+      await delay(100);
+    }
+    await delay(300);
 
-    // 1. Wednesday: top day banner matches other weekdays (no contest toggle inside .reference-day-heading)
-    //    and .ps-nav has 9 buttons arranged 5 on row 1, 4 on row 2
+    // 1. Wednesday hub: 9 activity banners first; entering an activity shows the
+    //    subbar with 9 switch pills, studio inner tabs hidden, 큰화면 button kept visible
     await evalJS(`window.openClassroomDay('수요일')`);
     await delay(400);
-    const wed = await evalJS(`(() => {
-      const headingHasContest = !!document.querySelector('.reference-day-heading [data-poomsae-contest-toggle]');
-      const tabs = [...document.querySelectorAll('.ps-nav .ps-tab')];
-      const rows = tabs.map(t => Math.round(t.getBoundingClientRect().top));
-      const row1Top = rows[0];
-      const row1Count = rows.filter(y => Math.abs(y - row1Top) <= 6).length;
-      const row2Count = tabs.length - row1Count;
-      const labels = tabs.map(t => t.textContent.trim());
-      const yellowCharyeot = !!document.querySelector('.ps-top-position');
-      const setTabs = document.querySelectorAll('.ps-set-tab').length;
-      return { headingHasContest, total: tabs.length, row1Count, row2Count, lastLabel: labels[labels.length - 1], prevLabel: labels[labels.length - 2], yellowCharyeot, setTabs };
+    const wedHub = await evalJS(`(() => {
+      const cards = [...document.querySelectorAll('[data-weekday-hub="수요일"] [data-weekday-choice]')];
+      return {
+        headingHasContest: !!document.querySelector('.reference-day-heading [data-poomsae-contest-toggle]'),
+        total: cards.length,
+        labels: cards.map(c => c.querySelector('h3')?.textContent.trim())
+      };
     })()`);
-    assert.equal(wed.headingHasContest, false, 'contest button removed from Wednesday day heading');
-    assert.equal(wed.total, 9, 'Wednesday has 9 program tabs');
-    assert.equal(wed.row1Count, 5, 'Row 1 has 5 tabs');
-    assert.equal(wed.row2Count, 4, 'Row 2 has 4 tabs');
-    assert.equal(wed.prevLabel, '도복 정리 방법');
-    assert.equal(wed.lastLabel, '품새 대회 · QR 채점');
+    assert.equal(wedHub.headingHasContest, false, 'contest button removed from Wednesday day heading');
+    assert.equal(wedHub.total, 9, 'Wednesday hub has 9 activity banners');
+    assert.equal(wedHub.labels[wedHub.labels.length - 2], '도복 정리 방법');
+    assert.equal(wedHub.labels[wedHub.labels.length - 1], '품새 대회 · QR 채점');
+    await evalJS(`document.querySelector('[data-weekday-choice="basic"]').click()`);
+    await delay(400);
+    const wed = await evalJS(`(() => {
+      const pills = [...document.querySelectorAll('[data-weekday-subbar="수요일"] [data-weekday-switch]')];
+      const innerTabs = [...document.querySelectorAll('.ps-nav .ps-tab')];
+      const focusBtn = document.querySelector('[data-ps-focus-btn]');
+      const fr = focusBtn?.getBoundingClientRect();
+      return {
+        pillTotal: pills.length,
+        activePill: pills.find(b => b.getAttribute('aria-pressed') === 'true')?.dataset.weekdaySwitch,
+        innerTabsHidden: innerTabs.length > 0 && innerTabs.every(t => getComputedStyle(t).display === 'none'),
+        focusVisible: Boolean(fr && fr.width > 0 && fr.height > 0),
+        yellowCharyeot: !!document.querySelector('.ps-top-position'),
+        setTabs: document.querySelectorAll('.ps-set-tab').length
+      };
+    })()`);
+    assert.equal(wed.pillTotal, 9, 'Wednesday subbar has 9 switch pills');
+    assert.equal(wed.activePill, 'basic', 'basic pill active after hub entry');
+    assert.equal(wed.innerTabsHidden, true, 'studio inner tab buttons hidden behind subbar');
+    assert.equal(wed.focusVisible, true, '큰화면 button stays visible');
     assert.equal(wed.yellowCharyeot, false, 'yellow 차렷 button removed');
     assert.equal(wed.setTabs, 0, 'Taegeuk 1-8 bar removed');
 
     // Look mode start enters fullscreen focus stage
-    await evalJS(`document.querySelector('[data-ps-tab="look"]').click()`);
+    await evalJS(`document.querySelector('[data-weekday-switch="look"]').click()`);
     await delay(250);
     await evalJS(`document.querySelector('.ps-look-start-btn').click()`);
     await delay(250);
@@ -120,6 +138,8 @@ test('v44 Chromium E2E: Wednesday 9-tab 2-row, Thursday referee badge/popup, Kic
     // 2. Thursday referee board: compact badge (대기 0/1, no 진행), no undo text, floating popup does not resize siblings
     await evalJS(`window.openClassroomDay('목요일')`);
     await delay(450);
+    await evalJS(`document.querySelector('[data-weekday-choice="referee"]').click()`);
+    await delay(450);
     const thuRef = await evalJS(`(() => {
       const badges = [...document.querySelectorAll('.arena-conn-badge')].map(b => b.textContent.trim());
       const hasUndoHint = document.querySelector('.arena-grid-5x2').textContent.includes('마지막 득점 취소');
@@ -144,7 +164,7 @@ test('v44 Chromium E2E: Wednesday 9-tab 2-row, Thursday referee badge/popup, Kic
     assert.equal(thuRef.openCount, 1, 'only one court settings popup open at a time');
 
     // 3. Kick Combo: removed blue kicker & bottom description, enters fullscreen focus on draw
-    await evalJS(`document.querySelector('[data-thu-tab="combo"]').click()`);
+    await evalJS(`document.querySelector('[data-weekday-switch="combo"]').click()`);
     await delay(300);
     const combo = await evalJS(`(() => {
       const heading = document.querySelector('.combo-room .sport-heading');

@@ -379,6 +379,8 @@ test('Live Chromium E2E: all 10 classroom upgrades on tablet (1280x800) and phon
     // 5. Poomsae Study: top action bar does not overlap photo & bottom [prev][gallery][next] share one horizontal row
     await cdp.evalJs(`window.openClassroomDay('수요일')`);
     await delay(500);
+    await cdp.evalJs(`document.querySelector('[data-weekday-choice="learn"]')?.click()`);
+    await delay(500);
     const psCheck = await cdp.evalJs(`(() => {
       const cards = document.querySelectorAll('[data-ps-card]');
       if (cards[2]) cards[2].click();

@@ -238,6 +238,8 @@ test('Live Chromium E2E: iFirst theme, bug-fix regressions, Vehicle Tracker map,
     // B. Thursday Kick-Count Regression Check (header preserved + manual +1 works)
     await evalJS(`window.openClassroomDay('목요일')`);
     await delay(250);
+    await evalJS(`document.querySelector('[data-weekday-choice="referee"]').click()`);
+    await delay(400);
     const thuReport = await evalJS(`(async () => {
       const kcBtn = document.querySelector('[data-ifirst-kc-btn]') || [...document.querySelectorAll('button')].find(b => b.textContent.includes('발차기 카운트'));
       if (!kcBtn) return { found: false };

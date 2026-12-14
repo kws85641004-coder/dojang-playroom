@@ -146,3 +146,75 @@
 @media(min-width:851px){.kick-room-dense .kick-clock-bar{padding-block:8px}.kick-room-dense .kick-clock-controls .kick-phase{display:none}}
 
 @media(min-width:851px){.kick-room-dense .kick-sensor-panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kick-room-dense .kick-sensor-panels .kick-calibration{min-width:0}.kick-room-dense .kick-sensor-panels .kick-calibration[open]{grid-column:1/-1}.kick-room-dense .kick-sensor-panels .kick-calibration-fields{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* ===== v45 월~목 요일 허브 (금요일 friday-hub 디자인 일반화) =====
+   16:10 태블릿과 16:9 TV 잘림 모두에서 배너·주요 버튼이 잘리지 않게
+   허브 전체 높이를 요일 배너 아래 한 화면 안에 수납하고, 큰 제목은
+   clamp로 자동 축소한다. 상단 요일 배너는 기존 장비실 스타일을 유지한다. */
+#app .weekday-hub{gap:8px;padding:2px 0 6px}
+#app .weekday-hub-head small{font-size:11px;margin-bottom:1px}
+#app .weekday-hub-head h2{font-size:clamp(20px,2.2vw,26px);line-height:1.12;overflow-wrap:break-word}
+#app .weekday-hub-head p{font-size:13px;margin-top:1px}
+#app .weekday-banner-grid{gap:12px}
+#app .weekday-banner-card{min-width:0}
+#app .weekday-banner-card .friday-banner-body h3{overflow-wrap:break-word}
+#app .weekday-hub[data-hub-count="4"] .weekday-banner-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+#app .weekday-hub[data-hub-count="4"] .weekday-banner-card{min-height:392px;padding:22px 20px 18px}
+#app .weekday-hub[data-hub-count="4"] .friday-banner-body h3{font-size:clamp(27px,2.5vw,36px)}
+#app .weekday-hub[data-hub-count="4"] .friday-banner-icon{width:56px;height:56px;font-size:30px;border-radius:17px}
+#app .weekday-hub[data-hub-count="6"] .weekday-banner-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#app .weekday-hub[data-hub-count="6"] .weekday-banner-card{min-height:196px;padding:13px 16px 10px;gap:8px}
+#app .weekday-hub[data-hub-count="6"] .friday-banner-body{gap:5px}
+#app .weekday-hub[data-hub-count="6"] .friday-banner-body h3{font-size:clamp(21px,1.9vw,26px)}
+#app .weekday-hub[data-hub-count="6"] .friday-banner-body p{font-size:13px;line-height:1.35}
+#app .weekday-hub[data-hub-count="6"] .friday-banner-tags span{padding:3px 8px;font-size:11px}
+#app .weekday-hub[data-hub-count="6"] .friday-banner-cta{padding-top:5px;font-size:14px}
+#app .weekday-hub[data-hub-count="6"] .friday-banner-icon{width:38px;height:38px;font-size:21px;border-radius:12px}
+#app .weekday-hub[data-hub-count="9"] .weekday-banner-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#app .weekday-hub[data-hub-count="9"] .weekday-banner-card{min-height:130px;padding:11px 14px 9px;gap:6px;border-radius:19px}
+#app .weekday-hub[data-hub-count="9"] .friday-banner-body{gap:4px}
+#app .weekday-hub[data-hub-count="9"] .friday-banner-body h3{font-size:clamp(18px,1.7vw,22px)}
+#app .weekday-hub[data-hub-count="9"] .friday-banner-body h3::after{content:" →";color:#fde68a}
+#app .weekday-hub[data-hub-count="9"] .friday-banner-body p{font-size:12.5px;line-height:1.3}
+#app .weekday-hub[data-hub-count="9"] .friday-banner-icon{width:34px;height:34px;font-size:19px;border-radius:11px}
+#app .weekday-hub[data-hub-count="9"] .friday-banner-badge{padding:4px 9px;font-size:11px}
+#app .weekday-hub[data-hub-count="9"] .friday-banner-tags{display:none}
+#app .weekday-hub[data-hub-count="9"] .friday-banner-cta{display:none}
+/* 고정 비율 모드: 금요일 배너 높이(430px) 규칙보다 허브 개수별 높이를 우선한다 */
+body.ifirst-fixed-1610 #app .weekday-hub[data-hub-count="4"] .weekday-banner-card{min-height:400px!important}
+body.ifirst-fixed-1610 #app .weekday-hub[data-hub-count="6"] .weekday-banner-card{min-height:196px!important}
+body.ifirst-fixed-1610 #app .weekday-hub[data-hub-count="9"] .weekday-banner-card{min-height:132px!important}
+/* 배너 색상 팔레트 (금요일 카드와 같은 --fb-* 변수 사용) */
+#app .weekday-banner-card:nth-child(6n+1){--fb-border:rgba(168,113,237,.62);--fb-glow:rgba(168,113,237,.27);--fb-stripe:linear-gradient(90deg,#7c3aed,#a871ed,#55c9e8);--fb-bg:linear-gradient(150deg,#2b1d3d 0%,#1d1628 52%,#130f1a 100%)}
+#app .weekday-banner-card:nth-child(6n+2){--fb-border:rgba(247,190,48,.62);--fb-glow:rgba(247,190,48,.25);--fb-stripe:linear-gradient(90deg,#d97706,#f7be30,#fde68a);--fb-bg:linear-gradient(150deg,#33270f 0%,#241c10 52%,#171208 100%)}
+#app .weekday-banner-card:nth-child(6n+3){--fb-border:rgba(85,201,232,.62);--fb-glow:rgba(85,201,232,.25);--fb-stripe:linear-gradient(90deg,#0284c7,#55c9e8,#2cbe7c);--fb-bg:linear-gradient(150deg,#122c3a 0%,#12202a 52%,#0c141c 100%)}
+#app .weekday-banner-card:nth-child(6n+4){--fb-border:rgba(255,145,88,.62);--fb-glow:rgba(255,145,88,.26);--fb-stripe:linear-gradient(90deg,#ea580c,#ff9158,#f7be30);--fb-bg:linear-gradient(150deg,#36200f 0%,#261910 52%,#180f08 100%)}
+#app .weekday-banner-card:nth-child(6n+5){--fb-border:rgba(44,190,124,.6);--fb-glow:rgba(44,190,124,.24);--fb-stripe:linear-gradient(90deg,#059669,#2cbe7c,#a3e635);--fb-bg:linear-gradient(150deg,#123327 0%,#12241c 52%,#0b1712 100%)}
+#app .weekday-banner-card:nth-child(6n+6){--fb-border:rgba(238,140,180,.62);--fb-glow:rgba(238,140,180,.26);--fb-stripe:linear-gradient(90deg,#db2777,#ee8cb4,#f7be30);--fb-bg:linear-gradient(150deg,#351a2a 0%,#25141f 52%,#170d14 100%)}
+/* 활동 화면 상단 subbar: 돌아가기 고정 + 전환 pills 한 줄(넘치면 가로 스크롤) */
+#app .weekday-subbar{flex-wrap:nowrap!important}
+#app .weekday-subbar .weekday-back-btn{flex:0 0 auto}
+#app .weekday-subbar .weekday-switch-pills{flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:thin}
+#app .weekday-subbar .weekday-switch-pills button{flex:1 0 auto!important;min-width:max-content!important}
+#app .weekday-subbar[data-weekday-subbar="수요일"] .weekday-switch-pills button{padding:0 8px!important;font-size:13px!important}
+/* 수요일: subbar가 탭 역할을 하므로 스튜디오 내부 탭 버튼은 숨기되,
+   같은 줄에 있는 큰화면 버튼은 오른쪽에 남겨 항상 누를 수 있게 한다.
+   (poomsae-study.css의 html body #app 규칙보다 우선순위를 높인다) */
+html body #app .weekday-activity--wednesday .ps-studio .ps-nav{justify-content:flex-end!important}
+html body #app .weekday-activity--wednesday .ps-studio .ps-nav .ps-tab{display:none!important}
+body.ifirst-fixed-1610 #app .weekday-activity--wednesday .ps-studio{min-height:523px!important}
+body.ifirst-fixed-1610 #app .weekday-activity--wednesday .ps-quiz-stage,
+body.ifirst-fixed-1610 #app .weekday-activity--wednesday .ps-look-stage,
+body.ifirst-fixed-1610 #app .weekday-activity--wednesday .ps-listen-stage{min-height:463px!important}
+@media(max-width:960px){
+  #app .weekday-hub[data-hub-count="4"] .weekday-banner-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #app .weekday-hub[data-hub-count="4"] .weekday-banner-card{min-height:240px}
+  #app .weekday-hub[data-hub-count="6"] .weekday-banner-grid,
+  #app .weekday-hub[data-hub-count="9"] .weekday-banner-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:560px){
+  #app .weekday-hub .weekday-banner-grid{grid-template-columns:1fr!important}
+  #app .weekday-hub .weekday-banner-card{min-height:190px!important}
+  #app .weekday-subbar{flex-wrap:wrap!important}
+  #app .weekday-subbar .weekday-switch-pills{flex-basis:100%}
+}

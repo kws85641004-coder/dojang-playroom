@@ -187,3 +187,68 @@ html body #app .ps-studio.ps-listen-active .ps-range-btn{min-height:34px!importa
   html body #app .ps-studio .ps-nav .ps-tab{font-size:12.5px!important;height:36px!important;min-height:36px!important;padding:4px 4px!important}
   .ps-studio .ps-set-picker{grid-template-columns:repeat(2,minmax(0,1fr));top:48px;right:8px}
 }
+
+/* === v45: 품새 전체 탭 큰화면 버튼 + 전체화면 몰입 스테이지 맞춤 ===
+   화면 약속: 16:10/16:9 모두 주요 버튼·핵심 텍스트 잘림 없이 위아래 안전 여백 유지.
+   몰입 호스트의 상단(나가기 버튼 자리+TV 안전 여백)·하단 패딩은 ifirst-upgrade.css 공통 규칙을 따르고,
+   여기서는 각 스테이지가 남은 높이를 꽉 채우며 큰 텍스트가 길이에 따라 줄어들게만 한다. */
+html body #app .ps-studio .ps-nav:has(.ps-focus-btn) .ps-tab:nth-child(n+6){flex:0 0 calc((100% - 24px - 118px) / 4)!important;width:calc((100% - 24px - 118px) / 4)!important}
+html body #app .ps-studio .ps-nav .ps-focus-btn{flex:0 0 118px;width:118px;height:40px;min-height:40px;padding:6px 8px;font-size:15px;font-weight:900;white-space:nowrap;border-radius:11px;background:linear-gradient(135deg,#0ea5e9,#0369a1);border:1.5px solid #7dd3fc;color:#fff;box-shadow:0 4px 14px rgba(14,165,233,.32)}
+@media(max-width:700px){
+  html body #app .ps-studio .ps-nav:has(.ps-focus-btn) .ps-tab:nth-child(n+6){flex:0 0 calc((100% - 24px - 92px) / 4)!important;width:calc((100% - 24px - 92px) / 4)!important}
+  html body #app .ps-studio .ps-nav .ps-focus-btn{flex:0 0 92px;width:92px;height:36px;min-height:36px;font-size:12.5px;padding:4px 4px}
+}
+
+/* 몰입 호스트 공통: 남은 높이를 채우고 내부 스크롤 없이 핵심 영역이 먼저 보이게 */
+html body.dojang-focus-mode #app .ps-studio :is(.ps-study-workspace,.ps-care-workspace,.ps-quiz-stage,.ps-listen-stage,.ps-look-stage)[data-dojang-focus-host="true"]{width:100%;height:auto;flex:1 1 auto;min-height:0;min-width:0}
+
+/* 기본동작·품새 배우기·유급자 필수 동작 */
+html body.dojang-focus-mode #app .ps-studio .ps-study-workspace[data-dojang-focus-host="true"]{justify-content:flex-start;gap:10px}
+html body.dojang-focus-mode #app .ps-studio .ps-study-workspace[data-dojang-focus-host="true"] .ps-detail{flex:1 1 auto;min-height:0;width:100%}
+html body.dojang-focus-mode #app .ps-studio .ps-study-workspace[data-dojang-focus-host="true"] .ps-detail-photo{flex:1 1 auto;height:auto!important;min-height:0!important;max-height:none}
+html body.dojang-focus-mode #app .ps-studio .ps-study-workspace[data-dojang-focus-host="true"] .ps-bottom-bar{flex:none;width:100%}
+html body.dojang-focus-mode #app .ps-studio .ps-study-workspace[data-dojang-focus-host="true"] .ps-top-caption .ps-action-label{font-size:clamp(26px,min(3.4vw,6dvh),54px);overflow-wrap:anywhere}
+html body.dojang-focus-mode #app .ps-studio .ps-study-workspace[data-dojang-focus-host="true"] .ps-top-caption .ps-stance{font-size:clamp(17px,min(2vw,3.6dvh),26px);overflow-wrap:anywhere}
+
+/* 띠 묶는 법·도복 정리 방법: 기존 구조(상세 크게 + 아래 단계 스트립) 유지, 상세만 남은 높이로 확대 */
+html body.dojang-focus-mode #app .ps-studio .ps-care-workspace[data-dojang-focus-host="true"]{justify-content:flex-start;gap:10px}
+html body.dojang-focus-mode #app .ps-studio .ps-care-workspace[data-dojang-focus-host="true"] .ps-care-detail{flex:1 1 auto;min-height:0;min-width:0;width:100%}
+html body.dojang-focus-mode #app .ps-studio .ps-care-workspace[data-dojang-focus-host="true"] .ps-care-gallery{flex:none;width:100%}
+html body.dojang-focus-mode #app .ps-studio .ps-care-workspace[data-dojang-focus-host="true"] .ps-care-photos{flex:1 1 0;height:auto!important;min-height:0!important;grid-template-rows:minmax(0,1fr);width:100%}
+html body.dojang-focus-mode #app .ps-studio .ps-care-workspace[data-dojang-focus-host="true"] .ps-care-photo{height:100%;min-height:0;min-width:0}
+html body.dojang-focus-mode #app .ps-studio .ps-care-workspace[data-dojang-focus-host="true"] .ps-care-caption h3{font-size:clamp(23px,min(2.8vw,5dvh),40px);overflow-wrap:anywhere}
+html body.dojang-focus-mode #app .ps-studio .ps-care-workspace[data-dojang-focus-host="true"] .ps-care-caption p{font-size:clamp(17px,min(2vw,3.8dvh),25px);overflow-wrap:anywhere}
+
+/* 품새 퀴즈 */
+html body.dojang-focus-mode #app .ps-studio .ps-quiz-stage[data-dojang-focus-host="true"]{display:flex;flex-direction:column;justify-content:flex-start;gap:12px}
+html body.dojang-focus-mode #app .ps-studio .ps-quiz-stage[data-dojang-focus-host="true"] .ps-quiz-card{flex:1 1 auto;min-height:0!important;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%}
+html body.dojang-focus-mode #app .ps-studio .ps-quiz-stage[data-dojang-focus-host="true"] .ps-quiz-big-question{font-size:clamp(56px,min(12cqw,24dvh),190px);overflow-wrap:anywhere}
+html body.dojang-focus-mode #app .ps-studio .ps-quiz-stage[data-dojang-focus-host="true"] .ps-quiz-answer-photo{flex:1 1 auto;height:auto!important;min-height:0!important;max-height:none!important;width:100%}
+html body.dojang-focus-mode #app .ps-studio .ps-quiz-stage[data-dojang-focus-host="true"] .ps-quiz-answer-photo img{max-height:100%!important}
+html body.dojang-focus-mode #app .ps-studio .ps-quiz-stage[data-dojang-focus-host="true"] .ps-quiz-answer-name{font-size:clamp(26px,min(3.4vw,6dvh),52px);overflow-wrap:anywhere}
+html body.dojang-focus-mode #app .ps-studio .ps-quiz-stage[data-dojang-focus-host="true"] :is(.ps-quiz-controls,.ps-range-bar){flex:none;width:100%}
+
+/* 듣고 맞추기 (범위 바 숨김·선택지 확대는 ifirst 공통 규칙).
+   기존 듣고 맞추기 패딩(12px)이 몰입 공통 안전 여백을 덮으므로 여기서 되돌린다. */
+html body.dojang-focus-mode #app .ps-studio.ps-listen-active .ps-listen-stage[data-dojang-focus-host="true"]{height:auto!important;justify-content:center;padding:calc(56px + var(--tv-safe-y,0px)) 24px calc(20px + var(--tv-safe-y,0px))!important}
+html body.ifirst-fixed-1610.dojang-focus-mode #app .ps-studio.ps-listen-active .ps-listen-stage[data-dojang-focus-host="true"]{padding:58px 24px 20px!important}
+html body.dojang-focus-mode #app .ps-studio .ps-listen-stage[data-dojang-focus-host="true"] .ps-listen-bar{flex:none;flex-wrap:wrap;justify-content:center;width:min(1040px,100%);margin-inline:auto}
+html body.dojang-focus-mode #app .ps-studio .ps-listen-stage[data-dojang-focus-host="true"] .ps-listen-feedback{font-size:clamp(20px,min(2.6vw,5dvh),34px);overflow-wrap:anywhere}
+
+/* 보고 맞추기 */
+html body.dojang-focus-mode #app .ps-studio .ps-look-stage[data-dojang-focus-host="true"] .ps-look-photo{width:100%;max-height:none!important}
+html body.dojang-focus-mode #app .ps-studio .ps-look-stage[data-dojang-focus-host="true"] .ps-look-answer-display{flex:none;font-size:clamp(30px,min(4.4vw,8dvh),64px);overflow-wrap:anywhere}
+html body.dojang-focus-mode #app .ps-studio .ps-look-stage[data-dojang-focus-host="true"] .ps-look-bar{flex:none;flex-wrap:wrap;justify-content:center;width:100%}
+html body.dojang-focus-mode #app .ps-studio .ps-look-stage[data-dojang-focus-host="true"] .ps-look-idle{flex:1 1 auto;width:100%;display:grid;place-items:center}
+html body.dojang-focus-mode #app .ps-studio .ps-look-stage[data-dojang-focus-host="true"] .ps-look-start-btn{min-width:min(420px,80vw);min-height:96px;font-size:clamp(34px,min(4vw,8dvh),56px)}
+
+/* v45 심판 전광판 큰화면: 기존 몰입 패딩(14px)이 TV 위아래 잘림 안전 여백보다 작아 보정한다.
+   (심판 CSS 파일은 B파트 소유가 아니라 허용된 자기 파일에 몰입 규칙만 추가) */
+html body.dojang-focus-mode #app .referee-room[data-dojang-focus-host="true"]{padding:calc(56px + var(--tv-safe-y,0px)) 18px calc(20px + var(--tv-safe-y,0px))!important}
+html body.ifirst-fixed-1610.dojang-focus-mode #app .referee-room[data-dojang-focus-host="true"]{padding:58px 18px 20px!important}
+/* 띠·도복 몰입: 단계 스트립과 캡션을 압축해 사진이 일반 화면보다 작아지지 않게 */
+html body.dojang-focus-mode #app .ps-studio .ps-care-workspace[data-dojang-focus-host="true"] .ps-care-gallery li{flex:0 0 122px!important;width:122px}
+html body.dojang-focus-mode #app .ps-studio .ps-care-workspace[data-dojang-focus-host="true"] .ps-care-card .ps-thumb{height:56px}
+html body.dojang-focus-mode #app .ps-studio .ps-care-workspace[data-dojang-focus-host="true"] .ps-care-label{font-size:14px}
+html body.dojang-focus-mode #app .ps-studio .ps-care-workspace[data-dojang-focus-host="true"] .ps-care-caption{min-height:0}
+html body.dojang-focus-mode #app .ps-studio .ps-care-workspace[data-dojang-focus-host="true"] .ps-detail-controls button{min-height:44px}

@@ -58,7 +58,8 @@
     options=options||{};
     close();let disposed=false,tab=null,cleanup=null;
     host.classList.add('ml-lab');
-    host.innerHTML=`<nav class="ml-nav ml-tools" role="group" aria-label="월요일 운동 측정 도구">${tools.map(([id,title,sub])=>`<button type="button" data-ml-tab="${id}" aria-pressed="false" title="${sub}"><b>${title}</b></button>`).join('')}</nav><div class="ml-content" id="mondayLabContent"></div>`;
+    // 요일 허브의 subbar가 탭 역할을 할 때는 내부 탭 줄을 그리지 않는다.
+    host.innerHTML=`${options.hideNav?'':`<nav class="ml-nav ml-tools" role="group" aria-label="월요일 운동 측정 도구">${tools.map(([id,title,sub])=>`<button type="button" data-ml-tab="${id}" aria-pressed="false" title="${sub}"><b>${title}</b></button>`).join('')}</nav>`}<div class="ml-content" id="mondayLabContent"></div>`;
     const slot=host.querySelector('.ml-content');
     function clear(){const stop=cleanup;cleanup=null;stop?.();slot.replaceChildren();}
     function show(next){
@@ -74,7 +75,7 @@
     }
     host.querySelectorAll('[data-ml-tab]').forEach(b=>b.onclick=()=>show(b.dataset.mlTab));
     const dispose=()=>{if(disposed)return;disposed=true;clear();host.replaceChildren();host.classList.remove('ml-lab');if(activeClose===dispose)activeClose=null;};
-    activeClose=dispose;show(tools.some(([id])=>id===options.initialTab)?options.initialTab:'interval');return dispose;
+    activeClose=dispose;dispose.show=show;show(tools.some(([id])=>id===options.initialTab)?options.initialTab:'interval');return dispose;
   }
   window.MondayLab=Object.freeze({mount,close});
 })();

@@ -1180,22 +1180,26 @@
     rebuild();
   }
   function enhanceThursdayTabs() {
-    const tabsBar = document.querySelector('#app .sparring-tabs');
-    if (!tabsBar) { if (kc.open) closeKickCountPanel(); return; }
-    if (tabsBar.querySelector('[data-ifirst-kick-count-tab]')) return;
+    // v45 허브 개편: 목요일 탭 줄(.sparring-tabs)은 subbar로 대체됐다.
+    // 발차기 카운트 버튼은 subbar 전환 pills 끝에 붙이고, 패널은 subbar 아래에 연다.
+    const subbar = document.querySelector('#app [data-weekday-subbar="목요일"]');
+    const pills = subbar?.querySelector('.weekday-switch-pills');
+    if (!subbar || !pills) { if (kc.open) closeKickCountPanel(); return; }
+    if (kc.open && kc.host && !kc.host.isConnected) closeKickCountPanel();
+    if (pills.querySelector('[data-ifirst-kick-count-tab]')) return;
     const btn = document.createElement('button');
     btn.type = 'button'; btn.dataset.ifirstKickCountTab = '1'; btn.setAttribute('aria-pressed', 'false');
     btn.style.setProperty('--tab', '#ff9158'); btn.textContent = '발차기 카운트';
-    tabsBar.appendChild(btn);
+    pills.appendChild(btn);
     btn.addEventListener('click', () => {
-      tabsBar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-      renderKickCountPanel(tabsBar);
+      pills.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      renderKickCountPanel(subbar);
     });
-    tabsBar.addEventListener('click', e => {
+    subbar.addEventListener('click', e => {
       const other = e.target?.closest?.('button');
       if (!other || other === btn) return;
       btn.setAttribute('aria-pressed', 'false');
-      if (kc.open) { closeKickCountPanel(); Array.from(tabsBar.parentElement.children).forEach(el => el.classList.remove('ifirst-branch-hidden')); }
+      if (kc.open) { closeKickCountPanel(); Array.from(subbar.parentElement.children).forEach(el => el.classList.remove('ifirst-branch-hidden')); }
     }, true);
   }
 
@@ -1266,14 +1270,20 @@
 
   function isStartLabel(btn) {
     const txt = (btn.textContent || '').replace(/\s+/g, ' ').trim();
-    return /시작|출발|계속하기|다시 도전|다시 대결|뽑기/.test(txt) && !/일시정지|취소|정지|종료|초기화|리셋/.test(txt);
+    return /시작|출발|계속하기|다시 도전|다시 대결|뽑기|굴리기|돌리기/.test(txt) && !/일시정지|취소|정지|종료|초기화|리셋/.test(txt);
   }
   function resolveFocusTrigger(btn) {
     if (!btn || btn.disabled) return null;
     if (btn.closest('.ch-root, .ch-stage-overlay')) return null;
-    if (btn.id === 'miToggle' && isStartLabel(btn)) return '#app .mi-stage';
-    if (btn.id === 'msToggle' && isStartLabel(btn)) return '#app .ms-stage';
-    if (btn.matches('[data-act="rope-toggle"], [data-act="signal-start"], [data-act="bomb-start"]') && isStartLabel(btn)) return '#app .mg-root';
+    // 호스트는 시작/정지 버튼까지 품은 활동 루트여야 한다. 내부 스테이지(.mi-stage 등)만
+    // 호스트로 잡으면 버튼이 전체화면 밖에 남고, container-type 조상에 갇혀 화면을 못 채운다.
+    if (btn.id === 'miToggle' && isStartLabel(btn)) return '#app .mi-clock';
+    if (btn.id === 'msToggle' && isStartLabel(btn)) return '#app .ms-shuttle';
+    // monday-games.js 버튼 속성은 data-action이다 (v44의 data-act는 매칭된 적이 없다).
+    // 반응도전 일시정지 후 계속하기는 data-action="signal-pause" + '계속하기' 라벨로 온다.
+    if (btn.matches('[data-action="rope-toggle"], [data-action="signal-start"], [data-action="signal-pause"], [data-action="bomb-start"]') && isStartLabel(btn)) return '#app .mg-root';
+    if (btn.id === 'rollBtn' && isStartLabel(btn)) return '#app .mdice-layout';
+    if (btn.id === 'spinBtn' && isStartLabel(btn)) return '#app .mw-root';
     if (btn.matches('.ps-listen-start')) return '#app .ps-listen-stage';
     if (btn.matches('.ps-look-start-btn')) return '#app .ps-look-stage';
     if (btn.id === 'toggleRoundTimerBtn' && isStartLabel(btn)) return '#app .referee-room';
@@ -1291,7 +1301,7 @@
   }
   function isFocusExitButton(btn) {
     if (!btn) return false;
-    return btn.matches('#miReset, #msReset, #resetRoundTimerBtn, #resetComboSeqBtn, [data-kc-reset], #kickResetBtn, [data-boss-reset], [data-relay-reset], [data-pb-reset], #dodgeStopMatchBtn, .reference-timer [data-action="reset"], [data-ts="reset"], [data-act="rope-reset"], [data-act="signal-reset"], [data-act="bomb-stop"], [data-act="bomb-reset"], [data-switch-day], [data-thu-tab], [data-ml-tab], [data-ps-tab], [data-poomsae-contest-toggle], [data-go]')
+    return btn.matches('#miReset, #msReset, #resetRoundTimerBtn, #resetComboSeqBtn, [data-kc-reset], #kickResetBtn, [data-boss-reset], [data-relay-reset], [data-pb-reset], #dodgeStopMatchBtn, .reference-timer [data-action="reset"], [data-ts="reset"], [data-action="rope-reset"], [data-action="signal-stop"], [data-action="signal-reset"], [data-action="bomb-stop"], [data-action="bomb-reset"], [data-mi-mode], [data-wheel-kind], [data-reference-tool], [data-back], [data-open-day], [data-lesson-utility], [data-equipment], [data-nav], [data-home], [data-switch-day], [data-thu-tab], [data-ml-tab], [data-ps-tab], [data-poomsae-contest-toggle], [data-go], [data-weekday-choice], [data-weekday-switch], [data-weekday-back]')
       || (btn.matches('.ps-listen-btn') && (btn.textContent || '').includes('초기화'));
   }
 
@@ -1309,7 +1319,16 @@
       return;
     }
     const sel = resolveFocusTrigger(btn);
-    if (sel) enterFocusMode(sel);
+    if (sel) {
+      enterFocusMode(sel);
+      // 설정 오류(왕중왕전·반응도전·폭탄 경고, 인터벌 미적용 변경)로 시작이 막히면
+      // 설정 패널이 숨은 전체화면에 갇히지 않도록 바로 빠져나와 오류를 보여준다.
+      setTimeout(() => {
+        if (focusState.selector !== sel) return;
+        const host = document.querySelector(sel);
+        if (host?.querySelector('.mg-warning, .mi-settings.mi-dirty')) exitFocusMode();
+      }, 0);
+    }
   }, true);
 
   document.addEventListener('keydown', e => {
