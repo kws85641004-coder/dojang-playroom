@@ -6516,3 +6516,277 @@ body.tv-safe-on .toast { bottom: calc(24px + var(--tv-safe-y, 0px)); }
 #app .sparring-tabs button[aria-pressed="true"] {
   border-color: var(--tab, #f7f5ed) !important;
 }
+
+/* =========================================================
+   v44: 목요일 심판 전광판 배지·개별 설정 팝업 + 전체화면 몰입 모드
+   ========================================================= */
+#app .arena-card-scoreonly {
+  position: relative !important;
+  overflow: visible !important;
+}
+#app .arena-card-scoreonly header {
+  gap: 4px !important;
+}
+#app .arena-card-scoreonly header h3 {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+#app .arena-card-scoreonly .arena-head-right {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  min-width: 0 !important;
+  flex-shrink: 0 !important;
+}
+#app .arena-card-scoreonly .arena-conn-badge {
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  padding: 2px 6px !important;
+  white-space: nowrap !important;
+  line-height: 1.25 !important;
+  flex-shrink: 0 !important;
+}
+#app .arena-card-scoreonly .arena-reconnect-mini {
+  flex-shrink: 0 !important;
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  min-height: 24px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 12px !important;
+}
+#app .arena-card-scoreonly details.arena-settings {
+  position: relative !important;
+  padding: 0 !important;
+}
+#app .arena-card-scoreonly details.arena-settings[open] {
+  z-index: 140 !important;
+}
+#app .arena-card-scoreonly details.arena-settings summary {
+  cursor: pointer !important;
+  padding: 5px 8px !important;
+  font-size: 12px !important;
+  line-height: 1.25 !important;
+  min-height: 28px !important;
+}
+#app .arena-card-scoreonly details.arena-settings[open] > form {
+  position: absolute !important;
+  top: calc(100% + 4px) !important;
+  left: 0 !important;
+  width: max(100%, 260px) !important;
+  z-index: 150 !important;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  padding: 10px 10px 10px !important;
+  border-radius: 12px !important;
+  border: 1.5px solid #38bdf8 !important;
+  background: #131c2e !important;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.72) !important;
+}
+#app .arena-card-scoreonly[data-court="5"] details.arena-settings[open] > form,
+#app .arena-card-scoreonly[data-court="10"] details.arena-settings[open] > form {
+  left: auto !important;
+  right: 0 !important;
+}
+#app .arena-card-scoreonly[data-court="6"] details.arena-settings[open] > form,
+#app .arena-card-scoreonly[data-court="7"] details.arena-settings[open] > form,
+#app .arena-card-scoreonly[data-court="8"] details.arena-settings[open] > form,
+#app .arena-card-scoreonly[data-court="9"] details.arena-settings[open] > form,
+#app .arena-card-scoreonly[data-court="10"] details.arena-settings[open] > form {
+  top: auto !important;
+  bottom: calc(100% + 4px) !important;
+}
+#app .arena-card-scoreonly details.arena-settings form label {
+  font-size: 12px !important;
+  gap: 3px !important;
+}
+#app .arena-card-scoreonly details.arena-settings form :is(input, select) {
+  min-height: 32px !important;
+  height: 32px !important;
+  padding: 4px 6px !important;
+  font-size: 13px !important;
+}
+#app .arena-card-scoreonly .arena-settings-actions {
+  grid-column: 1 / -1 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  margin-top: 2px !important;
+}
+#app .arena-card-scoreonly .arena-settings-actions button {
+  flex: 0 1 46% !important;
+  width: 46% !important;
+  min-height: 30px !important;
+  height: 30px !important;
+  padding: 3px 6px !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  border-radius: 7px !important;
+}
+
+/* =========================================================
+   v44: 몸으로 말해요 방식 전체화면 몰입 모드 (시작 버튼 클릭 시)
+   ========================================================= */
+body.dojang-focus-mode {
+  overflow: hidden !important;
+}
+#dojangFocusExitBtn {
+  position: fixed !important;
+  top: calc(12px + var(--tv-safe-y, 0px)) !important;
+  right: 16px !important;
+  z-index: 2395 !important;
+  min-height: 44px !important;
+  padding: 8px 18px !important;
+  border-radius: 12px !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.38) !important;
+  background: rgba(15, 23, 42, 0.88) !important;
+  color: #faf5ef !important;
+  font-size: 16px !important;
+  font-weight: 850 !important;
+  cursor: pointer !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+  backdrop-filter: blur(8px) !important;
+}
+#dojangFocusExitBtn:hover {
+  border-color: #fde68a !important;
+  background: rgba(30, 41, 59, 0.95) !important;
+}
+body.dojang-focus-mode #app :has([data-dojang-focus-host="true"]) {
+  position: static !important;
+  overflow: visible !important;
+  contain: none !important;
+  transform: none !important;
+}
+body.dojang-focus-mode [data-dojang-focus-host="true"] {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2350 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+  padding: calc(56px + var(--tv-safe-y, 0px)) 24px calc(20px + var(--tv-safe-y, 0px)) !important;
+  background: radial-gradient(circle at 50% 25%, #1d2238 0%, #101320 65%, #090b12 100%) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  box-sizing: border-box !important;
+}
+body.ifirst-fixed-1610.dojang-focus-mode #app [data-dojang-focus-host="true"] {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  padding: 58px 24px 20px !important;
+}
+
+/* 전체화면 몰입 시 각 화면별 최적 맞춤 */
+body.dojang-focus-mode #app .combo-room[data-dojang-focus-host="true"] .combo-edit {
+  display: none !important;
+}
+body.dojang-focus-mode #app .combo-room[data-dojang-focus-host="true"] .combo-cards {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: 60dvh !important;
+  align-items: center !important;
+}
+body.dojang-focus-mode #app .combo-room[data-dojang-focus-host="true"] .combo-arcade-card {
+  height: min(46dvh, 380px) !important;
+  min-height: 220px !important;
+  padding: 24px 18px !important;
+}
+body.dojang-focus-mode #app .combo-room[data-dojang-focus-host="true"] .combo-arcade-card h3 {
+  font-size: clamp(28px, 3.8vw, 56px) !important;
+}
+body.dojang-focus-mode #app .ps-listen-stage[data-dojang-focus-host="true"] .ps-range-bar {
+  display: none !important;
+}
+body.dojang-focus-mode #app .ps-listen-stage[data-dojang-focus-host="true"] .ps-listen-choices {
+  width: min(1040px, 100%) !important;
+  margin-inline: auto !important;
+}
+body.dojang-focus-mode #app .ps-listen-stage[data-dojang-focus-host="true"] .ps-listen-choice {
+  min-height: 104px !important;
+  font-size: clamp(26px, 3.2vw, 42px) !important;
+}
+body.dojang-focus-mode #app .ps-look-stage[data-dojang-focus-host="true"] {
+  align-items: center !important;
+  gap: 14px !important;
+}
+body.dojang-focus-mode #app .ps-look-stage[data-dojang-focus-host="true"] .ps-look-photo {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: 62dvh !important;
+}
+body.dojang-focus-mode #app .referee-room[data-dojang-focus-host="true"] {
+  justify-content: flex-start !important;
+  padding: 14px 18px 16px !important;
+  gap: 10px !important;
+}
+body.dojang-focus-mode #app .referee-room[data-dojang-focus-host="true"] .arena-toolbar {
+  padding-right: 112px !important;
+}
+body.dojang-focus-mode #app .referee-room[data-dojang-focus-host="true"] .arena-stage {
+  flex: 1 1 auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+}
+body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] .mg-setup,
+body.dojang-focus-mode #app .mg-root[data-dojang-focus-host="true"] .mg-hint {
+  display: none !important;
+}
+body.dojang-focus-mode #app .relay-stadium[data-dojang-focus-host="true"] .relay-settings-bar,
+body.dojang-focus-mode #app .boss-stage[data-dojang-focus-host="true"] .boss-settings-bar,
+body.dojang-focus-mode #app .pb-stage[data-dojang-focus-host="true"] .pb-settings-bar {
+  display: none !important;
+}
+body.dojang-focus-mode #app .reference-timer[data-dojang-focus-host="true"] {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 18px !important;
+}
+body.dojang-focus-mode #app .reference-timer[data-dojang-focus-host="true"] .rt-display {
+  width: min(980px, 100%) !important;
+  flex: 1 1 auto !important;
+  justify-content: center !important;
+}
+body.dojang-focus-mode #app .reference-timer[data-dojang-focus-host="true"] .rt-settings :is(.timer-presets, .rt-adjust, .rt-custom, .mode-toggle, .rt-audio-note) {
+  display: none !important;
+}
+body.dojang-focus-mode #app .reference-timer[data-dojang-focus-host="true"] .rt-settings {
+  width: min(520px, 100%) !important;
+  flex: none !important;
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+}
+body.dojang-focus-mode #app .dodge-match[data-dojang-focus-host="true"] {
+  gap: 14px !important;
+}
+body.dojang-focus-mode #app .ifirst-kc-stage[data-dojang-focus-host="true"] {
+  max-width: none !important;
+  justify-content: center !important;
+}
+body.dojang-focus-mode #app .mi-stage[data-dojang-focus-host="true"],
+body.dojang-focus-mode #app .ms-stage[data-dojang-focus-host="true"],
+body.dojang-focus-mode #app .ts-stage[data-dojang-focus-host="true"] {
+  align-items: center !important;
+  justify-content: center !important;
+}
+

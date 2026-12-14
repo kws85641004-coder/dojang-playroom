@@ -124,6 +124,8 @@ test('batch7: all Taegeuk 1–8 keep grouped photos/bookends, show only ordinal 
     for (let n = 1; n <= 8; n++) {
       const set = h.data.sets.find(s => s.id === 'taegeuk-' + n), groups = actionGroups(set);
       assert.equal(groups.length, counts[n - 1]);
+      assert.equal(h.all('.ps-set-tab').length, 0, 'top 1-8 filter bar is removed');
+      h.click('.ps-set-picker-toggle');
       h.click('[data-ps-set="' + set.id + '"]');
       const buttons = h.all('[data-ps-card]');
       assert.equal(buttons.length, counts[n - 1] + 4);
@@ -132,6 +134,7 @@ test('batch7: all Taegeuk 1–8 keep grouped photos/bookends, show only ordinal 
       assert.equal(h.q('.ps-gallery-stance'), null, 'no duplicate stances');
       assert.equal(h.q('.ps-gallery-linked-badge'), null, 'only compact ordinal remains');
       assert.ok(h.q('[data-ps-previous]').disabled);
+      assert.equal(h.q('.ps-top-position'), null, 'bookend 차렷 does not render yellow position button');
       for (let i = 0; i < groups.length; i++) {
         buttons[i + 2].click();
         const cards = groups[i], top = h.q('.ps-study-top');
@@ -153,6 +156,7 @@ test('batch7: all Taegeuk 1–8 keep grouped photos/bookends, show only ordinal 
       for (const [i, label] of [[0, '차렷'], [1, '준비'], [buttons.length - 2, '바로'], [buttons.length - 1, '쉬어']]) {
         buttons[i].click(); assert.equal(h.q('.ps-action-label').textContent, label);
         assert.equal(h.q('.ps-linked-pill'), null, 'bookends do not count as linked actions');
+        assert.equal(h.q('.ps-top-position'), null, 'bookends have no top-left position badge');
       }
       assert.ok(h.q('[data-ps-next]').disabled);
       h.click('[data-ps-previous]'); assert.equal(h.q('.ps-action-label').textContent, '바로');
@@ -160,7 +164,7 @@ test('batch7: all Taegeuk 1–8 keep grouped photos/bookends, show only ordinal 
   } finally { h.close(); }
 });
 
-test('batch7: basic and required retain source ordinals, descriptions, photos and fixed header slots', () => {
+test('batch7: basic and required hide numbers/category badges, keep photos/labels, and basic uses right-side category picker', () => {
   const h = harness('basic');
   try {
     for (const tab of ['basic', 'required']) {
@@ -168,17 +172,30 @@ test('batch7: basic and required retain source ordinals, descriptions, photos an
       const cards = Array.from(h.data.sets.filter(s => tab === 'basic' ? s.id.startsWith('basic-') : s.id === 'required')).flatMap(s => Array.from(s.cards));
       const buttons = h.all('[data-ps-card]');
       assert.equal(buttons.length, cards.length);
-      assert.deepEqual(h.all('.ps-gallery-number').map(el => el.textContent), cards.map(c => c.step + '번'));
+      assert.equal(h.all('.ps-gallery-number').length, 0, tab + ' hides gallery numbers');
+      assert.equal(h.all('.ps-gallery-category').length, 0, tab + ' hides gallery category tags');
+      assert.equal(h.all('.ps-category').length, 0, tab + ' hides top category bar');
       for (let i = 0; i < cards.length; i++) {
         buttons[i].click();
-        assert.equal(h.q('.ps-top-position').textContent, cards[i].step + '번 / ' + cards.length + '번');
+        assert.equal(h.q('.ps-top-position'), null, tab + ' hides main screen number box');
         assert.equal(h.q('.ps-action-label').textContent, cards[i].label);
         assert.equal(buttons[i].querySelector('.ps-gallery-label').textContent, cards[i].label);
         assert.equal(new URL(h.q('.ps-detail-photo img').src).pathname, cards[i].image);
         assert.equal(h.q('.ps-study-top').children.length, 3);
-        assert.equal(h.q('.ps-study-top-right').children.length, 0, 'no invented linked counts');
+        if (tab === 'basic') {
+          assert.equal(h.q('.ps-stance'), null, 'basic hides category label next to action name');
+          assert.ok(h.q('[data-ps-basic-picker]'), 'basic exposes category picker on right side');
+        } else {
+          assert.equal(h.q('.ps-study-top-right').children.length, 0, 'required keeps top-right clean');
+        }
       }
     }
+    // Verify basic category dropdown filters accurately
+    h.click('[data-ps-tab="basic"]');
+    h.click('[data-ps-basic-picker]');
+    h.click('[data-ps-category="basic-block"]');
+    assert.equal(h.all('[data-ps-card]').length, h.data.sets.find(s => s.id === 'basic-block').cards.length);
+    assert.equal(h.q('[data-ps-basic-picker]').textContent, '막기 1');
   } finally { h.close(); }
 });
 
@@ -205,21 +222,24 @@ test('batch7: quiz ordinals change to 번 while form ranges, reveal, linked answ
   } finally { h.close(); }
 });
 
-test('batch7: listening displays 번, preserving voice cues, 3-second post-speech interval and pause/resume', () => {
+test('batch7: listening hides phase/number hint texts while preserving voice cues, 3-second post-speech interval and pause/resume', () => {
   const h = harness('listen');
   try {
+    assert.equal(h.q('.ps-listen-status-box'), null, 'no idle prompt box before starting');
     const target = h.q('.ps-listen-select'); target.value = 'taegeuk-2'; target.emit('change');
     h.click('.ps-listen-start');
     assert.equal(h.all('.ps-listen-choice').length, 4);
-    assert.match(h.q('[data-ps-listen-phase]').textContent, /^1번 듣는 중/);
+    assert.equal(h.q('.ps-listen-status-box'), null, 'no number/phase hint box while listening');
     assert.match(h.spoken[0].text, /^1동작\. /, 'existing voice wording remains intact');
     h.spoken[0].onend();
-    assert.match(h.q('[data-ps-listen-phase]').textContent, /^1번 안내 완료 · 3초/);
+    assert.equal(h.q('.ps-listen-status-box'), null, 'no step-completed hint text between cues');
     h.tick(2999); assert.equal(h.spoken.length, 1);
     h.tick(1); assert.equal(h.spoken.length, 2);
-    assert.match(h.q('[data-ps-listen-phase]').textContent, /^2번 듣는 중/);
+    assert.match(h.spoken[1].text, /^2동작\. /);
     h.all('.ps-listen-btn')[0].click(); assert.equal(h.all('.ps-listen-btn')[0].textContent, '재시작');
-    h.all('.ps-listen-btn')[0].click(); assert.match(h.q('[data-ps-listen-phase]').textContent, /^2번 듣는 중/);
+    h.all('.ps-listen-btn')[0].click(); assert.equal(h.all('.ps-listen-btn')[0].textContent, '일시정지');
+    assert.equal(h.spoken.length, 3);
+    assert.match(h.spoken[2].text, /^2동작\. /);
     h.click('[data-ps-tab="learn"]');
     assert.equal(h.jobs.size, 0, 'switching tab cancels audio timers');
   } finally { h.close(); }

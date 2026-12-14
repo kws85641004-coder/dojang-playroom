@@ -235,55 +235,30 @@
         const b = button(label, 'ps-tab', () => switchTab(id)); b.dataset.psTab = id;
         b.setAttribute('aria-pressed', String(state.tab === id)); nav.append(b);
       });
+      if (typeof options.onOpenContest === 'function') {
+        const cb = button('품새 대회 · QR 채점', 'ps-tab ps-tab-contest', () => options.onOpenContest());
+        cb.dataset.poomsaeContestToggle = '';
+        cb.setAttribute('aria-controls', 'activityRoot');
+        cb.setAttribute('aria-expanded', 'false');
+        cb.setAttribute('aria-pressed', 'false');
+        nav.append(cb);
+      }
       heading.replaceChildren();
+      filters.replaceChildren();
+      filters.hidden = true;
       if (CARE[state.tab]) {
+        heading.hidden = false;
         heading.className = 'ps-heading';
         heading.append(node('h2', '', TABS.find(([id]) => id === state.tab)[1]), node('p', '', CARE[state.tab].length + '단계 · 순서대로 따라 해요.'));
-        filters.replaceChildren(); filters.hidden = true;
         return;
       }
-      if (state.tab === 'quiz') {
-        heading.className = 'ps-heading';
-        heading.append(node('h2', '', '품새 퀴즈'), node('p', '', '기출 범위 안에서 랜덤 동작이 나와요. 정답 보기를 누르면 사진이 크게 열려요.'));
-        filters.replaceChildren(); filters.hidden = true;
+      if (state.tab === 'quiz' || state.tab === 'listen' || state.tab === 'look' || state.tab === 'learn' || state.tab === 'basic' || state.tab === 'required') {
+        heading.hidden = true;
         return;
       }
-      if (state.tab === 'listen') {
-        heading.className = 'ps-heading';
-        heading.append(node('h2', '', '듣고 맞추기'), node('p', '', '동작 안내를 듣고 태극 몇 장인지 객관식에서 맞춰 보세요.'));
-        filters.replaceChildren(); filters.hidden = true;
-        return;
-      }
-      if (state.tab === 'look') {
-        heading.className = 'ps-heading';
-        heading.append(node('h2', '', '보고 맞추기'), node('p', '', '기본동작 사진을 보고 이름을 맞춰 보세요.'));
-        filters.replaceChildren(); filters.hidden = true;
-        return;
-      }
-      const title = state.tab === 'basic' ? '기본동작' : state.tab === 'required' ? '유급자 필수 동작' : setTitle(state.set);
-      heading.append(node('h2', '', title));
-      if (state.tab === 'required') {
-        heading.className = 'ps-heading ps-required-banner';
-      } else {
-        heading.className = 'ps-heading';
-        heading.append(node('p', '', state.tab === 'learn' ? '실제 동작은 1번부터 순서대로 세고, 연결 동작은 한 화면에 묶어 보여줘요.' : '사진을 누르면 크게 볼 수 있어요. 원본 번호와 동작 이름을 그대로 따라가요.'));
-      }
-      filters.replaceChildren(); filters.hidden = state.tab === 'required';
-      if (state.tab === 'basic') {
-        [['all', '전체'], ...BASICS].forEach(([id, label]) => {
-          const b = button(findSet(id)?.heading || label, 'ps-category', () => { state.category = id; state.selected = 0; galleryScroll = 0; render(); });
-          b.dataset.psCategory = id; b.setAttribute('aria-pressed', String(state.category === id)); filters.append(b);
-        });
-        filters.setAttribute('aria-label', '기본동작 종류');
-      } else if (state.tab !== 'required') {
-        filters.setAttribute('aria-label', '태극 1장부터 8장 선택');
-        for (let n = 1; n <= 8; n++) {
-          const id = 'taegeuk-' + n;
-          const b = button('', 'ps-set-tab', () => { stopAudio(true); state.set = id; resetExercise(); render(); });
-          b.append(node('strong', '', n), node('span', '', '장')); b.dataset.psSet = id;
-          b.setAttribute('aria-label', '태극 ' + n + '장'); b.setAttribute('aria-pressed', String(state.set === id)); filters.append(b);
-        }
-      }
+      heading.hidden = false;
+      heading.className = 'ps-heading';
+      heading.append(node('h2', '', setTitle(state.set)));
     }
     function empty(msg) { body.append(node('p', 'ps-empty', msg)); }
 
@@ -334,10 +309,16 @@
     }
 
     /* ===== 품새 배우기 · 기본동작 · 유급자 필수 동작 ===== */
+    function basicCategoryLabel(catId) {
+      if (catId === 'all') return '전체';
+      return findSet(catId)?.heading || BASICS.find(([id]) => id === catId)?.[1] || '전체';
+    }
     function renderGallery() {
       const entries = entriesForView();
       if (!entries.length) { empty('이 자료의 사진과 동작 이름을 준비 중이에요. 다른 종류를 선택해 주세요.'); return; }
       const learning = state.tab === 'learn';
+      const isBasic = state.tab === 'basic';
+      const isRequired = state.tab === 'required';
       const totalActions = learning ? entries.filter(e => e.isAction).length : entries.length;
       state.selected = Math.max(0, Math.min(state.selected, entries.length - 1));
       const workspace = node('div', 'ps-study-workspace' + (learning ? ' ps-learning-workspace' : ''));
@@ -357,14 +338,13 @@
       entries.forEach((entry, pos) => {
         const b = button('', 'ps-gallery-card', () => select(pos, false)); b.dataset.psCard = String(pos);
         b.setAttribute('aria-pressed', String(state.selected === pos));
-        const ordinal = learning ? (entry.isAction ? entry.actionNumber + '번' : '') : (entry.step ? entry.step + '번' : '');
+        const ordinal = learning ? (entry.isAction ? entry.actionNumber + '번' : '') : '';
         b.setAttribute('aria-label', [ordinal, entry.label, entry.stance].filter(Boolean).join(' · '));
         b.append(photo(entry.cards[0], 'ps-thumb'));
         if (ordinal) b.append(node('span', 'ps-gallery-number', ordinal));
         if (!learning) {
           b.append(node('strong', 'ps-gallery-label', entry.label));
-          if (state.tab === 'basic') b.append(node('small', 'ps-gallery-category', entry.set?.heading || BASICS.find(([id]) => id === entry.set?.id)?.[1] || ''));
-          if (entry.stance) b.append(node('span', 'ps-gallery-stance', entry.stance));
+          if (!isBasic && !isRequired && entry.stance) b.append(node('span', 'ps-gallery-stance', entry.stance));
           const badge = warning(entry); if (badge) b.append(badge);
         }
         gallery.append(b);
@@ -373,41 +353,39 @@
         const entry = entries[state.selected]; detail.replaceChildren();
         prevBtn.disabled = state.selected === 0;
         nextBtn.disabled = state.selected === entries.length - 1;
-        const posLabel = learning ? (entry.isAction ? entry.actionNumber + '번 / ' + totalActions + '번' : entry.label) : (entry.step || (state.selected + 1)) + '번 / ' + entries.length + '번';
         const topHeader = node('div', 'ps-study-top');
         const topLeft = node('div', 'ps-study-top-left');
-        const ordinalEl = node('span', 'ps-ordinal', learning ? (entry.isAction ? entry.actionNumber + '번' : entry.label) : (entry.step || (state.selected + 1)) + '번');
-        ordinalEl.hidden = true;
-        /* 품새 배우기: 동작 이름 옆 네모 칸(위치·연결 표시)을 누르면 품새 선택 목록이 열린다 */
-        const toggleSetPicker = () => { state.setPickerOpen = !state.setPickerOpen; updateDetail(); };
-        let positionEl;
-        if (learning) {
-          positionEl = button(posLabel, 'ps-position ps-top-position ps-set-picker-toggle', toggleSetPicker);
-          positionEl.setAttribute('aria-label', posLabel + ' · 품새 선택 목록 ' + (state.setPickerOpen ? '닫기' : '열기'));
-          positionEl.setAttribute('aria-haspopup', 'true');
-          positionEl.setAttribute('aria-expanded', String(state.setPickerOpen));
-        } else {
-          positionEl = node('span', 'ps-position ps-top-position', posLabel);
+        if (learning && entry.isAction) {
+          const ordinalEl = node('span', 'ps-ordinal', entry.actionNumber + '번');
+          ordinalEl.hidden = true;
+          const posLabel = entry.actionNumber + '번 / ' + totalActions + '번';
+          const positionEl = node('span', 'ps-position ps-top-position', posLabel);
+          topLeft.append(ordinalEl, positionEl);
         }
-        topLeft.append(ordinalEl, positionEl);
+        const togglePicker = () => { state.setPickerOpen = !state.setPickerOpen; updateDetail(); };
         const topRight = node('div', 'ps-study-top-right');
-        if (learning && entry.isAction && entry.cards.length > 1) {
-          const linkedEl = button('연결 ' + entry.cards.length + '동작', 'ps-linked-pill ps-set-picker-toggle', toggleSetPicker);
-          linkedEl.setAttribute('aria-label', '연결 ' + entry.cards.length + '동작 · 품새 선택 목록 ' + (state.setPickerOpen ? '닫기' : '열기'));
-          linkedEl.setAttribute('aria-haspopup', 'true');
-          linkedEl.setAttribute('aria-expanded', String(state.setPickerOpen));
-          topRight.append(linkedEl);
-        } else if (learning) {
-          const pickerEl = button(setTitle(state.set), 'ps-current-set ps-set-picker-toggle', toggleSetPicker);
+        if (learning) {
+          if (entry.isAction && entry.cards.length > 1) {
+            const linkedEl = node('span', 'ps-linked-pill', '연결 ' + entry.cards.length + '동작');
+            topRight.append(linkedEl);
+          }
+          const pickerEl = button(setTitle(state.set), 'ps-current-set ps-set-picker-toggle', togglePicker);
           pickerEl.setAttribute('aria-label', setTitle(state.set) + ' · 품새 선택 목록 ' + (state.setPickerOpen ? '닫기' : '열기'));
+          pickerEl.setAttribute('aria-haspopup', 'true');
+          pickerEl.setAttribute('aria-expanded', String(state.setPickerOpen));
+          topRight.append(pickerEl);
+        } else if (isBasic) {
+          const catLabel = basicCategoryLabel(state.category);
+          const pickerEl = button(catLabel, 'ps-current-set ps-set-picker-toggle', togglePicker);
+          pickerEl.dataset.psBasicPicker = '';
+          pickerEl.setAttribute('aria-label', catLabel + ' · 기본동작 종류 선택 ' + (state.setPickerOpen ? '닫기' : '열기'));
           pickerEl.setAttribute('aria-haspopup', 'true');
           pickerEl.setAttribute('aria-expanded', String(state.setPickerOpen));
           topRight.append(pickerEl);
         }
         const caption = node('div', 'ps-caption ps-top-caption');
         caption.append(node('h3', 'ps-action-label', entry.label));
-        if (entry.stance) caption.append(node('p', 'ps-stance', entry.stance));
-        else if (state.tab === 'basic' && entry.set?.heading) caption.append(node('p', 'ps-stance', entry.set.heading));
+        if (!isBasic && entry.stance) caption.append(node('p', 'ps-stance', entry.stance));
         topHeader.append(topLeft, caption, topRight);
         detail.append(topHeader);
         if (learning && state.setPickerOpen) {
@@ -420,7 +398,22 @@
               stopAudio(true); state.set = id; resetExercise(); render();
             });
             item.dataset.psPickerSet = id;
+            item.dataset.psSet = id;
             item.setAttribute('aria-pressed', String(state.set === id));
+            picker.append(item);
+          });
+          detail.append(picker);
+        } else if (isBasic && state.setPickerOpen) {
+          const picker = node('div', 'ps-set-picker ps-basic-picker');
+          picker.setAttribute('role', 'group');
+          picker.setAttribute('aria-label', '기본동작 종류 선택');
+          picker.append(node('span', 'ps-set-picker-title', '기본동작 종류 선택'));
+          [['all', '전체'], ...BASICS].forEach(([id, label]) => {
+            const item = button(findSet(id)?.heading || label, 'ps-set-picker-item', () => {
+              state.category = id; state.selected = 0; state.setPickerOpen = false; galleryScroll = 0; render();
+            });
+            item.dataset.psCategory = id;
+            item.setAttribute('aria-pressed', String(state.category === id));
             picker.append(item);
           });
           detail.append(picker);
@@ -548,29 +541,25 @@
         if (index >= state.sequence.length) {
           stopAudio(true);
           state.paused = false;
-          state.phase = '모든 동작을 다 들려드렸어요. 알맞은 품새를 골라 주세요!';
+          state.phase = '';
           render();
           return;
         }
         state.cue = index;
         state.cueWaitNext = false;
-        state.phase = (index + 1) + '번 듣는 중… (' + (index + 1) + ' / ' + state.sequence.length + ')';
-        const phaseEl = root.querySelector('[data-ps-listen-phase]');
-        if (phaseEl) phaseEl.textContent = state.phase;
+        state.phase = '';
 
         speakActionAndWait(spokenAction(state.sequence[index]), runGen, () => {
           if (!valid()) return;
           if (index + 1 >= state.sequence.length) {
             stopAudio(true);
             state.paused = false;
-            state.phase = '모든 동작을 다 들려드렸어요. 알맞은 품새를 골라 주세요!';
+            state.phase = '';
             render();
             return;
           }
           state.cueWaitNext = true;
-          state.phase = (index + 1) + '번 안내 완료 · ' + state.beatSeconds + '초 뒤 다음 동작';
-          const pEl = root.querySelector('[data-ps-listen-phase]');
-          if (pEl) pEl.textContent = state.phase;
+          state.phase = '';
           timer = setTimeout(() => {
             if (!valid()) return;
             state.cueWaitNext = false;
@@ -586,7 +575,7 @@
       const rangeIds = TAEGEUK_IDS.filter(id => state.listenRange.has(id) && questionBank(findSet(id)).length > 0);
       const allAvailable = TAEGEUK_IDS.filter(id => questionBank(findSet(id)).length > 0);
       const poolIds = rangeIds.length ? rangeIds : allAvailable;
-      if (!poolIds.length) { state.phase = '품새 자료를 불러오는 중이에요.'; render(); return; }
+      if (!poolIds.length) { render(); return; }
       stopAudio(true);
 
       let chosenId = state.listenTarget;
@@ -606,19 +595,14 @@
       state.cueWaitNext = false;
       state.paused = false;
       state.running = true;
-      state.phase = '준비… 곧 동작을 들려드려요';
+      state.phase = '';
       const runGen = generation;
       render();
       const valid = () => !disposed && state.running && generation === runGen && root.isConnected && state.tab === 'listen';
       if (typeof global.clockAudio?.prepare === 'function') {
         cancelPrepare = global.clockAudio.prepare(null, {
           gapMs: 1000,
-          onPhase(ph) {
-            if (!valid()) return;
-            state.phase = ph === 'ready' ? '준비' : ph === 'gap' ? '잠시 대기…' : '시작!';
-            const phaseEl = root.querySelector('[data-ps-listen-phase]');
-            if (phaseEl) phaseEl.textContent = state.phase;
-          },
+          onPhase() {},
           onStart() { cancelPrepare = null; if (valid()) runListenCue(0, runGen); }
         });
       } else {
@@ -629,7 +613,7 @@
     function toggleListenPause() {
       if (!state.listenSetId || state.answer != null) return;
       if (state.running) {
-        stopAudio(false);
+        stopAudio(true);
         state.paused = true;
         render();
       } else if (state.paused && state.sequence.length) {
@@ -645,20 +629,17 @@
 
     function renderListen() {
       const stage = node('section', 'ps-listen-stage' + (state.answer != null ? ' is-answered' : ''));
-      const statusBox = node('div', 'ps-listen-status-box');
-      const phaseEl = node('div', 'ps-listen-phase-big', state.phase || '아래 [랜덤 품새 퀴즈] 버튼을 눌러 시작해요');
-      phaseEl.setAttribute('role', 'status'); phaseEl.dataset.psListenPhase = '';
-      statusBox.append(phaseEl);
-      if (state.listenStreak >= 2) {
-        statusBox.append(node('span', 'ps-streak-badge', `🔥 ${state.listenStreak}연속 정답!`));
-      }
       if (state.answer != null && state.listenSetId) {
+        const statusBox = node('div', 'ps-listen-status-box');
+        if (state.listenStreak >= 2) {
+          statusBox.append(node('span', 'ps-streak-badge', `🔥 ${state.listenStreak}연속 정답!`));
+        }
         const isCorrect = state.answer === state.listenSetId;
         const fb = node('p', 'ps-listen-feedback ' + (isCorrect ? 'is-ok' : 'is-no'), isCorrect ? '🎉 정답이에요! ' + setTitle(state.listenSetId) + '이에요!' : '😅 아쉬워요! 정답은 ' + setTitle(state.listenSetId) + '이에요.');
         fb.setAttribute('role', 'status');
         statusBox.append(fb);
+        stage.append(statusBox);
       }
-      stage.append(statusBox);
 
       const choices = node('div', 'ps-listen-choices');
       if (state.listenOptions.length) {
@@ -880,7 +861,10 @@
       renderNavigation(); body.replaceChildren();
       root.classList.toggle('ps-care-active', !!CARE[state.tab]);
       root.classList.toggle('ps-learn-active', state.tab === 'learn');
+      root.classList.toggle('ps-basic-active', state.tab === 'basic');
+      root.classList.toggle('ps-required-active', state.tab === 'required');
       root.classList.toggle('ps-listen-active', state.tab === 'listen');
+      root.classList.toggle('ps-look-active', state.tab === 'look');
       if (CARE[state.tab]) renderCare();
       else if (!sets.length) empty('제출된 사진 자료를 불러오는 중이에요.');
       else if (state.tab === 'quiz') renderQuiz();

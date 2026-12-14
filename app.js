@@ -724,28 +724,27 @@ function showView(view){
       main.innerHTML=`<div class="program-view">${dayHeaderShell('수요일')}<div id="activityRoot"></div></div>`;
       wireDaySwitcher(main);
       const host=main.querySelector('#activityRoot');
-      const toggle=document.createElement('button');
-      toggle.type='button'; toggle.dataset.poomsaeContestToggle='';
-      toggle.setAttribute('aria-controls','activityRoot'); toggle.setAttribute('aria-expanded','false');
-      toggle.textContent='품새 대회 · QR 채점';
-      main.querySelector('.reference-day-heading').append(toggle);
       let contest=null;
-      window.DojangPoomsaeStudio?.mount(host);
-      toggle.onclick=()=>{
-        if(contest){
-          contest.destroy(); contest=null;
-          toggle.textContent='품새 대회 · QR 채점';
-          toggle.setAttribute('aria-expanded','false');
-          window.DojangPoomsaeStudio?.mount(host);
-        }else if(window.PoomsaeContest){
-          window.DojangPoomsaeStudio?.close();
-          contest=window.PoomsaeContest.mount(host);
-          toggle.textContent='← 품새 수련으로 돌아가기';
-          toggle.setAttribute('aria-expanded','true');
-        }else toast('품새 대회 화면을 불러오지 못했어요. 새로고침해 주세요.');
+      const STUDY_TABS=[['basic','기본동작'],['learn','품새 배우기'],['quiz','품새 퀴즈'],['listen','듣고 맞추기'],['look','보고 맞추기'],['required','유급자 필수 동작'],['belt','띠 묶는 법'],['dobok','도복 정리 방법']];
+      const mountStudy=(tab='learn')=>{
+        if(contest){ contest.destroy(); contest=null; }
+        window.DojangPoomsaeStudio?.mount(host,{tab,onOpenContest:openContest});
         applyScrollLayout();
       };
-      applyScrollLayout();
+      const openContest=()=>{
+        if(contest){ mountStudy('learn'); return; }
+        if(!window.PoomsaeContest){ toast('품새 대회 화면을 불러오지 못했어요. 새로고침해 주세요.'); return; }
+        window.DojangPoomsaeStudio?.close();
+        host.innerHTML=`<section class="ps-studio ps-contest-shell" aria-label="품새 대회 · QR 채점"><nav class="ps-nav" aria-label="품새 학습">${STUDY_TABS.map(([id,label])=>`<button type="button" class="ps-tab" data-ps-tab="${id}" aria-pressed="false">${label}</button>`).join('')}<button type="button" class="ps-tab ps-tab-contest" data-poomsae-contest-toggle aria-controls="activityRoot" aria-expanded="true" aria-pressed="true">품새 대회 · QR 채점</button></nav><div id="poomsaeContestHost" class="ps-contest-host"></div></section>`;
+        host.querySelectorAll('[data-ps-tab]').forEach(btn=>{
+          btn.onclick=()=>mountStudy(btn.dataset.psTab);
+        });
+        const backBtn=host.querySelector('[data-poomsae-contest-toggle]');
+        if(backBtn) backBtn.onclick=()=>mountStudy('learn');
+        contest=window.PoomsaeContest.mount(host.querySelector('#poomsaeContestHost'));
+        applyScrollLayout();
+      };
+      mountStudy('learn');
       return;
     }
     if(typeof renderWeek==='function'){
@@ -1711,11 +1710,16 @@ function renderSparringPenaltyGuide(){
 function renderCourtScoreboard(c){
   const item=state.arenas[c]||makeEmptyArenas()[c],count=item.refereeCount||1,conn=item.connectedReferees||0;
   const connClass=conn>=count?'is-good':conn>0?'is-partial':'is-empty';
-  const connLabel=conn>=count?`● ${conn}/${count}명`:conn>0?`⚠ ${conn}/${count}명`:`대기 0/${count}명`;
-  return `<article class="arena-card arena-card-scoreonly ${connClass}"><header><h3>${c}경기장</h3><div class="arena-head-right"><span class="arena-conn-badge ${connClass}">${item.active?'진행 · ':''}${connLabel}</span><button type="button" class="arena-reconnect-mini" data-arena-reconnect="${c}" title="${c}경기장 심판만 재접속" aria-label="${c}경기장 심판만 재접속">🔄</button></div></header><div class="arena-scores arena-scores-clean"><div class="arena-blue"><span>청</span><b class="arena-player-name">${esc(item.blueName)}</b><strong>${item.blueScore}</strong></div><div class="arena-red"><span>홍</span><b class="arena-player-name">${esc(item.redName)}</b><strong>${item.redScore}</strong></div></div>
-  <details class="arena-settings"><summary>선수 · 심판 설정</summary><form data-arena-settings="${c}"><label>청색 선수<input name="blueName" value="${esc(item.blueName)}" maxlength="24" aria-label="${c}경기장 청색 선수"></label><label>홍색 선수<input name="redName" value="${esc(item.redName)}" maxlength="24" aria-label="${c}경기장 홍색 선수"></label><label>심판 수<select name="refereeCount" aria-label="${c}경기장 심판 수">${[1,2,3,4,5].map(n=>`<option value="${n}" ${count===n?'selected':''}>${n}명 · ${(Math.floor(n/2)+1)}명 합의</option>`).join('')}</select></label><label>라운드<input name="round" type="number" min="1" max="99" value="${item.round||1}"></label><button type="submit">설정 저장</button><button type="button" data-arena-disconnect="${c}">심판 연결 초기화</button><p>마지막 득점 취소는 심판 휴대폰에서 바로 누를 수 있어요.</p></form></details></article>`;
+  const connLabel=conn>0?`참가 ${conn}/${count}`:`대기 0/${count}`;
+  return `<article class="arena-card arena-card-scoreonly ${connClass}" data-court="${c}"><header><h3>${c}경기장</h3><div class="arena-head-right"><span class="arena-conn-badge ${connClass}">${connLabel}</span><button type="button" class="arena-reconnect-mini" data-arena-reconnect="${c}" title="${c}경기장 심판만 재접속" aria-label="${c}경기장 심판만 재접속">🔄</button></div></header><div class="arena-scores arena-scores-clean"><div class="arena-blue"><span>청</span><b class="arena-player-name">${esc(item.blueName)}</b><strong>${item.blueScore}</strong></div><div class="arena-red"><span>홍</span><b class="arena-player-name">${esc(item.redName)}</b><strong>${item.redScore}</strong></div></div>
+  <details class="arena-settings"><summary>선수 · 심판 설정</summary><form data-arena-settings="${c}"><label>청색 선수<input name="blueName" value="${esc(item.blueName)}" maxlength="24" aria-label="${c}경기장 청색 선수"></label><label>홍색 선수<input name="redName" value="${esc(item.redName)}" maxlength="24" aria-label="${c}경기장 홍색 선수"></label><label>심판 수<select name="refereeCount" aria-label="${c}경기장 심판 수">${[1,2,3,4,5].map(n=>`<option value="${n}" ${count===n?'selected':''}>${n}명 · ${(Math.floor(n/2)+1)}명 합의</option>`).join('')}</select></label><label>라운드<input name="round" type="number" min="1" max="99" value="${item.round||1}"></label><div class="arena-settings-actions"><button type="submit">설정 저장</button><button type="button" data-arena-disconnect="${c}">심판 연결 초기화</button></div></form></details></article>`;
 }
 function bindCourtSettings(root){
+  const allDetails=[...root.querySelectorAll('details.arena-settings')];
+  allDetails.forEach(det=>det.addEventListener('toggle',()=>{
+    if(!det.open)return;
+    allDetails.forEach(other=>{ if(other!==det && other.open) other.open=false; });
+  }));
   root.querySelectorAll('[data-arena-settings]').forEach(form=>form.onsubmit=async event=>{
     event.preventDefault();const values=new FormData(form),court=Number(form.dataset.arenaSettings);
     const body={court,blueName:values.get('blueName'),redName:values.get('redName'),refereeCount:Number(values.get('refereeCount')),round:Number(values.get('round'))};
@@ -1755,7 +1759,7 @@ function renderThursdayStudio(){
     ${dayHeaderShell('목요일')}
     <nav class="sparring-tabs" aria-label="겨루기 프로그램">${[['referee','심판 전광판'],['combo','발차기 콤보'],['kick','타격 챌린지'],['boss','🐉 보스 격파'],['relay','🏃 릴레이 대결'],['power','⚡ 파워 대결']].map(([id,label])=>`<button type="button" data-thu-tab="${id}" aria-pressed="${state.thursdayTab===id}">${label}</button>`).join('')}</nav>
     ${state.thursdayTab==='kick'?'<div id="thursdayKickMount"></div>':state.thursdayTab==='boss'?'<div id="thursdayBossMount"></div>':state.thursdayTab==='relay'?'<div id="thursdayRelayMount"></div>':state.thursdayTab==='power'?'<div id="thursdayPowerMount"></div>':state.thursdayTab==='combo'?`
-    ${(()=>{const total=state.comboTotal||0;const base=Math.max(0,total-state.comboSeq.length);const tier=total>=49?6:total>=37?5:total>=28?4:total>=19?3:total>=10?2:1;const tierLabel=tier===6?'👑 LEGENDARY MASTER!':tier===5?'🔴 SUPER NOVA!':tier===4?'🟠 FIRE COMBO!':tier===3?'🟣 HYPER COMBO!':tier===2?'🔵 SPEED COMBO!':'🟢 WARM-UP COMBO';return `<section class="combo-room combo-tiered" data-combo-tier="${tier}"><header class="sport-heading"><div><span>발차기 수련 · 연속 기록 도전</span><h2>발차기 콤보</h2><p>자동 넘기기나 뽑기를 누를수록 콤보 숫자가 계속 쌓여요!</p></div><div class="combo-head-actions">${total>0?`<span class="combo-total-pill"><b>🔥 ${total} COMBO</b><small>${tierLabel}</small></span>`:''}<button type="button" id="drawComboSeqBtn" class="sport-primary">3동작 콤보 뽑기</button><button type="button" id="resetComboSeqBtn">초기화</button></div></header>
+    ${(()=>{const total=state.comboTotal||0;const base=Math.max(0,total-state.comboSeq.length);const tier=total>=49?6:total>=37?5:total>=28?4:total>=19?3:total>=10?2:1;const tierLabel=tier===6?'👑 LEGENDARY MASTER!':tier===5?'🔴 SUPER NOVA!':tier===4?'🟠 FIRE COMBO!':tier===3?'🟣 HYPER COMBO!':tier===2?'🔵 SPEED COMBO!':'🟢 WARM-UP COMBO';return `<section class="combo-room combo-tiered" data-combo-tier="${tier}"><header class="sport-heading"><div><h2>발차기 콤보</h2></div><div class="combo-head-actions">${total>0?`<span class="combo-total-pill"><b>🔥 ${total} COMBO</b><small>${tierLabel}</small></span>`:''}<button type="button" id="drawComboSeqBtn" class="sport-primary">3동작 콤보 뽑기</button><button type="button" id="resetComboSeqBtn">초기화</button></div></header>
       <div class="combo-cards combo-arcade-cards">${state.comboSeq.length?state.comboSeq.map((m,i)=>`<article class="combo-arcade-card" style="--combo-i:${i}"><span class="combo-step-badge">COMBO ${base+i+1}</span><h3>${esc(m)}</h3></article>${i<state.comboSeq.length-1?'<div class="combo-arrow" aria-hidden="true">⚡</div>':''}`).join(''):'<p class="combo-empty-hint">⚡ [3동작 콤보 뽑기]를 누르면 멋진 연속 발차기 미션이 등장해요!</p>'}</div>`;})()}
       <details class="combo-edit"><summary>콤보 항목 관리</summary><div class="combo-items">${state.comboItems.map((item,idx)=>`<span>${esc(item)}<button type="button" data-del-combo="${idx}" aria-label="${esc(item)} 삭제">×</button></span>`).join('')}</div><div class="combo-add"><input id="newComboMoveInput" placeholder="동작 추가 · 예: 뛰어앞차기"><button type="button" id="addComboMoveBtn">항목 추가</button></div></details></section>`:`
     <section class="referee-room">
