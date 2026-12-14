@@ -6457,3 +6457,14 @@ body.ifirst-fixed-1610 #app .mw-result.mw-has-result.mw-result-xlong .mw-result-
 #app .sparring-tabs {
   padding: 0 !important;
 }
+
+/* v43 TV 안전 여백: 크롬캐스트 16:10→16:9 미러링 위아래 잘림 방지.
+   고정 모드는 스케일 축소(TV_SAFE_FACTOR)로, 기기 맞춤 모드는 위아래 패딩으로 적용. */
+body.tv-safe-on { --tv-safe-y: clamp(10px, 3.5dvh, 36px); }
+body.tv-safe-on:not(.ifirst-fixed-1610) #app.app-shell {
+  box-sizing: border-box;
+  padding-top: var(--tv-safe-y);
+  padding-bottom: var(--tv-safe-y);
+  min-height: calc(100dvh - (var(--tv-safe-y) * 2));
+}
+body.tv-safe-on .toast { bottom: calc(24px + var(--tv-safe-y, 0px)); }
