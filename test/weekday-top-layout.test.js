@@ -185,7 +185,7 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
       await delay(250);
       const m = await evalJS(inspectBannerAndStage);
       assert.equal(m.sameRow, true, `Monday ${tab}: day tabs sit on the same row as title`);
-      assert.ok(m.banner.h >= 52 && m.banner.h <= 66, `Monday ${tab}: equipment-matched banner height (${m.banner.h})`);
+      assert.ok(m.banner.h >= 44 && m.banner.h <= 56, `Monday ${tab}: equipment-matched banner height (${m.banner.h})`);
       assert.deepEqual(m.issues, [], `Monday ${tab}: no overlap or clipping in banner`);
       assert.ok(m.progNav && m.progNav.h >= 42 && m.progNav.h <= 52, `Monday ${tab}: single equipment-matched program nav row (${m.progNav?.h})`);
       assert.ok(m.mainCard.visibleH >= eq.mainCard.visibleH - 60, `Monday ${tab}: main card enlarged (${m.mainCard.visibleH} vs ${eq.mainCard.visibleH})`);
@@ -231,7 +231,7 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
     await delay(250);
     const tue = await evalJS(inspectBannerAndStage);
     assert.equal(tue.sameRow, true, 'Tuesday: single-row banner');
-    assert.ok(tue.banner.h >= 52 && tue.banner.h <= 66, 'Tuesday: equipment-matched banner height');
+    assert.ok(tue.banner.h >= 44 && tue.banner.h <= 56, 'Tuesday: equipment-matched banner height');
     assert.deepEqual(tue.issues, [], 'Tuesday: no banner overlap/clipping');
     assert.ok(tue.mainCard.y <= 155 && tue.mainCard.visibleH >= 520, 'Tuesday: main area enlarged');
 
@@ -239,7 +239,7 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
     await delay(350);
     const wed = await evalJS(inspectBannerAndStage);
     assert.equal(wed.sameRow, true, 'Wednesday: single-row banner with contest toggle');
-    assert.ok(wed.banner.h >= 52 && wed.banner.h <= 66, 'Wednesday: equipment-matched banner height');
+    assert.ok(wed.banner.h >= 44 && wed.banner.h <= 56, 'Wednesday: equipment-matched banner height');
     assert.deepEqual(wed.issues, [], 'Wednesday: no banner overlap/clipping');
     assert.ok(wed.mainCard.visibleH >= 550, `Wednesday: main studio enlarged (${wed.mainCard.visibleH})`);
 
@@ -254,7 +254,7 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
     await delay(350);
     const thu = await evalJS(inspectBannerAndStage);
     assert.equal(thu.sameRow, true, 'Thursday: single-row banner');
-    assert.ok(thu.banner.h >= 52 && thu.banner.h <= 66, 'Thursday: equipment-matched banner height');
+    assert.ok(thu.banner.h >= 44 && thu.banner.h <= 56, 'Thursday: equipment-matched banner height');
     assert.deepEqual(thu.issues, [], 'Thursday: no banner overlap/clipping');
     assert.ok(thu.progNav && thu.progNav.h >= 42 && thu.progNav.h <= 52, 'Thursday: single program nav row');
 
@@ -301,7 +301,7 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
     await delay(300);
     const friHub = await evalJS(inspectBannerAndStage);
     assert.equal(friHub.sameRow, true, 'Friday hub: single-row banner');
-    assert.ok(friHub.banner.h >= 52 && friHub.banner.h <= 66, 'Friday hub: equipment-matched banner height');
+    assert.ok(friHub.banner.h >= 44 && friHub.banner.h <= 56, 'Friday hub: equipment-matched banner height');
     assert.deepEqual(friHub.issues, [], 'Friday hub: no banner overlap/clipping');
     assert.ok(friHub.mainCard.bottom <= 720, `Friday hub fits cleanly in 16:9 viewport (bottom=${friHub.mainCard.bottom})`);
 
