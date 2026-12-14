@@ -6192,3 +6192,63 @@ body.ifirst-fixed-1610 #app .ifirst-kc-counter strong {
     padding-right: 8px !important;
   }
 }
+
+
+/* =========================================================
+   v39: 결과 팝업(셔틀런 목표 달성 등) 긴 텍스트 화면 밖 넘침 방지
+   - 제목 길이에 따라 글자 크기를 줄이고, 팝업 안에서만 줄바꿈되게 고정
+   ========================================================= */
+#app .ifirst-result-popup,
+#app .ms-goal-celebration:not([hidden]) {
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  padding: clamp(14px, 3dvh, 28px) clamp(16px, 3vw, 36px) !important;
+}
+#app .ifirst-result-popup .ifirst-popup-title,
+#app .ifirst-result-popup .ifirst-popup-sub,
+#app .ifirst-result-popup .ifirst-popup-hint,
+#app .ms-goal-title,
+#app .ms-goal-sub {
+  box-sizing: border-box !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow-wrap: break-word !important;
+  word-break: keep-all !important;
+  text-wrap: balance;
+}
+#app .ifirst-result-popup .ifirst-popup-title {
+  font-size: clamp(34px, min(11vw, 18dvh), 120px) !important;
+  line-height: 1.08 !important;
+}
+#app .ifirst-result-popup .ifirst-popup-title.is-long {
+  font-size: clamp(30px, min(8.2vw, 15dvh), 92px) !important;
+}
+#app .ifirst-result-popup .ifirst-popup-title.is-xlong {
+  font-size: clamp(26px, min(6.6vw, 13dvh), 72px) !important;
+}
+body.ifirst-fixed-1610 #app .ifirst-result-popup .ifirst-popup-title {
+  font-size: 104px !important;
+}
+body.ifirst-fixed-1610 #app .ifirst-result-popup .ifirst-popup-title.is-long {
+  font-size: 84px !important;
+}
+body.ifirst-fixed-1610 #app .ifirst-result-popup .ifirst-popup-title.is-xlong {
+  font-size: 68px !important;
+}
+#app .ifirst-result-popup .ifirst-popup-sub {
+  font-size: clamp(20px, min(3.2vw, 5dvh), 40px) !important;
+  line-height: 1.25 !important;
+}
+body.ifirst-fixed-1610 #app .ifirst-result-popup .ifirst-popup-sub {
+  font-size: 36px !important;
+}
+#app .ms-goal-title {
+  font-size: clamp(32px, min(8vw, 14dvh), 72px) !important;
+  line-height: 1.1 !important;
+}
+#app .ms-goal-sub {
+  font-size: clamp(18px, min(3vw, 4.5dvh), 30px) !important;
+}
+#app .ms-goal-trophy {
+  font-size: clamp(44px, 9dvh, 76px) !important;
+}

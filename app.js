@@ -2538,7 +2538,8 @@ window.showIfirstResultPopup = function showIfirstResultPopup(container, title, 
   box.setAttribute('aria-live', 'assertive');
   box.style.setProperty('--ifirst-popup-accent', accent);
   const titleEl = document.createElement('strong');
-  titleEl.className = 'ifirst-popup-title';
+  const titleLen = String(title || '').trim().length;
+  titleEl.className = 'ifirst-popup-title' + (titleLen > 12 ? ' is-xlong' : titleLen > 8 ? ' is-long' : '');
   titleEl.textContent = title;
   box.appendChild(titleEl);
   if (subtitle) {

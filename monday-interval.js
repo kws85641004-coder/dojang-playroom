@@ -103,7 +103,7 @@
       }
       const rows = host.querySelectorAll('[data-mi-row]');
       if (rows.length) {
-        draft.exercises = rows.map(row => ({
+        draft.exercises = [...rows].map(row => ({
           name:row.querySelector('[data-mi-name]').value,
           reps:row.querySelector('[data-mi-reps]').value
         }));
@@ -207,7 +207,7 @@
         if (draft.exercises.length >= MAX_EXERCISES) return;
         draft.exercises.push({name:'', reps:''});
         renderRows(); readDraft();
-        host.querySelectorAll('[data-mi-name]').at(-1)?.focus?.();
+        [...host.querySelectorAll('[data-mi-name]')].at(-1)?.focus?.();
       };
       const sync = q('#miExercises');
       sync.oninput = onSyncInput; sync.onchange = onSyncInput;
@@ -338,7 +338,9 @@
       run();
     }
     function reset() {
-      stop(); status = 'idle'; phase = 'work'; round = 0; remaining = config.work * 1000; update();
+      stop(); status = 'idle'; phase = 'work'; round = 0; remaining = config.work * 1000;
+      window.hideIfirstResultPopup?.(q('[data-mi-stage]'));
+      update();
     }
     function applyDraft() {
       readDraft();
