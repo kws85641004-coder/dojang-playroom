@@ -2015,7 +2015,7 @@ function renderThursdayStudio(){
     ${weekdaySubbarHtml('목요일', state.thursdayTab)}
     ${state.thursdayTab==='kick'?'<div id="thursdayKickMount"></div>':state.thursdayTab==='boss'?'<div id="thursdayBossMount"></div>':state.thursdayTab==='relay'?'<div id="thursdayRelayMount"></div>':state.thursdayTab==='power'?'<div id="thursdayPowerMount"></div>':state.thursdayTab==='combo'?`
     ${(()=>{const total=state.comboTotal||0;const base=Math.max(0,total-state.comboSeq.length);const tier=total>=49?6:total>=37?5:total>=28?4:total>=19?3:total>=10?2:1;const tierLabel=tier===6?'👑 LEGENDARY MASTER!':tier===5?'🔴 SUPER NOVA!':tier===4?'🟠 FIRE COMBO!':tier===3?'🟣 HYPER COMBO!':tier===2?'🔵 SPEED COMBO!':'🟢 WARM-UP COMBO';return `<section class="combo-room combo-tiered" data-combo-tier="${tier}"><header class="sport-heading"><div><h2>발차기 콤보</h2></div><div class="combo-head-actions">${total>0?`<span class="combo-total-pill"><b>🔥 ${total} COMBO</b><small>${tierLabel}</small></span>`:''}<button type="button" id="drawComboSeqBtn" class="sport-primary">3동작 콤보 뽑기</button><button type="button" id="resetComboSeqBtn">초기화</button></div></header>
-      <div class="combo-cards combo-arcade-cards">${state.comboSeq.length?state.comboSeq.map((m,i)=>`<article class="combo-arcade-card" style="--combo-i:${i}"><span class="combo-step-badge">COMBO ${base+i+1}</span><h3>${esc(m)}</h3></article>${i<state.comboSeq.length-1?'<div class="combo-arrow" aria-hidden="true">⚡</div>':''}`).join(''):'<p class="combo-empty-hint">⚡ [3동작 콤보 뽑기]를 누르면 멋진 연속 발차기 미션이 등장해요!</p>'}</div>`;})()}
+      <div class="combo-cards combo-arcade-cards">${state.comboSeq.length?state.comboSeq.map((m,i)=>`<article class="combo-arcade-card" style="--combo-i:${i}"><span class="combo-step-badge">${base+i+1}</span><h3>${esc(m)}</h3></article>${i<state.comboSeq.length-1?'<div class="combo-arrow" aria-hidden="true">⚡</div>':''}`).join(''):'<p class="combo-empty-hint">⚡ [3동작 콤보 뽑기]를 누르면 멋진 연속 발차기 미션이 등장해요!</p>'}</div>`;})()}
       <details class="combo-edit"><summary>콤보 항목 관리</summary><div class="combo-items">${state.comboItems.map((item,idx)=>`<span>${esc(item)}<button type="button" data-del-combo="${idx}" aria-label="${esc(item)} 삭제">×</button></span>`).join('')}</div><div class="combo-add"><input id="newComboMoveInput" placeholder="동작 추가 · 예: 뛰어앞차기"><button type="button" id="addComboMoveBtn">항목 추가</button></div></details></section>`:`
     <section class="referee-room">
     <section class="round-console round-console-centered" aria-label="라운드 타이머">
@@ -2834,7 +2834,7 @@ window.showIfirstResultPopup = function showIfirstResultPopup(container, title, 
   if (!container) return;
   container.querySelectorAll('.ifirst-result-popup').forEach(el => el.remove());
   const box = document.createElement('div');
-  box.className = 'ifirst-result-popup is-winner-pop';
+  box.className = 'ifirst-result-popup is-winner-pop' + (opts && opts.popupKind ? ' is-' + opts.popupKind : '');
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-live', 'assertive');
   box.style.setProperty('--ifirst-popup-accent', accent);
@@ -2844,6 +2844,13 @@ window.showIfirstResultPopup = function showIfirstResultPopup(container, title, 
   titleEl.className = 'ifirst-popup-title' + (titleLen > 20 ? ' is-xxlong' : titleLen > 12 ? ' is-xlong' : titleLen > 8 ? ' is-long' : '');
   titleEl.textContent = title;
   box.appendChild(titleEl);
+
+  if (opts && opts.metric) {
+    const metricEl = document.createElement('p');
+    metricEl.className = 'ifirst-popup-metric';
+    metricEl.textContent = opts.metric;
+    box.appendChild(metricEl);
+  }
 
   if (subtitle) {
     const subEl = document.createElement('p');

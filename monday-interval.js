@@ -426,8 +426,12 @@
       update();
       if (transitioned) {
         lastRestCount = 0;
-        window.clockAudio?.cycle?.(Math.ceil(remaining / 1000),
-          phase === 'rest' ? '휴식' : `${exerciseAt(index).name} 시작`);
+        if (mode === 'circuit' && phase === 'rest') {
+          window.playGameSound?.('whistleLong');
+        } else {
+          window.clockAudio?.cycle?.(Math.ceil(remaining / 1000),
+            phase === 'rest' ? '휴식' : `${exerciseAt(index).name} 시작`);
+        }
       }
       if (mode === 'circuit' && phase === 'rest') {
         const n = Math.ceil(remaining / 1000);

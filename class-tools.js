@@ -818,7 +818,7 @@ function drawClassToolContent() {
       `;
 
       const paintGroups = () => {
-        $('#teamResult').innerHTML = t.groups.length ? t.groups.map((group, index) => `<article class="team-result-card"><h3>${index + 1}팀 <small>${group.length}명</small></h3><p>${group.map(name => safeText(displayName(name))).join(' · ') || '참가자 없음'}</p></article>`).join('') : '<p class="random-team-empty">조편성을 누르면<br>여기에 조가 나타나요.</p>';
+        $('#teamResult').innerHTML = t.groups.length ? t.groups.map((group, index) => `<article class="team-result-card"><h3>${index + 1}팀 <small>${group.length}명</small></h3><div class="team-member-grid">${group.length ? group.map(name => `<span class="team-member-chip">${safeText(displayName(name))}</span>`).join('') : '<span class="team-member-empty">참가자 없음</span>'}</div></article>`).join('') : '<p class="random-team-empty">조편성을 누르면<br>여기에 조가 나타나요.</p>';
       };
       const paintCount = () => { $('#randomParticipantCount').textContent = `${namesFromText().length}명 참여`; };
       paintGroups();
@@ -891,7 +891,7 @@ function drawClassToolContent() {
           t.drawn = '';
           const elNode = $('#randomNameResult');
           if (elNode) { elNode.textContent = '?'; elNode.classList.remove('is-winner-pop'); }
-        });
+        }, { popupKind: 'random' });
       };
       $('#splitTeams').onclick = () => {
         const names = namesFromText();

@@ -127,7 +127,12 @@
       return BASICS.flatMap(([id]) => (findSet(id)?.cards || []).filter(c => text(c.label).trim() && text(c.image).trim()));
     }
     function questionBank(setObj) { return taegeukEntries(setObj || currentSet()).filter(e => e.isAction); }
-    function spokenAction(entry) { return entry.actionNumber + '동작. ' + text(entry.label).replace(/\s*→\s*/g, ', '); }
+    function spokenAction(entry) {
+      const num = entry.actionNumber + '동작.';
+      const stance = text(entry.stance).replace(/\s*→\s*/g, ', ').trim();
+      const main = text(entry.label).replace(/\s*→\s*/g, ', ').trim();
+      return stance ? `${num} ${stance}, ${main}` : `${num} ${main}`;
+    }
     function safeImage(value) {
       if (typeof value !== 'string' || !value.trim()) return '';
       try {
@@ -834,14 +839,16 @@
       }
 
       if (!state.lookCard) state.lookCard = pickLookCard();
-      stage.append(photo(state.lookCard, 'ps-look-photo', true));
+      const photoWrap = node('div', 'ps-look-photo-wrap');
+      photoWrap.append(photo(state.lookCard, 'ps-look-photo', true));
 
-      // 사진 바로 아래 고정 높이 대형 정답 영역 (정답이 떠도 사진 위치 변동 없음)
-      const answerBox = node('div', 'ps-look-answer-display');
+      // 사진 위로 띄우는 정답 팝업(평소엔 숨김, 정답 누르면 사진 위에 표시)
+      const answerBox = node('div', 'ps-look-answer-display ps-look-answer-popup');
       answerBox.dataset.psLookAnswer = '';
       answerBox.setAttribute('role', 'status');
       answerBox.setAttribute('aria-live', 'polite');
-      stage.append(answerBox);
+      photoWrap.append(answerBox);
+      stage.append(photoWrap);
 
       // 컴팩트 하단 조작 바: [이전] [정답] [다음] [자동 넘기기] [2~6초]
       const bar = node('div', 'ps-look-bar');

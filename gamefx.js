@@ -281,15 +281,16 @@
 
   function playSound(kind = 'tap') {
     if (!enabled) return;
-    if (kind === 'whistle') {
-      // Loud pea-whistle for dojang kick-combo cues: dual high partials + 34Hz trill + breath burst.
+    if (kind === 'whistle' || kind === 'whistleLong') {
+      // Loud pea-whistle for dojang cues (whistleLong = ~1s loud whistle for circuit rest).
+      const isLong = kind === 'whistleLong';
       withRunningAudio(c => {
         const now = c.currentTime + 0.005;
-        const dur = 0.42;
+        const dur = isLong ? 1.0 : 0.42;
         const wGain = c.createGain();
         wGain.gain.setValueAtTime(0.0001, now);
-        wGain.gain.exponentialRampToValueAtTime(0.95, now + 0.018);
-        wGain.gain.setValueAtTime(0.92, now + dur - 0.08);
+        wGain.gain.exponentialRampToValueAtTime(isLong ? 1.25 : 0.95, now + 0.018);
+        wGain.gain.setValueAtTime(isLong ? 1.2 : 0.92, now + dur - 0.08);
         wGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
         wGain.connect(master);
 

@@ -1195,3 +1195,33 @@ html body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-
 html body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-result-banner p{
   font-size:clamp(19px,min(2.4vw,4dvh),28px)!important;line-height:1.45!important;margin:0!important;overflow-wrap:anywhere!important;
 }
+
+/* =========================================================
+   v57 (20261215-if76): 보스 격파 KO 텍스트 삭제 + 종료 팝업 정중앙 크게 고정
+   ========================================================= */
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-ko-stamp {
+  display: none !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-result-banner {
+  position: fixed !important;
+  inset: auto !important;
+  left: 50% !important;
+  top: 46% !important;
+  transform: translate(-50%, -50%) !important;
+  z-index: 2500 !important;
+  width: min(860px, 88vw) !important;
+  max-width: 88vw !important;
+  padding: clamp(26px, 4dvh, 42px) clamp(28px, 4vw, 48px) !important;
+  border-radius: 26px !important;
+  text-align: center !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72) !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-result-banner h3 {
+  font-size: clamp(40px, min(5.6vw, 9dvh), 72px) !important;
+  line-height: 1.15 !important;
+  margin: 0 0 14px !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-result-banner p {
+  font-size: clamp(22px, min(2.8vw, 4.6dvh), 34px) !important;
+  line-height: 1.45 !important;
+}

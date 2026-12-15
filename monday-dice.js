@@ -386,7 +386,11 @@
         resBox.classList.add('is-winner-pop', 'is-popup-open');
       }
       if (root.getAttribute('data-dojang-focus-host') === 'true') {
-        win.showIfirstResultPopup?.(root, exercises[result.key - 1], result.formula, '#2cbe7c', () => resetDiceVisual());
+        const rawText = String(exercises[result.key - 1] || '').trim();
+        const m = rawText.match(/^(.*?)\s+((?:좌우\s*)?\d+\s*(?:초(?:씩|동안|간)?|분(?:씩|동안|간)?|회|번|세트|개)(?:\s*(?:동안|씩)?\s*\d+\s*(?:초|분|회|번|세트|개))*)$/);
+        const exName = m && m[1].trim() ? m[1].trim() : rawText;
+        const exMetric = m && m[2] ? m[2].trim() : '';
+        win.showIfirstResultPopup?.(root, exName, result.formula, '#2cbe7c', () => resetDiceVisual(), { metric: exMetric, popupKind: 'dice' });
       }
       try { win.playGameSound?.('diceWin'); } catch (_) {}
       try { win.triggerGameFx?.('confetti', stage); } catch (_) {}
