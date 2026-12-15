@@ -59,7 +59,7 @@ test('수요일 기본동작·품새·유급자: 이전/다음 텍스트, 사진
   assert.match(study, /button\('다음 ▶', 'ps-primary ps-nav-side ps-nav-next'/);
   assert.doesNotMatch(study, /button\('◀ 이전 동작'|button\('다음 동작 ▶'/);
   assert.match(studyCss, /\.ps-basic-active \.ps-top-caption \.ps-action-label \{\s*font-weight: 650/);
-  assert.match(studyCss, /\.ps-study-workspace\[data-dojang-focus-host="true"\] \{[\s\S]*?padding: calc\(52px \+ var\(--tv-safe-y, 0px\)\) 16px calc\(12px/);
+  assert.match(studyCss, /\.ps-study-workspace\[data-dojang-focus-host="true"\] \{[\s\S]*?padding: calc\(56px \+ var\(--tv-safe-y, 0px\)\) 16px calc\(20px/);
   assert.match(studyCss, /\.ps-study-workspace\[data-dojang-focus-host="true"\] \.ps-gallery \.ps-thumb \{\s*height: 52px/);
 });
 
