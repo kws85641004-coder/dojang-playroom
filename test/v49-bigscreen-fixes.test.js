@@ -54,3 +54,11 @@ test('타격 챌린지 순위는 큰화면 호스트 안에서 종료 직후 보
   assert.match(app, /\$\{cardsHtml\}<\/div>\$\{rankModalHtml\}<\/section>/);
   assert.match(v49, /\.kick-rank-overlay \{\s*position: absolute !important; inset: 0 !important; z-index: 2380/);
 });
+
+test('보스 큰화면: 왼쪽 정보, 가운데 보스 확대, 오른쪽 설명·버튼', () => {
+  assert.match(v49, /\[data-sf-thu="boss"\].*\.boss-arena \{[^}]*grid-template-columns: minmax\(230px, 300px\) minmax\(0, 1fr\) minmax\(250px, 340px\)/s);
+  assert.match(v49, /\.boss-top-strip \{[^}]*grid-column: 1/s);
+  assert.match(v49, /\.boss-avatar \{[^}]*grid-column: 2[^}]*width: min\(100%, 94dvh\)/s);
+  assert.match(v49, /\.boss-sprite-img \{[^}]*transform: scale\(1\.3\)/s);
+  assert.match(v49, /\.boss-bottom-row \{[^}]*grid-column: 3/s);
+});
