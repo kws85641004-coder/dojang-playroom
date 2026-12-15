@@ -460,7 +460,7 @@ html body.dojang-focus-mode #app .ps-studio .ps-care-workspace[data-dojang-focus
 html body.dojang-focus-mode #app .ps-studio .ps-care-workspace[data-dojang-focus-host="true"] .ps-care-detail{flex:1 1 auto!important;min-height:0!important}
 html body.dojang-focus-mode #app .ps-studio .ps-care-workspace[data-dojang-focus-host="true"] .ps-care-photos{flex:1 1 auto!important;min-height:0!important}
 /* 품새 퀴즈·듣고 맞추기 큰화면: 위 빈 공간 없이 카드·선택지 확대 */
-html body.dojang-focus-mode #app .ps-studio :is(.ps-quiz-stage,.ps-listen-stage)[data-dojang-focus-host="true"]{justify-content:flex-start!important;gap:10px!important;padding-top:max(14px,var(--tv-safe-y,18px))!important}
+html body.dojang-focus-mode #app .ps-studio :is(.ps-quiz-stage,.ps-listen-stage)[data-dojang-focus-host="true"]{justify-content:flex-start!important;gap:10px!important;padding-top:calc(56px + var(--tv-safe-y,0px))!important}
 html body.dojang-focus-mode #app .ps-studio .ps-quiz-stage[data-dojang-focus-host="true"] .ps-quiz-card{flex:1 1 auto!important;width:100%!important}
 html body.dojang-focus-mode #app .ps-studio .ps-listen-stage[data-dojang-focus-host="true"] .ps-listen-choices{flex:1 1 auto!important;width:100%!important;max-width:none!important;align-content:stretch!important}
 html body.dojang-focus-mode #app .ps-studio .ps-listen-stage[data-dojang-focus-host="true"] .ps-listen-choice{min-height:0!important;height:100%!important;font-size:clamp(30px,min(4vw,7dvh),56px)!important}

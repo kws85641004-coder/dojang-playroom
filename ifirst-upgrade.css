@@ -9055,10 +9055,10 @@ body.dojang-focus-mode #app[data-context] [data-sf-thu="combo"][data-dojang-focu
 /* 심판 전광판 큰화면: 상하 여백 축소, 타이머·칸·점수 확대, 나가기 겹침 방지 */
 body.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] {
   justify-content: flex-start !important; gap: 8px !important;
-  padding: max(12px, var(--tv-safe-y, 16px)) 18px max(12px, var(--tv-safe-y, 16px)) !important;
+  padding: calc(56px + var(--tv-safe-y, 0px)) 18px max(12px, var(--tv-safe-y, 16px)) !important;
 }
 body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] {
-  padding: 14px 18px !important;
+  padding: 58px 18px 14px !important;
 }
 body.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] .round-console {
   flex: 0 0 auto !important; padding-right: 128px !important;
