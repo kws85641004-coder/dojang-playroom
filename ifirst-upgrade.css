@@ -9399,3 +9399,34 @@ body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focu
   flex: 0 0 auto !important; min-height: 0 !important; padding: 2px 4px !important;
   font-size: clamp(12px, 1.2vw, 15px) !important;
 }
+
+/* === v52: 파워 대결 18칸 겹침 제거 (단발·합산 공통) === */
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-team-card {
+  display: grid !important; grid-template-rows: auto minmax(0,1fr) auto auto auto !important;
+  gap: 2px !important; padding: 6px 10px !important; overflow: hidden !important; min-height: 0 !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-card-head {
+  display: flex !important; align-items: center !important; justify-content: space-between !important;
+  gap: 6px !important; min-height: 0 !important; line-height: 1.2 !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-card-head strong {
+  font-size: clamp(13px, 1.3vw, 17px) !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-card-rank {
+  font-size: clamp(10px, 1vw, 12px) !important; padding: 1px 8px !important; white-space: nowrap !important; flex: 0 0 auto !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-card-num-row {
+  display: flex !important; align-items: center !important; justify-content: center !important;
+  gap: 5px !important; min-height: 0 !important; overflow: hidden !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-card-num {
+  font-size: clamp(24px, min(3.2vw, 5dvh), 44px) !important; line-height: 1 !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-card-num-row span {
+  font-size: clamp(11px, 1.1vw, 14px) !important; white-space: nowrap !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-card-gauge { height: 8px !important; }
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] :is(.pb-card-grade, .pb-card-foot) {
+  text-align: center !important; font-size: clamp(11px, 1.1vw, 14px) !important; line-height: 1.25 !important;
+  white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;
+}

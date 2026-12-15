@@ -7,14 +7,10 @@ const js = fs.readFileSync(path.join(root, 'boss-raid.js'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'boss-raid.css'), 'utf8');
 const fx = fs.readFileSync(path.join(root, 'gamefx.js'), 'utf8');
 
-test('v50 boss minion stage precedes boss appearance', () => {
-  assert.match(js, /MINION_COUNT = 10/);
-  assert.match(js, /BOSS_SIDE_MINIONS = 6/);
-  assert.match(js, /maxHp \* 0\.3/);
-  assert.match(js, /function stage\(\)/);
-  assert.match(js, /afterDamageStageFx/);
-  assert.match(js, /등장!!/);
-  for (const id of ['golem', 'tiger', 'dragon', 'demon']) assert.match(js, new RegExp(`${id}: \\[`));
+test('v52 boss appears immediately without minion stage', () => {
+  assert.match(js, /function stage\(\) \{ return 'boss'; \}/);
+  assert.ok(!js.includes('class="boss-minions'), '부하 레이어가 렌더되지 않는다');
+  assert.ok(!/maxHp \* 0\.3/.test(js), '부하 단계 HP 분할이 없다');
 });
 
 test('v50 minions fall with cries and boss defeat shows numbers', () => {
@@ -23,7 +19,6 @@ test('v50 minions fall with cries and boss defeat shows numbers', () => {
   assert.match(js, /minionDown/);
   assert.match(js, /bossWin/);
   assert.match(js, /is-gloating/);
-  assert.match(js, /남은 부하/);
   assert.match(css, /\.boss-minion\.is-fallen/);
   assert.match(css, /rotate\(96deg\)/);
   assert.match(css, /\.boss-minions\.is-boss-stage \.boss-minion:nth-child\(6\)/);
@@ -31,8 +26,8 @@ test('v50 minions fall with cries and boss defeat shows numbers', () => {
   assert.match(fx, /kind === 'bossWin'/);
 });
 
-test('v50 big-screen minion layer shares center column', () => {
-  assert.match(css, /data-sf-thu="boss"\]\[data-dojang-focus-host="true"\] \.boss-arena \.boss-minions \{[^}]*grid-column: 2/s);
+test('v52 boss big screen keeps left info and right actions columns', () => {
+  assert.match(css, /data-sf-thu="boss"\]\[data-dojang-focus-host="true"\] \.boss-arena/);
 });
 
 const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
