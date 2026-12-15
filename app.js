@@ -2922,9 +2922,9 @@ window.showIfirstResultPopup = function showIfirstResultPopup(container, title, 
   againBtn.textContent = (opts && opts.againLabel) || '한 번 더';
   againBtn.addEventListener('click', e => {
     e.stopPropagation();
-    box.remove();
     const fn = (opts && typeof opts.onAgain === 'function') ? opts.onAgain : onDismiss;
     if (typeof fn === 'function') fn();
+    box.remove();
   });
 
   const backBtn = document.createElement('button');
@@ -2935,9 +2935,9 @@ window.showIfirstResultPopup = function showIfirstResultPopup(container, title, 
   backBtn.textContent = (opts && opts.backLabel) || '설정으로';
   backBtn.addEventListener('click', e => {
     e.stopPropagation();
-    box.remove();
     const fn = (opts && typeof opts.onBack === 'function') ? opts.onBack : onDismiss;
     if (typeof fn === 'function') fn();
+    box.remove();
     window.DojangFocusStage?.exit?.();
   });
 

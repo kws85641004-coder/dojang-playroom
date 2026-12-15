@@ -10821,3 +10821,118 @@ html body.dojang-focus-mode #app[data-context] .jump-record-room[data-dojang-foc
   min-height: 280px !important;
   font-size: clamp(22px, 2.6vw, 32px) !important;
 }
+
+
+/* =========================================================
+   v70 (20261215-if89): 조편성 큰화면 클릭 시 예전 결과 화면 깜빡임 완전 제거
+   ========================================================= */
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="random"][data-dojang-focus-host="true"] #teamResult .team-result-card {
+  display: none !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="random"][data-dojang-focus-host="true"] .random-display:has(.ifirst-result-popup) #teamResult {
+  visibility: hidden !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="random"][data-dojang-focus-host="true"] .ifirst-result-popup:has(.sf-team-popup-grid) .ifirst-popup-extra {
+  width: 100% !important;
+  max-width: none !important;
+}
+
+/* v70 추가: 반응 도전 큰화면 2줄 동작명 상단 잘림 방지 + 안전 여백 확보 */
+html body.dojang-focus-mode #app[data-context] .mg-root[data-game="signal"][data-dojang-focus-host="true"] .mg-stage {
+  padding: 16px 22px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+}
+html body.dojang-focus-mode #app[data-context] .mg-root[data-game="signal"][data-dojang-focus-host="true"] .mg-signal-movement,
+html body.dojang-focus-mode #app[data-context] .mg-root[data-game="signal"][data-dojang-focus-host="true"] [data-signal-movement] {
+  font-size: clamp(86px, min(19vw, 33dvh), 245px) !important;
+  line-height: 1.08 !important;
+  margin: 0 !important;
+}
+html body.dojang-focus-mode #app[data-context] .mg-root[data-game="signal"][data-dojang-focus-host="true"] [data-signal-movement].is-two-line {
+  font-size: clamp(62px, min(13.5vw, 23dvh), 172px) !important;
+  line-height: 1.12 !important;
+}
+html body.dojang-focus-mode #app[data-context] .mg-root[data-game="signal"][data-dojang-focus-host="true"] [data-signal-movement].is-long {
+  font-size: clamp(50px, min(11vw, 19dvh), 142px) !important;
+  line-height: 1.14 !important;
+}
+html body.dojang-focus-mode #app[data-context] .mg-root[data-game="signal"][data-dojang-focus-host="true"] [data-signal-movement].is-xlong {
+  font-size: clamp(40px, min(9vw, 15.5dvh), 114px) !important;
+  line-height: 1.16 !important;
+}
+html body.dojang-focus-mode #app[data-context] .mg-root[data-game="signal"][data-dojang-focus-host="true"] [data-signal-movement].is-xxlong {
+  font-size: clamp(32px, min(7vw, 12.5dvh), 88px) !important;
+  line-height: 1.18 !important;
+}
+
+
+/* =========================================================
+   v71 (20261215-if90): 월요일 서킷·인터벌 큰화면 회색 안내 상단 이동 + 하얀 타이머 잘림 방지
+   ========================================================= */
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage,
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 10px 20px 14px !important;
+  gap: clamp(6px, 1.2dvh, 14px) !important;
+  box-sizing: border-box !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miPhaseBadge,
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active .mi-phase-badge {
+  order: -5 !important;
+  flex: 0 0 auto !important;
+  margin: 0 !important;
+  padding: 6px 24px !important;
+  font-size: clamp(18px, min(2.4vw, 3.8dvh), 30px) !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miNext,
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miNext,
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miPreparation,
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miPreparation {
+  order: -4 !important;
+  flex: 0 0 auto !important;
+  margin: 0 !important;
+  font-size: clamp(16px, min(2vw, 3dvh), 24px) !important;
+  line-height: 1.25 !important;
+  color: #cbd5e1 !important;
+  font-weight: 700 !important;
+  text-align: center !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage :is(#miNext, #miPreparation):empty {
+  display: none !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miExercise,
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miExercise {
+  order: -3 !important;
+  flex: 0 0 auto !important;
+  margin: 2px 0 0 !important;
+  font-size: clamp(64px, min(11.5vw, 17.5dvh), 156px) !important;
+  line-height: 1.08 !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miExercise.is-long {
+  font-size: clamp(50px, min(9vw, 14.5dvh), 126px) !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miExercise.is-xlong {
+  font-size: clamp(40px, min(7.4vw, 12dvh), 100px) !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miClock,
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miClock {
+  order: -2 !important;
+  flex: 0 1 auto !important;
+  margin: 0 !important;
+  padding-bottom: 6px !important;
+  font-size: clamp(104px, min(25vw, 33dvh), 280px) !important;
+  line-height: 0.96 !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miClock.mi-clock-ready,
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-ready #miClock.mi-clock-ready {
+  font-size: clamp(78px, min(16vw, 26dvh), 220px) !important;
+  margin: auto 0 !important;
+  padding-bottom: 0 !important;
+}
