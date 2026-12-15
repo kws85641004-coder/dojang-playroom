@@ -131,7 +131,7 @@ const state={
   session:'',coachToken:'',refereeTokens:{},refereeToken:'',events:null,people:{},arenas:makeEmptyArenas(),
   refereeCredential:'',refereeSeat:0,refereeBusy:false,refereeFeedback:'',
   joinCode:'',joinMode:'kick',joinCourt:1,joinTeam:null,joined:false,hits:0,best:0,lastPower:0,measured:false,lastHit:0,baseline:0,shakeWindow:[],name:'',scoresPosted:0,
-  participantToken:'',roundId:0,streamOnline:false,phoneEnded:false,phoneLeft:false,phoneSessionEpoch:0,pendingScore:null,
+  participantToken:'',roundId:0,streamOnline:false,phoneEnded:false,phoneLeft:false,phoneNoReconnect:false,phoneSessionEpoch:0,pendingScore:null,
   kickCfg:{...initialKickDefaults,locked:false},
   kickGlobalDraft:{...initialKickDefaults},kickGlobalDirty:false,kickPersonDrafts:{},kickSettingsVersion:-1,
   kickTargetId:'',kickGlobalOpen:false,kickIndividualOpen:false,kickSettingsSaving:false,
@@ -293,9 +293,15 @@ async function boot(){
     else judgeHost.textContent='품새 심판 화면을 불러오지 못했어요. 새로고침해 주세요.';
     return;
   }
-  if(location.pathname==='/join'){
+  if(location.pathname==='/join' || (location.pathname==='/' && new URLSearchParams(location.search).has('left'))){
     joinScreen.classList.remove('hidden'); document.querySelector('.app-shell').classList.add('hidden');
+    document.documentElement.classList.add('phone-join-boot');
     const params = new URLSearchParams(location.search);
+    if(params.has('left')){
+      document.documentElement.classList.add('phone-left-boot');
+      state.phoneLeft=true;state.phoneEnded=true;
+      ensureKickLockGuards();drawJoin();return;
+    }
     state.joinCode=(params.get('code')||'').toUpperCase();
     state.joinMode=(params.get('mode')||'kick').toLowerCase();
     state.joinCourt=Math.max(1,Math.min(10,Number(params.get('court')||1)));
@@ -474,7 +480,7 @@ function openSessionEvents(code,onData,onOpen=()=>{}){
 function connectEventsForJoin(code){
   openSessionEvents(code,d=>{
     if(state.phoneEnded)return;
-    if(d.type==='participants-reset'&&state.joined&&state.joinMode==='kick'){endPhoneSession('사범님이 참가자를 초기화했어요. 다시 참가하려면 QR을 스캔해 주세요.');return;}
+    if(d.type==='participants-reset'&&state.joinMode==='kick'&&!state.phoneLeft){endPhoneSession('사범님이 참가자를 초기화했어요. 다시 참가하려면 QR을 스캔해 주세요.',{noReconnect:true});return;}
     if(d.type==='reconnect-request'){
       if(state.joinMode==='referee'&&(d.mode==='all'||d.mode==='referee')){
         if(d.court && Number(d.court)!==Number(state.joinCourt))return;
@@ -487,7 +493,7 @@ function connectEventsForJoin(code){
         else reconnectPhoneSession();
       }
     }
-    if(d.people&&state.joined&&state.joinMode==='kick'&&!d.people[state.personId]){endPhoneSession('연결이 종료됐어요. 다시 참가하려면 QR을 스캔해 주세요.');return;}
+    if(d.people&&state.joined&&state.joinMode==='kick'&&state.personId&&!d.people[state.personId]){endPhoneSession('연결이 종료됐어요. 다시 참가하려면 QR을 스캔해 주세요.',{noReconnect:true});return;}
     if(d.kickState)applyPhoneKickState(d.kickState,d.people?.[state.personId]||(d.person?.id===state.personId?d.person:undefined));
     if(d.arenas){
       for(const [court,arena] of Object.entries(d.arenas))if(!state.arenas[court]||(arena.revision||0)>=(state.arenas[court].revision||0))state.arenas[court]=arena;
@@ -2269,7 +2275,16 @@ function ensureKickLockGuards(){
   if(kickLockGuardBound) return;
   kickLockGuardBound = true;
   window.addEventListener('popstate', () => {
-    if((state.kickCfg.locked || location.pathname === '/join') && !state.phoneEnded && !state.phoneLeft){
+    if(state.phoneLeft || (state.phoneEnded && location.pathname === '/join')){
+      // 원칙: QR 경유로는 플레이룸 홈에 절대 닿지 않는다. 끊김·초기화 뒤 뒤로가기도 종료 안내로 되돌린다.
+      try{ history.pushState({ phoneLeft: true }, '', state.phoneLeft ? '/join?left=1' : location.href); }catch{}
+      document.documentElement.classList.add('phone-join-boot','phone-left-boot');
+      document.querySelector('.app-shell')?.classList.add('hidden');
+      joinScreen.classList.remove('hidden');
+      drawJoin();
+      return;
+    }
+    if((state.kickCfg.locked || location.pathname === '/join') && !state.phoneEnded){
       try{ history.pushState({ kickLock: true }, '', location.href); }catch{}
     }
   });
@@ -2362,15 +2377,17 @@ async function reconnectPhoneSession(){
 }
 function drawJoin(){
   if(state.phoneLeft){
-    joinScreen.innerHTML='<div class="phone-ended"><section class="phone-ended-card"><h1>나갔어요</h1><p>연결과 센서를 종료했어요. 이 탭을 닫아 주세요.</p><div class="phone-ended-actions"><button type="button" id="phoneReconnectBtn" class="phone-reconnect-btn">🔄 다시 접속</button><button type="button" id="phoneExitBtn" class="phone-leave-btn">나가기</button></div><p id="phoneLeaveStatus" role="status"></p></section></div>';
+    ensureKickLockGuards();
+    joinScreen.innerHTML='<div class="phone-ended"><section class="phone-ended-card"><h1>나갔어요</h1><p>연결과 센서를 종료했어요. 창이 자동으로 닫히지 않으면 이 탭을 직접 닫아 주세요.</p><div class="phone-ended-actions"><button type="button" id="phoneReconnectBtn" class="phone-reconnect-btn">🔄 다시 접속</button><button type="button" id="phoneExitBtn" class="phone-leave-btn">나가기</button></div><p id="phoneLeaveStatus" role="status"></p></section></div>';
     $('#phoneReconnectBtn')?.addEventListener('click',()=>{state.phoneLeft=false;reconnectPhoneSession();});
     $('#phoneExitBtn')?.addEventListener('click',exitPhoneToHome);
     return;
   }
   if(state.phoneEnded){
-    joinScreen.innerHTML=`<div class="phone-ended" style="min-height:100dvh;display:grid;place-items:center;padding:24px;background:#0b0f1c;color:white"><section class="phone-ended-card" style="max-width:460px;width:100%"><h1>참가 종료</h1><p>${esc(state.endMessage||'연결을 종료했어요.')}</p><div class="phone-ended-actions"><button type="button" id="phoneReconnectBtn" class="phone-reconnect-btn">🔄 다시 접속</button><button type="button" id="phoneExitBtn" class="phone-leave-btn">나가기</button></div><p class="phone-ended-hint">다시 연결이 안 되면 사범님 화면의 QR을 다시 스캔해 주세요.</p><p id="phoneLeaveStatus" role="status"></p></section></div>`;
+    ensureKickLockGuards();
+    joinScreen.innerHTML=`<div class="phone-ended" style="min-height:100dvh;display:grid;place-items:center;padding:24px;background:#0b0f1c;color:white"><section class="phone-ended-card" style="max-width:460px;width:100%"><h1>참가 종료</h1><p>${esc(state.endMessage||'연결을 종료했어요.')}</p><div class="phone-ended-actions">${state.phoneNoReconnect?'':'<button type="button" id="phoneReconnectBtn" class="phone-reconnect-btn">🔄 다시 접속</button>'}<button type="button" id="phoneExitBtn" class="phone-leave-btn">나가기</button></div><p class="phone-ended-hint">다시 연결이 안 되면 사범님 화면의 QR을 다시 스캔해 주세요.</p><p id="phoneLeaveStatus" role="status"></p></section></div>`;
     $('#phoneReconnectBtn')?.addEventListener('click', reconnectPhoneSession);
-    $('#phoneExitBtn')?.addEventListener('click',leavePhoneSession);
+    $('#phoneExitBtn')?.addEventListener('click',exitPhoneToHome);
     return;
   }
   if(state.joinMode === 'referee'){
@@ -2541,8 +2558,9 @@ async function joinAndLock(activateSensors=true){
   }finally{state.joinBusy=false;refreshScreenWakeLock();}
 }
 
-function endPhoneSession(message){
+function endPhoneSession(message,opts={}){
   state.phoneEnded=true;state.endMessage=message;state.joined=false;state.kickCfg.locked=false;
+  state.phoneNoReconnect=!!opts.noReconnect;
   syncKickPhoneLockClass();
   state.phoneSessionEpoch=(state.phoneSessionEpoch||0)+1;
   clearInterval(state.refereeClockHandle);
@@ -2569,15 +2587,23 @@ function leavePhoneSession(){
   endPhoneSession('참가를 종료했어요. 이 탭을 닫아 주세요.');
   try{sessionStorage.removeItem(`dojang-referee:${code}:${state.joinCourt}`);}catch{}
   state.refereeCredential='';state.refereeToken='';state.refereeInviteToken='';state.personId='';
-  try{history.replaceState(null,'','/join');}catch{}
   releasePhoneConnection(code,mode,connection);
-  try{window.close();}catch{}
-  // QR로 연 탭은 브라우저 정책상 window.close가 막힐 수 있다. 그때는 잠금 안내 화면으로 확실히 나간다.
-  try{window.setTimeout(()=>{ try{location.replace('/?left=1');}catch{} }, 350);}catch{}
+  exitPhoneToHome();
 }
 function exitPhoneToHome(){
+  // QR로 연 탭은 브라우저 정책상 window.close가 막힐 수 있다.
+  // 페이지 이동(새로고침)에 기대지 않고, 그 자리에서 잠금 안내 화면으로 확실히 바꾼 뒤 창 닫기를 시도한다.
+  state.phoneLeft=true;state.phoneEnded=true;state.joined=false;state.kickCfg.locked=false;
+  syncKickPhoneLockClass();
+  // 연결·센서 종료는 endPhoneSession/leavePhoneSession이 이미 했다. 여기서는 화면 전환만 한다.
+  try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});}catch{}
+  document.documentElement.classList.add('phone-join-boot','phone-left-boot');
+  document.querySelector('.app-shell')?.classList.add('hidden');
+  joinScreen.classList.remove('hidden');
+  ensureKickLockGuards();
+  try{history.replaceState(null,'','/join?left=1');history.pushState({ phoneLeft: true }, '', '/join?left=1');}catch{}
+  drawJoin();
   try{window.close();}catch{}
-  try{window.setTimeout(()=>{ try{location.replace('/?left=1');}catch{} }, 350);}catch{}
 }
 async function heartbeatParticipant(){
   if(!state.joined||state.phoneEnded||state.joinMode!=='kick'||state.heartbeatBusy)return;
@@ -2587,7 +2613,7 @@ async function heartbeatParticipant(){
     const x=await api(`/api/session/${state.joinCode}/heartbeat`,{id:state.personId,...(globalThis.phoneBatteryPayload?.()||{})});
     if(!state.joined)return;
     applyPhoneKickState(x.kickState,x.person);flushPendingScore();refreshScreenWakeLock();
-  }catch(error){if(error.status===403||error.status===404)endPhoneSession('참가 연결이 종료됐어요. 다시 참가하려면 QR을 스캔해 주세요.');}
+  }catch(error){if(error.status===403||error.status===404)endPhoneSession('참가 연결이 종료됐어요. 다시 참가하려면 QR을 스캔해 주세요.',{noReconnect:true});}
   finally{state.heartbeatBusy=false;}
 }
 async function flushPendingScore(){
@@ -2598,7 +2624,7 @@ async function flushPendingScore(){
     if(state.pendingScore===pending)state.pendingScore=null;
     if(state.joined&&pending.roundId===state.roundId)applyPhoneKickState(x.kickState,x.person);
   }catch(error){
-    if(error.status===403||error.status===404)endPhoneSession('참가 연결이 종료됐어요. 다시 참가하려면 QR을 스캔해 주세요.');
+    if(error.status===403||error.status===404)endPhoneSession('참가 연결이 종료됐어요. 다시 참가하려면 QR을 스캔해 주세요.',{noReconnect:true});
     else if(error.message==='round_changed')applyPhoneKickState(error.detail.kickState,error.detail.person);
   }finally{
     state.scoreBusy=false;

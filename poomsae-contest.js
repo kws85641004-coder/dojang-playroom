@@ -828,7 +828,7 @@
     function leaveJudge() {
       if (!judge || dead) return;
       destroy(); credentials = null; state = null; presLocal.clear();
-      try { window.history?.replaceState(null, '', '/join'); } catch {}
+      try { window.history?.replaceState(null, '', '/join?left=1'); } catch {}
       host.classList.add('pc', 'pc-judge-mode');
       host.innerHTML = '<section class="pc-panel pc-judge-wait"><h2>나갔어요</h2><p>심판 연결을 종료했어요. 이 탭을 닫아 주세요.</p><a href="/" rel="noreferrer">도장 홈으로</a></section>';
       try { window.close?.(); } catch {}
