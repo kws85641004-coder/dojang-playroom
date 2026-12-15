@@ -9641,14 +9641,14 @@ body.ifirst-fixed-1610 #app .weekday-hub[data-hub-count="4"] .weekday-banner-car
 /* 목요일: 7칸(4+3) */
 #app .weekday-hub[data-hub-count="7"] .weekday-banner-card,
 body.ifirst-fixed-1610 #app .weekday-hub[data-hub-count="7"] .weekday-banner-card {
-  min-height: min(27dvh, 220px) !important; padding: 14px 16px 12px !important; gap: 6px !important;
+  min-height: min(22dvh, 190px) !important; padding: 10px 14px 8px !important; gap: 6px !important;
 }
-#app .weekday-hub[data-hub-count="7"] .friday-banner-icon { width: 44px !important; height: 44px !important; font-size: 24px !important; border-radius: 13px !important; }
-#app .weekday-hub[data-hub-count="7"] .friday-banner-body h3 { font-size: clamp(23px, 2.2vw, 32px) !important; }
-#app .weekday-hub[data-hub-count="7"] .friday-banner-body p { font-size: clamp(13px, 1.3vw, 16px) !important; line-height: 1.4 !important; }
+#app .weekday-hub[data-hub-count="7"] .friday-banner-icon { width: 34px !important; height: 34px !important; font-size: 19px !important; border-radius: 11px !important; }
+#app .weekday-hub[data-hub-count="7"] .friday-banner-body h3 { font-size: clamp(21px, 2vw, 27px) !important; line-height: 1.1 !important; }
+#app .weekday-hub[data-hub-count="7"] .friday-banner-body p { font-size: clamp(12px, 1.15vw, 14px) !important; line-height: 1.3 !important; }
 #app .weekday-hub[data-hub-count="7"] .friday-banner-tags { display: flex !important; }
 #app .weekday-hub[data-hub-count="7"] .friday-banner-tags span { font-size: 12px !important; padding: 3px 9px !important; }
-#app .weekday-hub[data-hub-count="7"] .friday-banner-cta { display: flex !important; font-size: 15px !important; padding-top: 8px !important; }
+#app .weekday-hub[data-hub-count="7"] .friday-banner-cta { display: flex !important; font-size: 13.5px !important; padding-top: 5px !important; }
 /* 수요일: 9칸(3x3) */
 #app .weekday-hub[data-hub-count="9"] .weekday-banner-card,
 body.ifirst-fixed-1610 #app .weekday-hub[data-hub-count="9"] .weekday-banner-card {
