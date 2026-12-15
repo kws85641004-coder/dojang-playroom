@@ -387,7 +387,7 @@
       if (disposed) return;
       const counts = getTeamCounts();
       const sessionCode = ctx.getSessionCode?.() || '';
-      const qrUrl = sessionCode ? `${location.origin}/join?code=${encodeURIComponent(sessionCode)}&mode=kick` : '';
+      const qrUrl = sessionCode ? (ctx.getKickJoinUrl?.() || `${location.origin}/join?code=${encodeURIComponent(sessionCode)}&mode=kick`) : '';
       const qrSrc = showQr && qrUrl && typeof window.makeQrDataUrl === 'function' ? window.makeQrDataUrl(qrUrl) : '';
       const locked = status === 'running' || status === 'preparing';
 

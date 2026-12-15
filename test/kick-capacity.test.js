@@ -11,8 +11,9 @@ test('kick: 20 atomic slots, equal-score retries, stale rounds and three phone-p
   const child=spawn(process.execPath,[path.join(__dirname,'..','server.js')],{env:{...process.env,NODE_ENV:'test',PORT:String(port)},stdio:'ignore'});
   t.after(()=>child.kill('SIGTERM'));
   for(let i=0;i<80;i++){try{if((await fetch(base+'/_app/health')).ok)break}catch{}await sleep(50)}
-  const post=(url,body={},headers={})=>fetch(base+url,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
-  const session=await (await post('/api/session')).json();const prefix=`/api/session/${session.code}/`;
+  let joinToken='';
+  const post=(url,body={},headers={})=>fetch(base+url,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(url.endsWith('/join')&&!('joinToken' in body)?{joinToken,...body}:body)});
+  const session=await (await post('/api/session')).json();joinToken=session.joinToken;const prefix=`/api/session/${session.code}/`;
   const coach=(action,body={})=>post(prefix+action,body,{'X-Coach-Token':session.coachToken});
   assert.equal((await (await coach('kick-sync',{teamCount:999})).json()).kickState.teamCount,20);
   assert.equal((await post(prefix+'join',{id:'invalid',team:21})).status,400);

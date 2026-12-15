@@ -128,9 +128,9 @@ const state={
   fridayActivity: 'hub',
   fridayCleanup: null,
   weekdayActivity: {'월요일':'hub','화요일':'hub','수요일':'hub','목요일':'hub'},
-  session:'',coachToken:'',refereeTokens:{},refereeToken:'',events:null,people:{},arenas:makeEmptyArenas(),
+  session:'',coachToken:'',coachJoinToken:'',refereeTokens:{},refereeToken:'',events:null,people:{},arenas:makeEmptyArenas(),
   refereeCredential:'',refereeSeat:0,refereeBusy:false,refereeFeedback:'',
-  joinCode:'',joinMode:'kick',joinCourt:1,joinTeam:null,joined:false,hits:0,best:0,lastPower:0,measured:false,lastHit:0,baseline:0,shakeWindow:[],name:'',scoresPosted:0,
+  joinCode:'',joinMode:'kick',joinCourt:1,joinTeam:null,joinToken:'',joined:false,hits:0,best:0,lastPower:0,measured:false,lastHit:0,baseline:0,shakeWindow:[],name:'',scoresPosted:0,
   participantToken:'',roundId:0,streamOnline:false,phoneEnded:false,phoneLeft:false,phoneNoReconnect:false,phoneSessionEpoch:0,pendingScore:null,
   kickCfg:{...initialKickDefaults,locked:false},
   kickGlobalDraft:{...initialKickDefaults},kickGlobalDirty:false,kickPersonDrafts:{},kickSettingsVersion:-1,
@@ -306,6 +306,15 @@ async function boot(){
     state.joinMode=(params.get('mode')||'kick').toLowerCase();
     state.joinCourt=Math.max(1,Math.min(10,Number(params.get('court')||1)));
     state.joinTeam=params.has('team')?Number(params.get('team')):null;
+    // QR join token: participants-reset rotates it server-side, so this phone
+    // can only (re)join while it holds the current QR's token.
+    state.joinToken=params.get('jt')||'';
+    try{
+      const key=`dojang-kick-join-token:${state.joinCode}`;
+      if(state.joinToken)sessionStorage.setItem(key,state.joinToken);
+      else state.joinToken=sessionStorage.getItem(key)||'';
+    }catch{}
+    if(params.has('jt')){params.delete('jt');try{history.replaceState(null,'',`${location.pathname}?${params}`);}catch{}}
     state.refereeToken=params.get('token')||'';
     if(state.joinMode==='referee'){
       state.refereeInviteToken=state.refereeToken;
@@ -341,6 +350,7 @@ async function boot(){
     const x=await api('/api/session',{kickDefaults:copyKickSettings(state.kickCfg)});
     state.session=x.code;
     state.coachToken=x.coachToken||'';
+    state.coachJoinToken=x.joinToken||'';
     state.refereeTokens=x.refereeTokens||{};
     if(x.arenas) state.arenas=x.arenas;
     applyCoachKickSnapshot(x);
@@ -480,7 +490,7 @@ function openSessionEvents(code,onData,onOpen=()=>{}){
 function connectEventsForJoin(code){
   openSessionEvents(code,d=>{
     if(state.phoneEnded)return;
-    if(d.type==='participants-reset'&&state.joinMode==='kick'&&!state.phoneLeft){endPhoneSession('사범님이 참가자를 초기화했어요. 다시 참가하려면 QR을 스캔해 주세요.',{noReconnect:true});return;}
+    if(d.type==='participants-reset'&&state.joinMode==='kick'&&!state.phoneLeft){endPhoneSession('사범님이 참가를 종료했어요. 새 QR을 스캔해 주세요.',{noReconnect:true});return;}
     if(d.type==='reconnect-request'){
       if(state.joinMode==='referee'&&(d.mode==='all'||d.mode==='referee')){
         if(d.court && Number(d.court)!==Number(state.joinCourt))return;
@@ -493,7 +503,7 @@ function connectEventsForJoin(code){
         else reconnectPhoneSession();
       }
     }
-    if(d.people&&state.joined&&state.joinMode==='kick'&&state.personId&&!d.people[state.personId]){endPhoneSession('연결이 종료됐어요. 다시 참가하려면 QR을 스캔해 주세요.',{noReconnect:true});return;}
+    if(d.people&&state.joined&&state.joinMode==='kick'&&state.personId&&!d.people[state.personId]){endPhoneSession('연결이 종료됐어요. 새 QR을 스캔해 주세요.',{noReconnect:true});return;}
     if(d.kickState)applyPhoneKickState(d.kickState,d.people?.[state.personId]||(d.person?.id===state.personId?d.person:undefined));
     if(d.arenas){
       for(const [court,arena] of Object.entries(d.arenas))if(!state.arenas[court]||(arena.revision||0)>=(state.arenas[court].revision||0))state.arenas[court]=arena;
@@ -1734,6 +1744,9 @@ function paintKickTeamScore(person){
   const barEl=card.querySelector('.kick-power-bar i');
   if(barEl)barEl.style.width=`${Math.min(100,Math.max(0,(person.best||0)/5))}%`;
 }
+function kickJoinUrl(){
+  return location.origin+'/join?code='+encodeURIComponent(state.session)+'&mode=kick'+(state.coachJoinToken?'&jt='+encodeURIComponent(state.coachJoinToken):'');
+}
 function drawKick(){
   const r = $('#thursdayKickMount') || $('#activityRoot');
   if(!r){if(state.view==='home')return;showView('kick');return;}
@@ -1744,7 +1757,7 @@ function drawKick(){
     kb.teamCount = FIXED_KICK_TEAMS;
     syncKickStateToServer();
   }
-  const baseUrl=location.origin+'/join?code='+encodeURIComponent(state.session)+'&mode=kick';
+  const baseUrl=kickJoinUrl();
   const kickQrSrc=makeQrDataUrl(baseUrl);
   const teamCount=FIXED_KICK_TEAMS;
   const joinedList=Object.values(state.people).filter(person=>person.team<=teamCount);
@@ -1782,9 +1795,9 @@ function drawKick(){
     catch{toast('라운드 초기화를 저장하지 못했어요. 다시 눌러 주세요.');}
   };
   $('#kickParticipantsResetBtn').onclick=async()=>{
-    if(!confirm('모든 휴대폰 연결과 참가 기록을 지울까요? 라운드 초기화는 연결을 유지합니다.'))return;
+    if(!confirm('모든 휴대폰 연결과 참가 기록을 지울까요? 초기화하면 기존 QR로는 다시 들어올 수 없고, 새 QR을 보여줘야 다시 참가할 수 있어요. 라운드 초기화는 연결을 유지합니다.'))return;
     stopKickBoardTimer();kb.left=kb.duration;kb.hasStarted=false;kb.showRank=false;kb.baseHits={};
-    try{const x=await api(`/api/session/${state.session}/participants-reset`,{});state.people=x.people;drawKick();}
+    try{const x=await api(`/api/session/${state.session}/participants-reset`,{});state.people=x.people;if(x.joinToken)state.coachJoinToken=x.joinToken;drawKick();toast('참가자를 초기화했어요. 다시 참가시키려면 새 QR을 보여 주세요.');}
     catch{toast('참가자 초기화에 실패했어요. 연결을 확인해 주세요.');}
   };
   $('#kickRankBtn').onclick=()=>{stopKickBoardTimer();kb.showRank=true;drawKick();};
@@ -2088,6 +2101,7 @@ function renderThursdayStudio(){
       window.DojangBossRaid.mount(mountEl, {
         getPeople: () => state.people,
         getSessionCode: () => state.session,
+        getKickJoinUrl: () => kickJoinUrl(),
         setKickRunning: (running) => {
           state.kickBoard.running = Boolean(running);
           syncKickStateToServer();
@@ -2114,6 +2128,7 @@ function renderThursdayStudio(){
       window.DojangRelayRace.mount(mountEl, {
         getPeople: () => state.people,
         getSessionCode: () => state.session,
+        getKickJoinUrl: () => kickJoinUrl(),
         setKickRunning: (running) => {
           state.kickBoard.running = Boolean(running);
           syncKickStateToServer();
@@ -2140,6 +2155,7 @@ function renderThursdayStudio(){
       window.DojangPowerBattle.mount(mountEl, {
         getPeople: () => state.people,
         getSessionCode: () => state.session,
+        getKickJoinUrl: () => kickJoinUrl(),
         setKickRunning: (running) => {
           state.kickBoard.running = Boolean(running);
           syncKickStateToServer();
@@ -2531,7 +2547,7 @@ async function joinAndLock(activateSensors=true){
       try{uid=sessionStorage.getItem(`dojang-kick-id:${state.joinCode}`);if(!uid){uid=crypto.randomUUID();sessionStorage.setItem(`dojang-kick-id:${state.joinCode}`,uid);}}
       catch{uid=crypto.randomUUID();}
       globalThis.startPhoneBatteryWatch?.();
-      const x=await api(`/api/session/${state.joinCode}/join`,{id:uid,...(globalThis.phoneBatteryPayload?.()||{}),...(state.joinTeam!==null?{team:state.joinTeam}:{})});
+      const x=await api(`/api/session/${state.joinCode}/join`,{id:uid,joinToken:state.joinToken,...(globalThis.phoneBatteryPayload?.()||{}),...(state.joinTeam!==null?{team:state.joinTeam}:{})});
       if(state.phoneEnded || epoch!==(state.phoneSessionEpoch||0)){
         releasePhoneConnection(state.joinCode,'kick',{id:x.person.id,token:x.participantToken});
         return;
@@ -2552,8 +2568,8 @@ async function joinAndLock(activateSensors=true){
     window.addEventListener('devicemotion',onMotion);drawJoin();
   }catch(error){
     if(state.phoneEnded || epoch!==(state.phoneSessionEpoch||0))return;
-    const messages={team_occupied:'해당 팀은 이미 연결돼 있어요. 다른 빈 팀 QR을 스캔해 주세요.',teams_full:'모든 팀이 연결돼 있어요. 사범님이 팀 수를 늘린 뒤 다시 스캔해 주세요.',participant_reconnect_forbidden:'이전 참가 연결이 종료됐어요. QR을 다시 스캔해 주세요.',session_not_found:'수업 연결이 만료됐어요. 새 QR을 스캔해 주세요.',invalid_team:'팀 번호를 확인해 주세요. 새 QR을 스캔해 주세요.'};
-    if(error.status===403||error.status===404||error.status===409||error.message==='invalid_team')endPhoneSession(messages[error.message]||error.message);
+    const messages={team_occupied:'해당 팀은 이미 연결돼 있어요. 다른 빈 팀 QR을 스캔해 주세요.',teams_full:'모든 팀이 연결돼 있어요. 사범님이 팀 수를 늘린 뒤 다시 스캔해 주세요.',participant_reconnect_forbidden:'이전 참가 연결이 종료됐어요. QR을 다시 스캔해 주세요.',join_closed:'사범님이 참가를 종료했어요. 새 QR을 스캔해 주세요.',session_not_found:'수업 연결이 만료됐어요. 새 QR을 스캔해 주세요.',invalid_team:'팀 번호를 확인해 주세요. 새 QR을 스캔해 주세요.'};
+    if(error.status===403||error.status===404||error.status===409||error.message==='invalid_team'){if(error.message==='join_closed')state.phoneLeft=false;endPhoneSession(messages[error.message]||error.message,{noReconnect:error.message==='join_closed'});}
     else{state.sensorNotice=messages[error.message]||error.message;drawJoin();}
   }finally{state.joinBusy=false;refreshScreenWakeLock();}
 }

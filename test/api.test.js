@@ -114,7 +114,7 @@ test('session capabilities, reconnect persistence, date validation, and static a
   const participantId = 'participant-test-1';
   const join = async (headers = {}) => fetch(`${baseUrl}${pathPrefix}/join`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', ...headers },
-    body: JSON.stringify({ id: participantId, name: '테스트 참가자' })
+    body: JSON.stringify({ id: participantId, name: '테스트 참가자', joinToken: session.joinToken })
   });
   const firstJoin = await join();
   assert.equal(firstJoin.status, 200);
@@ -317,7 +317,8 @@ test('kick slots, 500-point cap, authenticated recovery/leave, score reset and p
   const session = await created.json();
   const prefix = `${baseUrl}/api/session/${session.code}`;
   const post = (action, body = {}, token = '', scope = 'Participant') => fetch(`${prefix}/${action}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { [`X-${scope}-Token`]: token } : {}) }, body: JSON.stringify(body)
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { [`X-${scope}-Token`]: token } : {}) },
+    body: JSON.stringify(action === 'join' && !('joinToken' in body) ? { joinToken: session.joinToken, ...body } : body)
   });
   const coach = (action, body = {}) => post(action, body, session.coachToken, 'Coach');
   assert.equal((await post('participants-reset')).status, 403);
@@ -414,7 +415,10 @@ test('kick slots, 500-point cap, authenticated recovery/leave, score reset and p
 
   const cleared = await coach('participants-reset');
   assert.equal(cleared.status, 200);
-  assert.deepEqual((await cleared.json()).people, {});
+  const clearedBody = await cleared.json();
+  assert.deepEqual(clearedBody.people, {});
+  assert.equal(typeof clearedBody.joinToken, 'string');
+  assert.notEqual(clearedBody.joinToken, session.joinToken, 'participants-reset rotates the QR join token');
   let notice;
   do { notice = await nextEvent(); } while (notice.type !== 'participants-reset');
   assert.deepEqual(notice.people, {}, 'connected phones receive an explicit participant-reset notice');
@@ -422,7 +426,9 @@ test('kick slots, 500-point cap, authenticated recovery/leave, score reset and p
   assert.equal((await post('leave', { id: 'slot-a' }, a.participantToken)).status, 403);
   assert.equal((await post('kick', { id: 'slot-a', hits: 99 }, a.participantToken)).status, 404);
   assert.equal((await post('join', { id: 'slot-a' }, a.participantToken)).status, 403);
-  const fresh = await (await post('join', { id: 'fresh' })).json();
+  assert.equal((await post('join', { id: 'fresh' })).status, 403, 'old QR token cannot rejoin after participants-reset');
+  assert.equal((await post('join', { id: 'fresh', joinToken: '' })).status, 403, 'missing QR token cannot join');
+  const fresh = await (await post('join', { id: 'fresh', joinToken: clearedBody.joinToken })).json();
   assert.equal(fresh.person.team, 1);
   assert.notEqual(fresh.participantToken, a.participantToken);
   assert.equal((await post('referee-connect', { court: 1 }, session.refereeTokens[2], 'Referee')).status, 403);
@@ -439,7 +445,7 @@ test('abandoned phone lease frees its slot without an unload event', async t => 
   await waitForHealth(baseUrl, child);
   const session = await (await fetch(`${baseUrl}/api/session`, { method: 'POST', body: '{}' })).json();
   const prefix = `${baseUrl}/api/session/${session.code}`;
-  const join = (id, token) => fetch(`${prefix}/join`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { 'X-Participant-Token': token } : {}) }, body: JSON.stringify({ id }) });
+  const join = (id, token) => fetch(`${prefix}/join`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { 'X-Participant-Token': token } : {}) }, body: JSON.stringify({ id, joinToken: session.joinToken }) });
   const old = await (await join('lost-phone')).json();
   await new Promise(resolve => setTimeout(resolve, 1300));
   assert.equal((await join('lost-phone', old.participantToken)).status, 403);

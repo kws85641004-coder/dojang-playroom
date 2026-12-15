@@ -39,7 +39,7 @@ async function createSession(base, kickDefaults) {
   const prefix = `${base}/api/session/${session.code}`;
   const post = (action, body, token, role = 'Participant') => fetch(`${prefix}/${action}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { [`X-${role}-Token`]: token } : {}) },
-    body: JSON.stringify(body || {})
+    body: JSON.stringify(action === 'join' && !(body && 'joinToken' in body) ? { joinToken: session.joinToken, ...(body || {}) } : (body || {}))
   });
   return { ...session, prefix, post, coach: (action, body) => post(action, body, session.coachToken, 'Coach') };
 }
@@ -149,7 +149,8 @@ test('individual override survives heartbeat, SSE reconnect, running/team sync a
   const cleared = await (await session.coach('participants-reset')).json();
   assert.deepEqual(cleared.people, {});
   assert.equal((await session.post('heartbeat', { id: 'override-a' }, a.participantToken)).status, 403);
-  const fresh = await (await session.post('join', { id: 'override-fresh' })).json();
+  assert.equal((await session.post('join', { id: 'override-fresh' })).status, 403, 'old QR token is dead after participants-reset');
+  const fresh = await (await session.post('join', { id: 'override-fresh', joinToken: cleared.joinToken })).json();
   assert.equal(fresh.person.sensorOverride, null);
   assert.deepEqual(fresh.person.sensorSettings, defaults);
 });

@@ -279,7 +279,8 @@ async function server(t) {
 async function session(base) {
   const created = await (await fetch(`${base}/api/session`, { method: 'POST', body: '{}' })).json();
   const post = (action, body = {}, token = created.coachToken, role = 'Coach') => fetch(`${base}/api/session/${created.code}/${action}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { [`X-${role}-Token`]: token } : {}) }, body: JSON.stringify(body)
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { [`X-${role}-Token`]: token } : {}) },
+    body: JSON.stringify(action === 'join' && !('joinToken' in body) ? { joinToken: created.joinToken, ...body } : body)
   });
   await post('kick-sync', { teamCount: 4, running: true });
   const a = await (await post('join', { id: 'a' }, '')).json();
