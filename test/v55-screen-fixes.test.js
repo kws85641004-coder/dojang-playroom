@@ -51,3 +51,5 @@ test('v55: 수요일 큰화면·룰렛·타격 설정 CSS override 존재', () =
   assert.match(read('monday-wheel.css'), /v55/);
   assert.match(read('dodge-pack.css'), /prefers-reduced-motion/);
 });
+
+// v57 CI 재실행
