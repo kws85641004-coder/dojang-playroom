@@ -232,7 +232,7 @@ test('batch7: interval removes adjustable prep time and starts only after ready 
   h.click('#miReset'); h.click('#miToggle'); assert.equal(h.q('#miClock').textContent, '00:10');
   // v40: 인터벌은 휴식 없이 바로 다음 운동으로 넘어간다(휴식은 서킷 전용).
   h.tool.configure({ prep: 5, work: 10, rest: 3, rounds: 2 }); h.click('#miToggle');
-  assert.equal(h.q('#miToggle').textContent, '일시정지'); assert.equal(h.q('#miPhase').textContent, '준비 중');
+  assert.equal(h.q('#miToggle').textContent, '일시정지'); assert.equal(h.q('#miPhase').textContent, '운동 준비');
   assert.equal(h.q('#miTotalRemaining').textContent, '00:20');
   h.finishPreparation(); h.advance(1234); h.click('#miToggle'); assert.equal(h.q('#miToggle').textContent, '계속하기'); h.advance(5000); h.click('#miToggle'); h.advance(8866);
   assert.equal(h.q('#miPhase').textContent, '운동'); assert.equal(h.q('#miClock').textContent, '00:10');

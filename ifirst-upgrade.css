@@ -9675,27 +9675,34 @@ html body.dojang-focus-mode #app[data-context] [data-sf-wave1="timer"][data-doja
   letter-spacing: -0.02em !important;
 }
 
-/* --- 2. 장비실 스톱워치 큰화면: 숫자 2배 확대 --- */
+/* --- 2. 장비실 스톱워치 큰화면: .ts-clock 꽉 채우고 .ts-digits 숫자 2배 확대 --- */
 html body.dojang-focus-mode #app[data-context] [data-sf-wave1="stopwatch"][data-dojang-focus-host="true"] .ts-display {
   padding: 6px 12px !important;
   justify-content: center !important;
+  width: 100% !important;
 }
 html body.dojang-focus-mode #app[data-context] [data-sf-wave1="stopwatch"][data-dojang-focus-host="true"] .ts-clock {
-  font-size: clamp(118px, min(29vw, 52dvh), 390px) !important;
-  line-height: 0.98 !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="stopwatch"][data-dojang-focus-host="true"] .ts-digits {
+  font-size: clamp(128px, min(28vw, 56dvh), 430px) !important;
+  line-height: 0.96 !important;
   letter-spacing: -0.02em !important;
 }
-html body.dojang-focus-mode #app[data-context] [data-sf-wave1="stopwatch"][data-dojang-focus-host="true"] .ts-clock.is-decimal,
-html body.dojang-focus-mode #app[data-context] [data-sf-wave1="stopwatch"][data-dojang-focus-host="true"] .ts-clock[data-decimal="true"] {
-  font-size: clamp(96px, min(23vw, 44dvh), 320px) !important;
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="stopwatch"][data-dojang-focus-host="true"] .ts-digits.is-decimal {
+  font-size: clamp(96px, min(21vw, 44dvh), 320px) !important;
 }
 
-/* --- 3. 주사위·룰렛·추첨 공통 결과 팝업(.ifirst-result-popup) 확장 --- */
-html body.dojang-focus-mode #app .ifirst-result-popup {
+/* --- 3. 주사위·룰렛·추첨 공통 결과 팝업(.ifirst-result-popup) 확장 (특이도 상향) --- */
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .ifirst-result-popup {
   gap: clamp(8px, 1.8dvh, 18px) !important;
   padding: clamp(20px, 3dvh, 36px) clamp(24px, 4vw, 48px) !important;
 }
-html body.dojang-focus-mode #app .ifirst-result-popup .ifirst-popup-metric {
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .ifirst-result-popup .ifirst-popup-metric {
   margin: 0 !important;
   font-weight: 950 !important;
   line-height: 1.12 !important;
@@ -9704,46 +9711,55 @@ html body.dojang-focus-mode #app .ifirst-result-popup .ifirst-popup-metric {
   word-break: keep-all !important;
 }
 
-/* 주사위 결과 팝업: 1줄 운동이름(2배) / 2줄 몇초·몇회 / 3줄 5+5=10 / 4줄 버튼 2개 */
-html body.dojang-focus-mode #app .ifirst-result-popup.is-dice .ifirst-popup-title {
-  font-size: clamp(68px, min(11.5vw, 19dvh), 164px) !important;
-  line-height: 1.08 !important;
+/* 주사위 결과 팝업: 1줄 운동이름(2배) / 2줄 몇초·몇회 / 3줄 5+5=10 / 4줄 버튼 2개, 상하 여백 제거 */
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .ifirst-result-popup.is-dice,
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .ifirst-result-popup.is-wheel {
+  justify-content: space-evenly !important;
+  padding: 16px 24px !important;
+  gap: 8px !important;
 }
-html body.dojang-focus-mode #app .ifirst-result-popup.is-dice .ifirst-popup-title.is-long {
-  font-size: clamp(56px, min(9.5vw, 16dvh), 136px) !important;
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .ifirst-result-popup.is-dice .ifirst-popup-title {
+  font-size: clamp(88px, min(19vw, 30dvh), 230px) !important;
+  line-height: 1.04 !important;
 }
-html body.dojang-focus-mode #app .ifirst-result-popup.is-dice .ifirst-popup-title.is-xlong {
-  font-size: clamp(44px, min(7.6vw, 13dvh), 108px) !important;
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .ifirst-result-popup.is-dice .ifirst-popup-title.is-long {
+  font-size: clamp(64px, min(14vw, 23dvh), 172px) !important;
 }
-html body.dojang-focus-mode #app .ifirst-result-popup.is-dice .ifirst-popup-title.is-xxlong {
-  font-size: clamp(36px, min(6.2vw, 10.5dvh), 86px) !important;
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .ifirst-result-popup.is-dice .ifirst-popup-title.is-xlong {
+  font-size: clamp(50px, min(11vw, 18dvh), 132px) !important;
 }
-html body.dojang-focus-mode #app .ifirst-result-popup.is-dice .ifirst-popup-metric {
-  font-size: clamp(40px, min(6.2vw, 10.5dvh), 88px) !important;
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .ifirst-result-popup.is-dice .ifirst-popup-title.is-xxlong {
+  font-size: clamp(40px, min(8.5vw, 14dvh), 100px) !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .ifirst-result-popup.is-dice .ifirst-popup-metric {
+  font-size: clamp(58px, min(10vw, 17dvh), 144px) !important;
   color: #fde047 !important;
 }
-html body.dojang-focus-mode #app .ifirst-result-popup.is-dice .ifirst-popup-sub {
-  font-size: clamp(24px, min(3.4vw, 5.5dvh), 44px) !important;
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .ifirst-result-popup.is-dice .ifirst-popup-sub {
+  font-size: clamp(34px, min(5.2vw, 8.5dvh), 72px) !important;
   color: #cbd5e1 !important;
-  font-weight: 800 !important;
+  font-weight: 850 !important;
 }
 
 /* 룰렛 결과 팝업: 1줄 운동이름(2배) / 2줄 노란 시간초(2배) / 3줄 회색 작은 글씨 / 4줄 버튼 2개 */
-html body.dojang-focus-mode #app .ifirst-result-popup.is-wheel .ifirst-popup-title {
-  font-size: clamp(68px, min(11.5vw, 19dvh), 164px) !important;
-  line-height: 1.08 !important;
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .ifirst-result-popup.is-wheel .ifirst-popup-title {
+  font-size: clamp(88px, min(19vw, 30dvh), 230px) !important;
+  line-height: 1.06 !important;
 }
-html body.dojang-focus-mode #app .ifirst-result-popup.is-wheel .ifirst-popup-title.is-long {
-  font-size: clamp(56px, min(9.5vw, 16dvh), 136px) !important;
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .ifirst-result-popup.is-wheel .ifirst-popup-title.is-long {
+  font-size: clamp(64px, min(14vw, 23dvh), 172px) !important;
 }
-html body.dojang-focus-mode #app .ifirst-result-popup.is-wheel .ifirst-popup-title.is-xlong {
-  font-size: clamp(44px, min(7.6vw, 13dvh), 108px) !important;
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .ifirst-result-popup.is-wheel .ifirst-popup-title.is-xlong {
+  font-size: clamp(50px, min(11vw, 18dvh), 132px) !important;
 }
-html body.dojang-focus-mode #app .ifirst-result-popup.is-wheel .ifirst-popup-metric {
-  font-size: clamp(56px, min(9.8vw, 16.5dvh), 140px) !important;
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .ifirst-result-popup.is-wheel .ifirst-popup-title.is-xxlong {
+  font-size: clamp(40px, min(8.5vw, 14dvh), 100px) !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .ifirst-result-popup.is-wheel .ifirst-popup-metric {
+  font-size: clamp(60px, min(10.5vw, 17.5dvh), 148px) !important;
   color: #fde047 !important;
 }
-html body.dojang-focus-mode #app .ifirst-result-popup.is-wheel .ifirst-popup-sub {
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .ifirst-result-popup.is-wheel .ifirst-popup-sub {
   font-size: clamp(18px, min(2.2vw, 3.6dvh), 26px) !important;
   color: #94a3b8 !important;
   font-weight: 700 !important;
@@ -9754,12 +9770,12 @@ html body.dojang-focus-mode #app[data-context] [data-sf-wave1="random"][data-doj
   font-size: clamp(150px, min(34vw, 56dvh), 420px) !important;
   line-height: 1 !important;
 }
-html body.dojang-focus-mode #app .ifirst-result-popup.is-random .ifirst-popup-title {
-  font-size: clamp(92px, min(18vw, 28dvh), 250px) !important;
-  line-height: 1.08 !important;
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="random"][data-dojang-focus-host="true"] .ifirst-result-popup.is-random .ifirst-popup-title {
+  font-size: clamp(96px, min(20vw, 32dvh), 260px) !important;
+  line-height: 1.06 !important;
 }
-html body.dojang-focus-mode #app .ifirst-result-popup.is-random .ifirst-popup-title.is-long {
-  font-size: clamp(70px, min(13vw, 22dvh), 190px) !important;
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="random"][data-dojang-focus-host="true"] .ifirst-result-popup.is-random .ifirst-popup-title.is-long {
+  font-size: clamp(72px, min(15vw, 24dvh), 190px) !important;
 }
 
 /* --- 5. 장비실 조편성 큰화면: 좌우 칸 확대 + 한 줄에 5명씩 --- */
@@ -9826,8 +9842,9 @@ html body.dojang-focus-mode #app[data-context] .mg-root[data-game="bomb"][data-d
   line-height: 1.05 !important;
 }
 
-/* --- 8. 월요일 인터벌 & 서킷 큰화면: 배지 상단 끝, 노랑 운동명 3배, 하얀 타이머 2배, 준비됐나요 1.5배 --- */
-html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage {
+/* --- 8. 월요일 인터벌 & 서킷 큰화면 (.mi-is-active 특이도 상향): 배지 상단 끝, 노랑 운동명 3배, 하얀 타이머 2배, 준비됐나요 1.5배 --- */
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage,
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active {
   display: flex !important;
   flex-direction: column !important;
   align-items: center !important;
@@ -9841,7 +9858,8 @@ html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-d
 html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage .mi-exercise-label {
   display: none !important;
 }
-html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miPhaseBadge {
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miPhaseBadge,
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active .mi-phase-badge {
   order: -4 !important;
   align-self: center !important;
   margin: 0 !important;
@@ -9850,49 +9868,53 @@ html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-d
   font-weight: 900 !important;
   border-radius: 999px !important;
 }
-html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miExercise {
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miExercise,
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miExercise {
   order: -3 !important;
   margin: auto 0 0 !important;
   color: #fde047 !important;
-  font-size: clamp(68px, min(11.5vw, 19dvh), 168px) !important;
-  line-height: 1.08 !important;
+  font-size: clamp(82px, min(14vw, 22dvh), 196px) !important;
+  line-height: 1.06 !important;
   font-weight: 950 !important;
   text-align: center !important;
   max-width: 100% !important;
   word-break: keep-all !important;
 }
-html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miExercise.is-long {
-  font-size: clamp(54px, min(9vw, 15.5dvh), 132px) !important;
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miExercise.is-long {
+  font-size: clamp(62px, min(10.5vw, 17.5dvh), 152px) !important;
 }
-html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miExercise.is-xlong {
-  font-size: clamp(42px, min(7vw, 12.5dvh), 104px) !important;
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miExercise.is-xlong {
+  font-size: clamp(48px, min(8.2vw, 14dvh), 118px) !important;
 }
-html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miClock {
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miClock,
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miClock {
   order: -2 !important;
   margin: 0 0 auto !important;
   color: #ffffff !important;
-  font-size: clamp(118px, min(28vw, 42dvh), 360px) !important;
-  line-height: 0.96 !important;
+  font-size: clamp(128px, min(32vw, 44dvh), 360px) !important;
+  line-height: 0.95 !important;
   font-weight: 950 !important;
 }
-html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miClock.mi-clock-ready {
-  font-size: clamp(72px, min(16vw, 26dvh), 220px) !important;
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miClock.mi-clock-ready,
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-ready #miClock.mi-clock-ready {
+  font-size: clamp(78px, min(16vw, 26dvh), 220px) !important;
   margin: auto 0 !important;
 }
 html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-ready #miExercise {
   display: none !important;
 }
 html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miNext,
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miNext,
 html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miPreparation {
   order: 0 !important;
   margin: 0 !important;
 }
 
-/* --- 9. 월요일 셔틀런 큰화면: 중앙 숫자 3배 확대 --- */
+/* --- 9. 월요일 셔틀런 큰화면: 중앙 숫자 확실한 3배 확대 --- */
 html body.dojang-focus-mode #app[data-context] [data-sf-wave1="shuttle"][data-dojang-focus-host="true"] .ms-round strong,
 html body.dojang-focus-mode #app .ms-shuttle[data-dojang-focus-host="true"] .ms-round strong {
-  font-size: clamp(150px, min(36vw, 56dvh), 460px) !important;
-  line-height: 0.95 !important;
+  font-size: clamp(200px, min(45vw, 66dvh), 640px) !important;
+  line-height: 0.9 !important;
 }
 
 /* --- 10. 목요일 겨루기 전광판 큰화면: 상단 여백 제거, 경기장 칸 확대, 선수·심판 설정 맨 아래, 청홍 배경 확장 + 점수 중앙 1.5배 --- */

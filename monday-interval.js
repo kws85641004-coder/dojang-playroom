@@ -359,7 +359,7 @@
       const current = exerciseAt(index), sequenceLength = config.exercises.length;
       const position = index % sequenceLength + 1;
       const repeatIndex = Math.floor(index / sequenceLength) + 1;
-      const phaseLabel = finished ? '모두 완료!' : status === 'idle' ? '시작 준비' : preparing ? '준비 중'
+      const phaseLabel = finished ? '모두 완료!' : status === 'idle' ? '시작 준비' : preparing ? '운동 준비'
         : phase === 'work' ? '운동' : '휴식';
       q('#miClock').textContent = status === 'idle' ? '준비됐나요?' : fmt(Math.ceil(remaining / 1000));
       q('#miClock').classList.toggle('mi-clock-ready', status === 'idle');
@@ -367,8 +367,8 @@
       q('#miPhaseBadge').textContent = status === 'paused' ? `${phaseLabel} · 일시정지` : phaseLabel;
       q('#miSessionState').textContent = status === 'paused' ? '일시정지'
         : preparing ? '준비 음성 후 시작' : phase === 'rest' ? '끝나기 5초 전부터 세어요' : '';
-      const miActive = status === 'running' || status === 'paused';
-      q('[data-mi-stage]').className = `mi-stage mi-${preparing || status === 'idle' ? 'ready' : finished ? 'finished' : phase}${miActive ? ' mi-is-active' : ''}`;
+      const miActive = preparing || status === 'running' || status === 'paused';
+      q('[data-mi-stage]').className = `mi-stage mi-${status === 'idle' ? 'ready' : finished ? 'finished' : phase}${miActive ? ' mi-is-active' : ''}`;
       q('#miExercise').textContent = finished ? '수고했어요!' : current.name;
       q('#miExerciseLabel').textContent = phase === 'rest' ? '방금 한 운동 · 지금은 쉬어요' : '지금 할 운동';
       if (finished) {

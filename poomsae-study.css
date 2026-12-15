@@ -723,7 +723,7 @@ html body .ps-studio .ps-look-photo-wrap .ps-look-photo img {
   max-height: 100% !important;
   object-fit: contain !important;
 }
-html body .ps-studio .ps-look-answer-popup {
+html body #app .ps-studio .ps-look-stage .ps-look-answer-popup {
   position: absolute !important;
   left: 50% !important;
   top: 50% !important;
@@ -731,23 +731,27 @@ html body .ps-studio .ps-look-answer-popup {
   z-index: 30 !important;
   display: none !important;
   min-height: 0 !important;
+  max-height: none !important;
   height: auto !important;
+  overflow: visible !important;
+  white-space: normal !important;
   width: max-content !important;
-  max-width: 90% !important;
-  padding: clamp(18px, 3dvh, 34px) clamp(28px, 5vw, 56px) !important;
-  border-radius: 24px !important;
+  max-width: 94% !important;
+  padding: clamp(20px, 3.2dvh, 40px) clamp(32px, 5vw, 68px) !important;
+  border-radius: 28px !important;
   background: rgba(11, 15, 28, 0.92) !important;
   border: 3px solid #fde047 !important;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65) !important;
   color: #fde047 !important;
-  font-size: clamp(44px, min(7vw, 12dvh), 108px) !important;
+  font-size: clamp(76px, min(10.5vw, 18dvh), 192px) !important;
   font-weight: 950 !important;
-  line-height: 1.15 !important;
+  line-height: 1.18 !important;
   text-align: center !important;
   word-break: keep-all !important;
+  overflow-wrap: break-word !important;
   pointer-events: none !important;
 }
-html body .ps-studio .ps-look-answer-popup.is-revealed {
+html body #app .ps-studio .ps-look-stage .ps-look-answer-popup.is-revealed {
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;

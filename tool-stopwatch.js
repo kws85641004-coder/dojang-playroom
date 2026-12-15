@@ -41,7 +41,8 @@
     function fitDigits() {
       if (disposed || !clock.clientWidth) return;
       const available = clock.clientWidth - 4;
-      let low = 12, high = Math.min(440, Math.max(90, clock.clientHeight * 1.1));
+      const inFocus = Boolean(root.closest('[data-dojang-focus-host="true"]') && document.body.classList.contains('dojang-focus-mode'));
+      let low = 12, high = inFocus ? Math.min(600, Math.max(180, clock.clientHeight * 1.35)) : Math.min(440, Math.max(90, clock.clientHeight * 1.1));
       // Measure the actual loaded font, including longer minute counts, rather than viewport estimates.
       for (let i = 0; i < 10; i++) {
         const size = (low + high) / 2;
@@ -54,6 +55,7 @@
       const current = currentTime();
       const text = format(current, showDecimals);
       digits.textContent = text;
+      digits.classList.toggle('is-decimal', showDecimals);
       if (text.length !== lastLength) { lastLength = text.length; fitDigits(); }
       if (running && voice.checked) {
         const milestone = Math.floor(current / 10000) * 10;
