@@ -193,7 +193,7 @@ test('v44 Chromium E2E: Wednesday 9-tab 2-row, Thursday referee badge/popup, Kic
     assert.equal(comboFocus.cards, 3, '3 kick combo cards rendered');
     await evalJS(`document.querySelector('#resetComboSeqBtn').click()`);
     await delay(150);
-    assert.equal(await evalJS(`document.body.classList.contains('dojang-focus-mode')`), false, 'Reset exits fullscreen focus mode');
+    assert.equal(await evalJS(`document.body.classList.contains('dojang-focus-mode')`), true, 'v49: Reset keeps fullscreen focus mode');
   } finally {
     try { socket?.close(); } catch (_) {}
     try { browser?.kill(); } catch (_) {}
