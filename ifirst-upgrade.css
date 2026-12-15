@@ -9006,11 +9006,11 @@ body.dojang-focus-mode #app .at-root[data-dojang-focus-host="true"] .at-review {
 /* === v48: 목요일 6개 화면 전환 + 심판/퀴즈 여백 + 추첨 중앙 + 주사위 저장 === */
 /* 목요일 설정 화면: 핵심 스테이지 숨기고 설정+화면 전환만 */
 html body:not(.dojang-focus-mode) #app[data-context] [data-sf-thu="kickcount"] .ifirst-kc-stage,
-html body:not(.dojang-focus-mode) #app[data-context] [data-sf-thu="power"] .pb-stage,
-html body:not(.dojang-focus-mode) #app[data-context] [data-sf-thu="relay"] .relay-stadium,
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-thu="power"] :is(.pb-stage, .pb-action-row),
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-thu="relay"] .relay-stadium > :not(.relay-settings-bar),
 html body:not(.dojang-focus-mode) #app[data-context] [data-sf-thu="boss"] .boss-arena,
-html body:not(.dojang-focus-mode) #app[data-context] [data-sf-thu="challenge"] :is(.kick-clock-bar, .kick-teams),
-html body:not(.dojang-focus-mode) #app[data-context] [data-sf-thu="combo"] .combo-cards {
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-thu="challenge"] :is(.kick-teams, .kick-clock-center, .kick-actions),
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-thu="combo"] :is(.combo-cards, .combo-head-actions) {
   display: none !important;
 }
 html body:not(.dojang-focus-mode) #app[data-context] [data-sf-thu] > .sf-thu-switch-wrap {
@@ -9026,11 +9026,11 @@ body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] [data-sf-thu][data-d
 }
 body.dojang-focus-mode #app[data-context] [data-sf-thu][data-dojang-focus-host="true"] > .sf-thu-switch-wrap,
 body.dojang-focus-mode #app[data-context] [data-sf-thu="kickcount"][data-dojang-focus-host="true"] :is(.ifirst-preset-panel, .ifirst-kc-config),
-body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] :is(.pb-head, .pb-qr-banner, .pb-settings-bar),
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] :is(.pb-head, .pb-qr-banner, .pb-settings-row),
 body.dojang-focus-mode #app[data-context] [data-sf-thu="relay"][data-dojang-focus-host="true"] :is(.relay-head, .relay-qr-banner, .relay-settings-bar),
 body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] :is(.boss-raid-head, .boss-qr-banner, .boss-roster-panel),
 body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-focus-host="true"] :is(.sport-heading, .kick-qr, .kick-sensor-drawer, .kick-presets),
-body.dojang-focus-mode #app[data-context] [data-sf-thu="combo"][data-dojang-focus-host="true"] .combo-edit {
+body.dojang-focus-mode #app[data-context] [data-sf-thu="combo"][data-dojang-focus-host="true"] :is(.combo-edit, .ifirst-combo-autobar) {
   display: none !important;
 }
 body.dojang-focus-mode #app[data-context] [data-sf-thu][data-dojang-focus-host="true"] :is(.ifirst-kc-stage, .pb-stage, .relay-stadium, .boss-arena, .kick-teams, .combo-cards) {
