@@ -609,7 +609,7 @@ html body.dojang-focus-mode #app[data-context] .ps-studio .ps-listen-stage[data-
 /* 공통 상단 여백 축소 -> 텍스트 위로, 사진 더 크게 */
 html body.dojang-focus-mode #app[data-context] .ps-studio :is(.ps-study-workspace,.ps-care-workspace,.ps-quiz-stage,.ps-look-stage)[data-dojang-focus-host="true"],
 html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .ps-studio :is(.ps-study-workspace,.ps-care-workspace,.ps-quiz-stage,.ps-look-stage)[data-dojang-focus-host="true"] {
-  padding: 10px 14px 12px !important;
+  padding: 56px 14px 20px !important;
   gap: 4px !important;
 }
 
