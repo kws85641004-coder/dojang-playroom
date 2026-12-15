@@ -1204,9 +1204,321 @@
   }
 
   /* =========================================================
-     7. 몸으로 말해요 방식 — 시작 버튼 클릭 시 전체화면 몰입 모드
+     7. 몸으로 말해요 방식 — 5단계 흐름(설정 → 화면 전환 → 큰화면 시작 → 3층 진행 → 결과)
      ========================================================= */
   const focusState = { selector: '', missingTimer: null };
+  let cleaningFocusHost = false;
+
+  const WAVE1_TARGETS = [
+    ['interval', '#app .mi-clock', '.mi-settings'],
+    ['shuttle', '#app .ms-shuttle', '.ms-settings'],
+    ['wheel', '#app .mw-root', '.mw-controls'],
+    ['games', '#app .mg-root', '.mg-settings'],
+    ['dice', '#app .mdice-layout', '.mdice-console'],
+    ['timer', '#app .reference-timer', '.rt-settings'],
+    ['stopwatch', '#app .ts-root', '.ts-panel'],
+    ['random', '#app .reference-random', '.random-settings']
+  ];
+
+  function setTextSafe(el, next) {
+    if (el && el.textContent !== next) el.textContent = next;
+  }
+  function setClassSafe(el, cls, active) {
+    if (el && el.classList.contains(cls) !== Boolean(active)) el.classList.toggle(cls, Boolean(active));
+  }
+  function syncHeroTextScale(host) {
+    if (!host) return;
+    host.querySelectorAll('#miExercise, [data-rope-move], [data-signal-movement], #randomNameResult, .mw-result-value').forEach(el => {
+      const len = (el.textContent || '').replace(/\s+/g, ' ').trim().length;
+      setClassSafe(el, 'is-xxlong', len > 20);
+      setClassSafe(el, 'is-xlong', len > 12 && len <= 20);
+      setClassSafe(el, 'is-long', len > 7 && len <= 12);
+    });
+  }
+
+  function makeSwitchButton(selector) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'sf-switch-btn';
+    btn.setAttribute('data-sf-open', selector);
+    btn.setAttribute('data-suppress-game-speech', '');
+    btn.title = '큰화면 전환';
+    btn.textContent = '화면 전환';
+    return btn;
+  }
+
+  function showTeamSplitPopup(host) {
+    const display = host?.querySelector('.random-display');
+    const cards = Array.from(host?.querySelectorAll('#teamResult .team-result-card') || []);
+    if (!display || !cards.length || typeof window.showIfirstResultPopup !== 'function') return;
+    const html = `<div class="sf-team-popup-grid">${cards.map(card => card.outerHTML).join('')}</div>`;
+    window.showIfirstResultPopup(display, `${cards.length}팀 편성 완료!`, '모든 팀이 고르게 나뉘었어요!', '#38bdf8', () => {
+      host.querySelector('#resetRandomName')?.click();
+    }, { extraHtml: html });
+  }
+
+  function enhanceWave1StageFlow() {
+    for (const [kind, hostSel, panelSel] of WAVE1_TARGETS) {
+      const host = document.querySelector(hostSel);
+      if (!host) continue;
+      if (host.getAttribute('data-sf-wave1') !== kind) host.setAttribute('data-sf-wave1', kind);
+
+      if (kind === 'games') {
+        const details = host.querySelector('details.mg-settings');
+        if (details && !document.body.classList.contains('dojang-focus-mode') && !details.open) {
+          details.open = true;
+        }
+        let wrap = host.querySelector('.sf-switch-wrap');
+        if (!wrap) {
+          wrap = document.createElement('div');
+          wrap.className = 'sf-switch-wrap';
+          wrap.appendChild(makeSwitchButton(hostSel));
+          (details || host.querySelector('.mg-heading'))?.after?.(wrap);
+          if (!wrap.isConnected) host.appendChild(wrap);
+        }
+      } else {
+        const panel = host.querySelector(panelSel);
+        if (panel && !panel.querySelector('[data-sf-open]')) {
+          panel.appendChild(makeSwitchButton(hostSel));
+        }
+      }
+
+      if (kind === 'timer') {
+        const settings = host.querySelector('.rt-settings');
+        const valText = (host.querySelector('#timerValue')?.textContent || '00:00').trim();
+        const modeText = (host.querySelector('.timer-mode')?.textContent || '운동 시간').trim();
+        let preview = settings?.querySelector('.sf-timer-preview');
+        if (settings && !preview) {
+          preview = document.createElement('div');
+          preview.className = 'sf-timer-preview';
+          preview.innerHTML = '<span>현재 타이머 설정</span><strong></strong><em class="sf-timer-mode-badge"></em>';
+          settings.prepend(preview);
+        }
+        if (preview) {
+          setTextSafe(preview.querySelector('strong'), valText);
+          setTextSafe(preview.querySelector('.sf-timer-mode-badge'), modeText);
+        }
+      }
+
+      if (kind === 'wheel') {
+        const play = host.querySelector('.mw-play');
+        const spinBtn = host.querySelector('#spinBtn');
+        let bar = play?.querySelector('.sf-wheel-bar');
+        if (play && !bar) {
+          bar = document.createElement('div');
+          bar.className = 'sf-wheel-bar';
+          const startBtn = document.createElement('button');
+          startBtn.type = 'button';
+          startBtn.className = 'sf-stage-start-btn sf-wheel-start-btn';
+          startBtn.setAttribute('data-sf-stage-start', 'wheel');
+          startBtn.textContent = '시작';
+          startBtn.addEventListener('click', () => host.querySelector('#spinBtn')?.click());
+          bar.appendChild(startBtn);
+          play.appendChild(bar);
+        }
+        const wheelStart = bar?.querySelector('.sf-wheel-start-btn');
+        if (wheelStart && spinBtn) {
+          wheelStart.disabled = Boolean(spinBtn.disabled);
+          setTextSafe(wheelStart, host.classList.contains('mw-is-spinning') ? '추첨 중…' : '시작');
+        }
+      }
+
+      if (kind === 'random') {
+        const display = host.querySelector('.random-display');
+        let bar = display?.querySelector('.sf-random-bar');
+        if (display && !bar) {
+          bar = document.createElement('div');
+          bar.className = 'sf-random-bar';
+          const startBtn = document.createElement('button');
+          startBtn.type = 'button';
+          startBtn.className = 'sf-stage-start-btn sf-random-start-btn';
+          startBtn.setAttribute('data-sf-stage-start', 'random');
+          startBtn.textContent = '시작';
+          startBtn.addEventListener('click', () => {
+            const isTeams = host.querySelector('[data-random-mode="teams"]')?.getAttribute('aria-pressed') === 'true';
+            if (isTeams) {
+              host.querySelector('#splitTeams')?.click();
+              setTimeout(() => { if (host.isConnected) showTeamSplitPopup(host); }, 0);
+            } else {
+              host.querySelector('#drawOneName')?.click();
+            }
+          });
+          const resetBtn = document.createElement('button');
+          resetBtn.type = 'button';
+          resetBtn.className = 'sf-stage-reset-btn sf-random-reset-btn';
+          resetBtn.setAttribute('data-sf-random-reset', '1');
+          resetBtn.textContent = '초기화';
+          resetBtn.addEventListener('click', () => host.querySelector('#resetRandomName')?.click());
+          bar.append(startBtn, resetBtn);
+          display.appendChild(bar);
+        }
+        const randomStart = bar?.querySelector('.sf-random-start-btn');
+        if (randomStart) {
+          const isTeams = host.querySelector('[data-random-mode="teams"]')?.getAttribute('aria-pressed') === 'true';
+          setTextSafe(randomStart, isTeams ? '팀 나누기' : '시작');
+        }
+      }
+
+      if (kind === 'dice') {
+        const span = host.querySelector('#rollBtn > span');
+        const isFocus = host.getAttribute('data-dojang-focus-host') === 'true';
+        const isRolling = host.querySelector('.mdice-stage')?.classList.contains('mdice-is-rolling');
+        if (span && isFocus && !isRolling) {
+          setTextSafe(span, '시작');
+        }
+      }
+    }
+  }
+
+  function validateWave1BeforeEnter(host, switchSel) {
+    if (!host) return false;
+    const kind = host.getAttribute('data-sf-wave1');
+    if (kind === 'interval') {
+      if (host.querySelector('.mi-settings.mi-dirty')) {
+        host.querySelector('#miApply')?.click();
+      }
+      const latest = (switchSel && document.querySelector(switchSel)) || host;
+      if (latest.querySelector('.mi-settings.mi-dirty')) {
+        latest.querySelector('#miNotice')?.scrollIntoView?.({ block: 'nearest' });
+        return false;
+      }
+    } else if (kind === 'shuttle') {
+      const multEl = host.querySelector('#msMultiplier');
+      const raw = (multEl?.value || '').trim();
+      const mult = Number(raw);
+      if (!raw || !Number.isFinite(mult) || mult < 0.5 || mult > 1.5 || Math.abs(mult * 20 - Math.round(mult * 20)) > 1e-6) {
+        host.querySelector('#msApply')?.click();
+        multEl?.focus?.();
+        return false;
+      }
+      host.querySelector('#msApply')?.click();
+      const latest = (switchSel && document.querySelector(switchSel)) || host;
+      const noticeText = latest.querySelector('#msNotice')?.textContent || '';
+      if (/채워|사이|0\.5|1\.5|정수/.test(noticeText)) {
+        latest.querySelector('#msMultiplier')?.focus?.();
+        return false;
+      }
+    } else if (kind === 'wheel') {
+      const invalid = host.querySelector('.mw-invalid-row input, .mw-invalid-row textarea');
+      if (invalid) {
+        invalid.focus?.();
+        return false;
+      }
+    } else if (kind === 'games') {
+      const game = host.dataset.game;
+      if (game === 'rope') {
+        const moves = (host.querySelector('[data-field="rope-moves"]')?.value || '').split(/\r?\n/).some(s => s.trim());
+        const sec = Number(host.querySelector('[data-option="rope-interval"]')?.value);
+        if (!moves || !Number.isInteger(sec) || sec < 1 || sec > 600) {
+          host.querySelector('[data-action="rope-toggle"]')?.click();
+          return false;
+        }
+      } else if (game === 'signal') {
+        const hasMoves = host.querySelectorAll('[data-action="signal-delete"]').length > 0;
+        const sec = Number(host.querySelector('[data-option="signal-duration"]')?.value);
+        if (!hasMoves || !Number.isInteger(sec) || sec < 10 || sec > 600 || sec % 10 !== 0) {
+          host.querySelector('[data-action="signal-start"]')?.click();
+          return false;
+        }
+      } else if (game === 'bomb') {
+        const min = Number(host.querySelector('[data-option="bomb-min"]')?.value);
+        const max = Number(host.querySelector('[data-option="bomb-max"]')?.value);
+        if (!Number.isInteger(min) || !Number.isInteger(max) || min < 1 || max > 600 || min >= max) {
+          host.querySelector('[data-action="bomb-start"]')?.click();
+          return false;
+        }
+      }
+    } else if (kind === 'random') {
+      const text = host.querySelector('#teamNames')?.value || '';
+      const count = new Set(text.split(/\r?\n/).map(s => s.trim()).filter(Boolean)).size;
+      const isTeams = host.querySelector('[data-random-mode="teams"]')?.getAttribute('aria-pressed') === 'true';
+      if (isTeams && count < 2) {
+        host.querySelector('#splitTeams')?.click();
+        return false;
+      }
+      if (!isTeams && count < 1) {
+        host.querySelector('#drawOneName')?.click();
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function describeWave1Hud(host) {
+    const kind = host.getAttribute('data-sf-wave1');
+    let title = '큰화면 진행';
+    let meta = '';
+    let exitLabel = '설정으로';
+
+    if (kind === 'interval') {
+      const modeLabel = host.dataset.miCurrentMode === 'circuit' ? '서킷' : '인터벌';
+      const customTitle = (host.querySelector('#miTitleDisplay')?.textContent || '').trim();
+      title = customTitle && customTitle !== modeLabel ? `${modeLabel} · ${customTitle}` : modeLabel;
+      const round = (host.querySelector('#miRound')?.textContent || '').trim();
+      const rem = (host.querySelector('#miTotalRemaining')?.textContent || '').trim();
+      meta = [round, rem ? `남은 ${rem}` : ''].filter(Boolean).join(' · ');
+      const stage = host.querySelector('[data-mi-stage]');
+      const phaseText = host.querySelector('#miPhase')?.textContent || '';
+      if (phaseText.includes('준비')) exitLabel = '취소';
+      else if (stage?.classList.contains('mi-is-active')) exitLabel = '그만';
+    } else if (kind === 'shuttle') {
+      title = '셔틀런';
+      const lvl = (host.querySelector('#msLevel')?.textContent || '').trim();
+      const elapsed = (host.querySelector('#msElapsed')?.textContent || '').trim();
+      meta = [lvl, elapsed ? `진행 ${elapsed}` : ''].filter(Boolean).join(' · ');
+      const stateVal = host.querySelector('[data-ms-stage]')?.dataset.state;
+      if (stateVal === 'preparing') exitLabel = '취소';
+      else if (stateVal === 'running' || stateVal === 'paused') exitLabel = '그만';
+    } else if (kind === 'wheel') {
+      title = (host.querySelector('.mw-title')?.textContent || '운동 룰렛').trim();
+      meta = (host.querySelector('.mw-count')?.textContent || '').trim();
+      if (host.classList.contains('mw-is-spinning')) exitLabel = '그만';
+    } else if (kind === 'games') {
+      const game = host.dataset.game;
+      const stateVal = host.querySelector('.mg-display')?.dataset.state;
+      if (game === 'rope') {
+        title = '왕중왕전';
+        const step = (host.querySelector('[data-rope-step]')?.textContent || '').trim();
+        const time = (host.querySelector('[data-rope-elapsed]')?.textContent || '').trim();
+        meta = [step, time].filter(Boolean).join(' · ');
+      } else if (game === 'signal') {
+        title = '반응 도전';
+        const rem = (host.querySelector('[data-signal-remaining]')?.textContent || '').trim();
+        meta = rem ? `남은 ${rem}` : '';
+      } else {
+        title = '폭탄 게임';
+        const min = host.querySelector('[data-option="bomb-min"]')?.value || '8';
+        const max = host.querySelector('[data-option="bomb-max"]')?.value || '35';
+        meta = `${min}~${max}초 랜덤`;
+      }
+      if (stateVal === 'preparing') exitLabel = '취소';
+      else if (stateVal === 'running' || stateVal === 'paused') exitLabel = '그만';
+    } else if (kind === 'dice') {
+      title = '운동 주사위';
+      const count = host.querySelector('.mdice-count[aria-pressed="true"]')?.dataset.diceCount || '1';
+      meta = `${count}개 굴리기`;
+      if (host.querySelector('.mdice-stage')?.classList.contains('mdice-is-rolling')) exitLabel = '취소';
+    } else if (kind === 'timer') {
+      title = '수업 타이머';
+      const mode = (host.querySelector('.timer-mode')?.textContent || '').trim();
+      const elapsed = (host.querySelector('#timerElapsed')?.textContent || '').trim();
+      meta = [mode, elapsed].filter(Boolean).join(' · ');
+      const btnText = (host.querySelector('[data-action="toggle"]')?.textContent || '').trim();
+      if (btnText === '일시정지') exitLabel = '그만';
+    } else if (kind === 'stopwatch') {
+      title = '스톱워치';
+      const laps = host.querySelectorAll('.ts-laps > li').length;
+      meta = laps ? `기록 ${laps}명` : '기록 대기';
+      const btnText = (host.querySelector('[data-ts="toggle"]')?.textContent || '').trim();
+      if (btnText === '일시정지' || btnText.includes('준비')) exitLabel = '그만';
+    } else if (kind === 'random') {
+      title = '추첨·조 편성';
+      meta = (host.querySelector('#randomParticipantCount')?.textContent || '').trim();
+    }
+
+    return { title, meta, exitLabel };
+  }
+
   function ensureFocusExitButton() {
     let btn = document.getElementById('dojangFocusExitBtn');
     if (!btn) {
@@ -1221,16 +1533,102 @@
     }
     return btn;
   }
+
+  function syncWave1Hud(host, exitBtn) {
+    if (!host?.hasAttribute('data-sf-wave1')) {
+      if (exitBtn.parentElement !== document.body) document.body.appendChild(exitBtn);
+      setTextSafe(exitBtn, '✕ 나가기');
+      return;
+    }
+    let hud = host.querySelector(':scope > .sf-hud');
+    if (!hud) {
+      hud = document.createElement('header');
+      hud.className = 'sf-hud';
+      hud.setAttribute('data-sf-hud', '1');
+      hud.innerHTML = '<div class="sf-hud-brand"><strong class="sf-hud-title"></strong><span class="sf-hud-meta"></span></div><div class="sf-hud-actions"></div>';
+      host.prepend(hud);
+    }
+    const { title, meta, exitLabel } = describeWave1Hud(host);
+    setTextSafe(hud.querySelector('.sf-hud-title'), title);
+    setTextSafe(hud.querySelector('.sf-hud-meta'), meta);
+    const actions = hud.querySelector('.sf-hud-actions');
+    if (actions && exitBtn.parentElement !== actions) actions.appendChild(exitBtn);
+    setTextSafe(exitBtn, exitLabel);
+    if (host.getAttribute('data-sf-wave1') === 'dice') {
+      const span = host.querySelector('#rollBtn > span');
+      const isRolling = host.querySelector('.mdice-stage')?.classList.contains('mdice-is-rolling');
+      if (span && !isRolling) setTextSafe(span, '시작');
+    }
+    syncHeroTextScale(host);
+  }
+
+  function cleanupWave1Host(host) {
+    if (!host || cleaningFocusHost) return;
+    cleaningFocusHost = true;
+    try {
+      host.querySelector(':scope > .sf-hud')?.remove();
+      window.DojangBGM?.stop?.();
+      window.clockAudio?.stop?.();
+      window.hideIfirstResultPopup?.(host);
+      if (!host.isConnected) return;
+      const kind = host.getAttribute('data-sf-wave1');
+      if (kind === 'interval') {
+        host.querySelector('#miReset')?.click();
+      } else if (kind === 'shuttle') {
+        host.querySelector('#msReset')?.click();
+      } else if (kind === 'games') {
+        host.querySelector('[data-action="rope-reset"], [data-action="signal-reset"], [data-action="bomb-reset"]')?.click();
+      } else if (kind === 'dice') {
+        const res = host.querySelector('.mdice-result');
+        res?.classList.remove('is-winner-pop', 'is-popup-open');
+        const sumEl = host.querySelector('.mdice-sum');
+        if (sumEl) sumEl.textContent = '—';
+        const eqEl = host.querySelector('.mdice-equation');
+        if (eqEl) eqEl.textContent = '어떤 운동이 나올까요?';
+        const exEl = host.querySelector('.mdice-exercise');
+        if (exEl) exEl.textContent = '주사위를 굴려 시작해요.';
+        host.querySelectorAll('.mdice-picked').forEach(row => {
+          row.classList.remove('mdice-picked');
+          row.removeAttribute('aria-current');
+        });
+        const span = host.querySelector('#rollBtn > span');
+        if (span && !host.querySelector('.mdice-stage')?.classList.contains('mdice-is-rolling')) {
+          setTextSafe(span, '주사위 굴리기');
+        }
+      } else if (kind === 'wheel') {
+        const res = host.querySelector('.mw-result');
+        if (res?.classList.contains('mw-has-result')) res.click();
+        host.querySelectorAll('.mw-selected-slice').forEach(el => el.classList.remove('mw-selected-slice'));
+        host.querySelectorAll('.mw-selected-label').forEach(el => el.classList.remove('mw-selected-label'));
+        host.querySelectorAll('.mw-winning-row').forEach(el => el.classList.remove('mw-winning-row'));
+        const cap = host.querySelector('.mw-result-caption');
+        const val = host.querySelector('.mw-result-value');
+        if (cap) cap.textContent = '오늘은 어떤 운동을 할까요?';
+        if (val) val.textContent = '돌려서 골라요';
+      } else if (kind === 'timer') {
+        host.querySelector('[data-action="reset"]')?.click();
+      } else if (kind === 'stopwatch') {
+        host.querySelector('[data-ts="reset"]')?.click();
+      } else if (kind === 'random') {
+        host.querySelector('#resetRandomName')?.click();
+      }
+    } finally {
+      cleaningFocusHost = false;
+    }
+  }
+
   function clearFocusHostAttr() {
     document.querySelectorAll('[data-dojang-focus-host]').forEach(el => el.removeAttribute('data-dojang-focus-host'));
   }
   function exitFocusMode() {
     clearTimeout(focusState.missingTimer);
     focusState.missingTimer = null;
+    const prevHost = document.querySelector('[data-dojang-focus-host="true"]');
     focusState.selector = '';
     clearFocusHostAttr();
     document.body?.classList.remove('dojang-focus-mode');
     document.getElementById('dojangFocusExitBtn')?.remove();
+    if (prevHost) cleanupWave1Host(prevHost);
   }
   function syncFocusHost() {
     if (!focusState.selector) return;
@@ -1253,14 +1651,17 @@
       target.setAttribute('data-dojang-focus-host', 'true');
     }
     document.body?.classList.add('dojang-focus-mode');
-    ensureFocusExitButton();
+    const exitBtn = ensureFocusExitButton();
+    syncWave1Hud(target, exitBtn);
   }
   function enterFocusMode(selector) {
     if (!selector) return;
     focusState.selector = selector;
     syncFocusHost();
-    setTimeout(syncFocusHost, 0);
-    setTimeout(syncFocusHost, 60);
+    const fireResize = () => window.dispatchEvent(new Event('resize'));
+    fireResize();
+    requestAnimationFrame(() => { syncFocusHost(); fireResize(); });
+    setTimeout(() => { syncFocusHost(); fireResize(); }, 100);
   }
   window.DojangFocusStage = {
     enter: enterFocusMode,
@@ -1270,20 +1671,12 @@
 
   function isStartLabel(btn) {
     const txt = (btn.textContent || '').replace(/\s+/g, ' ').trim();
-    return /시작|출발|계속하기|다시 도전|다시 대결|뽑기|굴리기|돌리기/.test(txt) && !/일시정지|취소|정지|종료|초기화|리셋/.test(txt);
+    return /시작|출발|계속하기|다시 도전|다시 대결/.test(txt) && !/일시정지|취소|정지|종료|초기화|리셋/.test(txt);
   }
   function resolveFocusTrigger(btn) {
     if (!btn || btn.disabled) return null;
-    if (btn.closest('.ch-root, .ch-stage-overlay')) return null;
-    // 호스트는 시작/정지 버튼까지 품은 활동 루트여야 한다. 내부 스테이지(.mi-stage 등)만
-    // 호스트로 잡으면 버튼이 전체화면 밖에 남고, container-type 조상에 갇혀 화면을 못 채운다.
-    if (btn.id === 'miToggle' && isStartLabel(btn)) return '#app .mi-clock';
-    if (btn.id === 'msToggle' && isStartLabel(btn)) return '#app .ms-shuttle';
-    // monday-games.js 버튼 속성은 data-action이다 (v44의 data-act는 매칭된 적이 없다).
-    // 반응도전 일시정지 후 계속하기는 data-action="signal-pause" + '계속하기' 라벨로 온다.
-    if (btn.matches('[data-action="rope-toggle"], [data-action="signal-start"], [data-action="signal-pause"], [data-action="bomb-start"]') && isStartLabel(btn)) return '#app .mg-root';
-    if (btn.id === 'rollBtn' && isStartLabel(btn)) return '#app .mdice-layout';
-    if (btn.id === 'spinBtn' && isStartLabel(btn)) return '#app .mw-root';
+    if (btn.closest('.ch-root, .ch-stage-overlay, [data-sf-wave1]')) return null;
+    // 2차(수·목·금 피구) 활동만 기존 자동 전환 유지 (1차 활동은 "화면 전환" 버튼으로만 진입)
     if (btn.matches('.ps-listen-start')) return '#app .ps-listen-stage';
     if (btn.matches('.ps-look-start-btn')) return '#app .ps-look-stage';
     if (btn.id === 'toggleRoundTimerBtn' && isStartLabel(btn)) return '#app .referee-room';
@@ -1295,13 +1688,11 @@
     if (btn.matches('[data-relay-start]') && isStartLabel(btn)) return '#app .relay-stadium';
     if (btn.matches('[data-pb-start]') && isStartLabel(btn)) return '#app .pb-stage';
     if (btn.id === 'dodgeStartBtn' && isStartLabel(btn)) return '#app .dodge-match';
-    if (btn.matches('.reference-timer [data-action="toggle"]') && isStartLabel(btn)) return '#app .reference-timer';
-    if (btn.matches('[data-ts="toggle"]') && isStartLabel(btn)) return '#app .ts-stage';
     return null;
   }
   function isFocusExitButton(btn) {
     if (!btn) return false;
-    return btn.matches('#miReset, #msReset, #resetRoundTimerBtn, #resetComboSeqBtn, [data-kc-reset], #kickResetBtn, [data-boss-reset], [data-relay-reset], [data-pb-reset], #dodgeStopMatchBtn, .reference-timer [data-action="reset"], [data-ts="reset"], [data-action="rope-reset"], [data-action="signal-stop"], [data-action="signal-reset"], [data-action="bomb-stop"], [data-action="bomb-reset"], [data-mi-mode], [data-wheel-kind], [data-reference-tool], [data-back], [data-open-day], [data-lesson-utility], [data-equipment], [data-nav], [data-home], [data-switch-day], [data-thu-tab], [data-ml-tab], [data-ps-tab], [data-poomsae-contest-toggle], [data-go], [data-weekday-choice], [data-weekday-switch], [data-weekday-back]')
+    return btn.matches('#resetRoundTimerBtn, #resetComboSeqBtn, [data-kc-reset], #kickResetBtn, [data-boss-reset], [data-relay-reset], [data-pb-reset], #dodgeStopMatchBtn, [data-mi-mode], [data-wheel-kind], [data-reference-tool], [data-back], [data-open-day], [data-lesson-utility], [data-equipment], [data-nav], [data-home], [data-switch-day], [data-thu-tab], [data-ml-tab], [data-ps-tab], [data-poomsae-contest-toggle], [data-go], [data-weekday-choice], [data-weekday-switch], [data-weekday-back]')
       || (btn.matches('.ps-listen-btn') && (btn.textContent || '').includes('초기화'));
   }
 
@@ -1314,21 +1705,21 @@
     });
     const btn = target?.closest?.('button');
     if (!btn) return;
+    const switchSel = btn.getAttribute('data-sf-open');
+    if (switchSel) {
+      const host = document.querySelector(switchSel);
+      if (host && validateWave1BeforeEnter(host, switchSel)) {
+        enhanceWave1StageFlow();
+        enterFocusMode(switchSel);
+      }
+      return;
+    }
     if (isFocusExitButton(btn)) {
       if (focusState.selector) exitFocusMode();
       return;
     }
     const sel = resolveFocusTrigger(btn);
-    if (sel) {
-      enterFocusMode(sel);
-      // 설정 오류(왕중왕전·반응도전·폭탄 경고, 인터벌 미적용 변경)로 시작이 막히면
-      // 설정 패널이 숨은 전체화면에 갇히지 않도록 바로 빠져나와 오류를 보여준다.
-      setTimeout(() => {
-        if (focusState.selector !== sel) return;
-        const host = document.querySelector(sel);
-        if (host?.querySelector('.mg-warning, .mi-settings.mi-dirty')) exitFocusMode();
-      }, 0);
-    }
+    if (sel) enterFocusMode(sel);
   }, true);
 
   document.addEventListener('keydown', e => {
@@ -1349,6 +1740,7 @@
     enhanceIntervalPresets();
     enhanceComboRoom();
     enhanceThursdayTabs();
+    enhanceWave1StageFlow();
     syncFocusHost();
   }
   function scheduleRun() {
@@ -1361,7 +1753,7 @@
     initWakeLock();
     runEnhancements();
     if (document.body) {
-      new MutationObserver(scheduleRun).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'aria-pressed', 'hidden'] });
+      new MutationObserver(scheduleRun).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'aria-pressed', 'hidden', 'data-state'] });
     }
     const titleEl = document.querySelector('title');
     if (titleEl) new MutationObserver(enforceBranding).observe(titleEl, { childList: true, characterData: true, subtree: true });

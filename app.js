@@ -2690,8 +2690,8 @@ function resetMotionPeak(){clearTimeout(state.motionPeakTimer);state.motionPeak=
 function stopMotion(){window.removeEventListener('devicemotion',onMotion);state.measured=false;resetMotionPeak();}
 boot();
 
-/* v23: 주사위 결과 팝업과 동일한 대형 결과/종료 팝업 공통 헬퍼 */
-window.showIfirstResultPopup = function showIfirstResultPopup(container, title, subtitle = '', accent = '#2cbe7c', onDismiss = null) {
+/* v46: 전용 결과 화면 공통 헬퍼 ('한 번 더' · '설정으로' 2버튼 + 길이 자동 축소) */
+window.showIfirstResultPopup = function showIfirstResultPopup(container, title, subtitle = '', accent = '#2cbe7c', onDismiss = null, opts = null) {
   if (!container) return;
   container.querySelectorAll('.ifirst-result-popup').forEach(el => el.remove());
   const box = document.createElement('div');
@@ -2699,25 +2699,59 @@ window.showIfirstResultPopup = function showIfirstResultPopup(container, title, 
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-live', 'assertive');
   box.style.setProperty('--ifirst-popup-accent', accent);
+
   const titleEl = document.createElement('strong');
   const titleLen = String(title || '').trim().length;
-  titleEl.className = 'ifirst-popup-title' + (titleLen > 12 ? ' is-xlong' : titleLen > 8 ? ' is-long' : '');
+  titleEl.className = 'ifirst-popup-title' + (titleLen > 20 ? ' is-xxlong' : titleLen > 12 ? ' is-xlong' : titleLen > 8 ? ' is-long' : '');
   titleEl.textContent = title;
   box.appendChild(titleEl);
+
   if (subtitle) {
     const subEl = document.createElement('p');
     subEl.className = 'ifirst-popup-sub';
     subEl.textContent = subtitle;
     box.appendChild(subEl);
   }
-  const closeHint = document.createElement('span');
-  closeHint.className = 'ifirst-popup-hint';
-  closeHint.textContent = '화면을 누르면 첫 화면으로 돌아가요';
-  box.appendChild(closeHint);
-  box.addEventListener('click', () => {
+
+  if (opts && opts.extraHtml) {
+    const extraEl = document.createElement('div');
+    extraEl.className = 'ifirst-popup-extra';
+    extraEl.innerHTML = opts.extraHtml;
+    box.appendChild(extraEl);
+  }
+
+  const actionsEl = document.createElement('div');
+  actionsEl.className = 'ifirst-popup-actions';
+
+  const againBtn = document.createElement('button');
+  againBtn.type = 'button';
+  againBtn.className = 'ifirst-popup-btn ifirst-popup-btn-again ifirst-popup-again';
+  againBtn.dataset.sfResultAgain = '1';
+  againBtn.dataset.suppressGameSpeech = '';
+  againBtn.textContent = (opts && opts.againLabel) || '한 번 더';
+  againBtn.addEventListener('click', e => {
+    e.stopPropagation();
     box.remove();
-    if (typeof onDismiss === 'function') onDismiss();
+    const fn = (opts && typeof opts.onAgain === 'function') ? opts.onAgain : onDismiss;
+    if (typeof fn === 'function') fn();
   });
+
+  const backBtn = document.createElement('button');
+  backBtn.type = 'button';
+  backBtn.className = 'ifirst-popup-btn ifirst-popup-btn-back ifirst-popup-back';
+  backBtn.dataset.sfResultBack = '1';
+  backBtn.dataset.suppressGameSpeech = '';
+  backBtn.textContent = (opts && opts.backLabel) || '설정으로';
+  backBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    box.remove();
+    const fn = (opts && typeof opts.onBack === 'function') ? opts.onBack : onDismiss;
+    if (typeof fn === 'function') fn();
+    window.DojangFocusStage?.exit?.();
+  });
+
+  actionsEl.append(againBtn, backBtn);
+  box.appendChild(actionsEl);
   container.appendChild(box);
 };
 window.hideIfirstResultPopup = function hideIfirstResultPopup(container) {

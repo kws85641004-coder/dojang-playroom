@@ -21,39 +21,38 @@ test('v45 focus triggers match the real buttons of the 8 activities', () => {
   // monday-games buttons carry data-action (dataset.action), never data-act.
   assert.match(games, /button\.dataset\.action = action/);
   assert.doesNotMatch(upgrade, /\[data-act=/, 'v44 data-act selectors matched nothing');
-  for (const action of ['rope-toggle', 'signal-start', 'signal-pause', 'bomb-start']) {
-    assert.ok(upgrade.includes(`[data-action="${action}"]`), `trigger for ${action}`);
+  for (const action of ['rope-toggle', 'signal-start', 'bomb-start']) {
+    assert.ok(upgrade.includes(`[data-action="${action}"]`), `validation hook for ${action}`);
   }
-  for (const action of ['rope-reset', 'signal-stop', 'signal-reset', 'bomb-stop', 'bomb-reset']) {
-    assert.ok(upgrade.includes(`[data-action="${action}"]`), `exit for ${action}`);
+  for (const action of ['rope-reset', 'signal-reset', 'bomb-reset']) {
+    assert.ok(upgrade.includes(`[data-action="${action}"]`), `cleanup reset for ${action}`);
   }
 
-  // Dice / wheel start labels are 굴리기 / 돌리기, not 시작.
+  // Dice / wheel source labels retained; wave1 uses explicit 화면 전환 -> fullscreen 시작.
   assert.match(dice, /id="rollBtn"[^>]*>[\s\S]*?주사위 굴리기/);
   assert.match(wheel, /spin\.id = 'spinBtn'/);
   assert.match(wheel, /'돌리기'/);
-  assert.match(upgrade, /굴리기\|돌리기/, 'isStartLabel accepts roll/spin labels');
-  assert.ok(upgrade.includes("btn.id === 'rollBtn'"), 'dice trigger');
-  assert.ok(upgrade.includes("btn.id === 'spinBtn'"), 'wheel trigger');
+  assert.ok(upgrade.includes("data-sf-open"), 'explicit 화면 전환 trigger attribute');
+  assert.ok(upgrade.includes("'화면 전환'"), 'explicit 화면 전환 label');
+  assert.ok(upgrade.includes('validateWave1BeforeEnter'), 'pre-fullscreen settings validation');
+  assert.ok(upgrade.includes('cleanupWave1Host'), 'return-to-setup cleanup');
 
-  // Hosts are the activity roots that also contain the start/stop buttons,
-  // not the inner stage (which left buttons outside and could be trapped
-  // inside a container-type ancestor).
+  // Hosts are the 8 wave1 activity roots; start buttons inside [data-sf-wave1] no longer auto-switch fullscreen.
   assert.match(interval, /class="mi-clock"/);
   assert.match(shuttle, /class="ms-shuttle"/);
-  for (const host of ['#app .mi-clock', '#app .ms-shuttle', '#app .mg-root', '#app .mdice-layout', '#app .mw-root']) {
-    assert.ok(upgrade.includes(`return '${host}'`), `focus host ${host}`);
+  for (const host of ['#app .mi-clock', '#app .ms-shuttle', '#app .mw-root', '#app .mg-root', '#app .mdice-layout', '#app .reference-timer', '#app .ts-root', '#app .reference-random']) {
+    assert.ok(upgrade.includes(`'${host}'`), `wave1 host ${host}`);
   }
-  assert.doesNotMatch(upgrade, /return '#app \.mi-stage'|return '#app \.ms-stage'/);
+  assert.match(upgrade, /closest\('\.ch-root, \.ch-stage-overlay, \[data-sf-wave1\]'\)/, 'wave1 start buttons do not auto-trigger fullscreen');
+  assert.doesNotMatch(upgrade, /return '#app \.mi-stage'|return '#app \.ms-stage'|return '#app \.ts-stage'/);
 
-  // Reset / stop / tab switching exits focus mode.
-  for (const sel of ['#miReset', '#msReset', '[data-mi-mode]', '[data-wheel-kind]', '[data-ml-tab]', '[data-reference-tool]', '[data-back]']) {
+  // Navigation / tab switching exits focus mode.
+  for (const sel of ['[data-mi-mode]', '[data-wheel-kind]', '[data-ml-tab]', '[data-reference-tool]', '[data-back]']) {
     assert.ok(upgrade.includes(sel), `exit selector ${sel}`);
   }
 
-  // A blocked start (settings warning / unapplied interval changes) must not
-  // trap the user in focus mode with the settings panel hidden.
-  assert.match(upgrade, /\.mg-warning, \.mi-settings\.mi-dirty/);
+  // Validation checks prevent invalid interval/shuttle/games entry into fullscreen.
+  assert.match(upgrade, /\.mi-settings\.mi-dirty/);
 });
 
 test('v45 focus CSS fills the stage, hides settings, keeps safe padding and auto-shrinks big text', () => {
@@ -114,7 +113,7 @@ function findBrowser() {
 const browserBin = findBrowser();
 const delay = ms => new Promise(r => setTimeout(r, ms));
 
-test('v45 Chromium E2E: dice/wheel/rope/signal/bomb/interval/circuit/shuttle enter and leave focus fullscreen', { timeout: 120000, skip: !browserBin }, async () => {
+test('v45 Chromium E2E: dice/wheel/rope/signal/bomb/interval/circuit/shuttle follow 5-stage flow', { timeout: 120000, skip: !browserBin }, async () => {
   const port = 4300 + Math.floor(Math.random() * 400);
   const dataFile = path.join(os.tmpdir(), `ifirst-v45-${Date.now()}.json`);
   const srv = spawn(process.execPath, [path.join(root, 'server.js')], {
@@ -158,6 +157,24 @@ test('v45 Chromium E2E: dice/wheel/rope/signal/bomb/interval/circuit/shuttle ent
       return r.result.value;
     };
     const click = async sel => { await evalJS(`document.querySelector(${JSON.stringify(sel)}).click()`); await delay(350); };
+    const setupInfo = (mainSel, settingsSel) => evalJS(`(() => {
+      const sw = document.querySelector('[data-sf-open]');
+      const main = document.querySelector(${JSON.stringify(mainSel)});
+      const settings = ${JSON.stringify(settingsSel)} ? document.querySelector(${JSON.stringify(settingsSel)}) : null;
+      return {
+        focusActive: document.body.classList.contains('dojang-focus-mode'),
+        switchText: sw ? sw.textContent.trim() : null,
+        mainDisplay: main ? getComputedStyle(main).display : null,
+        settingsDisplay: settings ? getComputedStyle(settings).display : null
+      };
+    })()`);
+    const assertSetup = async (mainSel, settingsSel, label) => {
+      const info = await setupInfo(mainSel, settingsSel);
+      assert.equal(info.focusActive, false, `${label}: setup starts out of fullscreen`);
+      assert.equal(info.switchText, '화면 전환', `${label}: 화면 전환 button present in setup`);
+      assert.equal(info.mainDisplay, 'none', `${label}: main stage hidden in setup`);
+      if (info.settingsDisplay !== null) assert.notEqual(info.settingsDisplay, 'none', `${label}: settings visible in setup`);
+    };
     const focusInfo = (mainSel, btnSel, settingsSel) => evalJS(`(() => {
       const host = document.querySelector('[data-dojang-focus-host="true"]');
       const app = document.getElementById('app');
@@ -202,74 +219,98 @@ test('v45 Chromium E2E: dice/wheel/rope/signal/bomb/interval/circuit/shuttle ent
     }
     await delay(300);
 
-    // 인터벌 → 서킷 전환(종료) → 서킷 시작 → 리셋(종료)
+    // 인터벌: 설정 → 화면 전환 → 큰화면 시작 → 나가기 → 서킷 전환 → 화면 전환 → 리셋(큰화면 유지) → 나가기
     await evalJS(`window.openClassroomDay('월요일')`);
     await delay(500);
     await click('[data-weekday-choice="interval"]');
-    await click('#miToggle');
+    await assertSetup('.mi-stage', '.mi-settings', '인터벌');
+    await click('[data-sf-open="#app .mi-clock"]');
     assertFocus(await focusInfo('.mi-stage', '#miToggle', '.mi-settings'), 'mi-clock', '인터벌');
-    await click('[data-mi-mode="circuit"]');
-    await assertExited('인터벌→서킷 전환');
     await click('#miToggle');
+    await click('#dojangFocusExitBtn');
+    await assertExited('인터벌 설정으로 복귀');
+    await click('[data-mi-mode="circuit"]');
+    await assertSetup('.mi-stage', '.mi-settings', '서킷');
+    await click('[data-sf-open="#app .mi-clock"]');
     assertFocus(await focusInfo('.mi-stage', '#miToggle', '.mi-settings'), 'mi-clock', '서킷');
+    await click('#miToggle');
     await click('#miReset');
-    await assertExited('서킷 리셋');
+    assert.equal(await evalJS(`document.body.classList.contains('dojang-focus-mode')`), true, '서킷 리셋은 큰화면 준비 유지');
+    await click('#dojangFocusExitBtn');
+    await assertExited('서킷 나가기');
 
-    // 셔틀런 시작 → 리셋 종료
+    // 셔틀런: 설정 → 화면 전환 → 시작 → 나가기 종료
     await click('[data-ml-tab="shuttle"]');
-    await click('#msToggle');
+    await assertSetup('.ms-main', '.ms-settings', '셔틀런');
+    await click('[data-sf-open="#app .ms-shuttle"]');
     assertFocus(await focusInfo('.ms-stage', '#msToggle', '.ms-sidebar'), 'ms-shuttle', '셔틀런');
-    await click('#msReset');
-    await assertExited('셔틀런 리셋');
+    await click('#msToggle');
+    await click('#dojangFocusExitBtn');
+    await assertExited('셔틀런 나가기');
 
-    // 룰렛 돌리기 → 나가기 버튼 종료
+    // 룰렛: 설정 → 화면 전환 → 큰화면 시작(.sf-wheel-start-btn) → 나가기 종료
     await click('[data-ml-tab="exercise"]');
-    await click('#spinBtn');
-    assertFocus(await focusInfo('.mw-stage', '#spinBtn', '.mw-controls'), 'mw-root', '룰렛');
+    await assertSetup('.mw-play', '.mw-controls', '룰렛');
+    await click('[data-sf-open="#app .mw-root"]');
+    assertFocus(await focusInfo('.mw-stage', '.sf-wheel-start-btn', '.mw-controls'), 'mw-root', '룰렛');
+    await click('.sf-wheel-start-btn');
     await click('#dojangFocusExitBtn');
     await assertExited('룰렛 나가기');
 
-    // 왕중왕전 시작 → 리셋 종료
+    // 왕중왕전: 설정 → 화면 전환 → 시작 → 나가기 종료
     await click('[data-ml-tab="games"]');
-    await click('[data-action="rope-toggle"]');
+    await assertSetup('.mg-display', '.mg-settings', '왕중왕전');
+    await click('[data-sf-open="#app .mg-root"]');
     assertFocus(await focusInfo('.mg-stage', '[data-action="rope-toggle"]', '.mg-settings'), 'mg-root', '왕중왕전');
-    await click('[data-action="rope-reset"]');
-    await assertExited('왕중왕전 리셋');
+    await click('[data-action="rope-toggle"]');
+    await click('#dojangFocusExitBtn');
+    await assertExited('왕중왕전 나가기');
 
-    // 반응도전 시작 → 정지 종료
+    // 반응도전: 설정 → 화면 전환 → 시작 → 나가기 종료
     await evalJS(`window.openToolboxUtility('signal', { context: 'equipment' })`);
     await delay(500);
-    await click('[data-action="signal-start"]');
+    await assertSetup('.mg-display', '.mg-settings', '반응도전');
+    await click('[data-sf-open="#app .mg-root"]');
     assertFocus(await focusInfo('.mg-stage', '[data-action="signal-start"], [data-action="signal-pause"]', '.mg-settings'), 'mg-root', '반응도전');
-    await click('[data-action="signal-stop"]');
-    await assertExited('반응도전 정지');
+    await click('[data-action="signal-start"]');
+    await click('#dojangFocusExitBtn');
+    await assertExited('반응도전 나가기');
 
-    // 폭탄게임 시작 → 정지 종료
+    // 폭탄게임: 설정 → 화면 전환 → 시작 → 정지 결과 화면('한 번 더'/'설정으로') → 설정으로 복귀
     await evalJS(`window.openToolboxUtility('bomb', { context: 'equipment' })`);
     await delay(500);
+    await assertSetup('.mg-display', '.mg-settings', '폭탄게임');
+    await evalJS(`window.clockAudio && (window.clockAudio.prepare = (_s, opts) => { opts.onStart?.(); return () => {}; })`);
+    await click('[data-sf-open="#app .mg-root"]');
+    assertFocus(await focusInfo('.mg-stage', '[data-action="bomb-start"]', '.mg-settings'), 'mg-root', '폭탄게임');
     await click('[data-action="bomb-start"]');
-    assertFocus(await focusInfo('.mg-stage', '[data-action="bomb-stop"]', '.mg-settings'), 'mg-root', '폭탄게임');
+    await delay(200);
     await click('[data-action="bomb-stop"]');
-    await assertExited('폭탄게임 정지');
+    assert.equal(await evalJS(`Boolean(document.querySelector('.ifirst-result-popup [data-sf-result-again]') && document.querySelector('.ifirst-result-popup [data-sf-result-back]'))`), true, '폭탄게임: 정지 시 결과 전용 2버튼 표시');
+    await click('[data-sf-result-back]');
+    await assertExited('폭탄게임 결과 설정으로');
 
-    // 주사위 굴리기 → 애니메이션이 즉시 끝나지 않고, 결과 팝업까지 전체화면 유지 → 나가기
+    // 주사위: 설정 → 화면 전환 → 큰화면 시작 → 애니메이션 리사이즈 조기 종료 없음 & 결과 화면 → 설정으로
     await evalJS(`window.openToolboxUtility('dice', { context: 'equipment' })`);
     await delay(500);
-    await click('#rollBtn');
+    await assertSetup('.mdice-play', '.mdice-countpanel', '주사위');
+    await click('[data-sf-open="#app .mdice-layout"]');
     assertFocus(await focusInfo('.mdice-stage', '#rollBtn', '.mdice-reference'), 'mdice-layout', '주사위');
+    await click('#rollBtn');
     assert.equal(await evalJS(`!!document.querySelector('.mdice-result.is-popup-open')`), false,
       '주사위: 전체화면 리사이즈로 굴리기가 즉시 끝나지 않음');
     await delay(2400);
-    assert.equal(await evalJS(`!!document.querySelector('.mdice-result.is-popup-open')`), true, '주사위: 결과 팝업 표시');
+    assert.equal(await evalJS(`!!document.querySelector('.mdice-result.is-popup-open')`), true, '주사위: 결과 상태 도달');
+    assert.equal(await evalJS(`!!document.querySelector('.ifirst-result-popup [data-sf-result-again]') && !!document.querySelector('.ifirst-result-popup [data-sf-result-back]')`), true, '주사위: 결과 화면 2버튼 표시');
     assert.equal(await evalJS(`document.body.classList.contains('dojang-focus-mode')`), true, '주사위: 결과까지 전체화면 유지');
-    await click('#dojangFocusExitBtn');
-    await assertExited('주사위 나가기');
+    await click('[data-sf-result-back]');
+    await assertExited('주사위 결과 설정으로');
 
     // 탭 전환 시 종료
     await evalJS(`window.openClassroomDay('월요일')`);
     await delay(500);
     await click('[data-weekday-choice="interval"]');
-    await click('#miToggle');
+    await click('[data-sf-open="#app .mi-clock"]');
     assert.equal(await evalJS(`document.body.classList.contains('dojang-focus-mode')`), true, '탭 전환 전 전체화면');
     await click('[data-ml-tab="shuttle"]');
     await assertExited('월요일 탭 전환');
