@@ -292,6 +292,12 @@
       const workspace = node('div', 'ps-care-workspace');
       const gallery = node('ol', 'ps-care-gallery'); gallery.setAttribute('aria-label', '관리 방법 단계 목록');
       const detail = node('article', 'ps-care-detail'); detail.setAttribute('aria-label', '선택한 단계 크게 보기');
+      const bottomBar = node('div', 'ps-care-bottom-bar');
+      const prevBtn = button('◀ 이전', 'ps-nav-side ps-nav-prev', () => select(state.selected - 1, true));
+      prevBtn.dataset.psPrevious = '';
+      const nextBtn = button('다음 ▶', 'ps-primary ps-nav-side ps-nav-next', () => select(state.selected + 1, true));
+      nextBtn.dataset.psNext = '';
+      bottomBar.append(prevBtn, gallery, nextBtn);
       const paths = pos => Array.from({ length: steps[pos][2] || 1 }, (_, v) => '/assets/poomsae/care/' + kind + '-' + String(pos + 1).padStart(2, '0') + '-' + (v + 1) + '.webp');
       function select(pos, reveal) {
         state.selected = Math.max(0, Math.min(pos, steps.length - 1));
@@ -299,8 +305,7 @@
           b.setAttribute('aria-pressed', String(i === state.selected));
           if (reveal && i === state.selected) {
             const item = b.parentNode;
-            if (gallery.scrollWidth > gallery.clientWidth) gallery.scrollLeft = Math.max(0, item.offsetLeft - gallery.offsetLeft - gallery.clientWidth / 2 + item.clientWidth / 2);
-            else gallery.scrollTop = Math.max(0, item.offsetTop - gallery.offsetTop - gallery.clientHeight / 2 + item.clientHeight / 2);
+            gallery.scrollLeft = Math.max(0, item.offsetLeft - gallery.offsetLeft - gallery.clientWidth / 2 + item.clientWidth / 2);
           }
         });
         updateDetail();
@@ -314,7 +319,8 @@
       });
       function updateDetail() {
         const [label, caption] = steps[state.selected]; detail.replaceChildren();
-        const ordinalEl = node('strong', 'ps-ordinal', (state.selected + 1) + '단계 · ' + steps.length + '단계 중');
+        prevBtn.disabled = state.selected === 0;
+        nextBtn.disabled = state.selected === steps.length - 1;
         const imgList = paths(state.selected);
         const images = node('div', 'ps-care-photos'); images.dataset.views = String(imgList.length);
         imgList.forEach((image, v) => {
@@ -322,14 +328,11 @@
           images.append(photo({ image, label: imgLabel }, 'ps-care-photo'));
         });
         const captionBox = node('div', 'ps-care-caption'); captionBox.setAttribute('aria-live', 'polite');
-        captionBox.append(node('h3', '', (state.selected + 1) + '. ' + label), node('p', '', caption));
-        const controls = node('div', 'ps-detail-controls');
-        const prev = button('이전 단계', '', () => select(state.selected - 1, true)); prev.disabled = state.selected === 0; prev.dataset.psPrevious = '';
-        const next = button('다음 단계', 'ps-primary', () => select(state.selected + 1, true)); next.disabled = state.selected === steps.length - 1; next.dataset.psNext = '';
-        controls.append(prev, node('span', 'ps-position', (state.selected + 1) + ' / ' + steps.length), next);
-        detail.append(ordinalEl, images, captionBox, controls);
+        captionBox.append(node('h3', '', (state.selected + 1) + '. ' + label), node('p', '', caption),
+          node('span', 'ps-position', (state.selected + 1) + ' / ' + steps.length));
+        detail.append(images, captionBox);
       }
-      workspace.append(gallery, detail); body.append(workspace); select(state.selected, false);
+      workspace.append(detail, bottomBar); body.append(workspace); select(state.selected, false);
     }
 
     /* ===== 품새 배우기 · 기본동작 · 유급자 필수 동작 ===== */
@@ -349,9 +352,9 @@
       const bottomBar = node('div', 'ps-bottom-bar');
       const gallery = node('div', 'ps-gallery'); gallery.setAttribute('aria-label', '동작 순서 사진 목록');
       const detail = node('article', 'ps-detail'); detail.setAttribute('aria-label', '선택한 동작 크게 보기');
-      const prevBtn = button('◀ 이전 동작', 'ps-nav-side ps-nav-prev', () => select(state.selected - 1, true));
+      const prevBtn = button('◀ 이전', 'ps-nav-side ps-nav-prev', () => select(state.selected - 1, true));
       prevBtn.dataset.psPrevious = '';
-      const nextBtn = button('다음 동작 ▶', 'ps-primary ps-nav-side ps-nav-next', () => select(state.selected + 1, true));
+      const nextBtn = button('다음 ▶', 'ps-primary ps-nav-side ps-nav-next', () => select(state.selected + 1, true));
       nextBtn.dataset.psNext = '';
       bottomBar.append(prevBtn, gallery, nextBtn);
       function select(pos, scrollToCard) {

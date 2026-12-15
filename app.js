@@ -112,6 +112,7 @@ const state={
   dodgeShuffling: false,
   dodgeEditorOpen: false,
   editingPowerId: null,
+  dodgeStage: 'setup',
   dodgePlaying: false,
   dodgeTimerSec: 90,
   dodgeTimerLeft: 90,
@@ -580,7 +581,7 @@ function bind(){
       if(!stageDays.includes(el.dataset.openDay)) return;
       chosenDay=el.dataset.openDay;
       resetWeekdayHub(chosenDay);
-      if(chosenDay==='금요일'){ state.fridayActivity='hub'; state.dodgeEditorOpen=false; state.dodgePlaying=false; rollThreeChoices(); }
+      if(chosenDay==='금요일'){ state.fridayActivity='hub'; state.dodgeEditorOpen=false; state.dodgePlaying=false; state.dodgeStage='setup'; rollThreeChoices(); }
       returnView='home';
       showView('week');
     } else {returnView='home';showView(el.dataset.go);}
@@ -668,7 +669,7 @@ function wireDaySwitcher(rootEl){
       const targetDay = btn.dataset.switchDay;
       chosenDay = targetDay;
       resetWeekdayHub(targetDay);
-      if(targetDay==='금요일'){ state.fridayActivity='hub'; state.dodgeEditorOpen=false; state.dodgePlaying=false; rollThreeChoices(); }
+      if(targetDay==='금요일'){ state.fridayActivity='hub'; state.dodgeEditorOpen=false; state.dodgePlaying=false; state.dodgeStage='setup'; rollThreeChoices(); }
       showView('week');
     };
   });
@@ -686,25 +687,10 @@ const WEEKDAY_HUBS = {
     badgePrefix: 'MONDAY',
     legacyAttr: 'data-ml-tab',
     items: [
-      {id:'interval', icon:'↻', title:'인터벌', desc:'운동과 휴식을 번갈아 진행해요. 서킷 모드와 운동별 시간까지 한 번에 설정해요.', tags:['인터벌 · 서킷','운동별 시간','카운트다운']},
-      {id:'shuttle', icon:'🏃', title:'셔틀런', desc:'단계마다 빨라지는 신호음에 맞춰 왕복하며 체력을 측정해요.', tags:['단계별 가속','왕복 카운트','기록 측정']},
-      {id:'exercise', icon:'🎡', title:'운동 룰렛', desc:'달리기 · 근력 · 유연성 운동을 룰렛으로 뽑아 바로 실시해요.', tags:['달리기 룰렛','근력 룰렛','유연성 룰렛']},
-      {id:'games', icon:'👑', title:'왕중왕전', desc:'팀 줄넘기 라운드를 거쳐 오늘의 최종 순위를 가려요.', tags:['팀 줄넘기','라운드 대결','최종 순위']}
-    ]
-  },
-  '화요일': {
-    kicker: 'TUESDAY TOOLS · 도구 수업',
-    title: '오늘 화요일은 어떤 도구를 쓸까요?',
-    sub: '수업에 필요한 도구 배너를 눌러 바로 시작해요. 장비실과 같은 도구를 이어서 사용해요.',
-    badgePrefix: 'TUESDAY',
-    legacyAttr: 'data-lesson-utility',
-    items: [
-      {id:'timer', icon:'◷', title:'타이머', desc:'정한 시간이 끝나면 큰 소리로 알려줘요.', tags:['카운트다운','프리셋','운동 · 휴식']},
-      {id:'stopwatch', icon:'◴', title:'스톱워치', desc:'경과 시간과 랩, 도착 순서를 기록해요.', tags:['랩 기록','도착 순서','음성 안내']},
-      {id:'dice', icon:'⚄', title:'주사위', desc:'주사위를 굴려 오늘의 운동과 횟수를 뽑아요.', tags:['숫자 주사위','운동 뽑기']},
-      {id:'random', icon:'✦', title:'추첨·조 편성', desc:'한 명 뽑기부터 팀 나누기까지 한곳에서 해요.', tags:['한 명 뽑기','팀 나누기']},
-      {id:'signal', icon:'⚡', title:'반응 도전', desc:'신호와 미션에 맞춰 빠르게 반응해요.', tags:['신호 반응','미션 도전']},
-      {id:'bomb', icon:'💣', title:'폭탄 게임', desc:'실물 도구를 옆 친구에게 전달해요. 터지면 들고 있는 친구가 미션을 해요.', tags:['전달 게임','미션 뽑기']}
+      {id:'interval', icon:'↻', title:'인터벌', desc:'운동과 휴식을 번갈아, 서킷까지 한 번에 설정해요.', tags:['인터벌 · 서킷','운동별 시간','카운트다운']},
+      {id:'shuttle', icon:'🏃', title:'셔틀런', desc:'신호음에 맞춰 왕복하며 체력을 측정해요.', tags:['단계별 가속','왕복 카운트','기록 측정']},
+      {id:'exercise', icon:'🎡', title:'운동 룰렛', desc:'룰렛으로 운동을 뽑아 바로 실시해요.', tags:['달리기 룰렛','근력 룰렛','유연성 룰렛']},
+      {id:'games', icon:'👑', title:'왕중왕전', desc:'팀 줄넘기로 오늘의 최종 순위를 가려요.', tags:['팀 줄넘기','라운드 대결','최종 순위']}
     ]
   },
   '수요일': {
@@ -744,7 +730,7 @@ const WEEKDAY_HUBS = {
 let wednesdayContest = null;
 function weekdayHubItems(day){ return WEEKDAY_HUBS[day]?.items || []; }
 function resetWeekdayHub(day){
-  if(WEEKDAY_HUBS[day]) state.weekdayActivity[day] = 'hub';
+  if(WEEKDAY_HUBS[day] || day === '화요일') state.weekdayActivity[day] = 'hub';
   if(day === '목요일'){ thursdaySection = 'menu'; state.thursdayTab = 'referee'; }
   if(day === '수요일') window.DojangPoomsaeStudio?.resetMode?.();
 }
@@ -807,7 +793,6 @@ function openWeekdayActivity(day, id){
   if(!item) return;
   window.playGameSound?.('tap');
   state.weekdayActivity[day] = id;
-  if(day === '화요일'){ window.openToolboxUtility?.(id, {context:'classroom'}); return; }
   if(day === '목요일'){
     if(state.thursdayTab === 'kick' && id !== 'kick') stopKickBoardTimer();
     state.thursdayTab = id;
@@ -827,7 +812,14 @@ function openWeekdayActivity(day, id){
 }
 function renderWeekdaySection(day){
   const r = $('#activityRoot');
-  if(!r || !WEEKDAY_HUBS[day]) return;
+  if(!r) return;
+  if(day === '화요일'){
+    // 화요일 수업 미정: 활동 배너 없이 빈 상태 안내만 남긴다.
+    state.weekdayActivity[day] = 'hub';
+    r.innerHTML = `<section class="tuesday-empty-stage weekday-empty" aria-label="화요일 수업 미정"><div class="weekday-empty-card"><span class="weekday-empty-kicker">TUESDAY</span><h2>화요일 수업은 아직 미정이에요</h2><p>수업이 정해지면 이 화면에 활동이 표시돼요.</p></div></section>`;
+    return;
+  }
+  if(!WEEKDAY_HUBS[day]) return;
   const activity = state.weekdayActivity[day] || 'hub';
   if(day === '월요일'){
     window.MondayLab?.close?.();
@@ -854,7 +846,6 @@ function renderWeekdaySection(day){
     window.DojangPoomsaeStudio?.mount(r.querySelector('#wednesdayStudioHost'), {tab: activity, onOpenContest: () => openWeekdayActivity('수요일', 'contest')});
     return;
   }
-  // 화요일은 허브만 이 영역에 그리고, 도구 화면은 장비실 공통 화면으로 이동한다.
   state.weekdayActivity[day] = 'hub';
   r.innerHTML = weekdayHubHtml(day);
   wireWeekdayHub(r, day);
@@ -958,7 +949,7 @@ function drawTimer(){
   const r=$('#activityRoot');if(!r)return;
   if(state.timer.running)state.timer.left=Math.ceil(classClockRemaining(state.timer)/1000);
   const elapsed=Math.max(0,state.timer.total-state.timer.left),progress=Math.min(100,elapsed/Math.max(1,state.timer.total)*100);
-  r.innerHTML=`<section class="timer-screen reference-timer" aria-label="수업 타이머"><div class="rt-display"><span class="rt-label">수업 타이머 · 카운트다운</span><div class="timer-mode">${state.timer.mode==='운동'?'운동 시간':'휴식 시간'}</div><div class="timer-value" id="timerValue">${fmt(state.timer.left)}</div><div class="timer-progress" id="timerProgressTrack" role="progressbar" aria-label="경과 시간" aria-valuemin="0" aria-valuemax="${state.timer.total}" aria-valuenow="${elapsed}"><span id="timerProgress" style="width:${progress}%"></span></div><div class="timer-progress-caption"><span id="timerElapsed">경과 ${fmt(elapsed)}</span><span>전체 ${fmt(state.timer.total)}</span></div></div><aside class="rt-settings"><div class="timer-controls"><button class="primary" data-action="toggle">${state.timer.running||state.timer.preparing?'일시정지':state.timer.left<=0?'다시 시작':state.timer.left<state.timer.total?'계속하기':'시작'}</button><button data-action="reset">리셋</button></div><div class="timer-presets">${[10,30,60,90,120,180,300].map(s=>`<button data-preset="${s}" class="${state.timer.total===s?'selected':''}">${s===90?'1분 30초':s<60?s+'초':s/60+'분'}</button>`).join('')}</div><div class="rt-adjust"><button data-action="minus">− 30초</button><button data-action="plus">+ 30초</button></div><div class="rt-custom"><label>직접 입력 <span><input id="timerMinutes" type="number" min="0" max="99" value="${Math.floor(state.timer.total/60)}" inputmode="numeric" aria-label="타이머 분"> 분 <input id="timerSeconds" type="number" min="0" max="59" value="${state.timer.total%60}" inputmode="numeric" aria-label="타이머 초"> 초</span></label><button id="timerApply">맞추기</button></div><div class="mode-toggle"><button data-mode="운동" class="${state.timer.mode==='운동'?'selected':''}">운동 시간</button><button data-mode="휴식" class="${state.timer.mode==='휴식'?'selected':''}">휴식 시간</button></div><p class="rt-audio-note">준비 음성 후 2초 뒤 시작 안내와 함께 측정<br>끝나면 큰 부저음으로 알려요.</p></aside></section>`;
+  r.innerHTML=`<section class="timer-screen reference-timer" aria-label="수업 타이머"><div class="rt-display"><span class="rt-label">수업 타이머 · 카운트다운</span><div class="timer-mode">${state.timer.mode==='운동'?'운동 시간':'휴식 시간'}</div><div class="timer-value" id="timerValue">${fmt(state.timer.left)}</div><div class="timer-progress" id="timerProgressTrack" role="progressbar" aria-label="경과 시간" aria-valuemin="0" aria-valuemax="${state.timer.total}" aria-valuenow="${elapsed}"><span id="timerProgress" style="width:${progress}%"></span></div><div class="timer-progress-caption"><span id="timerElapsed">경과 ${fmt(elapsed)}</span><span>전체 ${fmt(state.timer.total)}</span></div></div><aside class="rt-settings"><div class="timer-controls"><button class="primary" data-action="toggle">${state.timer.running||state.timer.preparing?'일시정지':state.timer.left<=0?'다시 시작':state.timer.left<state.timer.total?'계속하기':'시작'}</button><button data-action="reset">리셋</button></div><div class="timer-presets">${[10,30,60,90,120,180,300].map(s=>`<button data-preset="${s}" class="${state.timer.total===s?'selected':''}">${s===90?'1분 30초':s<60?s+'초':s/60+'분'}</button>`).join('')}</div><div class="rt-custom"><label>직접 입력 <span><input id="timerMinutes" type="number" min="0" max="99" value="${Math.floor(state.timer.total/60)}" inputmode="numeric" aria-label="타이머 분"> 분 <input id="timerSeconds" type="number" min="0" max="59" value="${state.timer.total%60}" inputmode="numeric" aria-label="타이머 초"> 초</span></label><button id="timerApply">맞추기</button></div><div class="mode-toggle"><button data-mode="운동" class="${state.timer.mode==='운동'?'selected':''}">운동 시간</button><button data-mode="휴식" class="${state.timer.mode==='휴식'?'selected':''}">휴식 시간</button><span class="rt-adjust"><button data-action="minus">− 30초</button><button data-action="plus">+ 30초</button></span></div><p class="rt-audio-note">준비 음성 후 2초 뒤 시작 안내와 함께 측정<br>끝나면 큰 부저음으로 알려요.</p></aside></section>`;
   r.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{state.timer.mode=b.dataset.mode;drawTimer()});
   state.timer.node=r.querySelector('#timerValue');
   r.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{stopTimer();state.timer.hasStarted=false;state.timer.total=state.timer.left=+b.dataset.preset;drawTimer()});
@@ -1038,7 +1029,7 @@ window.openClassroomDay=(day)=>{
   if(!stageDays.includes(day))return;
   chosenDay=day;returnView='home';
   resetWeekdayHub(day);
-  if(day==='금요일'){state.fridayActivity='hub';state.dodgeEditorOpen=false;state.dodgePlaying=false;rollThreeChoices();}
+  if(day==='금요일'){state.fridayActivity='hub';state.dodgeEditorOpen=false;state.dodgePlaying=false;state.dodgeStage='setup';rollThreeChoices();}
   showView('week');
 };
 window.openClassTool=(tab)=>{
@@ -1063,14 +1054,14 @@ const roomCatalog={
   ['타이머','시간을 정하고 수업에 집중해요.','timer','#f7be30','tool:timer'],
   ['스톱워치','시간과 도착 순서를 기록해요.','watch','#4285ff','tool:stopwatch'],
   ['주사위','숫자와 운동을 재미있게 뽑아요.','grid','#2cbe7c','tool:dice'],
-  ['추첨·조 편성','한 명 뽑기와 팀 나누기를 한곳에서.','tools','#a871ed','tool:random'],
+  ['추첨·조편성','추첨과 조편성을 한곳에서.','tools','#a871ed','tool:random'],
   ['반응 도전','신호와 미션에 맞춰 빠르게 반응해요.','star','#ffa654','tool:signal'],
   ['폭탄 게임','실물 도구를 옆 친구에게 전달해요. 무작위로 터지면 들고 있는 친구가 미션을 해요.','ball','#f28fb7','tool:bomb'],
   ['차량 위치 추적','등록된 차량을 선택해 큰 지도에서 실시간 위치와 거리를 확인해요.','bus','#34d399','tool:vehicle'],
   ['초등관 와이파이 QR','인터넷 없는 아이들 휴대폰을 QR 수업용 와이파이에 바로 연결해요.','grid','#0ea5e9','tool:wifi']]},
  classroom:{title:'수업 프로그램',subtitle:'오늘의 요일을 고르면 수업이 열려요.',cards:[
   ['월요일','인터벌 · 셔틀런 · 운동 룰렛 · 왕중왕전','shoe','#a871ed','day:월요일'],
-  ['화요일','장비실 도구로 만드는 즐거운 수업','watch','#f7be30','day:화요일'],
+  ['화요일','수업 미정','watch','#f7be30','day:화요일'],
   ['수요일','기본 동작 · 품새 배우기 · 듣고 맞추기','gi','#55c9e8','day:수요일'],
   ['목요일','실시간 전광판 · 콤보 · 타격 챌린지','helm','#ff9158','day:목요일'],
   ['금요일','능력 피구 · 몸으로 말해요','ball','#f97316','day:금요일']]},
@@ -1120,14 +1111,14 @@ function fridaySubbarHtml(active){
 }
 function wireFridaySubbar(container){
   container.querySelector('[data-friday-back]')?.addEventListener('click',()=>{
-    stopDodgeTimer();state.dodgePlaying=false;state.dodgeEditorOpen=false;
+    stopDodgeTimer();state.dodgePlaying=false;state.dodgeEditorOpen=false;state.dodgeStage='setup';
     state.fridayActivity='hub';renderFridaySection();
   });
   container.querySelectorAll('[data-friday-switch]').forEach(btn=>{
     btn.addEventListener('click',()=>{
       const target=btn.dataset.fridaySwitch;
       if(target===state.fridayActivity)return;
-      stopDodgeTimer();state.dodgePlaying=false;state.dodgeEditorOpen=false;
+      stopDodgeTimer();state.dodgePlaying=false;state.dodgeEditorOpen=false;state.dodgeStage='setup';
       state.fridayActivity=target;renderFridaySection();
     });
   });
@@ -1154,7 +1145,7 @@ function renderFridaySection(){
         <div class="friday-banner-top"><span class="friday-banner-badge">FRIDAY GAME 01</span><span class="friday-banner-icon" aria-hidden="true">🏐</span></div>
         <div class="friday-banner-body">
           <h3>능력 피구</h3>
-          <p>3장의 카드 중 오늘 한 판의 능력을 골라 양팀이 함께 겨루는 박진감 넘치는 도장 피구예요.</p>
+          <p>카드 3장 중 오늘의 능력을 골라 겨뤄요.</p>
           <div class="friday-banner-tags"><span>능력 카드 추첨</span><span>대형 경기 타이머</span><span>능력 편집</span></div>
         </div>
         <div class="friday-banner-cta"><span>능력 피구 열기</span><i aria-hidden="true">→</i></div>
@@ -1163,7 +1154,7 @@ function renderFridaySection(){
         <div class="friday-banner-top"><span class="friday-banner-badge">FRIDAY GAME 02</span><span class="friday-banner-icon" aria-hidden="true">🎭</span></div>
         <div class="friday-banner-body">
           <h3>몸으로 말해요</h3>
-          <p>말 대신 온몸으로 설명하고 맞춰요! 3초 카운트 후 대형 문제 화면과 신나는 효과음으로 진행해요.</p>
+          <p>온몸으로 설명하고 맞춰요.</p>
           <div class="friday-banner-tags"><span>큰 화면 · 폰 머리 모드</span><span>주제 직접 추가</span><span>정답·패스 연출</span></div>
         </div>
         <div class="friday-banner-cta"><span>몸으로 말해요 열기</span><i aria-hidden="true">→</i></div>
@@ -1174,7 +1165,7 @@ function renderFridaySection(){
     btn.onclick=()=>{
       window.playGameSound?.('tap');
       state.fridayActivity=btn.dataset.fridayChoice;
-      if(state.fridayActivity==='dodge'){state.dodgeEditorOpen=false;state.dodgePlaying=false;rollThreeChoices();}
+      if(state.fridayActivity==='dodge'){state.dodgeEditorOpen=false;state.dodgePlaying=false;state.dodgeStage='setup';rollThreeChoices();}
       renderFridaySection();
     };
   });
@@ -1326,7 +1317,7 @@ function renderRoyFridayDodgeEditor(r){
   const showBar=state.view==='week'&&chosenDay==='금요일';
   r.innerHTML=`${showBar?fridaySubbarHtml('dodge'):''}<div id="powerEditorMount"></div>`;
   if(showBar) wireFridaySubbar(r);
-  const finish=()=>{state.dodgeEditorOpen=false;state.draftChoiceIds=[];renderRoyFridayDodge();};
+  const finish=()=>{state.dodgeEditorOpen=false;state.draftChoiceIds=[];state.dodgeStage='setup';renderRoyFridayDodge();};
   window.DodgeEditor.mount(r.querySelector('#powerEditorMount'),{
     cards:window.DodgePowerStore.list(),
     onSave:cards=>{window.DodgePowerStore.save(cards);toast('능력 목록을 저장했어요.');finish();},
@@ -1356,7 +1347,7 @@ function renderRoyFridayDodge(){
       <div class="dodge-match-clock" role="timer" aria-label="남은 경기 시간">${fmt(state.dodgeTimerLeft)}</div>
       <div class="dodge-match-progress" role="progressbar" aria-label="남은 경기 시간" aria-valuemin="0" aria-valuemax="${state.dodgeTimerSec}" aria-valuenow="${state.dodgeTimerLeft}"><span></span></div>
       <article class="dodge-active-power dodge-power-holo" style="--power:${tm.border}"><span class="dodge-power-ribbon">✨ 이번 판 양팀 공통 특수 능력 ✨</span><h3>${esc(p.name)}</h3><p>${esc(p.desc)}</p></article>
-      <div class="dodge-match-actions"><button type="button" id="dodgeStartBtn">일시정지</button><button type="button" id="dodgeResetMatchBtn">경기 시간 초기화</button><button type="button" id="dodgeStopMatchBtn">경기 종료 · 능력 다시 고르기</button>${timerVoiceToggleButtonHtml()}</div>
+      <div class="dodge-match-actions"><button type="button" id="dodgeStartBtn">일시정지</button><button type="button" id="dodgeResetMatchBtn">경기 시간 초기화</button><button type="button" id="dodgeStopMatchBtn">경기 종료 · 설정으로</button>${timerVoiceToggleButtonHtml()}</div>
     </section>`;
     if(showBar) wireFridaySubbar(r);
     window.syncTimerVoiceControls?.();
@@ -1366,10 +1357,36 @@ function renderRoyFridayDodge(){
       else startDodgeMatch(true);
     };
     $('#dodgeResetMatchBtn').onclick=resetDodgeMatch;
-    $('#dodgeStopMatchBtn').onclick=()=>{stopDodgeTimer();state.dodgePlaying=false;renderRoyFridayDodge();};
+    $('#dodgeStopMatchBtn').onclick=()=>{stopDodgeTimer();state.dodgePlaying=false;state.dodgeStage='setup';window.DojangFocusStage?.exit?.();renderRoyFridayDodge();};
     return;
   }
   const showBar=state.view==='week'&&chosenDay==='금요일';
+  // 1단계 설정: 시간 설정 + 능력 편집을 바로 보여 주고, 피구 시작을 누르면
+  // 큰화면으로 전환해 카드 3장을 뽑는다. 카드를 고른 뒤 큰화면의 시작을
+  // 눌러야 타이머 준비가 시작된다(몸으로 말해요식 흐름).
+  if(state.dodgeStage!=='cards'){
+    state.dodgeStage='setup';
+    r.innerHTML=`${showBar?fridaySubbarHtml('dodge'):''}<section class="roy-friday-dodge dp-lab dodge-setup" aria-label="능력 피구 설정"><header class="dodge-ready-heading"><div><h2 class="roy-power-heading">능력 피구</h2><p class="roy-power-intro">경기 시간을 정하고, 필요하면 능력을 편집해요.</p></div></header>
+    <div class="dodge-setup-card">
+      <label class="dodge-setup-time" for="dodgeSecInput"><span>경기 시간</span><span class="dodge-setup-time-input"><input id="dodgeSecInput" type="number" min="5" max="999" value="${state.dodgeTimerSec}"> 초</span></label>
+      <div class="dodge-setup-row">${timerVoiceToggleButtonHtml()}<button type="button" id="openPowerEditorBtn">능력 편집</button></div>
+      <button type="button" id="dodgeBeginBtn" class="dodge-begin-btn">피구 시작 →</button>
+    </div></section>`;
+    if(showBar) wireFridaySubbar(r);
+    window.syncTimerVoiceControls?.();
+    $('#dodgeSecInput').onchange=e=>{state.dodgeTimerSec=Math.max(5,Math.min(999,Number(e.target.value)||90));};
+    $('#openPowerEditorBtn').onclick=()=>{state.dodgeEditorOpen=true;renderRoyFridayDodge();};
+    $('#dodgeBeginBtn').onclick=()=>{
+      if(state.dodgeStage!=='setup'||state.dodgePlaying)return;
+      state.dodgeTimerSec=Math.max(5,Math.min(999,Number($('#dodgeSecInput')?.value)||state.dodgeTimerSec));
+      state.dodgeTimerLeft=state.dodgeTimerSec;
+      rollThreeChoices(true);
+      state.dodgeStage='cards';
+      renderRoyFridayDodge();
+      window.DojangFocusStage?.enter?.('#app .roy-friday-dodge');
+    };
+    return;
+  }
   const shuffling = state.dodgeShuffling;
   state.dodgeShuffling = false;
   const justFlippedId = state.dodgeJustFlippedId;
@@ -1377,10 +1394,10 @@ function renderRoyFridayDodge(){
   const justSelectedId = state.dodgeJustSelectedId;
   state.dodgeJustSelectedId = null;
   const hasRevealed = state.dodgeRevealedIds.length > 0;
-  r.innerHTML=`${showBar?fridaySubbarHtml('dodge'):''}<section class="roy-friday-dodge dp-lab"><header class="dodge-ready-heading"><div><h2 class="roy-power-heading">능력 피구</h2><p class="roy-power-intro">카드를 뒤집어 능력을 확인한 뒤, 원하는 카드를 한 번 더 눌러 이번 판 능력을 확정하세요!</p></div><button type="button" id="openPowerEditorBtn">능력 편집</button></header>
-    <div class="dodge-ready-controls"><button type="button" id="rerollThreeBtn">🃏 3가지 다시 뽑기</button><label for="dodgeSecInput">경기 시간 <span><input id="dodgeSecInput" type="number" min="5" max="999" value="${state.dodgeTimerSec}"> 초</span></label>${timerVoiceToggleButtonHtml()}<button type="button" id="dodgeStartBtn">피구 시작 →</button></div>
+  r.innerHTML=`${showBar?fridaySubbarHtml('dodge'):''}<section class="roy-friday-dodge dp-lab dodge-card-stage" aria-label="능력 카드 고르기"><header class="dodge-ready-heading"><div><h2 class="roy-power-heading">능력 카드 고르기</h2><p class="roy-power-intro">카드를 뒤집어 확인하고, 원하는 카드를 한 번 더 눌러 골라요.</p></div></header>
     <div class="dp-hand ${shuffling ? 'is-shuffling-hand' : ''} ${chosenPower ? 'has-selected' : ''}">${threeCards.map((item,i)=>{const isRevealed=state.dodgeRevealedIds.includes(item.id);const isSelected=Boolean(chosenPower && item.id===chosenPower.id);return window.DodgeCardFace.powerCard(item,i,{faceDown:!isRevealed,shuffling,justFlipped:justFlippedId===item.id,justSelected:isSelected && justSelectedId===item.id,selected:isSelected,choiceAttribute:'data-pick-draft',choiceValue:item.id,scopeLabel:'양팀 공통',backLabel:`능력 카드 ${i+1}`,number:isSelected?'👑 선택 확정':'능력 카드',action:isSelected?'✦ 이번 판 능력 확정 ✦':'이 능력 선택하기 →'});}).join('')}</div>
-    <p class="dodge-chosen-caption">${chosenPower ? `이번 판의 능력 <b>${esc(chosenPower.name)}</b><span>${esc(chosenPower.desc)}</span>` : hasRevealed ? `<b>마음에 드는 능력 카드를 한 번 더 눌러 선택해 주세요!</b><span>공개된 카드를 누르면 화려한 연출과 함께 이번 판의 공통 능력으로 확정돼요.</span>` : `<b>뒤집힌 카드를 터치해 능력을 확인해 주세요!</b><span>카드를 뒤집어 능력을 확인한 뒤, 원하는 카드를 다시 눌러 선택해요.</span>`}</p></section>`;
+    <p class="dodge-chosen-caption">${chosenPower ? `이번 판의 능력 <b>${esc(chosenPower.name)}</b><span>${esc(chosenPower.desc)}</span>` : hasRevealed ? `<b>마음에 드는 능력 카드를 한 번 더 눌러 선택해 주세요!</b><span>공개된 카드를 누르면 이번 판의 공통 능력으로 확정돼요.</span>` : `<b>뒤집힌 카드를 터치해 능력을 확인해 주세요!</b><span>카드를 뒤집어 능력을 확인한 뒤, 원하는 카드를 다시 눌러 선택해요.</span>`}</p>
+    <div class="dodge-card-actions"><button type="button" id="rerollThreeBtn">🃏 3가지 다시 뽑기</button><button type="button" id="dodgeStartBtn" ${chosenPower?'':'disabled'}>시작</button></div></section>`;
   if(showBar) wireFridaySubbar(r);
   window.syncTimerVoiceControls?.();
 
@@ -1389,20 +1406,11 @@ function renderRoyFridayDodge(){
     rollThreeChoices(true);
     renderRoyFridayDodge();
   };
-  $('#dodgeSecInput').onchange=e=>{state.dodgeTimerSec=Math.max(5,Math.min(999,Number(e.target.value)||90));};
   $('#dodgeStartBtn').onclick=()=>{
     if(state.dodgePlaying||state.dodgeTimerRunning||state.dodgeTimerPreparing)return;
-    state.dodgeTimerSec=Math.max(5,Math.min(999,Number($('#dodgeSecInput')?.value)||state.dodgeTimerSec));
-    if(!state.currentPowerId && state.draftChoiceIds.length){
-      const pool = state.dodgeRevealedIds.filter(id => state.draftChoiceIds.includes(id));
-      const pickPool = pool.length ? pool : state.draftChoiceIds;
-      const autoId = pickPool[Math.floor(Math.random()*pickPool.length)];
-      if(!state.dodgeRevealedIds.includes(autoId)) state.dodgeRevealedIds.push(autoId);
-      state.currentPowerId = autoId;
-    }
+    if(!state.currentPowerId)return;
     startDodgeMatch();
   };
-  $('#openPowerEditorBtn').onclick=()=>{state.dodgeEditorOpen=true;renderRoyFridayDodge();};
   r.querySelectorAll('[data-pick-draft]').forEach(btn=>{
     btn.onclick=()=>{
       const pickedId = btn.dataset.pickDraft;

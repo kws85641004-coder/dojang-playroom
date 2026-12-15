@@ -15,7 +15,7 @@
     root: null, token: '', names: [], records: [], editing: null, loading: false, saving: false,
     filterName: '', filterKind: '', generation: 0, draft: null, selectedNames: new Set(),
     rosterQuery: '', batchId: '', completedNames: new Set(), batchResults: [], message: '', messageError: false,
-    rankMin: readRankMin(), detailNameLimit: NAME_PAGE_SIZE, detailStickerLimits: new Map(),
+    rankMin: readRankMin(), detailNameLimit: NAME_PAGE_SIZE, detailStickerLimits: new Map(), focusView: '',
     year: null, rosterError: '', unavailableYears: []
   };
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
@@ -48,7 +48,7 @@
   const clearSession = () => {
     state.token = ''; state.names = []; state.records = []; state.editing = null; state.saving = false;
     resetDraft(); state.batchResults = []; state.message = ''; state.messageError = false;
-    state.filterName = ''; state.filterKind = ''; resetDetailLimits();
+    state.filterName = ''; state.filterKind = ''; state.focusView = ''; resetDetailLimits();
     state.year = null; state.rosterError = ''; state.unavailableYears = [];
     sessionStorage.removeItem(TOKEN_KEY);
     if (typeof setSpecToken === 'function') setSpecToken('');
@@ -240,7 +240,12 @@
     // Historical names remain editable even after leaving the current attendance roster.
     const names = [...new Set([...state.names, ...(editing?.studentName ? [editing.studentName] : [])])];
     const studentOptions = names.map(name => `<option value="${escapeHtml(name)}" ${draft.studentName === name ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('');
-    frame(`${heading('', `<button type="button" data-spec-logout class="spec-logout" ${state.saving ? 'disabled' : ''}>잠금</button>`)}
+    frame(`${heading('', `<span class="spec-header-actions"><button type="button" class="records-focus-btn" data-spec-focus-open data-sf-open="#app .spec-shell" data-suppress-game-speech aria-label="스펙쌓기 큰화면으로 보기">⛶ 큰화면</button><button type="button" data-spec-logout class="spec-logout" ${state.saving ? 'disabled' : ''}>잠금</button></span>`)}
+      <div class="spec-focus-chooser" role="group" aria-label="큰화면으로 볼 표 고르기">
+        <button type="button" data-spec-focus-view="ranking"><strong>순위표</strong><span>스티커 순위를 크게 봐요</span></button>
+        <button type="button" data-spec-focus-view="detail"><strong>상세 기록표</strong><span>아이별 기록을 크게 봐요</span></button>
+      </div>
+      <button type="button" class="spec-focus-back" data-spec-focus-view="">← 표 고르기로</button>
       <div class="spec-layout">${rankMarkup()}${detailMarkup()}<form class="spec-form spec-panel" data-spec-form aria-labelledby="specFormHeading">
         <div class="spec-form-title"><h3 id="specFormHeading">${editing ? '참여 기록 수정' : '새 참여 기록'}</h3>${editing ? `<button type="button" data-cancel-edit class="spec-cancel" ${state.saving ? 'disabled' : ''}>취소</button>` : '<span>여러 아이 한 번에 등록</span>'}</div>
         ${state.rosterError ? `<p class="spec-status error" role="status">${escapeHtml(state.rosterError)}</p><button type="button" data-spec-year-reload class="spec-cancel">출석부 다시 연결</button>` : ''}
@@ -256,6 +261,17 @@
         <section class="spec-batch-progress" id="specBatchProgress" data-spec-progress aria-labelledby="specProgressHeading" aria-live="polite" aria-relevant="text" hidden></section>
       </form></div>`);
     const root = state.root;
+    const shell = root.querySelector('.spec-shell');
+    if (shell) shell.dataset.specFocus = state.focusView;
+    root.querySelector('[data-spec-focus-open]')?.addEventListener('click', () => {
+      // 큰화면에 들어갈 때는 순위표/상세 기록표 배너부터 고르게 한다.
+      state.focusView = '';
+      if (shell) shell.dataset.specFocus = '';
+    });
+    root.querySelectorAll('[data-spec-focus-view]').forEach(button => button.addEventListener('click', () => {
+      state.focusView = button.dataset.specFocusView || '';
+      if (shell) shell.dataset.specFocus = state.focusView;
+    }));
     const form = root.querySelector('[data-spec-form]');
     form.addEventListener('submit', saveRecord);
     root.querySelector('[data-spec-year-reload]')?.addEventListener('click', loadData);

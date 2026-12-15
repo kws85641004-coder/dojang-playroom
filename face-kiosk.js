@@ -44,6 +44,7 @@ let profileRevisions = new Map();
 let templatesVerifiedAt = 0;
 let captureGeneration = 0;
 let captureBusy = false;
+let cameraStarting = null;
 let delegatedCapture = null;
 
 async function refreshTemplates() {
@@ -315,27 +316,47 @@ async function scanFrame() {
 
 async function startCamera() {
   if (stream) return;
-  try {
-    await loadModels();
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 800 } }, audio: false });
-    camera.srcObject = stream;
-    await camera.play();
-    $('#cameraPlaceholder').hidden = true;
-    $('#cameraBtn').textContent = '카메라 종료';
-    if (!delegatedCapture) await refreshTemplates();
-    setStatus('준비됐어요', templates.length ? '화면을 보고 카메라 앞에 서 주세요.' : '등록된 얼굴이 아직 없어요. 사범님이 얼굴을 먼저 등록해 주세요.');
-    const startedStream = stream;
-    const scan = async () => {
-      await scanFrame();
-      if (stream === startedStream) loopId = requestAnimationFrame(scan);
-    };
-    loopId = requestAnimationFrame(scan);
-  } catch (error) {
-    stream?.getTracks().forEach(track => track.stop());
-    stream = null;
-    $('#cameraPlaceholder').hidden = false;
-    setStatus('카메라를 시작하지 못했어요', error.message || '카메라 권한과 네트워크를 확인해 주세요.');
-  }
+  // PIN 직후 자동 시작과 등록 모드의 재호출이 겹쳐도 카메라는 한 번만 켠다.
+  if (cameraStarting) return cameraStarting;
+  const generation = kioskGeneration;
+  cameraStarting = (async () => {
+    try {
+      await loadModels();
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 800 } }, audio: false });
+      camera.srcObject = stream;
+      await camera.play();
+      if (generation !== kioskGeneration) { stopCamera(); return; }
+      $('#cameraPlaceholder').hidden = true;
+      $('#cameraBtn').textContent = '카메라 종료';
+      // 얼굴 목록 동기화가 실패해도 켜진 카메라는 끄지 않는다.
+      // (예전에는 여기서 던진 오류가 catch로 가서 카메라가 잠깐 켜졌다 꺼졌다.)
+      let templatesReady = true;
+      if (!delegatedCapture) {
+        try { await refreshTemplates(); }
+        catch (_) { templatesReady = false; templates = []; }
+      }
+      if (!stream) return;
+      setStatus('준비됐어요', !templatesReady
+        ? '카메라는 켜졌어요. 얼굴 목록 연결을 확인해 주세요.'
+        : templates.length ? '화면을 보고 카메라 앞에 서 주세요.' : '등록된 얼굴이 아직 없어요. 사범님이 얼굴을 먼저 등록해 주세요.');
+      const startedStream = stream;
+      const scan = async () => {
+        await scanFrame();
+        if (stream === startedStream) loopId = requestAnimationFrame(scan);
+      };
+      loopId = requestAnimationFrame(scan);
+    } catch (error) {
+      stream?.getTracks().forEach(track => track.stop());
+      stream = null;
+      camera.srcObject = null;
+      $('#cameraPlaceholder').hidden = false;
+      $('#cameraBtn').textContent = '카메라 시작';
+      setStatus('카메라를 시작하지 못했어요', error.message || '카메라 권한과 네트워크를 확인해 주세요.');
+    } finally {
+      cameraStarting = null;
+    }
+  })();
+  return cameraStarting;
 }
 
 function stopCamera() {
@@ -388,6 +409,7 @@ async function enterKiosk() {
   $('#lockBtn').hidden = false;
   $('#pinInput').value = '';
   $('#studentSelect').innerHTML = '<option value="">학생을 선택해 주세요</option>' + (roster.names || []).map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+  await startCamera();
 }
 
 async function enterEnrollment() {

@@ -201,7 +201,7 @@
       <div class="mdice-kind"><span>운동 주사위</span><small data-choice-badge></small></div>
       <div class="md-controls mdice-countpanel"><strong>개수</strong><div class="mdice-countgroup" role="group" aria-label="주사위 개수 선택"><button type="button" class="mdice-count" data-dice-count="1" aria-pressed="false">1개</button><button type="button" class="mdice-count" data-dice-count="2" aria-pressed="false">2개</button></div></div><p class="mdice-count-guide" data-count-guide></p>
       <p class="md-status mdice-status" data-roll-status>개수를 고른 뒤 버튼을 눌러요.</p>
-      <details class="mdice-reference"><summary>운동 대응표 · 결과 편집</summary><div class="mdice-reference-body"><div class="md-panelhead mdice-panelhead"><div><span class="md-kicker mdice-kicker">근력운동 대응표</span><h2 data-table-title></h2></div></div><p class="mdice-table-guide" data-table-guide></p><table class="mdice-table"><caption class="mdice-sr" data-table-caption></caption><thead><tr><th scope="col" data-number-label></th><th scope="col">운동</th></tr></thead><tbody></tbody></table><details class="mdice-editor"><summary>결과 12개 편집</summary><p class="mdice-editor-help">1개는 눈 1–6, 2개는 합계 2–12를 사용해요. 운동명과 횟수를 바꾼 뒤 결과 저장을 눌러 적용해요. 굴리는 동안은 수정할 수 없어요.</p><fieldset class="mdice-fields"><legend class="mdice-sr">숫자별 근력운동 결과 12개</legend><div class="mdice-edit-list"></div><button type="button" class="mdice-save">결과 저장</button></fieldset><p class="mdice-edit-status" role="status" aria-live="polite"></p></details><p class="mdice-storage" role="status" aria-live="polite"></p><p class="mdice-independent">주사위 전용 목록이에요. 룰렛 목록을 편집해도 바뀌지 않아요.</p><p class="mdice-safety">점프 없이 편안한 범위에서 천천히 해요. 스쿼트는 깊게 앉지 않아도 돼요. 벽·의자는 흔들리지 않는지 확인하고, 균형이 필요하면 벽을 짚어요. 숨을 참지 말고 아프면 멈춰요. 횟수와 강도는 사범님 지도에 맞춰 조절해요.</p></div></details>
+      <section class="mdice-reference" aria-label="운동 대응표 편집"><div class="mdice-panelhead"><div><span class="md-kicker mdice-kicker">운동 대응표</span><h2 data-table-title></h2></div><button type="button" class="mdice-save">저장</button></div><p class="mdice-table-guide" data-table-guide></p><p class="mdice-editor-help">숫자 옆 칸의 운동명·횟수를 고친 뒤 저장을 눌러 적용해요. 1개는 눈 1–6, 2개는 합계 2–12를 사용해요. 굴리는 동안은 수정할 수 없어요.</p><fieldset class="mdice-fields"><legend class="mdice-sr">숫자별 운동 대응표 편집</legend><div class="mdice-edit-list"></div></fieldset><p class="mdice-edit-status" role="status" aria-live="polite"></p><p class="mdice-storage" role="status" aria-live="polite"></p><p class="mdice-safety">점프 없이 편안한 범위에서 천천히 해요. 스쿼트는 깊게 앉지 않아도 돼요. 벽·의자는 흔들리지 않는지 확인하고, 균형이 필요하면 벽을 짚어요. 숨을 참지 말고 아프면 멈춰요. 횟수와 강도는 사범님 지도에 맞춰 조절해요.</p></section>
     </div></aside>`;
     container.replaceChildren(root);
     const $ = selector => root.querySelector(selector);
@@ -213,11 +213,13 @@
     const editorInputs = exercises.map((value, index) => {
       const label = doc.createElement('label');
       label.className = 'mdice-edit-row';
+      label.setAttribute('data-exercise-key', index + 1);
       const number = doc.createElement('span');
-      number.textContent = String(index + 1).padStart(2, '0');
+      number.className = 'mdice-number';
+      number.textContent = String(index + 1);
       const input = doc.createElement('textarea');
       input.className = 'mdice-edit-input';
-      input.rows = 2;
+      input.rows = 1;
       input.value = value;
       input.setAttribute('aria-label', `${index + 1}번 결과 운동명`);
       input.setAttribute('data-result-index', index);
@@ -234,16 +236,16 @@
     }
 
     function showStorageState() {
-      storageNote.textContent = [countStorageMessage, storageMessage || '수정한 뒤 결과 저장을 누르면 이 기기에 저장돼요.'].filter(Boolean).join(' ');
+      storageNote.textContent = [countStorageMessage, storageMessage || '수정한 뒤 저장을 누르면 이 기기에 저장돼요.'].filter(Boolean).join(' ');
       storageNote.classList.toggle('mdice-storage-warning', storageProblem || !!countStorageMessage);
     }
 
     function renderMap() {
-      const keys = Array.from({ length: count === 1 ? 6 : 11 }, (_, i) => i + (count === 1 ? 1 : 2));
-      // Only numeric keys enter HTML. User-controlled labels always use textContent.
-      $('tbody').innerHTML = keys.map(key => `<tr data-exercise-key="${key}"><th scope="row"><span class="mdice-number">${key}</span></th><td></td></tr>`).join('');
+      // 대응표와 편집이 한 목록이다. 지금 개수에서 쓰지 않는 행만 흐리게 표시하고
+      // 편집 중인 입력값은 건드리지 않는다.
       root.querySelectorAll('[data-exercise-key]').forEach(row => {
-        row.querySelector('td').textContent = exercises[Number(row.dataset.exerciseKey) - 1];
+        const key = Number(row.dataset.exerciseKey);
+        row.classList.toggle('mdice-row-unused', count === 1 ? key > 6 : key < 2);
       });
       markResult(lastResultKey);
     }
@@ -265,12 +267,12 @@
         win.localStorage.setItem(LABELS_STORAGE_KEY, JSON.stringify({ version: 1, items }));
         nextSession.unsaved = false;
         storageProblem = false;
-        storageMessage = '결과 목록을 이 기기에 저장했어요.';
+        storageMessage = '대응표를 이 기기에 저장했어요.';
       } catch (_) {
         storageProblem = true;
         storageMessage = '저장에 실패했어요. 이 화면에는 적용했지만 새로고침하면 변경이 사라질 수 있어요.';
       }
-      editStatus.textContent = '운동 대응표와 추첨 결과에 변경한 목록을 적용했어요.';
+      editStatus.textContent = '저장했어요. 대응표와 추첨 결과에 적용됐어요.';
       renderMap();
       if (lastResultKey !== null) exercise.textContent = exercises[lastResultKey - 1];
       showStorageState();
@@ -322,8 +324,6 @@
       $('[data-count-guide]').textContent = count === 1 ? '눈 1–6으로 골라요.' : '두 눈의 합 2–12로 골라요.';
       $('[data-table-title]').textContent = count === 1 ? '눈 하나, 운동 하나' : '두 눈을 더해 골라요';
       $('[data-table-guide]').textContent = count === 1 ? '각 눈은 같은 확률로 나와요.' : '두 주사위는 각각 추첨해요. 가운데 합계가 더 자주 나와요.';
-      $('[data-number-label]').textContent = count === 1 ? '눈' : '합계';
-      $('[data-table-caption]').textContent = count === 1 ? '주사위 1개: 눈 1부터 6까지의 운동 대응표' : '주사위 2개: 합계 2부터 12까지의 운동 대응표';
       lastResultKey = null;
       renderMap();
       lanes.innerHTML = Array.from({ length: count }, (_, i) => `<div class="mdice-lane"><div class="mdice-shadow"></div><div class="mdice-body"><div class="mdice-camera"><div class="mdice-cube mdice-cube-${i + 1}">${FACES.map(faceHTML).join('')}</div></div></div></div>`).join('');
@@ -452,7 +452,7 @@
       const showDraft = () => {
         if (disposed || active) return;
         input.setAttribute('aria-invalid', String(!input.value.trim()));
-        editStatus.textContent = '아직 적용하지 않은 수정이에요. 결과 저장을 눌러 적용해요.';
+        editStatus.textContent = '아직 적용하지 않은 수정이에요. 저장을 눌러 적용해요.';
       };
       listen(input, 'input', showDraft);
       listen(input, 'compositionstart', () => {

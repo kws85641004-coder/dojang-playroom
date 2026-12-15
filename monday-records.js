@@ -339,7 +339,7 @@
               <div><span>평균 기록</span><strong>${average}<small>회</small></strong></div>
             </div>
             <div class="jump-record-card jump-record-ranking">
-              <div class="jump-record-section-title"><h3>우리의 최고 기록</h3><button type="button" id="jumpExportBtn" ${records.length ? '' : 'disabled'}>CSV 내보내기</button></div>
+              <div class="jump-record-section-title"><h3>우리의 최고 기록</h3><span class="jump-record-title-actions"><button type="button" class="records-focus-btn" data-sf-open="#app .jump-record-room" data-suppress-game-speech aria-label="줄넘기 기록 큰화면으로 보기">⛶ 큰화면</button><button type="button" id="jumpExportBtn" ${records.length ? '' : 'disabled'}>CSV 내보내기</button></span></div>
               <div class="jump-record-filters">
                 <label for="bestEventSel">종목<select id="bestEventSel">${options(EVENTS, state.bestEvent)}</select></label>
                 <label for="bestDurationSel">측정 시간<select id="bestDurationSel">${options(DURATIONS, state.bestDuration)}</select></label>

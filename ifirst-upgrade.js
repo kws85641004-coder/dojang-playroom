@@ -1300,29 +1300,7 @@
         }
       }
 
-      if (kind === 'wheel') {
-        const play = host.querySelector('.mw-play');
-        const spinBtn = host.querySelector('#spinBtn');
-        let bar = play?.querySelector('.sf-wheel-bar');
-        if (play && !bar) {
-          bar = document.createElement('div');
-          bar.className = 'sf-wheel-bar';
-          const startBtn = document.createElement('button');
-          startBtn.type = 'button';
-          startBtn.className = 'sf-stage-start-btn sf-wheel-start-btn';
-          startBtn.setAttribute('data-sf-stage-start', 'wheel');
-          startBtn.textContent = '시작';
-          startBtn.addEventListener('click', () => host.querySelector('#spinBtn')?.click());
-          bar.appendChild(startBtn);
-          play.appendChild(bar);
-        }
-        const wheelStart = bar?.querySelector('.sf-wheel-start-btn');
-        if (wheelStart && spinBtn) {
-          wheelStart.disabled = Boolean(spinBtn.disabled);
-          setTextSafe(wheelStart, host.classList.contains('mw-is-spinning') ? '추첨 중…' : '시작');
-        }
-      }
-
+      // 룰렛은 아래 시작 버튼 없이 중앙 돌리기 버튼으로만 돌린다(v47 묶음 B).
       if (kind === 'random') {
         const display = host.querySelector('.random-display');
         let bar = display?.querySelector('.sf-random-bar');
@@ -1355,7 +1333,7 @@
         const randomStart = bar?.querySelector('.sf-random-start-btn');
         if (randomStart) {
           const isTeams = host.querySelector('[data-random-mode="teams"]')?.getAttribute('aria-pressed') === 'true';
-          setTextSafe(randomStart, isTeams ? '팀 나누기' : '시작');
+          setTextSafe(randomStart, isTeams ? '조편성' : '추첨');
         }
       }
 
@@ -1512,7 +1490,7 @@
       const btnText = (host.querySelector('[data-ts="toggle"]')?.textContent || '').trim();
       if (btnText === '일시정지' || btnText.includes('준비')) exitLabel = '그만';
     } else if (kind === 'random') {
-      title = '추첨·조 편성';
+      title = '추첨·조편성';
       meta = (host.querySelector('#randomParticipantCount')?.textContent || '').trim();
     }
 
@@ -1726,6 +1704,21 @@
     if (e.key === 'Escape' && focusState.selector) exitFocusMode();
   });
 
+  // 연간 타임라인 큰화면 버튼: annual-timeline.js(핵심 파일·서버 동기화)는
+  // 건드리지 않고, '월별 타임라인' 버튼 왼쪽에 화면 전환 버튼만 끼워 넣는다.
+  function enhanceTimelineFocusButton() {
+    const monthlyBtn = document.querySelector('#app .at-header-actions [data-view="timeline"]');
+    if (!monthlyBtn || monthlyBtn.parentElement.querySelector('.records-focus-btn')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'at-btn records-focus-btn';
+    btn.setAttribute('data-sf-open', '#app .at-root');
+    btn.setAttribute('data-suppress-game-speech', '');
+    btn.setAttribute('aria-label', '연간 타임라인 큰화면으로 보기');
+    btn.textContent = '⛶ 큰화면';
+    monthlyBtn.before(btn);
+  }
+
   /* =========================================================
      전역 감시자 및 초기화
      ========================================================= */
@@ -1741,6 +1734,7 @@
     enhanceComboRoom();
     enhanceThursdayTabs();
     enhanceWave1StageFlow();
+    enhanceTimelineFocusButton();
     syncFocusHost();
   }
   function scheduleRun() {

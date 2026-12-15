@@ -248,12 +248,13 @@ test('v45 Chromium E2E: dice/wheel/rope/signal/bomb/interval/circuit/shuttle fol
     await click('#dojangFocusExitBtn');
     await assertExited('셔틀런 나가기');
 
-    // 룰렛: 설정 → 화면 전환 → 큰화면 시작(.sf-wheel-start-btn) → 나가기 종료
+    // 룰렛: 설정 → 화면 전환 → 중앙 돌리기 버튼(아래 시작 버튼 없음) → 나가기 종료
     await click('[data-ml-tab="exercise"]');
     await assertSetup('.mw-play', '.mw-controls', '룰렛');
     await click('[data-sf-open="#app .mw-root"]');
-    assertFocus(await focusInfo('.mw-stage', '.sf-wheel-start-btn', '.mw-controls'), 'mw-root', '룰렛');
-    await click('.sf-wheel-start-btn');
+    assertFocus(await focusInfo('.mw-stage', '.mw-hub-spin', '.mw-controls'), 'mw-root', '룰렛');
+    assert.equal(await evalJS(`Boolean(document.querySelector('.sf-wheel-start-btn'))`), false, '룰렛 아래 시작 버튼 없음');
+    await click('.mw-hub-spin');
     await click('#dojangFocusExitBtn');
     await assertExited('룰렛 나가기');
 
