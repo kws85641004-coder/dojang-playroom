@@ -8,7 +8,7 @@ const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 test('v55: 조편성·추첨 결과 이름 괄호 삭제, 출석 버튼 잘림 방지', () => {
   const ct = read('class-tools.js');
   assert.match(ct, /displayName = name =>/);
-  assert.match(ct, /group\.map\(name => safeText\(displayName\(name\)\)\)/);
+  assert.match(ct, /team-member-chip.*safeText\(displayName\(name\)\)/);
   assert.match(ct, /showIfirstResultPopup\?\.\([^,]+, displayName\(selected\)/);
   assert.match(read('ifirst-upgrade.css'), /v55-A/);
 });
@@ -51,3 +51,5 @@ test('v55: 수요일 큰화면·룰렛·타격 설정 CSS override 존재', () =
   assert.match(read('monday-wheel.css'), /v55/);
   assert.match(read('dodge-pack.css'), /prefers-reduced-motion/);
 });
+
+// v57 CI 재실행

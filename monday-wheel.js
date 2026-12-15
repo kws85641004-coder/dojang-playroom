@@ -481,10 +481,14 @@
       try { win.playGameSound?.('rouletteWin'); } catch (_) {}
       try { win.triggerGameFx?.('confetti', stage); } catch (_) {}
       try {
-        win.showIfirstResultPopup?.(play, entries[selected].value, '오늘의 운동 · ' + (selected + 1) + '번 칸', '#a871ed', () => {
+        const rawText = String(entries[selected].value || '').trim();
+        const m = rawText.match(/^(.*?)\s+((?:좌우\s*)?\d+\s*(?:초(?:씩|동안|간)?|분(?:씩|동안|간)?|회|번|세트|개)(?:\s*(?:동안|씩)?\s*\d+\s*(?:초|분|회|번|세트|개))*)$/);
+        const exName = m && m[1].trim() ? m[1].trim() : rawText;
+        const exMetric = m && m[2] ? m[2].trim() : '';
+        win.showIfirstResultPopup?.(play, exName, '오늘의 운동 · ' + (selected + 1) + '번 칸', '#a871ed', () => {
           resetResult();
           updateState();
-        });
+        }, { metric: exMetric, popupKind: 'wheel' });
       } catch (_) {}
       updateState();
     }

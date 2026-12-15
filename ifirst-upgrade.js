@@ -1037,7 +1037,7 @@
     const style = document.createElement('style');
     style.id = 'ifirst-kc-v55-style';
     style.textContent = [
-      'body.dojang-focus-mode #app[data-context] .ifirst-kc-room[data-sf-thu="kickcount"][data-dojang-focus-host="true"]{background:none!important;border:0!important;box-shadow:none!important}',
+      'body.dojang-focus-mode #app[data-context] .ifirst-kc-room[data-sf-thu="kickcount"][data-dojang-focus-host="true"]{background:#0d111d!important;border:0!important;box-shadow:none!important}',
       'body.dojang-focus-mode #app[data-context] [data-sf-thu="kickcount"][data-dojang-focus-host="true"] .ifirst-kc-stage{background:none!important;border:0!important;box-shadow:none!important}'
     ].join('\n');
     document.head.appendChild(style);

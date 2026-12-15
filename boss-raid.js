@@ -494,7 +494,7 @@
                 <img src="${b.sprite}" alt="${esc(b.name)} 보스 몬스터" class="boss-sprite-img">
                 <span class="boss-wounds" aria-hidden="true"><i></i><i></i><i></i></span>
                 <span class="boss-sweat" aria-hidden="true">💦</span>
-                ${status === 'victory' ? '<span class="boss-ko-stamp">K.O!!</span>' : status === 'defeat' ? '<span class="boss-win-stamp">😈 보스 승리!</span>' : ''}
+                ${status === 'defeat' ? '<span class="boss-win-stamp">😈 보스 승리!</span>' : ''}
               </div>
               ${status === 'victory' ? `
                 <div class="boss-result-banner is-win">
