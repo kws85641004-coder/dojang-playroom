@@ -1312,10 +1312,15 @@
   function syncHeroTextScale(host) {
     if (!host) return;
     host.querySelectorAll('#miExercise, [data-rope-move], [data-signal-movement], #randomNameResult, .mw-result-value').forEach(el => {
-      const len = (el.textContent || '').replace(/\s+/g, ' ').trim().length;
+      const raw = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      const len = raw.length;
       setClassSafe(el, 'is-xxlong', len > 20);
       setClassSafe(el, 'is-xlong', len > 12 && len <= 20);
       setClassSafe(el, 'is-long', len > 7 && len <= 12);
+      if (el.matches('[data-signal-movement]')) {
+        const isTwoLine = len <= 7 && (len >= 5 || /\s/.test(raw));
+        setClassSafe(el, 'is-two-line', isTwoLine);
+      }
     });
   }
 
@@ -1399,7 +1404,7 @@
             const isTeams = host.querySelector('[data-random-mode="teams"]')?.getAttribute('aria-pressed') === 'true';
             if (isTeams) {
               host.querySelector('#splitTeams')?.click();
-              setTimeout(() => { if (host.isConnected) showTeamSplitPopup(host); }, 0);
+              if (host.isConnected) showTeamSplitPopup(host);
             } else {
               host.querySelector('#drawOneName')?.click();
             }
@@ -1573,7 +1578,7 @@
       } else if (game === 'signal') {
         title = '반응 도전';
         const rem = (host.querySelector('[data-signal-remaining]')?.textContent || '').trim();
-        meta = rem ? `남은 ${rem}` : '';
+        meta = rem ? (/^남은/.test(rem) ? rem : `남은 ${rem}`) : '';
       } else {
         title = '폭탄 게임';
         const min = host.querySelector('[data-option="bomb-min"]')?.value || '8';
