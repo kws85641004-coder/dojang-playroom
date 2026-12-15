@@ -175,6 +175,7 @@ test('v44 Chromium E2E: Wednesday 9-tab 2-row, Thursday referee badge/popup, Kic
         hasTitle: txt.includes('발차기 콤보')
       };
     })()`);
+    await delay(900);
     await evalJS(`document.querySelector('.combo-room [data-sf-open]').click()`);
     await delay(200);
     await evalJS(`document.querySelector('#drawComboSeqBtn').click()`);

@@ -1709,7 +1709,7 @@
       const host = document.querySelector(switchSel);
       if (host && validateWave1BeforeEnter(host, switchSel)) {
         enhanceWave1StageFlow();
-    enhanceThursdayStageFlow();
+        enhanceThursdayStageFlow();
         enterFocusMode(switchSel);
       }
       return;
@@ -1756,6 +1756,7 @@
     enhanceComboRoom();
     enhanceThursdayTabs();
     enhanceWave1StageFlow();
+    enhanceThursdayStageFlow();
     enhanceTimelineFocusButton();
     syncFocusHost();
   }

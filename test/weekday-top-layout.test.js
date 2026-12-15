@@ -321,6 +321,7 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
     // Thursday relay & boss: scrolled main stage + primary buttons fit in one screen and START is never covered
     await evalJS(`document.querySelector('[data-weekday-switch="relay"]').click()`);
     await delay(300);
+    await delay(900);
     await evalJS(`document.querySelector('.relay-room [data-sf-open]').click()`);
     await delay(300);
     const relayCheck = await evalJS(`(() => {

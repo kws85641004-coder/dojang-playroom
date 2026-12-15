@@ -9058,7 +9058,7 @@ body.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="
   padding: calc(56px + var(--tv-safe-y, 0px)) 18px max(12px, var(--tv-safe-y, 16px)) !important;
 }
 body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] {
-  padding: 58px 18px 14px !important;
+  padding: 58px 18px 22px !important;
 }
 body.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] .round-console {
   flex: 0 0 auto !important; padding-right: 128px !important;
