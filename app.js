@@ -2353,7 +2353,9 @@ async function reconnectPhoneSession(){
 }
 function drawJoin(){
   if(state.phoneLeft){
-    joinScreen.innerHTML='<div class="phone-ended"><section class="phone-ended-card"><h1>나갔어요</h1><p>연결과 센서를 종료했어요. 이 탭을 닫아 주세요.</p><p id="phoneLeaveStatus" role="status"></p><a href="/" rel="noreferrer">도장 홈으로</a></section></div>';
+    joinScreen.innerHTML='<div class="phone-ended"><section class="phone-ended-card"><h1>나갔어요</h1><p>연결과 센서를 종료했어요. 이 탭을 닫아 주세요.</p><div class="phone-ended-actions"><button type="button" id="phoneReconnectBtn" class="phone-reconnect-btn">🔄 다시 접속</button><button type="button" id="phoneExitBtn" class="phone-leave-btn">나가기</button></div><p id="phoneLeaveStatus" role="status"></p></section></div>';
+    $('#phoneReconnectBtn')?.addEventListener('click',()=>{state.phoneLeft=false;reconnectPhoneSession();});
+    $('#phoneExitBtn')?.addEventListener('click',()=>{try{window.close();}catch{}});
     return;
   }
   if(state.phoneEnded){
