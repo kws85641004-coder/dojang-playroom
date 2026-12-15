@@ -162,8 +162,10 @@
 #app .weekday-hub[data-hub-count="4"] .weekday-banner-card{min-height:392px;padding:22px 20px 18px}
 #app .weekday-hub[data-hub-count="4"] .friday-banner-body h3{font-size:clamp(27px,2.5vw,36px)}
 #app .weekday-hub[data-hub-count="4"] .friday-banner-icon{width:56px;height:56px;font-size:30px;border-radius:17px}
-#app .weekday-hub[data-hub-count="6"] .weekday-banner-grid,#app .weekday-hub[data-hub-count="7"] .weekday-banner-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-#app .weekday-hub[data-hub-count="6"] .weekday-banner-card,#app .weekday-hub[data-hub-count="7"] .weekday-banner-card{min-height:148px;padding:9px 12px 8px;gap:6px}
+#app .weekday-hub[data-hub-count="6"] .weekday-banner-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#app .weekday-hub[data-hub-count="7"] .weekday-banner-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+#app .weekday-hub[data-hub-count="6"] .weekday-banner-card{min-height:196px;padding:13px 15px 11px;gap:7px}
+#app .weekday-hub[data-hub-count="7"] .weekday-banner-card{min-height:148px;padding:11px 13px 10px;gap:6px}
 #app .weekday-hub[data-hub-count="6"] .friday-banner-body,#app .weekday-hub[data-hub-count="7"] .friday-banner-body{gap:4px}
 #app .weekday-hub[data-hub-count="6"] .friday-banner-body h3,#app .weekday-hub[data-hub-count="7"] .friday-banner-body h3{font-size:clamp(20px,1.8vw,25px)}
 #app .weekday-hub[data-hub-count="6"] .friday-banner-body p,#app .weekday-hub[data-hub-count="7"] .friday-banner-body p{font-size:12.5px;line-height:1.3}
@@ -218,3 +220,9 @@ body.ifirst-fixed-1610 #app .weekday-activity--wednesday .ps-listen-stage{min-he
   #app .weekday-subbar{flex-wrap:wrap!important}
   #app .weekday-subbar .weekday-switch-pills{flex-basis:100%}
 }
+
+/* v52: 목요일 허브 7개 — 16:9 한 화면 수납 */
+#app .weekday-hub[data-hub-count="7"] .friday-banner-body p{font-size:11.5px;line-height:1.25}
+#app .weekday-hub[data-hub-count="7"] .friday-banner-tags{display:none}
+#app .weekday-hub[data-hub-count="7"] .friday-banner-cta{padding-top:3px;font-size:13px}
+#app .weekday-hub[data-hub-count="7"] .friday-banner-icon{width:34px;height:34px;font-size:19px;border-radius:11px}
