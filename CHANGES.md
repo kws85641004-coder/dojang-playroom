@@ -1,3 +1,25 @@
+## v63 (20261215-if82) — 보고 맞추기 정답 팝업 확대 및 2줄 잘림 수정 (v58~v62 누적 포함)
+- `poomsae-study.css`:
+  - `.ps-look-answer-popup` 선택자 특이도를 `html body #app .ps-studio .ps-look-stage .ps-look-answer-popup`로 보강
+  - `index.html`의 `.ps-look-answer-display` 기본 `max-height: 84px; overflow: hidden` 제한을 `max-height: none !important; overflow: visible !important; white-space: normal !important`로 해제하여 긴 동작명이 2줄 이상으로 자연스럽게 칸이 늘어나도록 수정
+  - 글씨 크기를 `clamp(76px, min(10.5vw, 18dvh), 192px)`로 약 2배 확대
+- `index.html`: 캐시 버스터 `20261215-if81` → `20261215-if82`
+
+# 2026-12-15 v62 (20261215-if81) — 셔틀런 중앙 숫자 3배 추가 확대 (+ v58~v61 전체 통합)
+
+## 수정 내용
+- **셔틀런**: 기존 240px 대비 3배 체감되도록 `.ms-round strong`을 `clamp(200px, min(45vw, 66dvh), 640px) !important`로 추가 확대
+- **v58~v61 전체 수정분 통합 포함**:
+  - 스톱워치 `.ts-digits` 2배 확대 (`tool-stopwatch.js` + `ifirst-upgrade.css`)
+  - 주사위·룰렛·추첨 결과 팝업 특이도 상향 + 주사위 상하 여백 제거·숫자 확대 (`ifirst-upgrade.css`)
+  - 인터벌·서킷 특이도 상향 (`ifirst-upgrade.css`) + 준비 음성 중 본 운동 화면 바로 표시 (`monday-interval.js`)
+- `index.html`: 캐시 버스터 갱신 (`20261215-if80` → `20261215-if81`)
+
+## 제외 준수
+- `server.js`, `dodge-pack.css`, `annual-timeline.js` 미포함.
+
+---
+
 # v55 변경 내역 (2026-12-15, `?v=20261215-if74`)
 
 ## 실기기 지적 대량 수정
