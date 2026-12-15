@@ -2362,7 +2362,7 @@ function drawJoin(){
   if(state.phoneLeft){
     joinScreen.innerHTML='<div class="phone-ended"><section class="phone-ended-card"><h1>나갔어요</h1><p>연결과 센서를 종료했어요. 이 탭을 닫아 주세요.</p><div class="phone-ended-actions"><button type="button" id="phoneReconnectBtn" class="phone-reconnect-btn">🔄 다시 접속</button><button type="button" id="phoneExitBtn" class="phone-leave-btn">나가기</button></div><p id="phoneLeaveStatus" role="status"></p></section></div>';
     $('#phoneReconnectBtn')?.addEventListener('click',()=>{state.phoneLeft=false;reconnectPhoneSession();});
-    $('#phoneExitBtn')?.addEventListener('click',()=>{try{window.close();}catch{}});
+    $('#phoneExitBtn')?.addEventListener('click',exitPhoneToHome);
     return;
   }
   if(state.phoneEnded){
@@ -2570,6 +2570,12 @@ function leavePhoneSession(){
   try{history.replaceState(null,'','/join');}catch{}
   releasePhoneConnection(code,mode,connection);
   try{window.close();}catch{}
+  // QR로 연 탭은 브라우저 정책상 window.close가 막힐 수 있다. 그때는 잠금 안내 화면으로 확실히 나간다.
+  try{window.setTimeout(()=>{ try{location.replace('/?left=1');}catch{} }, 350);}catch{}
+}
+function exitPhoneToHome(){
+  try{window.close();}catch{}
+  try{window.setTimeout(()=>{ try{location.replace('/?left=1');}catch{} }, 350);}catch{}
 }
 async function heartbeatParticipant(){
   if(!state.joined||state.phoneEnded||state.joinMode!=='kick'||state.heartbeatBusy)return;

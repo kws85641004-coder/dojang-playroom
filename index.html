@@ -14,8 +14,9 @@
     (function () {
       try {
         var qs = new URLSearchParams(location.search);
-        if (location.pathname === '/join' || qs.has('poomsaeJudge')) {
+        if (location.pathname === '/join' || qs.has('poomsaeJudge') || qs.has('left')) {
           document.documentElement.classList.add('phone-join-boot');
+          if (qs.has('left')) document.documentElement.classList.add('phone-left-boot');
           document.title = '챌린지 참가';
         }
       } catch (e) { /* 판별 실패 시 기존 흐름 유지 */ }
@@ -28,6 +29,7 @@
     html.phone-join-boot #joinScreen{display:block!important;min-height:100dvh;background:#0b0f1c;color:#fff}
     html.phone-join-boot #joinScreen:empty{display:grid!important;place-items:center;padding:24px;text-align:center}
     html.phone-join-boot #joinScreen:empty::before{content:'챌린지 참가 화면을 불러오는 중이에요…';font:700 clamp(20px,6vw,30px)/1.4 system-ui,-apple-system,'Malgun Gothic',sans-serif;color:#fff}
+      html.phone-left-boot #joinScreen:empty::before{content:'나갔어요. 이 탭을 닫아 주세요.'}
   </style>
   <title>아이퍼스트 플레이룸 — 태권도 수업 스튜디오</title>
   <link rel="icon" href="/assets/install/icon-192.png?v=20261215-if71" type="image/png">
