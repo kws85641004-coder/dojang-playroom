@@ -7167,26 +7167,35 @@ body.dojang-focus-mode #app .mw-root[data-dojang-focus-host="true"] .mw-has-resu
   margin-top: 8px;
 }
 .sf-switch-btn,
-.sf-stage-start-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-height: 60px;
-  padding: 14px 24px;
-  border: 0;
-  border-radius: 18px;
-  background: linear-gradient(135deg, #2563eb, #0284c7);
-  color: #fff;
-  font-family: inherit;
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  box-shadow: 0 10px 26px rgba(37, 99, 235, .34);
-  cursor: pointer;
+.sf-stage-start-btn,
+html body #app[data-context] [data-sf-wave1] .sf-switch-btn,
+html body #app[data-context] [data-sf-wave1] .sf-stage-start-btn {
+  flex: 1 1 auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  min-width: 180px !important;
+  min-height: 60px !important;
+  height: auto !important;
+  padding: 14px 24px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 18px !important;
+  background: linear-gradient(135deg, #2563eb, #0284c7) !important;
+  background-color: #2563eb !important;
+  color: #ffffff !important;
+  font-family: inherit !important;
+  font-size: 20px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em !important;
+  box-shadow: 0 10px 26px rgba(37, 99, 235, .34) !important;
+  cursor: pointer !important;
 }
 .sf-switch-btn:hover,
-.sf-stage-start-btn:hover {
+.sf-stage-start-btn:hover,
+html body #app[data-context] [data-sf-wave1] .sf-switch-btn:hover,
+html body #app[data-context] [data-sf-wave1] .sf-stage-start-btn:hover {
   filter: brightness(1.07);
 }
 .sf-stage-start-btn:disabled {
@@ -7254,6 +7263,9 @@ html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1] {
   gap: 14px !important;
   height: auto !important;
   min-height: 0 !important;
+}
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1] :is(.mi-settings, .ms-sidebar, .ms-settings, .mw-controls, .mw-settings, .mg-settings, .mg-roster, .mdice-console, .rt-settings, .ts-panel, .random-settings, .random-roster-heading) {
+  margin-top: 0 !important;
 }
 html body:not(.dojang-focus-mode) #app[data-context] .ml-wheel-picker small,
 html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1] .mi-mode-switch button small,
@@ -7329,6 +7341,8 @@ html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="games"] :is
   width: 100% !important;
   max-width: none !important;
   gap: 12px !important;
+  padding-top: 0 !important;
+  border-top: 0 !important;
 }
 html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="games"] .mg-settings {
   width: 100% !important;

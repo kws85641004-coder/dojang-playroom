@@ -131,26 +131,34 @@ test('v46 Wave1 Chromium E2E: 12개 활동 5단계 흐름 · 16:10/TV 16:9 안�
     };
 
     const assertSetupClean = async (mainSel, switchSel, selectedSel, label) => {
-      const info = await evalJS(`(() => {
-        const sw = document.querySelector(${JSON.stringify(switchSel)});
-        const main = document.querySelector(${JSON.stringify(mainSel)});
-        const sel = ${JSON.stringify(selectedSel)} ? document.querySelector(${JSON.stringify(selectedSel)}) : null;
-        const r = sw?.getBoundingClientRect();
-        return {
-          focusActive: document.body.classList.contains('dojang-focus-mode'),
-          mainDisplay: main ? getComputedStyle(main).display : null,
-          swText: sw?.textContent.trim() || null,
-          swVisible: Boolean(r && r.width > 100 && r.height >= 44),
-          selDeco: sel ? getComputedStyle(sel).textDecorationLine : 'none',
-          hasPopup: Boolean(document.querySelector('.ifirst-result-popup')),
-          scrollW: document.documentElement.scrollWidth,
-          innerW: window.innerWidth
-        };
-      })()`);
+      let info = null;
+      for (let i = 0; i < 12; i++) {
+        info = await evalJS(`(() => {
+          const sw = document.querySelector(${JSON.stringify(switchSel)});
+          const main = document.querySelector(${JSON.stringify(mainSel)});
+          const sel = ${JSON.stringify(selectedSel)} ? document.querySelector(${JSON.stringify(selectedSel)}) : null;
+          const r = sw?.getBoundingClientRect();
+          const swStyle = sw ? getComputedStyle(sw) : null;
+          return {
+            focusActive: document.body.classList.contains('dojang-focus-mode'),
+            mainDisplay: main ? getComputedStyle(main).display : null,
+            swText: sw?.textContent.trim() || null,
+            swVisible: Boolean(r && r.width >= 300 && r.height >= 48),
+            swBg: swStyle ? swStyle.backgroundImage : '',
+            selDeco: sel ? getComputedStyle(sel).textDecorationLine : 'none',
+            hasPopup: Boolean(document.querySelector('.ifirst-result-popup')),
+            scrollW: document.documentElement.scrollWidth,
+            innerW: window.innerWidth
+          };
+        })()`);
+        if (info.mainDisplay === 'none' && info.swVisible) break;
+        await delay(50);
+      }
       assert.equal(info.focusActive, false, `${label}: 설정 화면은 비전체화면`);
       assert.equal(info.mainDisplay, 'none', `${label}: 설정 화면에서 메인 스테이지 숨김`);
       assert.equal(info.swText, '화면 전환', `${label}: 하단 '화면 전환' 버튼 표시`);
       assert.equal(info.swVisible, true, `${label}: '화면 전환' 버튼 크기 정상`);
+      assert.ok(info.swBg.includes('gradient'), `${label}: '화면 전환' 버튼 강조 배경 유지`);
       assert.equal(info.selDeco, 'none', `${label}: 선택 버튼 밑줄 없음(색으로만 표시)`);
       assert.equal(info.hasPopup, false, `${label}: 이전 결과 팝업 남지 않음`);
       assert.ok(info.scrollW <= info.innerW + 2, `${label}: 설정 화면 가로 넘침 없음`);
