@@ -415,7 +415,17 @@
         else sound('buzzer');
       } catch (_) {}
       render();
-      window.showIfirstResultPopup?.(panel.querySelector('.mg-display'), ropeWinner, `${ropeTime(ropeElapsed)} · 끝까지 뛰었어요!`, '#facc15', () => { resetRope(); });
+      const escGame = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      let ropeRankHtml = '';
+      if (ropePlayers.length) {
+        const sorted = ropePlayers.slice().sort((a, b) => Number(b.survived) - Number(a.survived) || b.outAt - a.outAt || a.id - b.id);
+        let r = 1;
+        ropeRankHtml = `<ol class="ifirst-popup-rank-list">${sorted.map((p, idx) => {
+          if (idx && (p.survived !== sorted[idx - 1].survived || p.outAt !== sorted[idx - 1].outAt)) r = idx + 1;
+          return `<li><b>${r}위</b><span>${escGame(p.name)}</span><small>${ropeTime(p.outAt)}${p.survived ? ' · 최종 생존' : ''}</small></li>`;
+        }).join('')}</ol>`;
+      }
+      window.showIfirstResultPopup?.(panel.querySelector('.mg-display'), ropeWinner, `${ropeTime(ropeElapsed)} · 끝까지 뛰었어요!`, '#facc15', () => { resetRope(); }, ropeRankHtml ? { extraHtml: ropeRankHtml } : null);
       try {
         const winTitle = panel.querySelector('[data-rope-move]');
         if (winTitle) winTitle.classList.add('is-rope-celebrate');
@@ -425,6 +435,7 @@
     }
     function resetRope() {
       captureDrafts(); stopTimer(); cancelRopePreparation(); window.clockAudio?.stop?.();
+      window.hideIfirstResultPopup?.(panel);
       ropeState = 'idle'; ropeElapsed = 0; ropeStartedAt = 0; ropeConfig = null;
       ropePlayers = []; ropeWinner = ''; ropeStep = 0; ropeMove = 0; ropeLastVoice = 0; warnings.rope = '';
       render();
@@ -636,12 +647,13 @@
         else sound('buzzer');
       } else window.clockAudio?.stop?.();
       render();
-      if (natural) {
-        window.showIfirstResultPopup?.(panel.querySelector('.mg-display'), '시간 종료!', '끝까지 도전한 모두에게 박수!', '#f97316', () => resetSignal());
+      if (natural || (root.getAttribute('data-dojang-focus-host') === 'true' && signalElapsed > 0)) {
+        window.showIfirstResultPopup?.(panel.querySelector('.mg-display'), natural ? '시간 종료!' : '반응 도전 완료!', natural ? '끝까지 도전한 모두에게 박수!' : `진행 ${Math.max(1, Math.round(signalElapsed / 1000))}초 완료!`, '#f97316', () => resetSignal());
       }
     }
     function resetSignal() {
       stopTimer(); cancelSignalPreparation(); window.clockAudio?.stop?.();
+      window.hideIfirstResultPopup?.(panel);
       signalState = 'idle'; signalMovement = ''; signalConfig = null; signalElapsed = 0; signalNextAt = 0;
       warnings.signal = ''; signalNotice = ''; render();
     }
@@ -766,7 +778,7 @@
       } catch (_) { if (valid()) fallback(); }
     }
     function resetBomb() {
-      cancelBombPrep(); stopTimer(); bombRunning = false; bombExploded = false; bombResult = ''; warnings.bomb = '';
+      cancelBombPrep(); stopTimer(); window.hideIfirstResultPopup?.(panel); bombRunning = false; bombExploded = false; bombResult = ''; warnings.bomb = '';
     }
     function handleClick(event) {
       const target = event.target.closest('button');
@@ -796,7 +808,15 @@
       else if (action === 'signal-reset') resetSignal();
       else if (['signal-add', 'signal-edit', 'signal-save', 'signal-edit-cancel', 'signal-delete'].includes(action)) editSignal(action, Number(target.dataset.movement));
       else if (action === 'bomb-start') startBomb();
-      else if (action === 'bomb-stop') { cancelBombPrep(); stopTimer(); bombRunning = false; bombResult = '게임을 멈췄어요. 시작을 누르면 새 라운드를 시작해요.'; render(); }
+      else if (action === 'bomb-stop') {
+        const wasRunning = bombRunning;
+        cancelBombPrep(); stopTimer(); bombRunning = false;
+        bombResult = '게임을 멈췄어요. 시작을 누르면 새 라운드를 시작해요.';
+        render();
+        if (wasRunning && root.getAttribute('data-dojang-focus-host') === 'true') {
+          window.showIfirstResultPopup?.(panel.querySelector('.mg-display'), '폭탄 정지!', '게임을 멈췄어요. 다시 시작하거나 설정으로 돌아갈 수 있어요.', '#f28fb7', () => { resetBomb(); render(); });
+        }
+      }
       else if (action === 'bomb-reset') { resetBomb(); render(); }
     }
 

@@ -353,38 +353,32 @@
       removeOverlay();
       clearTimers();
       st.phase = 'setup';
+      st.correctWords = [];
+      st.passedWords = [];
+      st.streak = 0;
+      st.bestStreak = 0;
+      st.secondsLeft = prefs.duration;
       const pool = selectedWordPool();
       const poolCount = pool.length;
       const excluded = excludedWordSet();
-      const excludedInPool = pool.filter(item => excluded.has(item.word)).length;
       const totalExcluded = excluded.size;
 
       root.innerHTML = `
         <div class="ch-setup-wrap">
-          <div class="ch-setup-title">
-            <span aria-hidden="true">🎭</span>
-            <h2>몸으로 말해요</h2>
-          </div>
-
           <section class="ch-card">
-            <h3 class="ch-card-label">어떻게 할까요?</h3>
+            <h3 class="ch-card-label">진행 방식</h3>
             <div class="ch-mode-grid">
               <button type="button" class="ch-mode-btn" data-ch-mode="screen" aria-pressed="${prefs.mode === 'screen'}">
                 <strong>📺 큰 화면 모드</strong>
-                <p>맞추는 친구들은 화면을 등지고, 한 명이 멀리서 몸으로 설명해요. 진행자가 넘겨요.</p>
               </button>
               <button type="button" class="ch-mode-btn" data-ch-mode="phone" aria-pressed="${prefs.mode === 'phone'}">
                 <strong>📱 폰 머리 모드</strong>
-                <p>폰을 이마에 대고 친구들이 몸으로 설명해요. 폰을 아래로 숙이면 정답, 위로 올리면 패스.</p>
               </button>
             </div>
           </section>
 
           <section class="ch-card">
-            <h3 class="ch-card-label">
-              <span>주제 (여러 개 골라요)</span>
-              <small>${prefs.selected.length}개 주제 · 새 문제 ${Math.max(0, poolCount - excludedInPool)}/${poolCount}개${totalExcluded ? ` (최근 3판 제외 ${totalExcluded}개)` : ''}</small>
-            </h3>
+            <h3 class="ch-card-label">주제 선택</h3>
             <div class="ch-topic-pills" id="chTopicPills">
               ${topics.map(t => `
                 <button type="button" class="ch-topic-pill" data-ch-topic="${esc(t.id)}" aria-pressed="${prefs.selected.includes(t.id)}">
@@ -399,7 +393,6 @@
               <button type="button" class="ch-tool-btn" data-ch-action="edit-selected">✏️ 선택 주제 수정</button>
               <button type="button" class="ch-tool-btn ch-tool-reset" data-ch-action="reset-history" ${totalExcluded === 0 ? 'disabled' : ''}>🔄 리셋${totalExcluded ? ` (${totalExcluded})` : ''}</button>
             </div>
-            <p class="ch-topic-hint">주제를 길게 누르면 바로 수정 팝업이 열려요. 나온 문제는 3판 동안 중복 출제되지 않아요 (리셋 버튼으로 초기화).</p>
           </section>
 
           <section class="ch-card">
@@ -411,12 +404,46 @@
             </div>
           </section>
 
-          <button type="button" class="ch-start-btn" data-ch-action="start" ${poolCount === 0 ? 'disabled' : ''}>시작하기</button>
-          <p class="ch-key-hint">큰 화면 모드 조작: <b>Space / Enter / → = 정답</b>, <b>X / ← = 못 맞춤(패스)</b> (발표용 리모컨·게임 패드도 돼요)</p>
+          <button type="button" class="ch-start-btn sf-switch-btn" data-ch-action="open-stage" ${poolCount === 0 ? 'disabled' : ''}>화면 전환</button>
         </div>
       `;
 
       bindSetupEvents();
+    }
+
+    function openStageReady() {
+      const pool = selectedWordPool();
+      if (!pool.length) return;
+      clearTimers();
+      st.phase = 'ready';
+      st.correctWords = [];
+      st.passedWords = [];
+      st.streak = 0;
+      st.bestStreak = 0;
+      st.secondsLeft = prefs.duration;
+      const overlay = ensureStageOverlay();
+      overlay.classList.remove('fx-correct', 'fx-pass', 'fx-urgent');
+      const selectedTopicsText = topics
+        .filter(t => prefs.selected.includes(t.id))
+        .map(t => `${t.icon || '🎭'} ${t.name}`)
+        .join(' · ');
+
+      overlay.innerHTML = `
+        <div class="ch-hud">
+          <div class="ch-hud-left">${prefs.mode === 'phone' ? '📱 폰 머리 모드' : '📺 큰 화면 모드'}</div>
+          <div class="ch-hud-timer">${prefs.duration}초</div>
+          <div class="ch-hud-right"><button type="button" class="ch-quit-btn" data-ch-back-setup>설정으로</button></div>
+        </div>
+        <div class="ch-ready-stage">
+          <span class="ch-topic-tag">${esc(selectedTopicsText || '🎭 몸으로 말해요')}</span>
+          <h1 class="ch-ready-title">🎭 몸으로 말해요</h1>
+        </div>
+        <div class="ch-ready-actions">
+          <button type="button" class="ch-stage-start-btn" data-ch-action="start">시작</button>
+        </div>
+      `;
+      overlay.querySelector('[data-ch-back-setup]')?.addEventListener('click', renderSetup);
+      overlay.querySelector('[data-ch-action="start"]')?.addEventListener('click', beginCountdown);
     }
 
     function bindSetupEvents() {
@@ -491,7 +518,7 @@
         window.playGameSound?.('choose');
         renderSetup();
       });
-      root.querySelector('[data-ch-action="start"]')?.addEventListener('click', () => beginCountdown());
+      root.querySelector('[data-ch-action="open-stage"]')?.addEventListener('click', () => openStageReady());
     }
 
     /* ----- Topic & Recipe Modals ----- */
@@ -761,7 +788,8 @@
 
       const wordEl = overlay.querySelector('#chBigWord');
       if (wordEl) {
-        wordEl.className = `ch-big-word${card.word.length >= 7 ? ' is-long' : ''}`;
+        const wLen = card.word.length;
+        wordEl.className = `ch-big-word${wLen >= 14 ? ' is-xxlong' : wLen >= 10 ? ' is-xlong' : wLen >= 6 ? ' is-long' : ''}`;
         wordEl.textContent = card.word;
         // Re-trigger entry pop animation cleanly
         wordEl.style.animation = 'none';
@@ -872,7 +900,10 @@
     }
 
     function onKeyDown(e) {
-      if (st.destroyed || st.phase !== 'playing') return;
+      if (st.destroyed) return;
+      if (st.phase === 'countdown' && e.code === 'Escape') { e.preventDefault(); renderSetup(); return; }
+      if (st.phase === 'ready' && e.code === 'Escape') { e.preventDefault(); renderSetup(); return; }
+      if (st.phase !== 'playing') return;
       if (['Space', 'Enter', 'ArrowRight', 'PageDown'].includes(e.code)) {
         e.preventDefault();
         answerCurrent('correct');
@@ -937,7 +968,7 @@
       `;
 
       spawnParticles(overlay.querySelector('#chResultParticles'), 'correct');
-      overlay.querySelector('[data-ch-again]')?.addEventListener('click', beginCountdown);
+      overlay.querySelector('[data-ch-again]')?.addEventListener('click', openStageReady);
       overlay.querySelector('[data-ch-back]')?.addEventListener('click', renderSetup);
     }
 

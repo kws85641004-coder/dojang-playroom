@@ -324,9 +324,14 @@ test('Live Chromium E2E: iFirst theme, bug-fix regressions, Vehicle Tracker map,
     await evalJS(`document.querySelector('[data-friday-choice="charades"]').click()`);
     await delay(200);
     assert.equal(await evalJS(`Boolean(document.querySelector('.ch-setup-wrap'))`), true, 'Charades setup screen opens');
+    assert.equal(await evalJS(`Boolean(document.querySelector('[data-ch-action="open-stage"]'))`), true, 'Charades setup shows 화면 전환 button');
+    assert.equal(await evalJS(`Boolean(document.querySelector('[data-ch-action="start"]'))`), false, 'Charades start button is hidden on setup screen');
     await saveShot('06-charades-setup.png');
 
-    // Start -> verify 3-second countdown -> active game -> correct & pass -> result screen
+    // 화면 전환 -> 큰화면 준비 -> 시작 -> 3초 카운트다운
+    await evalJS(`document.querySelector('[data-ch-action="open-stage"]').click()`);
+    await delay(150);
+    assert.equal(await evalJS(`Boolean(document.querySelector('.ch-ready-stage'))`), true, 'Charades ready stage opens after 화면 전환');
     await evalJS(`document.querySelector('[data-ch-action="start"]').click()`);
     await delay(150);
     const cdStart = await evalJS(`document.querySelector('[data-ch-countdown]')?.dataset.chCountdown`);

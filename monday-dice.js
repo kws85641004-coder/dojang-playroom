@@ -345,6 +345,19 @@
       setBusy(false);
     }
 
+    function resetDiceVisual() {
+      if (disposed) return;
+      win.hideIfirstResultPopup?.(root);
+      lastResultKey = null;
+      markResult(null);
+      $('.mdice-result')?.classList.remove('is-popup-open', 'is-winner-pop');
+      equation.textContent = '어떤 운동이 나올까요?';
+      $('.mdice-sum').textContent = '—';
+      exercise.textContent = '주사위를 굴려 시작해요.';
+      status.textContent = '개수를 고른 뒤 버튼을 눌러요.';
+      stage.setAttribute('aria-label', `주사위 ${count}개, 준비 상태. 아직 추첨하지 않았어요.`);
+    }
+
     function finish(run) {
       if (disposed || active !== run) return;
       active = null;
@@ -372,6 +385,9 @@
         void resBox.offsetWidth;
         resBox.classList.add('is-winner-pop', 'is-popup-open');
       }
+      if (root.getAttribute('data-dojang-focus-host') === 'true') {
+        win.showIfirstResultPopup?.(root, exercises[result.key - 1], result.formula, '#2cbe7c', () => resetDiceVisual());
+      }
       try { win.playGameSound?.('diceWin'); } catch (_) {}
       try { win.triggerGameFx?.('confetti', stage); } catch (_) {}
       // #rollBtn is intentionally retained for gamefx.js's delegated, muted-aware draw effect.
@@ -379,6 +395,7 @@
     }
 
     function roll() {
+      win.hideIfirstResultPopup?.(root);
       $('.mdice-result')?.classList.remove('is-popup-open', 'is-winner-pop');
       if (disposed || active || composing.size || doc.hidden) return;
       measure();

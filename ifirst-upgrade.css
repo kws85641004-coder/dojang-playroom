@@ -7157,3 +7157,735 @@ body.dojang-focus-mode #app .mw-root[data-dojang-focus-host="true"] .mw-has-resu
   font-size: clamp(32px, 5vw, 56px) !important;
 }
 
+/* === v46: 몸으로 말해요식 5단계 흐름 (1차) === */
+/* 0. 공통 버튼·HUD·유틸 */
+.sf-hud {
+  display: none;
+}
+.sf-switch-wrap {
+  width: 100%;
+  margin-top: 8px;
+}
+.sf-switch-btn,
+.sf-stage-start-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 60px;
+  padding: 14px 24px;
+  border: 0;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #2563eb, #0284c7);
+  color: #fff;
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  box-shadow: 0 10px 26px rgba(37, 99, 235, .34);
+  cursor: pointer;
+}
+.sf-switch-btn:hover,
+.sf-stage-start-btn:hover {
+  filter: brightness(1.07);
+}
+.sf-stage-start-btn:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+.sf-stage-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 112px;
+  min-height: 60px;
+  padding: 14px 20px;
+  border-radius: 18px;
+  border: 1px solid rgba(148, 163, 184, .36);
+  background: rgba(30, 41, 59, .86);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sf-timer-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, .68);
+  border: 1px solid rgba(56, 189, 248, .28);
+}
+.sf-timer-preview span {
+  font-size: 15px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+.sf-timer-preview strong {
+  font-size: 28px;
+  font-weight: 900;
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+}
+.sf-timer-preview .sf-timer-mode-badge {
+  font-style: normal;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, .28);
+  color: #bae6fd;
+  font-size: 14px;
+  font-weight: 700;
+}
+.sf-wheel-bar,
+.sf-random-bar {
+  display: none;
+}
+
+/* 1. 1단계: 설정 전용 화면 (메인 스테이지·기존 시작 버튼 숨김, 선택 표시는 색으로만) */
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1] {
+  width: min(860px, 100%) !important;
+  max-width: 860px !important;
+  margin: 0 auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+  height: auto !important;
+  min-height: 0 !important;
+}
+html body:not(.dojang-focus-mode) #app[data-context] .ml-wheel-picker small,
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1] .mi-mode-switch button small,
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1] .mi-settings-heading p,
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1] .mi-edit-help {
+  display: none !important;
+}
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1] :is([aria-pressed="true"], .selected, .is-selected) {
+  text-decoration: none !important;
+}
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1] :is([aria-pressed="true"], .selected, .is-selected)::after {
+  display: none !important;
+}
+
+/* 1-1 인터벌·서킷 설정 화면 */
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="interval"] :is(.mi-heading, .mi-progress-line, .mi-stage, .mi-actions, .ml-safety) {
+  display: none !important;
+}
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="interval"] .mi-main,
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="interval"] .mi-settings {
+  width: 100% !important;
+  max-width: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+}
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="interval"] .mi-mode-switch {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="interval"] .mi-mode-switch button {
+  min-height: 52px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+/* 1-2 셔틀런 설정 화면 */
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="shuttle"] :is(.ms-heading, .ms-main, .ms-details, .ms-apply-note) {
+  display: none !important;
+}
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="shuttle"] .ms-layout,
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="shuttle"] .ms-sidebar,
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="shuttle"] .ms-settings {
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  max-width: none !important;
+  gap: 12px !important;
+}
+
+/* 1-3 운동 룰렛 설정 화면 */
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="wheel"] :is(.mw-play, .mw-help) {
+  display: none !important;
+}
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="wheel"] .mw-layout,
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="wheel"] .mw-controls {
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  max-width: none !important;
+  gap: 12px !important;
+}
+
+/* 1-4 왕중왕전·반응도전·폭탄게임 설정 화면 */
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="games"] :is(.mg-display, .mg-control-row, .mg-kicker, .mg-control-title, .mg-chips, .mg-hint) {
+  display: none !important;
+}
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="games"] :is(.mg-panel, .mg-controls) {
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  max-width: none !important;
+  gap: 12px !important;
+}
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="games"] .mg-settings {
+  width: 100% !important;
+  max-width: none !important;
+}
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="games"] .mg-settings > summary {
+  display: none !important;
+}
+
+/* 1-5 운동 주사위 설정 화면 */
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="dice"] :is(.mdice-play, #rollBtn, .mdice-kind, .mdice-count-guide, .mdice-status, .mdice-table-guide, .mdice-independent, .mdice-safety) {
+  display: none !important;
+}
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="dice"] .mdice-settings,
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="dice"] .mdice-console {
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  max-width: none !important;
+  gap: 12px !important;
+}
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="dice"] .mdice-countpanel {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+}
+
+/* 1-6 수업 타이머 설정 화면 */
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="timer"] :is(.rt-display, .timer-controls, .rt-audio-note) {
+  display: none !important;
+}
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="timer"] .rt-settings {
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  max-width: none !important;
+  gap: 12px !important;
+}
+
+/* 1-7 스톱워치 설정 화면 */
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="stopwatch"] :is(.ts-heading, .ts-display, .ts-records, .ts-hint) {
+  display: none !important;
+}
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="stopwatch"] .ts-actions > :is([data-ts="toggle"], [data-ts="lap"], [data-ts="finish"], [data-ts="reset"]) {
+  display: none !important;
+}
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="stopwatch"] :is(.ts-layout, .ts-panel) {
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  max-width: none !important;
+  gap: 12px !important;
+}
+
+/* 1-8 추첨·조 편성 설정 화면 */
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="random"] :is(.random-display, .random-primary-row, .random-roster-hint) {
+  display: none !important;
+}
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="random"] .random-settings {
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  max-width: none !important;
+  gap: 12px !important;
+}
+
+/* 2. 3·4단계: 큰화면 준비 & 진행 3층 구조 (위 HUD / 가운데 핵심 / 아래 주요 버튼) */
+body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2350 !important;
+  width: 100% !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: max(14px, var(--tv-safe-y, 20px)) 24px max(14px, var(--tv-safe-y, 20px)) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  padding: 16px 24px 16px !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] > .sf-hud {
+  flex: 0 0 auto !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 14px !important;
+  width: 100% !important;
+  min-height: 48px !important;
+  padding: 8px 16px !important;
+  border-radius: 16px !important;
+  background: rgba(15, 23, 42, .76) !important;
+  border: 1px solid rgba(148, 163, 184, .24) !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .sf-hud-brand {
+  display: flex !important;
+  align-items: baseline !important;
+  gap: 12px !important;
+  min-width: 0 !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .sf-hud-title {
+  font-size: 19px !important;
+  font-weight: 800 !important;
+  color: #f8fafc !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .sf-hud-meta {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  color: #93c5fd !important;
+  white-space: nowrap !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .sf-hud-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-shrink: 0 !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] #dojangFocusExitBtn {
+  position: static !important;
+  top: auto !important;
+  right: auto !important;
+  left: auto !important;
+  margin: 0 !important;
+  min-height: 40px !important;
+  padding: 8px 16px !important;
+  border-radius: 12px !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+}
+
+/* 공통 자동 축소 클래스 */
+body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] :is(#miExercise, [data-rope-move], [data-signal-movement], #randomNameResult, .mw-result-value) {
+  max-width: 100% !important;
+  overflow-wrap: anywhere !important;
+  word-break: keep-all !important;
+  text-align: center !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] :is(#miExercise, [data-rope-move], [data-signal-movement], #randomNameResult).is-long {
+  font-size: clamp(32px, min(8.5cqw, 14dvh), 88px) !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] :is(#miExercise, [data-rope-move], [data-signal-movement], #randomNameResult).is-xlong {
+  font-size: clamp(26px, min(6.6cqw, 11dvh), 68px) !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] :is(#miExercise, [data-rope-move], [data-signal-movement], #randomNameResult).is-xxlong {
+  font-size: clamp(20px, min(5cqw, 8.5dvh), 50px) !important;
+}
+
+/* 2-1 인터벌·서킷 큰화면 */
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] :is(.mi-heading, .mi-mode-switch, .mi-progress-line, .mi-settings, .ml-safety) {
+  display: none !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-main {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  width: 100% !important;
+  max-width: none !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage {
+  flex: 1 1 auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: hidden !important;
+  position: relative !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-actions {
+  flex: 0 0 auto !important;
+}
+
+/* 2-2 셔틀런 큰화면 */
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="shuttle"][data-dojang-focus-host="true"] :is(.ms-heading, .ms-sidebar, .ms-details, .ms-count-note, .ms-definition) {
+  display: none !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="shuttle"][data-dojang-focus-host="true"] :is(.ms-layout, .ms-main) {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  width: 100% !important;
+  max-width: none !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="shuttle"][data-dojang-focus-host="true"] .ms-stage {
+  flex: 1 1 auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: hidden !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="shuttle"][data-dojang-focus-host="true"] .ms-actions {
+  flex: 0 0 auto !important;
+}
+
+/* 2-3 운동 룰렛 큰화면 */
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="wheel"][data-dojang-focus-host="true"] :is(.mw-panelhead, .mw-controls, .mw-help, .mw-status, .mw-hub-spin) {
+  display: none !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="wheel"][data-dojang-focus-host="true"] :is(.mw-layout, .mw-play) {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+  max-width: none !important;
+  position: static !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="wheel"][data-dojang-focus-host="true"] .mw-stage {
+  flex: 1 1 auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="wheel"][data-dojang-focus-host="true"] .mw-wheel {
+  max-height: 100% !important;
+  width: auto !important;
+  max-width: min(86vw, 480px) !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="wheel"][data-dojang-focus-host="true"] .mw-result:not(.mw-has-result) {
+  display: none !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="wheel"][data-dojang-focus-host="true"] .sf-wheel-bar {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  justify-content: center !important;
+  width: min(360px, 100%) !important;
+}
+
+/* 2-4 왕중왕전·반응도전·폭탄게임 큰화면 */
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="games"][data-dojang-focus-host="true"] :is(.mg-heading, .mg-kicker, .mg-control-title, .mg-chips, .mg-settings, .sf-switch-wrap, .mg-hint, .mg-warning, .mg-duration-pill) {
+  display: none !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="games"][data-dojang-focus-host="true"] :is(.mg-panel, .mg-controls) {
+  width: 100% !important;
+  max-width: none !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="games"][data-dojang-focus-host="true"] .mg-panel {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="games"][data-dojang-focus-host="true"] .mg-display {
+  flex: 1 1 auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  position: static !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="games"][data-dojang-focus-host="true"] .mg-stage {
+  flex: 1 1 auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: hidden !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="games"][data-dojang-focus-host="true"] .mg-control-row {
+  flex: 0 0 auto !important;
+  margin-top: 0 !important;
+}
+
+/* 2-5 운동 주사위 큰화면 */
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="dice"][data-dojang-focus-host="true"] :is(.mdice-displayhead, .mdice-kind, .mdice-countpanel, .mdice-count-guide, .mdice-status, .mdice-reference) {
+  display: none !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="dice"][data-dojang-focus-host="true"] .mdice-play {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  width: 100% !important;
+  max-width: none !important;
+  position: static !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="dice"][data-dojang-focus-host="true"] .mdice-stage {
+  flex: 1 1 auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: hidden !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="dice"][data-dojang-focus-host="true"] .mdice-settings,
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="dice"][data-dojang-focus-host="true"] .mdice-console {
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  max-width: none !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  display: flex !important;
+  justify-content: center !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="dice"][data-dojang-focus-host="true"] #rollBtn {
+  width: min(360px, 100%) !important;
+  height: 60px !important;
+  margin: 0 auto !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="dice"][data-dojang-focus-host="true"]:has(.ifirst-result-popup) .mdice-result.is-popup-open {
+  display: none !important;
+}
+
+/* 2-6 수업 타이머 큰화면 */
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="timer"][data-dojang-focus-host="true"] :is(.rt-label, .rt-settings > :not(.timer-controls)) {
+  display: none !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="timer"][data-dojang-focus-host="true"] .rt-display {
+  flex: 1 1 auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  width: 100% !important;
+  max-width: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+  position: static !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="timer"][data-dojang-focus-host="true"] .rt-settings {
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  max-width: none !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  display: flex !important;
+  justify-content: center !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="timer"][data-dojang-focus-host="true"] .timer-controls {
+  display: flex !important;
+  justify-content: center !important;
+  gap: 12px !important;
+  width: min(520px, 100%) !important;
+}
+
+/* 2-7 스톱워치 큰화면 */
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="stopwatch"][data-dojang-focus-host="true"] :is(.ts-heading, .ts-options, .ts-hint) {
+  display: none !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="stopwatch"][data-dojang-focus-host="true"] .ts-layout {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  width: 100% !important;
+  max-width: none !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="stopwatch"][data-dojang-focus-host="true"] .ts-display {
+  flex: 1 1 auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="stopwatch"][data-dojang-focus-host="true"] .ts-panel {
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  max-width: none !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="stopwatch"][data-dojang-focus-host="true"] .ts-records {
+  display: none !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="stopwatch"][data-dojang-focus-host="true"] .ts-actions {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: center !important;
+  gap: 10px !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="stopwatch"][data-dojang-focus-host="true"] .ts-actions button {
+  min-height: 58px !important;
+  min-width: 112px !important;
+  font-size: 18px !important;
+  font-weight: 800 !important;
+}
+
+/* 2-8 추첨·조 편성 큰화면 */
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="random"][data-dojang-focus-host="true"] :is(.random-heading, .random-settings, .random-display-note) {
+  display: none !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="random"][data-dojang-focus-host="true"] .random-display {
+  flex: 1 1 auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  width: 100% !important;
+  max-width: none !important;
+  padding: 12px 16px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 12px !important;
+  overflow: hidden !important;
+  position: static !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="random"][data-dojang-focus-host="true"] .random-cue {
+  flex: 0 0 auto !important;
+  margin: 0 !important;
+  font-size: clamp(18px, 2.4vw, 28px) !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="random"][data-dojang-focus-host="true"] :is(#randomNameResult, #teamResult) {
+  flex: 1 1 auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="random"][data-dojang-focus-host="true"] [hidden] {
+  display: none !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="random"][data-dojang-focus-host="true"] .sf-random-bar {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  justify-content: center !important;
+  gap: 12px !important;
+  width: min(480px, 100%) !important;
+}
+
+/* 3. 5단계: 결과 전용 화면 ("한 번 더" / "설정으로") */
+body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"]:has(.ifirst-result-popup) :is(.mi-stage, .ms-stage, .mg-display, .mdice-play, .mw-play, .rt-display, .random-display, .ts-display) {
+  position: static !important;
+  overflow: visible !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .ifirst-result-popup {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 2398 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 14px !important;
+  padding: max(20px, var(--tv-safe-y, 24px)) 28px !important;
+  overflow: hidden !important;
+  background: radial-gradient(circle at top, rgba(30, 41, 59, .96), rgba(9, 13, 24, .98)) !important;
+  border-radius: 0 !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .ifirst-result-popup .ifirst-popup-title {
+  max-width: 100% !important;
+  overflow-wrap: anywhere !important;
+  word-break: keep-all !important;
+  text-align: center !important;
+  line-height: 1.15 !important;
+  font-size: clamp(44px, min(11vw, 18dvh), 120px) !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .ifirst-result-popup .ifirst-popup-title.is-long {
+  font-size: clamp(32px, min(8vw, 13dvh), 88px) !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .ifirst-result-popup .ifirst-popup-title.is-xlong {
+  font-size: clamp(26px, min(6.2vw, 10dvh), 64px) !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .ifirst-result-popup .ifirst-popup-title.is-xxlong {
+  font-size: clamp(20px, min(4.6vw, 7.6dvh), 46px) !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1][data-dojang-focus-host="true"] .ifirst-result-popup .ifirst-popup-sub {
+  max-width: min(760px, 100%) !important;
+  text-align: center !important;
+  overflow-wrap: anywhere !important;
+  font-size: clamp(16px, 2.4vw, 24px) !important;
+}
+.ifirst-result-popup .ifirst-popup-extra {
+  width: min(680px, 100%);
+  max-height: 30dvh;
+  overflow-y: auto;
+  text-align: left;
+}
+.ifirst-result-popup .ifirst-popup-rank-list {
+  margin: 0;
+  padding: 10px 18px 10px 34px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, .72);
+  border: 1px solid rgba(148, 163, 184, .22);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #e2e8f0;
+  font-size: 16px;
+}
+.sf-team-popup-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+}
+.sf-team-popup-grid .team-result-card {
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, .74);
+  border: 1px solid rgba(148, 163, 184, .24);
+}
+.ifirst-result-popup .ifirst-popup-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+  margin-top: 8px;
+}
+.ifirst-result-popup .ifirst-popup-btn {
+  min-width: 164px;
+  min-height: 58px;
+  padding: 14px 24px;
+  border-radius: 16px;
+  font-family: inherit;
+  font-size: 19px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ifirst-result-popup .ifirst-popup-btn-again {
+  border: 0;
+  background: linear-gradient(135deg, #2563eb, #0284c7);
+  color: #fff;
+  box-shadow: 0 10px 24px rgba(37, 99, 235, .36);
+}
+.ifirst-result-popup .ifirst-popup-btn-back {
+  border: 1px solid rgba(148, 163, 184, .38);
+  background: rgba(30, 41, 59, .88);
+  color: #f8fafc;
+}
