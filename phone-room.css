@@ -340,3 +340,48 @@ body.kick-phone-locked {
   touch-action: none !important;
   overflow: hidden !important;
 }
+
+/* === v50 아이들 휴대폰 배터리 절약: 검은 대기 화면 + 애니메이션 끄기 (심판 패드 제외) === */
+#kickLockOverlay {
+  background: #000 !important;
+}
+#kickLockOverlay * {
+  animation: none !important;
+}
+#kickLockOverlay > div {
+  opacity: 0.38;
+  transition: opacity 0.35s ease;
+}
+#kickLockOverlay.is-bright > div {
+  opacity: 1;
+}
+#kickLockOverlay [data-wake-status],
+#kickLockOverlay [data-phone-sensor-settings],
+#kickLockOverlay [data-phone-orientation-status] {
+  display: none !important;
+}
+#kickLockOverlay .kick-lock-bottom {
+  opacity: 0.3;
+}
+#kickLockOverlay.is-bright .kick-lock-bottom,
+#kickLockOverlay .kick-lock-bottom:has(.is-holding),
+#kickLockOverlay .kick-lock-bottom:has(.kick-unlock-confirm:not([hidden])) {
+  opacity: 1;
+}
+/* 선생님 화면 배터리 낮음 표시 */
+#lowBatteryBanner {
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  z-index: 2400;
+  max-width: min(92vw, 560px);
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: rgba(69, 26, 3, 0.94);
+  border: 2px solid #f59e0b;
+  color: #fef3c7;
+  font-size: 15px;
+  font-weight: 900;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}

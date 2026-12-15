@@ -955,3 +955,151 @@
     animation: none !important;
   }
 }
+
+/* === v50: 부하 단계 → 보스 등장 연출 === */
+.boss-minions {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.boss-minions.is-minion-stage {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+  padding: 4% 6% 9%;
+  box-sizing: border-box;
+}
+.boss-minion {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.45s ease, filter 0.45s ease, opacity 0.45s ease;
+}
+.boss-minion-face {
+  font-style: normal;
+  line-height: 1;
+  filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.55)) hue-rotate(calc(var(--minion-i, 0) * 14deg));
+}
+.boss-minions.is-minion-stage .boss-minion-face {
+  font-size: clamp(64px, min(11vw, 17dvh), 150px);
+  animation: bossMinionBob 1.15s ease-in-out infinite;
+  animation-delay: calc(var(--minion-i, 0) * -0.13s);
+}
+@keyframes bossMinionBob {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-12px) rotate(3deg); }
+}
+.boss-minion-stars {
+  position: absolute;
+  top: -0.35em;
+  right: -0.2em;
+  font-style: normal;
+  font-size: 0.42em;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.boss-minion.is-fallen {
+  transform: translateY(16%) rotate(96deg) scale(0.86);
+  filter: grayscale(0.9) brightness(0.55);
+  opacity: 0.72;
+}
+.boss-minion.is-fallen .boss-minion-face { animation: none; }
+.boss-minion.is-fallen .boss-minion-stars { opacity: 1; }
+.boss-minion.is-hidden-slot { display: none !important; }
+
+/* 보스 단계: 양옆에 부하 3명씩 여백 채우기 */
+.boss-minions.is-boss-stage .boss-minion {
+  position: absolute;
+  width: 17%;
+  aspect-ratio: 1;
+}
+.boss-minions.is-boss-stage .boss-minion-face {
+  font-size: clamp(44px, min(6.5vw, 10dvh), 96px);
+  animation: bossMinionBob 1.3s ease-in-out infinite;
+  animation-delay: calc(var(--minion-i, 0) * -0.17s);
+}
+.boss-minions.is-boss-stage .boss-minion:nth-child(1) { left: 1%; top: 6%; }
+.boss-minions.is-boss-stage .boss-minion:nth-child(2) { left: 3%; top: 38%; }
+.boss-minions.is-boss-stage .boss-minion:nth-child(3) { left: 1%; top: 70%; }
+.boss-minions.is-boss-stage .boss-minion:nth-child(4) { right: 1%; top: 6%; }
+.boss-minions.is-boss-stage .boss-minion:nth-child(5) { right: 3%; top: 38%; }
+.boss-minions.is-boss-stage .boss-minion:nth-child(6) { right: 1%; top: 70%; }
+
+/* 쓰러질 때 비명 말풍선 */
+.boss-minion-cry {
+  position: absolute;
+  z-index: 6;
+  transform: translate(-50%, -50%) rotate(-6deg);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: clamp(20px, 2.6vw, 34px);
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+  animation: bossCryPop 0.95s ease-out forwards;
+}
+@keyframes bossCryPop {
+  0% { opacity: 0; transform: translate(-50%, -30%) rotate(-6deg) scale(0.6); }
+  22% { opacity: 1; transform: translate(-50%, -60%) rotate(-6deg) scale(1.15); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -120%) rotate(-6deg) scale(1); }
+}
+
+/* 부하 단계에서는 보스가 아직 등장 전(실루엣만 살짝) */
+.boss-avatar.is-waiting { opacity: 0 !important; pointer-events: none; }
+.boss-arena[data-stage="minions"] .boss-scene { filter: brightness(0.86) saturate(1.05); }
+
+/* 패배: 보스가 이긴 모습으로 크게 */
+.boss-avatar.is-gloating .boss-sprite-img {
+  filter: saturate(1.35) contrast(1.12) drop-shadow(0 0 34px rgba(168, 85, 247, 0.8)) drop-shadow(0 20px 34px rgba(0, 0, 0, 0.72));
+  animation: bossGloat 0.9s ease-in-out infinite;
+}
+@keyframes bossGloat {
+  0%, 100% { transform: scale(1.06) rotate(-2deg) translateY(0); }
+  50% { transform: scale(1.12) rotate(2deg) translateY(-12px); }
+}
+.boss-win-stamp {
+  position: absolute;
+  left: 50%;
+  bottom: 4%;
+  transform: translateX(-50%) rotate(-4deg);
+  padding: 8px 20px;
+  border-radius: 999px;
+  background: rgba(88, 28, 135, 0.92);
+  border: 2px solid #d8b4fe;
+  color: #faf5ff;
+  font-size: clamp(24px, 3.4vw, 42px);
+  font-weight: 900;
+  white-space: nowrap;
+  z-index: 4;
+}
+
+/* 큰화면: 부하 레이어는 보스와 같은 가운데 칸을 차지 */
+body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-arena .boss-minions {
+  grid-column: 2 !important;
+  grid-row: 1 / -1 !important;
+  position: relative !important;
+  inset: auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  z-index: 2 !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-minions.is-minion-stage .boss-minion-face {
+  font-size: clamp(80px, min(11vw, 19dvh), 170px) !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-minions.is-boss-stage .boss-minion-face {
+  font-size: clamp(52px, min(7vw, 12dvh), 110px) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boss-minion-face,
+  .boss-avatar.is-gloating .boss-sprite-img,
+  .boss-minion-cry { animation: none !important; }
+}

@@ -90,8 +90,8 @@ test('cache revision retains the existing same-origin image safety checks', () =
 
 test('linked-pair photos in the latest application HTML use the same photo cache revision', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.ok(/\/poomsae-study\.js\?v=20261215-if68/.test(html), 'updated poomsae-study script bypasses stale browser cache');
-  assert.ok(/\/poomsae-study\.css\?v=20261215-if68/.test(html), 'poomsae-study stylesheet shares the same cache revision');
+  assert.ok(/\/poomsae-study\.js\?v=20261215-if69/.test(html), 'updated poomsae-study script bypasses stale browser cache');
+  assert.ok(/\/poomsae-study\.css\?v=20261215-if69/.test(html), 'poomsae-study stylesheet shares the same cache revision');
   assert.ok(source.includes('function photoGroup(cards, cls, concealName)'), 'linked photos are rendered through photoGroup');
   assert.ok(source.includes('const src = safeImage(card.image);'), 'photoGroup applies shared cache revision via safeImage');
 });
