@@ -1651,7 +1651,7 @@
         focusState.missingTimer = setTimeout(() => {
           focusState.missingTimer = null;
           if (focusState.selector && !document.querySelector(focusState.selector)) exitFocusMode();
-        }, 160);
+        }, 800);
       }
       return;
     }
