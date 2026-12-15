@@ -304,7 +304,7 @@ test('Live Chromium E2E: all 10 classroom upgrades on tablet (1280x800) and phon
     assert.equal(fsGuardCheck.wakeAfterOff, 'off');
     assert.equal(fsGuardCheck.wakeAfterOn, 'on');
 
-    // 2. Kick Challenge 6x3=18 slots, no team selector, no power bar, inline timer voice toggle
+    // 2. Kick Challenge 5x2=10 slots, no team selector, no power bar, inline timer voice toggle
     await cdp.evalJs(`window.openClassroomDay('목요일')`);
     await delay(500);
     await cdp.evalJs(`document.querySelector('[data-thu-tab="kick"]')?.click()`);
@@ -316,7 +316,7 @@ test('Live Chromium E2E: all 10 classroom upgrades on tablet (1280x800) and phon
       hasDense: !!document.querySelector('.kick-room-dense'),
       hasVoiceBtn: !!document.querySelector('[data-timer-voice-toggle]')
     }))()`);
-    assert.equal(kickCheck.slots, 18);
+    assert.equal(kickCheck.slots, 10);
     assert.equal(kickCheck.hasTeamSelect, false);
     assert.equal(kickCheck.hasPowerBar, false);
     assert.equal(kickCheck.hasDense, true);

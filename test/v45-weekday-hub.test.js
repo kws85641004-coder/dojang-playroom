@@ -220,7 +220,7 @@ test('월~목 허브: 배너 표시, 클릭 시 활동 화면+subbar, 허브 복
     await evalJS(`window.openClassroomDay('목요일')`);
     await delay(350);
     await click('[data-weekday-choice="referee"]');
-    assert.deepEqual(await activityState(), { subbarDay: '목요일', active: 'referee', backLabel: '← 목요일 활동 선택', pillCount: 7 });
+    assert.deepEqual(await activityState(), { subbarDay: '목요일', active: 'referee', backLabel: '← 목요일 활동 선택', pillCount: 6 });
     assert.equal(await evalJS(`document.querySelectorAll('.arena-grid-5x2 > article').length`), 10, '심판 전광판 10경기장');
     assert.equal(await evalJS(`Boolean(document.querySelector('.sparring-tabs'))`), false, '목요일 탭 줄은 subbar로 대체');
     await click('[data-weekday-switch="combo"]');
