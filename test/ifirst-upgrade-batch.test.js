@@ -460,7 +460,7 @@ test('Live Chromium E2E: all 10 classroom upgrades on tablet (1280x800) and phon
       assert.equal(refPhoneCheck.hasTrunkLong, true);
 
       // Navigate to Kick Phone
-      await phoneCdp.navigate(`${srv.baseUrl}/join?code=${sess.data.code}&mode=kick&team=1`);
+      await phoneCdp.navigate(`${srv.baseUrl}/join?code=${sess.data.code}&mode=kick&team=1&jt=${encodeURIComponent(sess.data.joinToken)}`);
       await delay(800);
       const kickPhoneCheck = await phoneCdp.evalJs(`(() => ({
         hasReconnect: !!document.querySelector('#phoneReconnectPreBtn') || !!document.querySelector('#kickLockReconnectBtn'),
