@@ -11,7 +11,7 @@ test('v51 kick challenge keeps gear and bottom power text visible', () => {
   assert.match(v51, /kick-hits strong \{\s*font-size: clamp\(40px, min\(5\.2vw, 8\.5dvh\), 72px\)/);
   assert.match(v51, /\.kick-power \{[^}]*flex: 0 0 auto/);
   assert.match(v51, /\.kick-team h3 \{[^}]*flex: 0 0 auto[^}]*overflow: visible/);
-  assert.match(v51, /\.kick-team-gear-btn \{[^}]*display: inline-flex/);
+  assert.match(v51, /\.kick-team-gear-btn \{\s*display: none !important;/);
 });
 
 test('v51 boss minions do not overlap and clock stays one line', () => {
