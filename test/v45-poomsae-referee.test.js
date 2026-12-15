@@ -161,8 +161,8 @@ test('v45 Chromium E2E: poomsae tab focus buttons, contest create fullscreen, re
       ['listen', 'ps-listen-stage', '.ps-listen-bar'],
       ['look', 'ps-look-stage', '.ps-look-start-btn'],
       ['required', 'ps-study-workspace', '.ps-bottom-bar'],
-      ['belt', 'ps-care-workspace', '.ps-care-detail .ps-detail-controls'],
-      ['dobok', 'ps-care-workspace', '.ps-care-detail .ps-detail-controls']
+      ['belt', 'ps-care-workspace', '.ps-care-bottom-bar'],
+      ['dobok', 'ps-care-workspace', '.ps-care-bottom-bar']
     ];
     for (const [tab, hostClass, controlSel] of TABS) {
       await evalJS(`document.querySelector('[data-ps-tab="${tab}"]').click()`);

@@ -510,7 +510,7 @@ function drawClassToolContent() {
               <h2 style="margin:2px 0;font-size:28px;">도장 출석 체크</h2>
               <p style="margin:0;color:#a5abbc;font-size:16px;">위에서 타임을 고른 뒤 학생 이름을 누르면 시트에 바로 기록됩니다.</p>
             </div>
-            <b id="attCountBadge" style="padding:10px 16px;border-radius:14px;background:#202032;border:1px solid #38bdf8;color:#38bdf8;font-size:20px;">출석 ${presentCount}/${names.length}명</b>
+            <span class="att-count-wrap"><button type="button" class="records-focus-btn" data-sf-open="#app #toolContent" data-suppress-game-speech aria-label="출석 체크 큰화면으로 보기">⛶ 큰화면</button><b id="attCountBadge" style="padding:10px 16px;border-radius:14px;background:#202032;border:1px solid #38bdf8;color:#38bdf8;font-size:20px;">출석 ${presentCount}/${names.length}명</b></span>
           </div>
 
           <!-- 타임 선택 바 (2시부 · 3시부 · 4시부 · 5시부 · 휴원) -->
@@ -533,7 +533,7 @@ function drawClassToolContent() {
             </div>
           </div>
 
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:10px;">
+          <div class="att-name-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:10px;">
             ${names.map(name => {
               const mark = String(s.attendance.records[name] || '').trim();
               const vis = getAttendanceVisual(mark);
@@ -785,22 +785,22 @@ function drawClassToolContent() {
       t.mode = t.mode === 'teams' ? 'teams' : 'name';
       const namesFromText = () => Array.from(new Set(t.text.split(/\r?\n/).map(name => name.trim()).filter(Boolean)));
       el.innerHTML = `
-        <section class="reference-random" aria-label="추첨·조 편성">
+        <section class="reference-random" aria-label="추첨·조편성">
           <div class="random-display">
-            <header class="random-heading"><h2>추첨·조 편성</h2><span id="randomParticipantCount">${namesFromText().length}명 참여</span></header>
-            <p class="random-cue" id="randomCue">${t.mode === 'teams' ? '함께할 팀을 공평하게 나눠요' : '오늘의 주인공은 누구일까요?'}</p>
+            <header class="random-heading"><h2>추첨·조편성</h2><span id="randomParticipantCount">${namesFromText().length}명 참여</span></header>
+            <p class="random-cue" id="randomCue">${t.mode === 'teams' ? '함께할 조를 공평하게 나눠요' : '오늘의 주인공은 누구일까요?'}</p>
             <div id="randomNameResult" class="random-name-result" role="status" aria-live="polite" ${t.mode === 'teams' ? 'hidden' : ''}>${safeText(t.drawn || '?')}</div>
             <div id="teamResult" class="random-team-result" role="status" aria-live="polite" ${t.mode === 'name' ? 'hidden' : ''}></div>
-            <p class="random-display-note">같은 명단으로 한 명 추첨과 조 편성을 사용해요.</p>
+            <p class="random-display-note">같은 명단으로 추첨과 조편성을 사용해요.</p>
           </div>
           <aside class="random-settings" aria-label="추첨 설정">
             <div class="random-mode-switch" role="group" aria-label="진행 방식">
-              <button type="button" data-random-mode="name" aria-pressed="${t.mode === 'name'}">한 명 뽑기</button>
-              <button type="button" data-random-mode="teams" aria-pressed="${t.mode === 'teams'}">팀 나누기</button>
+              <button type="button" data-random-mode="name" aria-pressed="${t.mode === 'name'}">추첨</button>
+              <button type="button" data-random-mode="teams" aria-pressed="${t.mode === 'teams'}">조편성</button>
             </div>
             <div class="random-primary-row">
-              <button type="button" id="drawOneName" ${t.mode === 'teams' ? 'hidden' : ''}>추첨!</button>
-              <button type="button" id="splitTeams" ${t.mode === 'name' ? 'hidden' : ''}>팀 나누기</button>
+              <button type="button" id="drawOneName" ${t.mode === 'teams' ? 'hidden' : ''}>추첨</button>
+              <button type="button" id="splitTeams" ${t.mode === 'name' ? 'hidden' : ''}>조편성</button>
               <button type="button" id="resetRandomName">결과 지우기</button>
             </div>
             <div class="random-team-count" ${t.mode === 'name' ? 'hidden' : ''}><label for="teamCount">나눌 팀 수</label><select id="teamCount">${[2, 3, 4].map(count => `<option value="${count}" ${Number(t.count) === count ? 'selected' : ''}>${count}팀</option>`).join('')}</select></div>
@@ -816,7 +816,7 @@ function drawClassToolContent() {
       `;
 
       const paintGroups = () => {
-        $('#teamResult').innerHTML = t.groups.length ? t.groups.map((group, index) => `<article class="team-result-card"><h3>${index + 1}팀 <small>${group.length}명</small></h3><p>${group.map(safeText).join(' · ') || '참가자 없음'}</p></article>`).join('') : '<p class="random-team-empty">팀 나누기를 누르면<br>여기에 팀이 나타나요.</p>';
+        $('#teamResult').innerHTML = t.groups.length ? t.groups.map((group, index) => `<article class="team-result-card"><h3>${index + 1}팀 <small>${group.length}명</small></h3><p>${group.map(safeText).join(' · ') || '참가자 없음'}</p></article>`).join('') : '<p class="random-team-empty">조편성을 누르면<br>여기에 조가 나타나요.</p>';
       };
       const paintCount = () => { $('#randomParticipantCount').textContent = `${namesFromText().length}명 참여`; };
       paintGroups();

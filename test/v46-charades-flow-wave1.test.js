@@ -219,8 +219,22 @@ test('v46 Wave1 Chromium E2E: 12개 활동 5단계 흐름 · 16:10/TV 16:9 안�
       await click('[data-weekday-switch="exercise"]');
       await assertSetupClean('.mw-play', '[data-sf-open="#app .mw-root"]', null, `${vp.name} 룰렛`);
       await click('[data-sf-open="#app .mw-root"]');
-      await assertStage3Tier('.mw-stage', '.sf-wheel-start-btn', `${vp.name} 룰렛`);
-      await click('.sf-wheel-start-btn', 150);
+      // 룰렛은 아래 시작 버튼 없이 중앙 돌리기 버튼만 있고, 룰렛이 크게 보인다
+      const wheelInfo = await evalJS(`(() => {
+        const wheel = document.querySelector('.mw-wheel')?.getBoundingClientRect();
+        const hub = document.querySelector('.mw-hub-spin')?.getBoundingClientRect();
+        return { focus: document.body.classList.contains('dojang-focus-mode'),
+          hasBelowStart: Boolean(document.querySelector('.sf-wheel-start-btn')),
+          wheelW: wheel ? Math.round(wheel.width) : 0,
+          hubVisible: Boolean(hub && hub.width >= 100 && hub.bottom <= innerHeight),
+          scrollW: document.documentElement.scrollWidth, innerW: innerWidth };
+      })()`);
+      assert.equal(wheelInfo.focus, true, `${vp.name} 룰렛 큰화면 진입`);
+      assert.equal(wheelInfo.hasBelowStart, false, `${vp.name} 룰렛 아래 시작 버튼 없음`);
+      assert.ok(wheelInfo.wheelW >= 460, `${vp.name} 룰렛 확대 (${wheelInfo.wheelW}px)`);
+      assert.equal(wheelInfo.hubVisible, true, `${vp.name} 룰렛 중앙 돌리기 버튼 표시`);
+      assert.ok(wheelInfo.scrollW <= wheelInfo.innerW + 2, `${vp.name} 룰렛 가로 넘침 없음`);
+      await click('.mw-hub-spin', 150);
       await click('#dojangFocusExitBtn');
 
       // (D) 왕중왕전 (시작 -> 우승 확정 결과 화면 -> 한 번 더 -> 설정으로)

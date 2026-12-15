@@ -26,11 +26,11 @@
       <div class="ts-layout">
         <div class="ts-display"><div class="ts-clock" role="timer" aria-live="off"><span class="ts-digits">00:00</span></div><p class="ts-phase" role="status" aria-live="polite"></p></div>
         <div class="ts-panel">
-          <div class="ts-options"><span class="ts-mode">◷ 기록 재기</span><label class="ts-voice"><input type="checkbox" data-ts-voice checked><span>10초마다 음성</span></label></div>
-          <div class="ts-actions"><button type="button" data-ts="toggle" class="ts-primary" data-suppress-game-speech>시작</button><button type="button" data-ts="lap" class="ts-lap" disabled>▦ 기록</button><button type="button" data-ts="finish" class="ts-finish" disabled>종료</button><button type="button" data-ts="reset" class="ts-reset">리셋</button><button type="button" data-ts="decimals" class="ts-decimals" aria-pressed="false">소수점 OFF</button></div>
-          <section class="ts-records" aria-label="도착 기록"><h3>▦ 도착 기록 <span>(1등과의 차이)</span></h3><p class="ts-empty">시작한 뒤 한 명씩 도착할 때마다 기록을 눌러요.</p><ol class="ts-laps" aria-label="도착 기록"></ol></section>
+          <div class="ts-options"><label class="ts-voice"><input type="checkbox" data-ts-voice checked><span>10초마다 음성</span></label><button type="button" data-ts="decimals" class="ts-decimals" aria-pressed="false">소수점 OFF</button></div>
+          <div class="ts-actions"><button type="button" data-ts="toggle" class="ts-primary" data-suppress-game-speech>시작</button><button type="button" data-ts="lap" class="ts-lap" disabled>▦ 기록</button><button type="button" data-ts="finish" class="ts-finish" disabled>종료</button><button type="button" data-ts="reset" class="ts-reset">리셋</button></div>
           <p class="ts-hint"><kbd>Space</kbd> 시작·정지 <span>·</span> <kbd>L</kbd> 기록 <span>·</span> <kbd>R</kbd> 리셋</p>
         </div>
+        <section class="ts-records" aria-label="도착 기록"><h3>▦ 도착 기록 <span>(1등과의 차이)</span></h3><p class="ts-empty">시작한 뒤 한 명씩 도착할 때마다 기록을 눌러요.</p><ol class="ts-laps" aria-label="도착 기록"></ol></section>
       </div>`;
     host.replaceChildren(root);
     const clock = root.querySelector('.ts-clock'), digits = root.querySelector('.ts-digits');

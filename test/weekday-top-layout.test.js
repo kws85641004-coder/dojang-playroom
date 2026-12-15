@@ -110,7 +110,10 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
     await send('Page.enable');
     await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: srv.baseUrl });
-    await delay(1000);
+    for (let i = 0; i < 100; i++) {
+      if (await evalJS(`typeof window.openClassroomDay === 'function'`)) break;
+      await delay(100);
+    }
 
     const inspectBannerAndStage = `(() => {
       const ws = document.querySelector('#app > .workspace');
@@ -207,7 +210,7 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
       assert.ok(m.mainCard.visibleH >= eq.mainCard.visibleH - 60, `Monday ${tab}: main card enlarged (${m.mainCard.visibleH} vs ${eq.mainCard.visibleH})`);
       assert.ok(m.mainStage.visibleH >= 425, `Monday ${tab}: main stage visibly enlarged (${m.mainStage.visibleH})`);
       const bottomAction = await evalJS(`(() => {
-        const el = document.querySelector('#miToggle, #msToggle, .sf-wheel-start-btn, [data-action="rope-toggle"]');
+        const el = document.querySelector('#miToggle, #msToggle, .mw-hub-spin, [data-action="rope-toggle"]');
         const r = el?.getBoundingClientRect();
         return r ? { bottom: Math.round(r.bottom), visibleH: Math.round(r.height) } : null;
       })()`);
@@ -340,6 +343,18 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
 
     await evalJS(`document.querySelector('[data-friday-choice="dodge"]').click()`);
     await delay(300);
+    // 능력피구 첫 화면은 시간 설정 + 능력 편집 세팅창, 피구 시작을 눌러야 카드가 나온다
+    const dodgeSetup = await evalJS(`(() => ({
+      hasTime: Boolean(document.querySelector('#dodgeSecInput')),
+      hasEditor: Boolean(document.querySelector('#openPowerEditorBtn')),
+      hasBegin: Boolean(document.querySelector('#dodgeBeginBtn')),
+      cardCount: document.querySelectorAll('.dp-card').length
+    }))()`);
+    assert.deepEqual(dodgeSetup, { hasTime: true, hasEditor: true, hasBegin: true, cardCount: 0 }, 'Friday dodgeball setup first');
+    await evalJS(`document.querySelector('#dodgeBeginBtn').click()`);
+    // 셔플 애니메이션(0.48s+카드별 지연)이 끝난 뒤 정지 상태 높이를 잰다
+    await delay(950);
+    assert.equal(await evalJS(`document.body.classList.contains('dojang-focus-mode')`), true, 'Friday dodgeball cards open in big screen');
     const friDodge = await evalJS(inspectBannerAndStage);
     assert.equal(friDodge.sameRow, true, 'Friday dodgeball: single-row banner');
     assert.deepEqual(friDodge.issues, [], 'Friday dodgeball: no banner overlap/clipping');
@@ -362,7 +377,7 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
 
     // Friday dodgeball active match fits ability + controls cleanly in 16:9 viewport
     const dodgeMatch = await evalJS(`(async () => {
-      [...document.querySelectorAll('#app button')].find(b => b.textContent.includes('피구 시작'))?.click();
+      document.querySelector('#dodgeStartBtn')?.click();
       await new Promise(r => setTimeout(r, 250));
       const acts = document.querySelector('#app .dodge-match-actions');
       return { actsBottom: acts ? Math.round(acts.getBoundingClientRect().bottom) : 9999 };

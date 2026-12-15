@@ -38,8 +38,8 @@ async function careChecks() {
       check(q('.ps-position').textContent === n + ' / ' + count, 'Detail navigation count');
       check(all('[data-ps-care-step][aria-pressed="true"]').length === 1, 'Exactly one selected thumbnail');
       const rect = q('.ps-care-detail').getBoundingClientRect();
-      const controls = q('.ps-care-detail .ps-detail-controls').getBoundingClientRect();
-      check(controls.bottom <= rect.bottom + 2 && controls.left >= rect.left - 2, 'Controls contained');
+      const controls = q('.ps-care-bottom-bar').getBoundingClientRect();
+      check(controls.top >= rect.bottom - 2 && controls.left >= rect.left - 2, 'Bottom prev/next bar below detail');
       check(q('.ps-care-photos').getBoundingClientRect().height >= 90, 'Large photo remains usable');
     }
     check(q('[data-ps-next]').disabled, 'Last next disabled');

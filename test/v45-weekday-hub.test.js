@@ -28,10 +28,9 @@ test('요일 허브 카탈로그와 화면 약속 스타일이 정의돼 있다'
   const css = fs.readFileSync(path.join(root, 'week.css'), 'utf8');
   const lab = fs.readFileSync(path.join(root, 'monday-lab.js'), 'utf8');
 
-  // 요일별 활동 수: 월 4 · 화 6 · 수 9 · 목 6
+  // 요일별 활동 수: 월 4 · 수 9 · 목 6 (화요일은 수업 미정이라 배너 없음)
   for (const [day, ids] of Object.entries({
     '월요일': ['interval', 'shuttle', 'exercise', 'games'],
-    '화요일': ['timer', 'stopwatch', 'dice', 'random', 'signal', 'bomb'],
     '수요일': ['basic', 'learn', 'quiz', 'listen', 'look', 'required', 'belt', 'dobok', 'contest'],
     '목요일': ['referee', 'combo', 'kick', 'boss', 'relay', 'power']
   })) {
@@ -40,14 +39,12 @@ test('요일 허브 카탈로그와 화면 약속 스타일이 정의돼 있다'
     const section = app.slice(start, app.indexOf('\n  }', start));
     for (const id of ids) assert.match(section, new RegExp(`id:'${id}'`), `${day} 활동 ${id}`);
   }
-  // 화요일 도구 목록은 dayprogram lessonUtilities와 일치하고 인터벌은 월요일 몫이다
-  assert.doesNotMatch(dayprogram, /\['interval'/, '화요일 도구 목록에 인터벌 없음');
-  for (const id of ['timer', 'stopwatch', 'dice', 'random', 'signal', 'bomb']) {
-    assert.match(dayprogram, new RegExp(`\\['${id}'`), `lessonUtilities ${id}`);
-  }
+  // 화요일은 수업 미정: 허브 카탈로그에 없고 빈 상태 안내만 렌더한다
+  assert.doesNotMatch(app, /'화요일': \{\s*kicker:/, '화요일 허브 배너 없음');
+  assert.match(app, /tuesday-empty-stage weekday-empty/, '화요일 빈 상태');
+  assert.match(app, /화요일 수업은 아직 미정이에요/, '화요일 미정 안내');
   // 기존 탭 속성 유지(기존 진입점·테스트 선택자 호환)
   assert.match(app, /legacyAttr: 'data-ml-tab'/);
-  assert.match(app, /legacyAttr: 'data-lesson-utility'/);
   assert.match(app, /legacyAttr: 'data-ps-tab'/);
   assert.match(app, /legacyAttr: 'data-thu-tab'/);
   assert.match(app, /data-poomsae-contest-toggle/);
@@ -149,17 +146,18 @@ test('월~목 허브: 배너 표시, 클릭 시 활동 화면+subbar, 허브 복
     // 16:9 TV 기준
     await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: baseUrl });
-    await delay(1000);
+    for (let i = 0; i < 100; i++) {
+      if (await evalJS(`typeof window.openClassroomDay === 'function'`)) break;
+      await delay(100);
+    }
 
     const expected = {
       '월요일': ['인터벌', '셔틀런', '운동 룰렛', '왕중왕전'],
-      '화요일': ['타이머', '스톱워치', '주사위', '추첨·조 편성', '반응 도전', '폭탄 게임'],
       '수요일': ['기본동작', '품새 배우기', '품새 퀴즈', '듣고 맞추기', '보고 맞추기', '유급자 필수 동작', '띠 묶는 법', '도복 정리 방법', '품새 대회 · QR 채점'],
       '목요일': ['심판 전광판', '발차기 콤보', '타격 챌린지', '보스 격파', '릴레이 대결', '파워 대결']
     };
     const directActivity = {
       '월요일': '.mi-clock, .ms-shuttle, .mw-root, .mg-panel',
-      '화요일': '.reference-timer, .ts-root, .mdice-layout',
       '수요일': '.ps-studio',
       '목요일': '.referee-room, .combo-room, .boss-raid-room'
     };
@@ -190,19 +188,12 @@ test('월~목 허브: 배너 표시, 클릭 시 활동 화면+subbar, 허브 복
     await click('[data-weekday-back]');
     assert.equal((await hubState()).day, '월요일', '월요일 허브 복귀');
 
-    // 화요일: 도구 배너 → 공통 도구 화면 + subbar, 도구 전환, 허브 복귀
+    // 화요일: 수업 미정 빈 상태만, 활동 배너 없음
     await evalJS(`window.openClassroomDay('화요일')`);
     await delay(350);
-    await click('[data-weekday-choice="timer"]');
-    assert.deepEqual(await activityState(), { subbarDay: '화요일', active: 'timer', backLabel: '← 화요일 활동 선택', pillCount: 6 });
-    assert.equal(await evalJS(`Boolean(document.querySelector('.reference-timer'))`), true, '타이머 화면');
-    await click('[data-weekday-switch="stopwatch"]');
-    assert.equal(await evalJS(`Boolean(document.querySelector('.ts-root'))`), true, '스톱워치로 전환');
-    await click('[data-weekday-switch="bomb"]');
-    assert.equal((await activityState()).active, 'bomb');
-    assert.equal(await evalJS(`Boolean(document.querySelector('.mg-root'))`), true, '폭탄 게임으로 전환');
-    await click('[data-weekday-back]');
-    assert.equal((await hubState()).day, '화요일', '화요일 허브 복귀');
+    assert.equal(await evalJS(`Boolean(document.querySelector('.tuesday-empty-stage'))`), true, '화요일 빈 상태 표시');
+    assert.equal(await evalJS(`document.querySelectorAll('[data-weekday-choice]').length`), 0, '화요일 활동 배너 없음');
+    assert.equal(await evalJS(`document.querySelector('.weekday-empty-card h2')?.textContent.includes('미정')`), true, '화요일 미정 안내');
 
     // 수요일: 배너 → 품새 스튜디오 + subbar(내부 탭 숨김), pill 전환, 대회, 허브 복귀
     await evalJS(`window.openClassroomDay('수요일')`);

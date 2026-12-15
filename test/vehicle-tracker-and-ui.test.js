@@ -204,7 +204,7 @@ test('Live Chromium E2E: iFirst theme, bug-fix regressions, Vehicle Tracker map,
     await cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await cdp('Page.navigate', { url: `${srv.baseUrl}/` });
     for (let i = 0; i < 100; i++) {
-      if (await evalJS('document.readyState === "complete" && !!window.DojangVehicleTracker && !!window.DojangCharades')) break;
+      if (await evalJS('document.readyState === "complete" && !!window.DojangVehicleTracker && !!window.DojangCharades && !!document.getElementById("soundToggle")')) break;
       await delay(50);
     }
     await delay(250);

@@ -327,6 +327,9 @@ test('Live Chromium E2E: all 10 classroom upgrades on tablet (1280x800) and phon
     await delay(450);
     await cdp.evalJs(`document.querySelector('[data-friday-choice="dodge"]')?.click()`);
     await delay(500);
+    // 설정 화면에서 피구 시작을 눌러야 큰화면 카드 3장이 나온다
+    await cdp.evalJs(`document.querySelector('#dodgeBeginBtn')?.click()`);
+    await delay(500);
     const dodgeBefore = await cdp.evalJs(`(() => {
       const cards = [...document.querySelectorAll('.dp-hand [data-pick-draft]')];
       return {

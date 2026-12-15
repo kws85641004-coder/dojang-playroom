@@ -101,7 +101,18 @@ function harness({ muted = false } = {}) {
   run('renderRoyFridayDodge()');
   return { window, state, root, jobs, history, utterances, effects, bells, advance, run,
     finish(text) { const cue = utterances.at(-1); assert.equal(cue.item.text, text); cue.item.onend(); },
-    click(selector) { const button = root.querySelector(selector); assert.ok(button, selector); button.onclick(); },
+    click(selector) {
+      // 새 흐름(설정 → 피구 시작 → 큰화면 카드 고르기 → 시작)을 거쳐 경기 시작까지 간다.
+      if (selector === '#dodgeStartBtn' && !state.dodgePlaying && state.dodgeStage !== 'cards') {
+        const begin = root.querySelector('#dodgeBeginBtn'); assert.ok(begin, '#dodgeBeginBtn'); begin.onclick();
+      }
+      if (selector === '#dodgeStartBtn' && !state.dodgePlaying && state.dodgeStage === 'cards' && !state.currentPowerId) {
+        const card = root.querySelectorAll('[data-pick-draft]')[0]; assert.ok(card, 'dodge card');
+        card.onclick();
+        root.querySelectorAll('[data-pick-draft]')[0].onclick();
+      }
+      const button = root.querySelector(selector); assert.ok(button, selector); button.onclick();
+    },
     get now() { return now; }
   };
 }
@@ -136,8 +147,11 @@ test('Dodge enters pause immediately, waits for ready + exactly 2s silence + sta
 });
 
 test('double starts and detached start buttons never restart preparation', () => {
-  const h = harness(), oldStart = h.root.querySelector('#dodgeStartBtn');
-  oldStart.onclick(); oldStart.onclick(); h.run('startDodgeMatch()');
+  const h = harness(), oldStart = h.root.querySelector('#dodgeBeginBtn');
+  oldStart.onclick(); oldStart.onclick();
+  const card = h.root.querySelectorAll('[data-pick-draft]')[0]; card.onclick();
+  h.root.querySelectorAll('[data-pick-draft]')[0].onclick();
+  h.run('startDodgeMatch()');
   assert.equal(h.utterances.length, 1);
   finishPreparation(h);
   h.run('startDodgeMatch()');
@@ -250,6 +264,12 @@ test('synchronous preparation completion does not leave a stale cancel schedule'
 
 test('printed cards retain flip/shuffle SFX, selection, hidden contents and admin edit hooks', () => {
   const h = harness();
+  // 첫 화면은 설정(시간+능력 편집)이고, 피구 시작을 눌러야 카드 3장이 나온다
+  assert.ok(h.root.innerHTML.includes('id="dodgeSecInput"'), 'setup shows time setting');
+  assert.ok(h.root.innerHTML.includes('id="openPowerEditorBtn"'), 'setup shows ability editor');
+  assert.equal((h.root.innerHTML.match(/is-facedown/g) || []).length, 0, 'no cards on setup screen');
+  h.root.querySelector('#dodgeBeginBtn').onclick();
+  assert.equal(h.state.dodgeStage, 'cards');
   assert.equal((h.root.innerHTML.match(/is-facedown/g) || []).length, 3);
   const card = h.root.querySelectorAll('[data-pick-draft]')[0]; card.onclick();
   assert.deepEqual(h.effects, ['cardFlip']);
@@ -266,13 +286,18 @@ test('printed cards retain flip/shuffle SFX, selection, hidden contents and admi
   h.click('#rerollThreeBtn'); assert.equal(h.effects.at(-1), 'cardShuffle');
   assert.equal((h.root.innerHTML.match(/is-shuffling"/g) || []).length, 3);
   assert.equal(h.state.currentPowerId, null);
+  // 시작은 카드를 골라야만 눌린다(자동 선택 없음)
+  h.root.querySelector('#dodgeStartBtn').onclick();
+  assert.equal(h.state.dodgePlaying, false, 'start blocked before choosing a card');
   let editor;
-  h.window.DodgePowerStore = { list: () => h.state.dodgePowers, save: cards => { h.state.dodgePowers = cards; }, reset() {} };
-  h.window.DodgeEditor = { mount: (_, options) => { editor = options; } };
-  h.click('#openPowerEditorBtn');
+  const setupHarness = harness();
+  setupHarness.window.DodgePowerStore = { list: () => setupHarness.state.dodgePowers, save: cards => { setupHarness.state.dodgePowers = cards; }, reset() {} };
+  setupHarness.window.DodgeEditor = { mount: (_, options) => { editor = options; } };
+  setupHarness.click('#openPowerEditorBtn');
   assert.equal(editor.cards.length, 3);
   editor.onSave(editor.cards);
-  assert.equal(h.state.dodgeEditorOpen, false);
+  assert.equal(setupHarness.state.dodgeEditorOpen, false);
+  assert.equal(setupHarness.state.dodgeStage, 'setup', 'editor returns to setup screen');
   const hidden = h.window.DodgeCardFace.powerCard({ name: '<secret>', desc: 'hidden' }, 0, { faceDown: true });
   assert.equal(hidden.includes('secret'), false);
   const shown = h.window.DodgeCardFace.powerCard({ name: '<name>', desc: 'line1\nline2' }, 0);
