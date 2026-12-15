@@ -763,8 +763,8 @@
   /* =========================================================
      5. 목요일 발차기 콤보 자동 넘기기
      ========================================================= */
-  const comboAuto = { enabled: false, seconds: 4, tickTimer: null, nextAt: 0 };
-  function stopComboAuto() { clearInterval(comboAuto.tickTimer); comboAuto.tickTimer = null; comboAuto.enabled = false; comboAuto.nextAt = 0; }
+  const comboAuto = { enabled: false, running: false, seconds: 4, tickTimer: null, nextAt: 0 };
+  function stopComboAuto(keepArmed) { clearInterval(comboAuto.tickTimer); comboAuto.tickTimer = null; comboAuto.running = false; if (!keepArmed) comboAuto.enabled = false; comboAuto.nextAt = 0; }
   function triggerComboDraw(room) {
     const liveRoom = room?.isConnected ? room : document.querySelector('#app .combo-room');
     if (!liveRoom) return false;
@@ -779,11 +779,10 @@
     return false;
   }
   function startComboAuto(room) {
-    stopComboAuto();
+    stopComboAuto(true);
     comboAuto.enabled = true;
+    comboAuto.running = true;
     comboAuto.nextAt = Date.now() + comboAuto.seconds * 1000;
-    const initialRoom = room?.isConnected ? room : document.querySelector('#app .combo-room');
-    if (initialRoom && !initialRoom.querySelectorAll('.combo-cards article').length) triggerComboDraw(initialRoom);
     comboAuto.tickTimer = setInterval(() => {
       const liveRoom = document.querySelector('#app .combo-room');
       if (!liveRoom) { stopComboAuto(); return; }
@@ -858,9 +857,9 @@
       toggleBtn.addEventListener('click', () => {
         if (comboAuto.enabled) {
           stopComboAuto(); toggleBtn.setAttribute('aria-pressed', 'false'); toggleBtn.textContent = '자동 넘기기: 꺼짐';
-        } else { startComboAuto(room); toggleBtn.setAttribute('aria-pressed', 'true'); toggleBtn.textContent = '자동 넘기기: 켜짐'; }
+        } else { comboAuto.enabled = true; toggleBtn.setAttribute('aria-pressed', 'true'); toggleBtn.textContent = '자동 넘기기: 켜짐'; }
       });
-      secSel.addEventListener('change', () => { comboAuto.seconds = Number(secSel.value) || 4; if (comboAuto.enabled) startComboAuto(room); });
+      secSel.addEventListener('change', () => { comboAuto.seconds = Number(secSel.value) || 4; if (comboAuto.running) startComboAuto(room); });
     }
     bar.querySelector('.ifirst-combo-meter')?.remove();
     /* 자동 넘기기·간격 칸은 뽑기 버튼 바로 아래(헤더 다음)에 둔다 */
@@ -868,8 +867,13 @@
     else if (!header && !bar.parentNode) room.appendChild(bar);
   }
   document.addEventListener('click', e => {
-    if (!e.isTrusted) return;
-    if (e.target?.closest?.('#drawComboSeqBtn')) window.playGameSound?.('whistle');
+    if (!e.isTrusted || comboAuto._programmaticClick) return;
+    if (e.target?.closest?.('#resetComboSeqBtn')) { stopComboAuto(true); return; }
+    const drawBtn = e.target?.closest?.('#drawComboSeqBtn');
+    if (!drawBtn) return;
+    window.playGameSound?.('whistle');
+    const inFocus = drawBtn.closest('.combo-room')?.getAttribute('data-dojang-focus-host') === 'true';
+    if (inFocus && comboAuto.enabled) startComboAuto(drawBtn.closest('.combo-room'));
   });
 
   /* =========================================================
@@ -1017,7 +1021,7 @@
     const onPhase = () => { if (kc.open && kc.status === 'preparing' && token === kc.prepToken) paintKickCountStage(); };
     try {
       if (typeof window.clockAudio?.prepare === 'function') {
-        kc.cancelPrep = window.clockAudio.prepare(null, {gapMs:2000,startText:'',startSound:'whistle',onPhase,onStart:begin});
+        kc.cancelPrep = window.clockAudio.prepare(null, {gapMs:2000,startText:'',startSound:'',onPhase,onStart:begin});
       } else {
         const timer = setTimeout(begin, 3000);
         kc.cancelPrep = () => clearTimeout(timer);
@@ -1631,6 +1635,7 @@
     focusState.missingTimer = null;
     const prevHost = document.querySelector('[data-dojang-focus-host="true"]');
     focusState.selector = '';
+    stopComboAuto(true);
     clearFocusHostAttr();
     document.body?.classList.remove('dojang-focus-mode');
     document.getElementById('dojangFocusExitBtn')?.remove();
@@ -1691,8 +1696,8 @@
   }
   function isFocusExitButton(btn) {
     if (!btn) return false;
-    return btn.matches('#resetRoundTimerBtn, #resetComboSeqBtn, [data-kc-reset], #kickResetBtn, [data-boss-reset], [data-relay-reset], [data-pb-reset], #dodgeStopMatchBtn, [data-mi-mode], [data-wheel-kind], [data-reference-tool], [data-back], [data-open-day], [data-lesson-utility], [data-equipment], [data-nav], [data-home], [data-switch-day], [data-thu-tab], [data-ml-tab], [data-ps-tab], [data-poomsae-contest-toggle], [data-go], [data-weekday-choice], [data-weekday-switch], [data-weekday-back]')
-      || (btn.matches('.ps-listen-btn') && (btn.textContent || '').includes('초기화'));
+    return btn.matches('#dodgeStopMatchBtn, [data-mi-mode], [data-wheel-kind], [data-reference-tool], [data-back], [data-open-day], [data-lesson-utility], [data-equipment], [data-nav], [data-home], [data-switch-day], [data-thu-tab], [data-ml-tab], [data-ps-tab], [data-poomsae-contest-toggle], [data-go], [data-weekday-choice], [data-weekday-switch], [data-weekday-back]')
+;
   }
 
   document.addEventListener('click', e => {

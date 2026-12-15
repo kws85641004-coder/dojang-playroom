@@ -28,6 +28,7 @@
     let timeLimitSec = 60; // 0 = 무제한
     let status = 'idle'; // idle | preparing | running | finished
     let showQr = false;
+    let slotCount = 4; // 활성 팀 수(추가 가능, 최대 18). 큰화면 칸은 6x3 18칸 고정
 
     // Best-hit mode state
     let recordPower = 0;
@@ -216,9 +217,9 @@
     function teamCardsHtml() {
       const cards = getTeamCards();
       if (!cards.length) {
-        return Array.from({ length: 4 }, (_, i) => `
-          <div class="pb-team-card is-ghost">
-            <div class="pb-card-head"><strong>${i + 1}팀</strong><span class="pb-card-rank">연결 대기</span></div>
+        return Array.from({ length: 18 }, (_, i) => `
+          <div class="pb-team-card is-ghost ${i >= slotCount ? 'is-inactive-slot' : ''}">
+            <div class="pb-card-head"><strong>${i + 1}팀</strong><span class="pb-card-rank">${i >= slotCount ? '팀 추가 대기' : '연결 대기'}</span></div>
             <div class="pb-card-num-row"><strong class="pb-card-num">0</strong><span>/ ${MAX_POWER}</span></div>
             <div class="pb-card-gauge"><div class="pb-card-gauge-fill" style="--pb-w:0%"></div></div>
             <div class="pb-card-grade">📱 QR로 연결하면 여기에 측정 화면이 떠요</div>
@@ -226,16 +227,21 @@
           </div>
         `).join('');
       }
-      return cards.map(card => {
+      const filled = [...cards];
+      for (let t = 1; filled.length < 18 && t <= 18; t++) {
+        if (!filled.some(c => c.team === t)) filled.push({ key: 'ghost-' + t, team: t, label: t + '팀', best: 0, last: 0, hits: 0, total: 0, connected: false, ghost: true });
+      }
+      filled.sort((a, b) => (a.team || 999) - (b.team || 999));
+      return filled.slice(0, 18).map(card => {
         const grade = getPowerGrade(card.last || 0);
         const side = card.team ? (card.team % 2 === 1 ? 'blue' : 'red') : 'none';
         const pct = Math.min(100, ((card.last || 0) / MAX_POWER) * 100);
         const medal = card.rank === 1 ? '👑 1위' : card.rank === 2 ? '🥈 2위' : card.rank === 3 ? '🥉 3위' : card.rank ? `${card.rank}위` : '측정 전';
         return `
-          <div class="pb-team-card is-${side} ${card.rank === 1 ? 'is-leader' : ''} ${card.key === lastHitKey ? 'is-last-hit' : ''}" data-pb-card="${esc(card.key)}" style="--pb-card-color:${grade.color}">
+          <div class="pb-team-card is-${side} ${card.ghost ? 'is-ghost' : ''} ${card.ghost && card.team > slotCount ? 'is-inactive-slot' : ''} ${card.rank === 1 ? 'is-leader' : ''} ${card.key === lastHitKey ? 'is-last-hit' : ''}" data-pb-card="${esc(card.key)}" style="--pb-card-color:${grade.color}">
             <div class="pb-card-head">
               <strong>${card.team ? (side === 'blue' ? '🔵' : '🔴') : '⚡'} ${esc(card.label)}</strong>
-              <span class="pb-card-rank">${medal}</span>
+              <span class="pb-card-rank">${card.ghost ? (card.team > slotCount ? '팀 추가 대기' : '연결 대기') : medal}</span>
             </div>
             <div class="pb-card-num-row">
               <strong class="pb-card-num">${card.last || 0}</strong><span>/ ${MAX_POWER}</span>
@@ -251,7 +257,7 @@
 
     function teamGridClass() {
       const count = getTeamCards().length;
-      return count > 8 ? 'is-many' : count <= 4 ? 'is-few' : '';
+      return 'is-fixed18';
     }
 
     // 종료 후 최종 순위표
@@ -295,7 +301,7 @@
         grid.innerHTML = teamCardsHtml();
       }
       const countEl = host.querySelector('[data-pb-team-count]');
-      if (countEl) countEl.textContent = `${getTeamCards().length}팀 측정 화면`;
+      if (countEl) countEl.textContent = `${slotCount}팀 활성 · 18칸 고정`;
     }
 
     function paintLive(heavyHit, isNewRecord) {
@@ -534,7 +540,7 @@
               <div class="pb-teams-panel">
                 <div class="pb-teams-head">
                   <span>📟 팀별 측정 화면</span>
-                  <small data-pb-team-count>${getTeamCards().length}팀 측정 화면</small>
+                  <small data-pb-team-count>${slotCount}팀 활성 · 18칸 고정</small>
                 </div>
                 <div class="pb-team-grid ${teamGridClass()}" data-pb-team-grid>
                   ${teamCardsHtml()}
@@ -561,6 +567,12 @@
             </div>
 
             <div class="pb-settings-row">
+              <div class="pb-setting-group">
+                <span>팀 수</span>
+                <button type="button" class="pb-chip" data-pb-team-dec ${locked || slotCount <= 1 ? 'disabled' : ''}>− 팀 줄이기</button>
+                <strong data-pb-slot-count>${slotCount}팀</strong>
+                <button type="button" class="pb-chip" data-pb-team-add ${locked || slotCount >= 18 ? 'disabled' : ''}>+ 팀 추가</button>
+              </div>
               <div class="pb-setting-group">
                 <span>대결 방식</span>
                 <button type="button" class="pb-chip ${mode === 'best' ? 'is-on' : ''}" data-pb-mode="best" ${locked ? 'disabled' : ''}>👑 단발 최고 파워전</button>
@@ -592,12 +604,14 @@
           if (which === 'blue') registerPowerHit(simPower, '🔵 청팀(테스트)', 1);
           else if (which === 'red') registerPowerHit(simPower, '🔴 홍팀(테스트)', 2);
           else {
-            const teamNo = 1 + Math.floor(Math.random() * 4);
+            const teamNo = 1 + Math.floor(Math.random() * Math.max(1, slotCount));
             registerPowerHit(simPower, `${teamNo}팀(테스트)`, teamNo);
           }
         });
       });
 
+      host.querySelector('[data-pb-team-add]')?.addEventListener('click', () => { if (!locked && slotCount < 18) { slotCount += 1; render(); } });
+      host.querySelector('[data-pb-team-dec]')?.addEventListener('click', () => { if (!locked && slotCount > 1) { slotCount -= 1; render(); } });
       host.querySelectorAll('[data-pb-mode]').forEach(btn => {
         btn.addEventListener('click', () => {
           if (locked) return;
