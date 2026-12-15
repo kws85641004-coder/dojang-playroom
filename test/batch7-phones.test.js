@@ -93,13 +93,13 @@ function appHarness(extra = {}) {
   const state = { joinCode: 'COURT7', joinMode: 'kick', joined: true, personId: 'person7', participantToken: 'private-participant', refereeCredential: 'private-referee', refereeToken: 'private-invite', refereeInviteToken: 'private-invite', joinCourt: 7, kickCfg: { locked: true }, kickBoard: { running: false }, measured: true, pendingScore: {}, scoreRetry: 2, participantHeartbeat: 3, refereeClockHandle: 4 };
   const storage = new Map([['dojang-kick-token:COURT7', 'private-participant'], ['dojang-kick-id:COURT7', 'person7'], ['dojang-referee:COURT7:7', 'private-referee']]);
   const calls = { fetches: [], close: 0, stream: 0, motion: 0, orientation: 0, wake: 0, intervals: [], timeouts: [], history: [] };
-  const joinScreen = { innerHTML: '', querySelector: () => null }, notice = { textContent: '' };
+  const joinScreen = { innerHTML: '', querySelector: () => null, classList: { add() {}, remove() {} } }, notice = { textContent: '' };
   const window = { close: () => calls.close++, DojangPhoneOrientation: { stop: () => calls.orientation++, paint() {}, start() {}, isActive: () => !state.phoneEnded } };
   const bodyClasses = new Set();
   const context = vm.createContext({
     state, window, joinScreen, navigator: {}, Blob, URLSearchParams, screenWake: { message: '화면 유지' },
     location: { pathname: '/join', href: 'https://dojang.example/join?mode=kick' },
-    document: { body: { classList: { toggle: (name, force) => { if (force) bodyClasses.add(name); else bodyClasses.delete(name); }, contains: name => bodyClasses.has(name) } } },
+    document: { documentElement: { classList: { add() {} } }, querySelector: () => ({ classList: { add() {}, remove() {} } }), body: { classList: { toggle: (name, force) => { if (force) bodyClasses.add(name); else bodyClasses.delete(name); }, contains: name => bodyClasses.has(name) } } },
     history: { replaceState: (_, __, route) => calls.history.push(route), pushState() {} },
     sessionStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) },
     fetch: async (url, options) => { calls.fetches.push({ url, options }); return { ok: true }; },
@@ -111,7 +111,7 @@ function appHarness(extra = {}) {
     updateJoinKickUiStatus() {}, paintWakeStatus() {}, paintPhoneSensorSettings() {},
     ...extra
   });
-  vm.runInContext(['syncKickPhoneLockClass', 'drawJoin', 'endPhoneSession', 'releasePhoneConnection', 'leavePhoneSession'].map(extract).join('\n'), context);
+  vm.runInContext(['syncKickPhoneLockClass', 'drawJoin', 'endPhoneSession', 'releasePhoneConnection', 'leavePhoneSession', 'exitPhoneToHome'].map(extract).join('\n'), context);
   return { context, state, storage, calls, joinScreen, notice, bodyClasses };
 }
 
@@ -148,7 +148,7 @@ test('leave is genuine local teardown for prejoin, active, and already-ended pho
     assert.equal(h.state.kickCfg.locked, false); assert.equal(h.state.measured, false); assert.equal(h.state.pendingScore, null);
     assert.equal(h.calls.stream, 1); assert.equal(h.calls.motion, 1); assert.equal(h.calls.orientation, 1);
     assert.deepEqual(h.calls.intervals, [4, 3]); assert.deepEqual(h.calls.timeouts, [2]); assert.equal(h.storage.size, 0);
-    assert.deepEqual(h.calls.history, ['/join']); assert.equal(h.state.refereeCredential, ''); assert.equal(h.state.refereeInviteToken, '');
+    assert.deepEqual(h.calls.history, ['/join?left=1']); assert.equal(h.state.refereeCredential, ''); assert.equal(h.state.refereeInviteToken, '');
     assert.match(h.joinScreen.innerHTML, /나갔어요/); assert.doesNotMatch(h.joinScreen.innerHTML, /도장 홈으로|private-|COURT7/); assert.match(h.joinScreen.innerHTML, /다시 접속/); assert.match(h.joinScreen.innerHTML, /나가기/);
     const previous = h.calls.fetches.length; h.context.leavePhoneSession(); assert.equal(h.calls.fetches.length, previous);
     if (mode === 'referee') {
@@ -241,7 +241,7 @@ test('poomsae leave aborts pending polling and wake lock, clears local judge dat
   click({ target: { closest: () => ({ disabled: false, dataset: { action: 'leave' } }) } });
   h.finish(); await ui.ready; await tick();
   assert.equal(h.requests[0].options.signal.aborted, true); assert.equal(h.timers.size, 0);
-  assert.equal(h.calls.stop, 1); assert.equal(h.calls.releases, 1); assert.deepEqual(h.calls.history, ['/join']);
+  assert.equal(h.calls.stop, 1); assert.equal(h.calls.releases, 1); assert.deepEqual(h.calls.history, ['/join?left=1']);
   assert.equal(Object.keys(h.docHandlers).length, 0); assert.equal(Object.keys(h.handlers).length, 0);
   visibility(); await ui.refresh(); click({ target: { closest: () => ({ disabled: false, dataset: { action: 'reconnect' } }) } });
   assert.equal(h.requests.length, 1); assert.match(h.host.innerHTML, /나갔어요/); assert.doesNotMatch(h.host.innerHTML, /private-judge|다시 접속|정확성/);

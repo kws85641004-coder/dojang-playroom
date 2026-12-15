@@ -178,7 +178,7 @@
         window.playGameSound?.('bombBoom');
         window.triggerGameFx?.('levelup', host.querySelector('.boss-arena'), { label: `👑 ${currentBoss().name} 등장!!`, color: '#a855f7' });
         feed.unshift({ text: `👑 부하 전멸! ${currentBoss().name} 등장!`, superCrit: true });
-        if (feed.length > 5) feed.pop();
+        if (feed.length > 20) feed.length = 20;
         paintLiveStats();
         return true;
       }
@@ -193,7 +193,7 @@
       blockedHits += 1;
       const key = actorName || (teamNum ? `${teamNum}팀` : '사범님');
       feed.unshift({ text: `🛡️ ${key} 튕겨냄! (${power} < ${minPower})`, blocked: true });
-      if (feed.length > 5) feed.pop();
+      if (feed.length > 20) feed.length = 20;
       window.playGameSound?.('wrong');
       paintLiveStats();
       spawnFloatingDamage(`🛡️ 막힘! (${power})`, 'blocked');
@@ -222,7 +222,7 @@
           ? `${isCrit ? '💥 강타 크리티컬!' : '⚡ 방어막 관통!'} (파워 ${powerVal})`
           : (isCrit ? '크리티컬!' : '타격!');
       feed.unshift({ text: `${key} ${labelTag} -${amount}`, crit: isCrit, superCrit: isSuper });
-      if (feed.length > 5) feed.pop();
+      if (feed.length > 20) feed.length = 20;
 
       const pct = stagePct();
       if (hp <= 0) {
