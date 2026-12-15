@@ -110,7 +110,10 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
     await send('Page.enable');
     await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: srv.baseUrl });
-    await delay(1000);
+    for (let i = 0; i < 100; i++) {
+      if (await evalJS(`typeof window.openClassroomDay === 'function'`)) break;
+      await delay(100);
+    }
 
     const inspectBannerAndStage = `(() => {
       const ws = document.querySelector('#app > .workspace');
@@ -349,7 +352,8 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
     }))()`);
     assert.deepEqual(dodgeSetup, { hasTime: true, hasEditor: true, hasBegin: true, cardCount: 0 }, 'Friday dodgeball setup first');
     await evalJS(`document.querySelector('#dodgeBeginBtn').click()`);
-    await delay(350);
+    // 셔플 애니메이션(0.48s+카드별 지연)이 끝난 뒤 정지 상태 높이를 잰다
+    await delay(950);
     assert.equal(await evalJS(`document.body.classList.contains('dojang-focus-mode')`), true, 'Friday dodgeball cards open in big screen');
     const friDodge = await evalJS(inspectBannerAndStage);
     assert.equal(friDodge.sameRow, true, 'Friday dodgeball: single-row banner');

@@ -86,7 +86,10 @@ test('result popup long title fits tablet landscape/portrait and TV widths (layo
     for (const [w, h, label] of [[1280, 720, 'TV 16:9'], [1180, 820, 'tablet landscape'], [820, 1180, 'tablet portrait']]) {
       await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
       await send('Page.navigate', { url: baseUrl });
-      await delay(900);
+      for (let i = 0; i < 100; i++) {
+        if (await evalJS(`typeof window.openClassroomDay === 'function'`)) break;
+        await delay(100);
+      }
       await evalJS(`window.openClassroomDay('월요일')`);
       await delay(300);
       await evalJS(`document.querySelector('[data-ml-tab="shuttle"]').click()`);
@@ -128,7 +131,10 @@ test('result popup long title fits tablet landscape/portrait and TV widths (layo
     // 인터벌 시작 버튼: 준비 단계를 거쳐 운동으로 진행돼야 한다.
     await send('Emulation.setDeviceMetricsOverride', { width: 1180, height: 820, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: baseUrl });
-    await delay(900);
+    for (let i = 0; i < 100; i++) {
+      if (await evalJS(`typeof window.openClassroomDay === 'function'`)) break;
+      await delay(100);
+    }
     await evalJS(`window.openClassroomDay('월요일')`);
     await delay(300);
     await evalJS(`document.querySelector('[data-ml-tab="interval"]').click()`);

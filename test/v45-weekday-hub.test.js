@@ -146,7 +146,10 @@ test('월~목 허브: 배너 표시, 클릭 시 활동 화면+subbar, 허브 복
     // 16:9 TV 기준
     await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: baseUrl });
-    await delay(1000);
+    for (let i = 0; i < 100; i++) {
+      if (await evalJS(`typeof window.openClassroomDay === 'function'`)) break;
+      await delay(100);
+    }
 
     const expected = {
       '월요일': ['인터벌', '셔틀런', '운동 룰렛', '왕중왕전'],
