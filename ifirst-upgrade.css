@@ -9244,3 +9244,158 @@ body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus
 body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-actions .boss-btn {
   width: 100% !important; min-height: 60px !important; font-size: clamp(18px, 1.8vw, 24px) !important; white-space: normal !important;
 }
+
+/* === v51: 타격 아래 텍스트·설정 아이콘 / 보스 부하 겹침 / 파워 큰화면 재배치 === */
+/* 타격 챌린지: 가운데 숫자 축소, 아래 최고 파워까지 한 화면에 */
+body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-focus-host="true"] .kick-team {
+  overflow: hidden !important; gap: 2px !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-focus-host="true"] .kick-hits {
+  min-height: 0 !important; padding: 0 !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-focus-host="true"] .kick-hits strong {
+  font-size: clamp(40px, min(5.2vw, 8.5dvh), 72px) !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-focus-host="true"] .kick-power {
+  flex: 0 0 auto !important; display: flex !important; justify-content: space-between !important;
+  font-size: clamp(13px, 1.3vw, 17px) !important; line-height: 1.25 !important; white-space: nowrap !important;
+}
+/* 연결돼도 팀 이름+⚙️가 사라지지 않게: 제목은 줄지 않고 버튼들을 압축 */
+body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-focus-host="true"] .kick-team header {
+  flex-wrap: nowrap !important; gap: 4px !important; min-width: 0 !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-focus-host="true"] .kick-team h3 {
+  flex: 0 0 auto !important; overflow: visible !important; text-overflow: clip !important;
+  font-size: clamp(15px, 1.5vw, 19px) !important; white-space: nowrap !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-focus-host="true"] .kick-team-gear-btn {
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  min-width: 30px !important; min-height: 28px !important; padding: 1px 4px !important; font-size: 14px !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-focus-host="true"] .kick-team-btns {
+  flex: 1 1 auto !important; justify-content: flex-end !important; min-width: 0 !important; gap: 3px !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-focus-host="true"] .kick-conn-pill {
+  padding: 2px 7px !important; font-size: 12px !important; white-space: nowrap !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-focus-host="true"] :is(.kick-team-reconnect-btn, .kick-team-leave-btn) {
+  min-height: 28px !important; padding: 2px 7px !important; font-size: 12px !important; white-space: nowrap !important;
+}
+
+/* 보스 부하 단계: 부하 겹침 방지, 시간 1줄, 이름/괄호 위아래, 오른쪽 축소 재배치 */
+body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-arena {
+  grid-template-columns: minmax(210px, 270px) minmax(0, 1fr) minmax(220px, 300px) !important;
+  gap: 10px 14px !important; padding: 14px 16px !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-clock {
+  font-size: clamp(38px, min(4.6vw, 7.5dvh), 62px) !important; white-space: nowrap !important; line-height: 1.05 !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-phase-badge {
+  font-size: clamp(14px, 1.4vw, 18px) !important; line-height: 1.35 !important; padding: 6px 12px !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-hp-head strong {
+  font-size: clamp(20px, 2vw, 30px) !important; line-height: 1.25 !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-hp-head strong small {
+  display: block !important; font-size: 0.62em !important; margin-top: 2px !important; white-space: nowrap !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-hp-head span {
+  font-size: clamp(14px, 1.4vw, 18px) !important; white-space: nowrap !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-minions.is-minion-stage {
+  padding: 2% 3% !important; gap: 4px !important; overflow: hidden !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-minions.is-minion-stage .boss-minion {
+  width: 100% !important; height: 100% !important; min-width: 0 !important; min-height: 0 !important; overflow: hidden !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-minions.is-minion-stage .boss-minion-face {
+  font-size: clamp(52px, min(7.5vw, 13dvh), 112px) !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-minions.is-boss-stage .boss-minion-face {
+  font-size: clamp(44px, min(5.5vw, 9.5dvh), 84px) !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] :is(.boss-desc, .boss-result-banner) {
+  margin-top: 48px !important; font-size: clamp(15px, 1.5vw, 20px) !important; line-height: 1.4 !important;
+  padding: 12px 14px !important; max-width: 100% !important; box-sizing: border-box !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-bottom-row {
+  gap: 10px !important; min-width: 0 !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-feed {
+  font-size: clamp(13px, 1.3vw, 16px) !important; line-height: 1.35 !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-actions .boss-btn {
+  min-height: 50px !important; font-size: clamp(16px, 1.6vw, 21px) !important; padding: 8px 10px !important;
+}
+
+/* 파워 대결 큰화면: 외곽 칸 삭제, 버튼 상단 이동, 측정 칸 확대·숫자 축소 중앙 */
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-room {
+  display: flex !important; flex-direction: column !important; height: 100% !important; min-height: 0 !important; gap: 8px !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-controls {
+  order: -1 !important; flex: 0 0 auto !important; padding: 0 132px 0 0 !important;
+  background: none !important; border: 0 !important; box-shadow: none !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-action-row {
+  display: flex !important; gap: 8px !important; flex-wrap: nowrap !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-action-row .pb-btn {
+  min-height: 44px !important; padding: 8px 18px !important; font-size: clamp(15px, 1.5vw, 19px) !important; white-space: nowrap !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-stage {
+  flex: 1 1 auto !important; min-height: 0 !important; border: 0 !important; background: none !important;
+  box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; gap: 8px !important; overflow: hidden !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-top-bar {
+  flex: 0 0 auto !important; padding-right: 0 !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-clock {
+  font-size: clamp(34px, min(4vw, 6.5dvh), 52px) !important; line-height: 1 !important; white-space: nowrap !important;
+}
+/* 단발: 측정 스트립은 얇게, 합산전: 강하게 한 방 열 전체 삭제 */
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-stage[data-mode="best"] .pb-meter-hero {
+  flex: 0 0 auto !important; padding: 2px 8px !important; gap: 10px !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-stage[data-mode="best"] .pb-meter-num {
+  font-size: clamp(30px, min(3.6vw, 5.5dvh), 46px) !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-stage[data-mode="team"] .pb-meter-hero {
+  display: none !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-clash-panel {
+  flex: 0 0 auto !important; padding: 8px 14px !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-clash-side strong {
+  font-size: clamp(30px, min(3.8vw, 6dvh), 48px) !important; line-height: 1.05 !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-teams-panel {
+  flex: 1 1 auto !important; min-height: 0 !important; display: flex !important; flex-direction: column !important;
+  background: none !important; border: 0 !important; padding: 0 !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-teams-head {
+  flex: 0 0 auto !important; padding: 0 2px 6px !important; font-size: clamp(14px, 1.4vw, 18px) !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-team-grid {
+  flex: 1 1 auto !important; min-height: 0 !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-team-card {
+  display: flex !important; flex-direction: column !important; justify-content: center !important;
+  align-items: stretch !important; gap: 3px !important; padding: 8px 12px !important; overflow: hidden !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-card-head strong {
+  font-size: clamp(14px, 1.4vw, 18px) !important; overflow: visible !important; text-overflow: clip !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-card-num-row {
+  flex: 1 1 auto !important; min-height: 0 !important; display: flex !important;
+  align-items: center !important; justify-content: center !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-card-num {
+  font-size: clamp(30px, min(3.8vw, 6.5dvh), 52px) !important; line-height: 1 !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] :is(.pb-card-grade, .pb-card-foot) {
+  text-align: center !important; font-size: clamp(12px, 1.2vw, 15px) !important; line-height: 1.3 !important; white-space: nowrap !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-log {
+  flex: 0 0 auto !important; min-height: 0 !important; padding: 2px 4px !important;
+  font-size: clamp(12px, 1.2vw, 15px) !important;
+}
