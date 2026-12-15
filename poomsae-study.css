@@ -439,3 +439,28 @@ html body.dojang-focus-mode #app .ps-studio .ps-care-workspace[data-dojang-focus
     width: 104px !important;
   }
 }
+
+/* === v48: 띠·도복 버튼 아래 좌우 작게, 캡션 좌우, 퀴즈 여백, 큰화면 버튼 자리 === */
+html body .ps-studio .ps-heading:has(.ps-focus-btn){display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+html body .ps-studio .ps-heading .ps-focus-btn{margin-left:auto;flex:0 0 118px;width:118px;height:40px;min-height:40px;padding:6px 8px;font-size:15px;font-weight:900;white-space:nowrap;border-radius:11px;background:linear-gradient(135deg,#0ea5e9,#0369a1);border:1.5px solid #7dd3fc;color:#fff}
+html body .ps-studio .ps-study-top-right{display:flex;align-items:center;gap:8px}
+html body .ps-studio .ps-study-top-right .ps-focus-btn{flex:0 0 118px;width:118px;height:40px;min-height:40px;padding:6px 8px;font-size:15px;font-weight:900;white-space:nowrap;border-radius:11px;background:linear-gradient(135deg,#0ea5e9,#0369a1);border:1.5px solid #7dd3fc;color:#fff}
+html body .ps-studio .ps-care-workspace{order:0}
+html body .ps-studio .ps-care-detail{order:1}
+html body .ps-studio .ps-care-bottom-bar{order:2;grid-template-columns:104px minmax(0,1fr) 104px!important}
+html body .ps-studio .ps-care-bottom-bar .ps-nav-side{width:104px!important;height:56px!important;min-height:56px!important;max-height:56px!important;font-size:15px!important;padding:6px 4px!important}
+html body .ps-studio .ps-care-caption{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);align-items:center;column-gap:18px;text-align:left!important}
+html body .ps-studio .ps-care-caption h3{grid-column:1;text-align:left}
+html body .ps-studio .ps-care-caption p{grid-column:2;margin:0!important;text-align:left}
+html body .ps-studio .ps-care-caption .ps-position{grid-column:1}
+html body.dojang-focus-mode #app .ps-studio .ps-care-workspace[data-dojang-focus-host="true"] .ps-care-bottom-bar{grid-template-columns:132px minmax(0,1fr) 132px!important;width:100%!important;margin-inline:0!important}
+html body.dojang-focus-mode #app .ps-studio .ps-care-workspace[data-dojang-focus-host="true"] .ps-care-bottom-bar .ps-nav-prev{grid-column:1;justify-self:start}
+html body.dojang-focus-mode #app .ps-studio .ps-care-workspace[data-dojang-focus-host="true"] .ps-care-bottom-bar .ps-nav-next{grid-column:3;justify-self:end}
+html body.dojang-focus-mode #app .ps-studio .ps-care-workspace[data-dojang-focus-host="true"] .ps-care-bottom-bar .ps-nav-side{width:132px!important;height:52px!important;min-height:52px!important;max-height:52px!important;font-size:16px!important}
+html body.dojang-focus-mode #app .ps-studio .ps-care-workspace[data-dojang-focus-host="true"] .ps-care-detail{flex:1 1 auto!important;min-height:0!important}
+html body.dojang-focus-mode #app .ps-studio .ps-care-workspace[data-dojang-focus-host="true"] .ps-care-photos{flex:1 1 auto!important;min-height:0!important}
+/* 품새 퀴즈·듣고 맞추기 큰화면: 위 빈 공간 없이 카드·선택지 확대 */
+html body.dojang-focus-mode #app .ps-studio :is(.ps-quiz-stage,.ps-listen-stage)[data-dojang-focus-host="true"]{justify-content:flex-start!important;gap:10px!important;padding-top:calc(56px + var(--tv-safe-y,0px))!important}
+html body.dojang-focus-mode #app .ps-studio .ps-quiz-stage[data-dojang-focus-host="true"] .ps-quiz-card{flex:1 1 auto!important;width:100%!important}
+html body.dojang-focus-mode #app .ps-studio .ps-listen-stage[data-dojang-focus-host="true"] .ps-listen-choices{flex:1 1 auto!important;width:100%!important;max-width:none!important;align-content:stretch!important}
+html body.dojang-focus-mode #app .ps-studio .ps-listen-stage[data-dojang-focus-host="true"] .ps-listen-choice{min-height:0!important;height:100%!important;font-size:clamp(30px,min(4vw,7dvh),56px)!important}

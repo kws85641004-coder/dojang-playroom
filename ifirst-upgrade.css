@@ -9002,3 +9002,107 @@ body.dojang-focus-mode #app .at-root[data-dojang-focus-host="true"] .at-review {
   min-height: 0 !important;
   overflow-y: auto !important;
 }
+
+/* === v48: 목요일 6개 화면 전환 + 심판/퀴즈 여백 + 추첨 중앙 + 주사위 저장 === */
+/* 목요일 설정 화면: 핵심 스테이지 숨기고 설정+화면 전환만 */
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-thu="kickcount"] .ifirst-kc-stage,
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-thu="power"] :is(.pb-stage, .pb-action-row),
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-thu="relay"] .relay-stadium > :not(.relay-settings-bar),
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-thu="boss"] .boss-arena,
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-thu="challenge"] :is(.kick-teams, .kick-clock-center, .kick-actions),
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-thu="combo"] :is(.combo-cards, .combo-head-actions) {
+  display: none !important;
+}
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-thu] > .sf-thu-switch-wrap {
+  width: 100% !important; margin-top: 12px !important;
+}
+/* 목요일 큰화면: 헤더·설정·전환 버튼 제거, 핵심만 크게 */
+body.dojang-focus-mode #app[data-context] [data-sf-thu][data-dojang-focus-host="true"] {
+  justify-content: flex-start !important; gap: 10px !important; overflow: hidden !important;
+  padding: max(14px, var(--tv-safe-y, 20px)) 24px max(14px, var(--tv-safe-y, 20px)) !important;
+}
+body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] [data-sf-thu][data-dojang-focus-host="true"] {
+  padding: 16px 24px !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu][data-dojang-focus-host="true"] > .sf-thu-switch-wrap,
+body.dojang-focus-mode #app[data-context] [data-sf-thu="kickcount"][data-dojang-focus-host="true"] :is(.ifirst-preset-panel, .ifirst-kc-config),
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] :is(.pb-head, .pb-qr-banner, .pb-settings-row),
+body.dojang-focus-mode #app[data-context] [data-sf-thu="relay"][data-dojang-focus-host="true"] :is(.relay-head, .relay-qr-banner, .relay-settings-bar),
+body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] :is(.boss-raid-head, .boss-qr-banner, .boss-roster-panel),
+body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-focus-host="true"] :is(.sport-heading, .kick-qr, .kick-sensor-drawer, .kick-presets),
+body.dojang-focus-mode #app[data-context] [data-sf-thu="combo"][data-dojang-focus-host="true"] :is(.combo-edit, .ifirst-combo-autobar) {
+  display: none !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu][data-dojang-focus-host="true"] :is(.ifirst-kc-stage, .pb-stage, .relay-stadium, .boss-arena, .kick-teams, .combo-cards) {
+  flex: 1 1 auto !important; min-height: 0 !important; width: 100% !important; max-width: none !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="kickcount"][data-dojang-focus-host="true"] .ifirst-kc-stage {
+  display: flex !important; flex-direction: column !important; justify-content: center !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-focus-host="true"] .kick-clock-bar {
+  flex: 0 0 auto !important; width: 100% !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="combo"][data-dojang-focus-host="true"] .combo-cards {
+  display: flex !important; align-items: stretch !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="combo"][data-dojang-focus-host="true"] .combo-arcade-card {
+  flex: 1 1 0 !important; height: auto !important; min-height: 0 !important;
+  display: flex !important; align-items: center !important; justify-content: center !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="combo"][data-dojang-focus-host="true"] .combo-empty-hint {
+  margin: auto !important; font-size: clamp(28px, min(4vw, 7dvh), 52px) !important; text-align: center !important;
+}
+/* 심판 전광판 큰화면: 상하 여백 축소, 타이머·칸·점수 확대, 나가기 겹침 방지 */
+body.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] {
+  justify-content: flex-start !important; gap: 8px !important;
+  padding: calc(56px + var(--tv-safe-y, 0px)) 18px max(12px, var(--tv-safe-y, 16px)) !important;
+}
+body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] {
+  padding: 58px 18px 22px !important;
+}
+body.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] .round-console {
+  flex: 0 0 auto !important; padding-right: 128px !important;
+}
+body.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] .round-clock {
+  font-size: clamp(56px, min(8vw, 13dvh), 110px) !important; line-height: 1 !important;
+}
+body.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] .arena-toolbar {
+  flex: 0 0 auto !important; padding-right: 0 !important;
+}
+body.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] .arena-toolbar #refereeFocusBtn {
+  display: none !important;
+}
+body.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] .arena-stage {
+  flex: 1 1 auto !important; min-height: 0 !important; justify-content: stretch !important;
+}
+body.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] .arena-grid {
+  flex: 1 1 auto !important; height: 100% !important; min-height: 0 !important;
+}
+body.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] .arena-grid > * {
+  min-height: 0 !important; height: 100% !important;
+}
+/* 추첨·조편성 큰화면: 숨김 결과는 확실히 숨기고 물음표·안내를 중앙에 */
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="random"][data-dojang-focus-host="true"] :is(#randomNameResult, #teamResult)[hidden] {
+  display: none !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="random"][data-dojang-focus-host="true"] .random-display {
+  justify-content: center !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="random"][data-dojang-focus-host="true"] :is(#randomNameResult, #teamResult):not([hidden]) {
+  flex: 0 1 auto !important; margin-block: auto !important;
+  display: flex !important; align-items: center !important; justify-content: center !important; text-align: center !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-wave1="random"][data-dojang-focus-host="true"] .random-team-empty {
+  margin: 0 !important; text-align: center !important;
+  font-size: clamp(26px, min(3.6vw, 6dvh), 44px) !important; line-height: 1.45 !important;
+}
+/* 주사위 설정: 겹치는 제목·설명 삭제, 저장 버튼은 1개 버튼 왼쪽 */
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="dice"] :is(.mdice-panelhead, .mdice-editor-help) {
+  display: none !important;
+}
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="dice"] .mdice-countpanel {
+  justify-content: flex-end !important;
+}
+html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="dice"] .mdice-countpanel .mdice-save {
+  order: -1 !important; margin-right: auto !important; position: static !important;
+}

@@ -321,6 +321,9 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
     // Thursday relay & boss: scrolled main stage + primary buttons fit in one screen and START is never covered
     await evalJS(`document.querySelector('[data-weekday-switch="relay"]').click()`);
     await delay(300);
+    await delay(900);
+    await evalJS(`document.querySelector('.relay-room [data-sf-open]').click()`);
+    await delay(300);
     const relayCheck = await evalJS(`(() => {
       const ws = document.querySelector('#app > .workspace');
       const st = document.querySelector('.relay-stadium');
@@ -332,6 +335,8 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
     })()`);
     assert.ok(relayCheck.marksLeft > relayCheck.runnerRight, 'Relay START mark is not covered by runner icon');
     assert.ok(relayCheck.actionsBottom <= 710, `Relay primary buttons fit in one screen (bottom=${relayCheck.actionsBottom})`);
+    await evalJS(`document.getElementById('dojangFocusExitBtn')?.click()`);
+    await delay(200);
 
     await evalJS(`document.querySelector('[data-switch-day="금요일"]').click()`);
     await delay(300);

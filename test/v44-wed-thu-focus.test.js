@@ -163,19 +163,22 @@ test('v44 Chromium E2E: Wednesday 9-tab 2-row, Thursday referee badge/popup, Kic
     assert.ok(Math.abs(thuRef.afterH2 - thuRef.beforeH2) <= 2, 'opening court 1 popup does not stretch court 2');
     assert.equal(thuRef.openCount, 1, 'only one court settings popup open at a time');
 
-    // 3. Kick Combo: removed blue kicker & bottom description, enters fullscreen focus on draw
+    // 3. Kick Combo: removed blue kicker & bottom description, 화면 전환 후 큰화면에서 뽑기
     await evalJS(`document.querySelector('[data-weekday-switch="combo"]').click()`);
     await delay(300);
     const combo = await evalJS(`(() => {
       const heading = document.querySelector('.combo-room .sport-heading');
       const txt = heading.textContent;
-      document.querySelector('#drawComboSeqBtn').click();
       return {
         hasKicker: txt.includes('연속 기록 도전'),
         hasSub: txt.includes('콤보 숫자가 계속 쌓여요'),
         hasTitle: txt.includes('발차기 콤보')
       };
     })()`);
+    await delay(900);
+    await evalJS(`document.querySelector('.combo-room [data-sf-open]').click()`);
+    await delay(200);
+    await evalJS(`document.querySelector('#drawComboSeqBtn').click()`);
     await delay(200);
     const comboFocus = await evalJS(`(() => ({
       active: document.body.classList.contains('dojang-focus-mode'),
@@ -185,7 +188,7 @@ test('v44 Chromium E2E: Wednesday 9-tab 2-row, Thursday referee badge/popup, Kic
     assert.equal(combo.hasKicker, false, 'blue kicker removed');
     assert.equal(combo.hasSub, false, 'bottom hint removed');
     assert.equal(combo.hasTitle, true, 'white title kept');
-    assert.equal(comboFocus.active, true, 'Kick combo draw enters fullscreen focus mode');
+    assert.equal(comboFocus.active, true, 'Kick combo 화면 전환 enters fullscreen focus mode');
     assert.equal(comboFocus.hostIsCombo, true, 'Combo room is the fullscreen focus host');
     assert.equal(comboFocus.cards, 3, '3 kick combo cards rendered');
     await evalJS(`document.querySelector('#resetComboSeqBtn').click()`);

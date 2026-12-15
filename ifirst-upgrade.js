@@ -1338,12 +1338,40 @@
       }
 
       if (kind === 'dice') {
+        const saveBtn = host.querySelector('.mdice-save');
+        const countPanel = host.querySelector('.mdice-countpanel');
+        const countGroup = host.querySelector('.mdice-countgroup');
+        if (saveBtn && countPanel && countGroup && saveBtn.parentElement !== countPanel) {
+          countPanel.insertBefore(saveBtn, countGroup);
+        }
         const span = host.querySelector('#rollBtn > span');
         const isFocus = host.getAttribute('data-dojang-focus-host') === 'true';
         const isRolling = host.querySelector('.mdice-stage')?.classList.contains('mdice-is-rolling');
         if (span && isFocus && !isRolling) {
           setTextSafe(span, '시작');
         }
+      }
+    }
+  }
+
+  const THURSDAY_TARGETS = [
+    ['kickcount', '#app .ifirst-kc-room'],
+    ['power', '#app .pb-room'],
+    ['relay', '#app .relay-room'],
+    ['boss', '#app .boss-raid-room'],
+    ['challenge', '#app .kick-room'],
+    ['combo', '#app .combo-room']
+  ];
+  function enhanceThursdayStageFlow() {
+    for (const [kind, hostSel] of THURSDAY_TARGETS) {
+      const host = document.querySelector(hostSel);
+      if (!host) continue;
+      if (host.getAttribute('data-sf-thu') !== kind) host.setAttribute('data-sf-thu', kind);
+      if (!host.querySelector(':scope > .sf-switch-wrap')) {
+        const wrap = document.createElement('div');
+        wrap.className = 'sf-switch-wrap sf-thu-switch-wrap';
+        wrap.appendChild(makeSwitchButton(hostSel));
+        host.appendChild(wrap);
       }
     }
   }
@@ -1654,17 +1682,10 @@
   function resolveFocusTrigger(btn) {
     if (!btn || btn.disabled) return null;
     if (btn.closest('.ch-root, .ch-stage-overlay, [data-sf-wave1]')) return null;
-    // 2차(수·목·금 피구) 활동만 기존 자동 전환 유지 (1차 활동은 "화면 전환" 버튼으로만 진입)
+    // 목요일 6개 활동은 화면 전환 버튼으로만 진입한다(시작이 전환을 겸하지 않음). 수·금 피구만 기존 자동 전환 유지
     if (btn.matches('.ps-listen-start')) return '#app .ps-listen-stage';
     if (btn.matches('.ps-look-start-btn')) return '#app .ps-look-stage';
     if (btn.id === 'toggleRoundTimerBtn' && isStartLabel(btn)) return '#app .referee-room';
-    if (btn.id === 'drawComboSeqBtn' && !comboAuto._programmaticClick) return '#app .combo-room';
-    if (btn.matches('[data-kc-auto-toggle]') && btn.getAttribute('aria-pressed') !== 'true') return '#app .combo-room';
-    if (btn.matches('[data-kc-toggle]') && isStartLabel(btn)) return '#app .ifirst-kc-stage';
-    if (btn.id === 'kickStartBtn' && isStartLabel(btn)) return '#app .kick-room';
-    if (btn.matches('[data-boss-start]') && isStartLabel(btn)) return '#app .boss-stage';
-    if (btn.matches('[data-relay-start]') && isStartLabel(btn)) return '#app .relay-stadium';
-    if (btn.matches('[data-pb-start]') && isStartLabel(btn)) return '#app .pb-stage';
     if (btn.id === 'dodgeStartBtn' && isStartLabel(btn)) return '#app .dodge-match';
     return null;
   }
@@ -1688,6 +1709,7 @@
       const host = document.querySelector(switchSel);
       if (host && validateWave1BeforeEnter(host, switchSel)) {
         enhanceWave1StageFlow();
+        enhanceThursdayStageFlow();
         enterFocusMode(switchSel);
       }
       return;
@@ -1734,6 +1756,7 @@
     enhanceComboRoom();
     enhanceThursdayTabs();
     enhanceWave1StageFlow();
+    enhanceThursdayStageFlow();
     enhanceTimelineFocusButton();
     syncFocusHost();
   }
