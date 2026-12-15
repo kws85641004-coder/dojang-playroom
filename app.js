@@ -763,7 +763,8 @@ const WEEKDAY_HUBS = {
       {id:'kick', icon:'🎯', title:'타격 챌린지', desc:'휴대폰 센서로 발차기 횟수를 세어 팀 대결을 해요.', tags:['휴대폰 연결','팀 순위']},
       {id:'boss', icon:'🐉', title:'보스 격파', desc:'모두의 발차기를 모아 보스 체력을 깎아 격파해요.', tags:['협동 대결','보스 체력']},
       {id:'relay', icon:'🏃', title:'릴레이 대결', desc:'팀 릴레이 발차기로 먼저 결승선에 닿는 팀이 이겨요.', tags:['팀 릴레이','실시간 경주']},
-      {id:'power', icon:'⚡', title:'파워 대결', desc:'발차기 파워를 측정해 가장 강한 한 방을 가려요.', tags:['파워 측정','순위 대결']}
+      {id:'power', icon:'⚡', title:'파워 대결', desc:'발차기 파워를 측정해 가장 강한 한 방을 가려요.', tags:['파워 측정','순위 대결']},
+      {id:'kickcount', icon:'🦵', title:'발차기 카운트', desc:'신호음에 맞춰 발차기 횟수를 세어 목표를 채워요.', tags:['횟수 카운트','목표 설정','프리셋']}
     ]
   }
 };
@@ -835,6 +836,12 @@ function openWeekdayActivity(day, id){
   state.weekdayActivity[day] = id;
   if(day === '목요일'){
     if(state.thursdayTab === 'kick' && id !== 'kick') stopKickBoardTimer();
+    if(id === 'kickcount'){
+      state.thursdayTab = 'referee';
+      renderThursdayStudio();
+      setTimeout(() => document.querySelector('[data-ifirst-kick-count-tab]')?.click(), 60);
+      return;
+    }
     state.thursdayTab = id;
     renderThursdayStudio();
     return;
