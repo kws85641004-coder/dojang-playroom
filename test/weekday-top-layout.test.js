@@ -218,7 +218,7 @@ test('16:9 TV layout: Monday–Friday use single-row compact header, no overlap/
       if (tab === 'interval') {
         const iv = await evalJS(`(() => {
           const stage = document.querySelector('#app .mi-stage');
-          stage.classList.add('mi-work', 'mi-is-active');
+          stage.classList.remove('mi-ready'); stage.classList.add('mi-work', 'mi-is-active');
           const clk = document.querySelector('#miClock');
           clk.classList.remove('mi-clock-ready');
           clk.textContent = '00:27';
