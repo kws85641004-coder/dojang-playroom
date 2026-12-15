@@ -428,7 +428,7 @@
                     : '🟢 협동 공격 개시!';
 
       const sessionCode = ctx.getSessionCode?.() || '';
-      const qrUrl = sessionCode ? `${location.origin}/join?code=${encodeURIComponent(sessionCode)}&mode=kick` : '';
+      const qrUrl = sessionCode ? (ctx.getKickJoinUrl?.() || `${location.origin}/join?code=${encodeURIComponent(sessionCode)}&mode=kick`) : '';
       const qrSrc = showQr && qrUrl && typeof window.makeQrDataUrl === 'function' ? window.makeQrDataUrl(qrUrl) : '';
       const connectedCount = getConnectedCount();
       const topTeam = Object.values(contrib).sort((a, z) => z.dmg - a.dmg)[0] || null;

@@ -274,7 +274,7 @@
       const bPct = targetSteps > 0 ? Math.min(100, (blueScore / targetSteps) * 100) : 0;
       const rPct = targetSteps > 0 ? Math.min(100, (redScore / targetSteps) * 100) : 0;
       const sessionCode = ctx.getSessionCode?.() || '';
-      const qrUrl = sessionCode ? `${location.origin}/join?code=${encodeURIComponent(sessionCode)}&mode=kick` : '';
+      const qrUrl = sessionCode ? (ctx.getKickJoinUrl?.() || `${location.origin}/join?code=${encodeURIComponent(sessionCode)}&mode=kick`) : '';
       const qrSrc = showQr && qrUrl && typeof window.makeQrDataUrl === 'function' ? window.makeQrDataUrl(qrUrl) : '';
       const locked = status === 'running' || status === 'preparing';
 

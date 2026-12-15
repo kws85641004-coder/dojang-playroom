@@ -1090,6 +1090,13 @@ const server = http.createServer(async (req, res) => {
         const data = await readBody(req);
         const id = String(data.id || crypto.randomUUID()).slice(0, 50);
         if (!/^[A-Za-z0-9_-]{1,50}$/.test(id)) return json(res, 400, { error: 'invalid_participant_id' });
+        // The QR carries the current join token. Participants-reset rotates it,
+        // so an old QR (or a reconnect from a reset phone) can never rejoin;
+        // only the new QR the coach shows afterwards lets phones in. A phone
+        // that merely dropped (unstable network / accidental exit) still holds
+        // the current token, so its reconnect button keeps working.
+        if (!safeEqual(data.joinToken || '', session.joinToken || '')) return json(res, 403, { error: 'join_closed' });
+        if (session.bannedParticipantIds.has(id)) return json(res, 403, { error: 'join_closed' });
         const existing = session.people[id];
         const existingToken = session.participantTokens.get(id);
         if ((existing || req.headers['x-participant-token']) && !hasCapability(req, 'x-participant-token', existingToken)) {
@@ -1153,10 +1160,15 @@ const server = http.createServer(async (req, res) => {
         session.people = {};
         session.participantTokens.clear();
         session.participantSeen.clear();
+        session.bannedParticipantIds.clear();
+        // Rotate the QR join token: every QR/reconnect from before this reset
+        // is dead. The new token goes only to the coach response, never into
+        // the broadcast snapshot phones can read.
+        session.joinToken = crypto.randomBytes(18).toString('base64url');
         session.kickState.running = false;
         session.kickState.roundId += 1;
         emit(session, sessionSnapshot(session, 'participants-reset'));
-        return json(res, 200, sessionSnapshot(session, 'participants-reset'));
+        return json(res, 200, { ...sessionSnapshot(session, 'participants-reset'), joinToken: session.joinToken });
       }
       if (req.method === 'POST' && action === 'kick') {
         const data = await readBody(req);
@@ -1268,6 +1280,9 @@ const server = http.createServer(async (req, res) => {
           if (found) targetId = found.id;
         }
         if (!targetId || !session.people[targetId]) return json(res, 404, { error: 'participant_not_found' });
+        // A coach-removed phone stays out until the next participants-reset
+        // opens a new QR; accidental drops never land on this list.
+        session.bannedParticipantIds.add(targetId);
         removeParticipant(session, targetId);
         const snapshot = sessionSnapshot(session, 'kick-remove');
         emit(session, snapshot);
@@ -1464,7 +1479,7 @@ const server = http.createServer(async (req, res) => {
       const code = crypto.randomBytes(6).toString('hex').toUpperCase();
       const coachToken = crypto.randomBytes(32).toString('base64url');
       const refereeTokens = Object.fromEntries(Array.from({ length: 10 }, (_, index) => [index + 1, crypto.randomBytes(24).toString('base64url')]));
-      const session = { code, coachToken, refereeTokens, refereeRooms: new Map(), participantTokens: new Map(), participantSeen: new Map(), people: {}, arenas: createInitialArenas(), kickState: createInitialKickState(), clients: new Set(), created: Date.now() };
+      const session = { code, coachToken, joinToken: crypto.randomBytes(18).toString('base64url'), bannedParticipantIds: new Set(), refereeTokens, refereeRooms: new Map(), participantTokens: new Map(), participantSeen: new Map(), people: {}, arenas: createInitialArenas(), kickState: createInitialKickState(), clients: new Set(), created: Date.now() };
       // Defaults are initialized before the session/link is published, so a
       // late reconnect or incoming participant can never be overwritten.
       if (data.kickDefaults) Object.assign(session.kickState, sensorSettings(data.kickDefaults));
@@ -1476,7 +1491,7 @@ const server = http.createServer(async (req, res) => {
           sessions.delete(code);
         }
       }, 8 * 60 * 60 * 1000);
-      return json(res, 200, { code, coachToken, refereeTokens, arenas: session.arenas, kickState: session.kickState });
+      return json(res, 200, { code, coachToken, joinToken: session.joinToken, refereeTokens, arenas: session.arenas, kickState: session.kickState });
     }
 
     if (req.method === 'GET') {

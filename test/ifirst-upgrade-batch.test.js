@@ -58,8 +58,8 @@ test('Server API: kick-remove, sparring referees-reset-all, referee-action, and 
     // 2. Kick Challenge: join 2 teams -> coach removes ONLY team 1
     const sync18 = await apiJson(srv.baseUrl, `/api/session/${code}/kick-sync`, { running: false, teamCount: 18 }, coachHeaders);
     assert.equal(sync18.status, 200);
-    const j1 = await apiJson(srv.baseUrl, `/api/session/${code}/join`, { name: '1팀', team: 1 });
-    const j2 = await apiJson(srv.baseUrl, `/api/session/${code}/join`, { name: '2팀', team: 2 });
+    const j1 = await apiJson(srv.baseUrl, `/api/session/${code}/join`, { name: '1팀', team: 1, joinToken: created.data.joinToken });
+    const j2 = await apiJson(srv.baseUrl, `/api/session/${code}/join`, { name: '2팀', team: 2, joinToken: created.data.joinToken });
     assert.equal(j1.status, 200);
     assert.equal(j2.status, 200);
 
