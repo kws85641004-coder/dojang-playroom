@@ -247,6 +247,13 @@
       return box;
     }
 
+    function makeFocusBtn() {
+      const focusBtn = button('⛶ 큰화면', 'ps-focus-btn', enterFocusStage);
+      focusBtn.dataset.psFocusBtn = '';
+      focusBtn.dataset.psFocusTab = state.tab;
+      focusBtn.setAttribute('aria-label', TABS.find(([id]) => id === state.tab)[1] + ' 큰화면으로 보기');
+      return focusBtn;
+    }
     function renderNavigation() {
       nav.replaceChildren();
       TABS.forEach(([id, label]) => {
@@ -261,19 +268,16 @@
         cb.setAttribute('aria-pressed', 'false');
         nav.append(cb);
       }
-      /* v45: 모든 탭 공통 큰화면 버튼(탭바 2줄째 오른쪽, 높이 추가 없음) */
-      const focusBtn = button('⛶ 큰화면', 'ps-focus-btn', enterFocusStage);
-      focusBtn.dataset.psFocusBtn = '';
-      focusBtn.dataset.psFocusTab = state.tab;
-      focusBtn.setAttribute('aria-label', TABS.find(([id]) => id === state.tab)[1] + ' 큰화면으로 보기');
-      nav.append(focusBtn);
+      /* 품새 배우기·기본동작·유급자·띠·도복은 큰화면 버튼을 탭바에 혼자 두지 않고
+         태극 장 선택 칸 왼쪽/제목 줄 오른쪽에 둔다(상단 여백 낭비 방지). */
+      if (!['learn', 'basic', 'belt', 'dobok'].includes(state.tab)) nav.append(makeFocusBtn());
       heading.replaceChildren();
       filters.replaceChildren();
       filters.hidden = true;
       if (CARE[state.tab]) {
         heading.hidden = false;
         heading.className = 'ps-heading';
-        heading.append(node('h2', '', TABS.find(([id]) => id === state.tab)[1]), node('p', '', CARE[state.tab].length + '단계 · 순서대로 따라 해요.'));
+        heading.append(node('h2', '', TABS.find(([id]) => id === state.tab)[1]), node('p', '', CARE[state.tab].length + '단계 · 순서대로 따라 해요.'), makeFocusBtn());
         return;
       }
       if (state.tab === 'quiz' || state.tab === 'listen' || state.tab === 'look' || state.tab === 'learn' || state.tab === 'basic' || state.tab === 'required') {
@@ -391,6 +395,7 @@
         }
         const togglePicker = () => { state.setPickerOpen = !state.setPickerOpen; updateDetail(); };
         const topRight = node('div', 'ps-study-top-right');
+        if (learning || isBasic) topRight.append(makeFocusBtn());
         if (learning) {
           if (entry.isAction && entry.cards.length > 1) {
             const linkedEl = node('span', 'ps-linked-pill', '연결 ' + entry.cards.length + '동작');
