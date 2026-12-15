@@ -814,7 +814,6 @@ body.ifirst-fixed-1610 #app.app-shell {
 #app .arena-fixed-10 .arena-grid-5x2 {
   display: grid !important;
   grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
-  gap: 8px !important;
 }
 #app .arena-card-scoreonly .arena-scores-clean {
   display: grid !important;
@@ -822,8 +821,6 @@ body.ifirst-fixed-1610 #app.app-shell {
 }
 #app .arena-card-scoreonly .arena-scores-clean > .arena-blue,
 #app .arena-card-scoreonly .arena-scores-clean > .arena-red {
-  min-height: 98px !important;
-  padding: 6px 6px 8px !important;
   justify-content: center;
 }
 #app .arena-card-scoreonly .arena-scores-clean strong {
@@ -973,7 +970,7 @@ body.ifirst-fixed-1610 #app .kick-settings-overlay { position: absolute !importa
 #app .kick-settings-team-picker { margin: 0; padding: 10px 12px; border: 1px solid #6a4e44; border-radius: 12px; }
 #app .kick-settings-team-picker legend { padding: 0 6px; font-size: 21px; font-weight: 850; }
 #app .kick-settings-selection-actions { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-#app .kick-settings-selection-actions strong { margin-left: auto; font-size: 18px; color: #fde68a; }
+#app .kick-settings-selection-actions strong { font-size: 18px; color: #fde68a; }
 #app .kick-settings-team-list { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; max-height: 200px; overflow-y: auto; }
 #app .kick-settings-team-list label { display: flex; align-items: center; gap: 7px; padding: 7px; min-height: 48px; border: 1px solid #6a4e44; border-radius: 8px; background: #271b21; font-size: 20px; font-weight: 850; cursor: pointer; }
 #app .kick-settings-team-list label:has(input:checked) { border-color: #fde68a; background: #3b2920; }
@@ -1353,14 +1350,8 @@ body.ifirst-fixed-1610 #app .kick-settings-overlay { position: absolute !importa
 #app[data-context="equipment"] .ts-panel {
   padding-block: 12px 0 !important;
   border-top: 1px solid #272b35 !important;
-  gap: 10px !important;
-}
-#app[data-context="equipment"] .ts-actions button,
-#app[data-context="equipment"] .ts-actions .ts-reset {
-  min-height: 54px !important;
 }
 #app[data-context="equipment"] .ts-records {
-  margin-top: 2px !important;
   padding: 10px 14px !important;
 }
 #app[data-context="equipment"] .ts-empty {
@@ -1382,24 +1373,13 @@ body.ifirst-fixed-1610 #app .kick-settings-overlay { position: absolute !importa
 }
 #app[data-context="equipment"] .reference-timer .timer-value {
   font-size: clamp(64px, 12cqw, 168px) !important;
-  margin: 6px 0 10px !important;
 }
 #app[data-context="equipment"] .reference-timer .timer-progress-caption {
   margin-top: 6px !important;
   font-size: 14px !important;
 }
-#app[data-context="equipment"] .reference-timer .rt-settings {
-  padding-top: 14px !important;
-  border-top: 1px solid #272b35 !important;
-  gap: 10px !important;
-  align-items: center !important;
-}
 #app[data-context="equipment"] .reference-timer .timer-controls {
   width: min(760px, 100%) !important;
-}
-#app[data-context="equipment"] .reference-timer .timer-controls button {
-  min-height: 54px !important;
-  font-size: 21px !important;
 }
 #app[data-context="equipment"] .reference-timer .rt-audio-note {
   padding: 2px 0 0 !important;
@@ -1428,10 +1408,6 @@ body.ifirst-fixed-1610 #app .kick-settings-overlay { position: absolute !importa
   --mdice-size: 98px;
   --mdice-half: 49px;
   height: clamp(190px, 26vh, 235px) !important;
-  margin: 4px 0 !important;
-}
-#app[data-context="equipment"] .mdice-result {
-  padding: 6px 12px 4px !important;
 }
 #app[data-context="equipment"] .mdice-sum {
   font-size: clamp(32px, 3.8vw, 48px) !important;
@@ -1445,19 +1421,8 @@ body.ifirst-fixed-1610 #app .kick-settings-overlay { position: absolute !importa
 #app[data-context="equipment"] .mdice-settings {
   background: transparent !important;
   border: 0 !important;
-  border-top: 1px solid #272b35 !important;
   border-radius: 0 !important;
   padding: 14px 0 0 !important;
-}
-#app[data-context="equipment"] .mdice-console {
-  gap: 10px 16px !important;
-}
-#app[data-context="equipment"] .mdice-roll {
-  min-height: 56px !important;
-  font-size: 22px !important;
-}
-#app[data-context="equipment"] .mdice-reference {
-  margin-top: 8px !important;
 }
 
 /* 4) 추첨·조 편성: 양 옆 여백 제거 + 상단 대형 결과 + 가로 구분선 + 하단 버튼·명단 (1화면 맞춤) */
@@ -1487,25 +1452,8 @@ body.ifirst-fixed-1610 #app .kick-settings-overlay { position: absolute !importa
 #app[data-context="equipment"] .reference-random .random-settings {
   background: transparent !important;
   border: 0 !important;
-  border-top: 1px solid #272b35 !important;
   border-radius: 0 !important;
   padding: 14px 0 0 !important;
-}
-#app[data-context="equipment"] .reference-random .random-primary-row {
-  margin: 10px 0 !important;
-}
-#app[data-context="equipment"] .reference-random .random-primary-row button {
-  min-height: 54px !important;
-}
-#app[data-context="equipment"] .reference-random .random-settings textarea {
-  min-height: 74px !important;
-  max-height: 120px !important;
-  font-size: 17px !important;
-  padding: 8px 10px !important;
-}
-#app[data-context="equipment"] .reference-random .random-attendance-source {
-  margin: 8px 0 !important;
-  padding: 8px 10px !important;
 }
 
 /* 5) 반응 도전 · 6) 폭탄 게임: 상단 대형 무대 + 가로 구분선 + 하단 버튼 (1화면 맞춤) */
@@ -1520,11 +1468,6 @@ body.ifirst-fixed-1610 #app .kick-settings-overlay { position: absolute !importa
 #app[data-context="equipment"] .mg-controls {
   padding-top: 14px !important;
   border-top: 1px solid #272b35 !important;
-}
-#app[data-context="equipment"] .mg-controls > :is(.mg-primary, .mg-secondary, .mg-stop),
-#app[data-context="equipment"] .mg-control-row > button {
-  height: 58px !important;
-  min-height: 58px !important;
 }
 
 /* 7) 차량 추적: 스톱워치 콘솔 프레임 + 가로 구분선 톤 통일 */
@@ -1723,17 +1666,14 @@ body.ifirst-fixed-1610 #app[data-context="equipment"] .ts-actions .ts-reset {
   min-height: 52px !important;
 }
 body.ifirst-fixed-1610 #app[data-context="equipment"] .reference-timer .timer-value {
-  font-size: 158px !important;
   margin: 4px 0 6px !important;
 }
 body.ifirst-fixed-1610 #app[data-context="equipment"] .mdice-stage {
   --mdice-size: 90px;
   --mdice-half: 45px;
-  height: 190px !important;
 }
 body.ifirst-fixed-1610 #app[data-context="equipment"] .reference-random .random-name-result {
   min-height: 130px !important;
-  font-size: 112px !important;
 }
 body.ifirst-fixed-1610 #app[data-context="equipment"] .mg-stage {
   min-height: 185px !important;
@@ -1760,23 +1700,11 @@ body.ifirst-fixed-1610 #app[data-context="equipment"] .vt-map-stage {
 #app[data-context="equipment"] .reference-timer .rt-audio-note {
   display: none !important;
 }
-#app[data-context="equipment"] .reference-timer .rt-settings {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: stretch !important;
-  gap: 10px !important;
-  padding-top: 12px !important;
-  border-top: 1px solid #272b35 !important;
-}
 #app[data-context="equipment"] .reference-timer .mode-toggle {
-  order: 1 !important;
   justify-content: center !important;
-  gap: 8px !important;
 }
 #app[data-context="equipment"] .reference-timer .timer-presets {
-  order: 2 !important;
   justify-content: center !important;
-  gap: 6px !important;
 }
 #app[data-context="equipment"] .reference-timer .timer-presets button,
 #app[data-context="equipment"] .reference-timer .mode-toggle button {
@@ -1786,18 +1714,9 @@ body.ifirst-fixed-1610 #app[data-context="equipment"] .vt-map-stage {
   font-weight: 800 !important;
 }
 #app[data-context="equipment"] .reference-timer .timer-controls {
-  order: 3 !important;
   width: 100% !important;
   max-width: none !important;
-  display: grid !important;
   grid-template-columns: 2fr 1fr !important;
-  gap: 12px !important;
-}
-#app[data-context="equipment"] .reference-timer .timer-controls button {
-  min-height: 52px !important;
-  border-radius: 12px !important;
-  font-size: 21px !important;
-  font-weight: 900 !important;
 }
 #app[data-context="equipment"] .reference-timer .rt-adjust,
 #app[data-context="equipment"] .reference-timer .rt-custom {
@@ -1805,9 +1724,6 @@ body.ifirst-fixed-1610 #app[data-context="equipment"] .vt-map-stage {
   background: #0e1118 !important;
   border-radius: 12px !important;
   padding: 8px 14px !important;
-}
-#app[data-context="equipment"] .reference-timer .rt-adjust {
-  display: none !important;
 }
 
 /* 3) 주사위: 좌상단 제목 + 중앙 주사위 + 가로 구분선 + 옵션 칩 → 전체 폭 굴리기 버튼 → #0e1118 대응표 */
@@ -1823,7 +1739,6 @@ body.ifirst-fixed-1610 #app[data-context="equipment"] .vt-map-stage {
   letter-spacing: 0.02em !important;
 }
 #app[data-context="equipment"] .mdice-result {
-  display: flex !important;
   flex-wrap: wrap !important;
   align-items: baseline !important;
   justify-content: center !important;
@@ -1839,21 +1754,13 @@ body.ifirst-fixed-1610 #app[data-context="equipment"] .vt-map-stage {
 #app[data-context="equipment"] .mdice-exercise {
   margin: 0 !important;
 }
-#app[data-context="equipment"] .mdice-console {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: stretch !important;
-  gap: 10px !important;
-}
 #app[data-context="equipment"] .mdice-kind,
 #app[data-context="equipment"] .mdice-count-guide,
 #app[data-context="equipment"] .mdice-status {
   display: none !important;
 }
 #app[data-context="equipment"] .mdice-countpanel {
-  order: 1 !important;
   align-self: center !important;
-  padding: 6px 14px !important;
   border-radius: 99px !important;
   background: #202430 !important;
   border: 0 !important;
@@ -1865,21 +1772,9 @@ body.ifirst-fixed-1610 #app[data-context="equipment"] .vt-map-stage {
   padding: 0 !important;
 }
 #app[data-context="equipment"] .mdice-count {
-  min-height: 34px !important;
-  padding: 4px 14px !important;
   border-radius: 99px !important;
 }
-#app[data-context="equipment"] .mdice-roll {
-  order: 2 !important;
-  width: 100% !important;
-  min-height: 54px !important;
-  border-radius: 12px !important;
-  font-size: 22px !important;
-  font-weight: 900 !important;
-}
 #app[data-context="equipment"] .mdice-reference {
-  order: 3 !important;
-  margin-top: 2px !important;
   background: #0e1118 !important;
   border: 1px solid #262b36 !important;
   border-radius: 12px !important;
@@ -1893,33 +1788,13 @@ body.ifirst-fixed-1610 #app[data-context="equipment"] .vt-map-stage {
   display: none !important;
 }
 #app[data-context="equipment"] .reference-random .random-settings {
-  display: flex !important;
   flex-direction: column !important;
-  gap: 10px !important;
-  padding-top: 12px !important;
   border-top: 1px solid #272b35 !important;
 }
 #app[data-context="equipment"] .reference-random .random-mode-switch {
   width: min(380px, 100%) !important;
-  margin: 0 auto !important;
   border-radius: 99px !important;
   padding: 3px !important;
-}
-#app[data-context="equipment"] .reference-random .random-mode-switch button {
-  border-radius: 99px !important;
-  padding: 7px 14px !important;
-  font-size: 15px !important;
-  font-weight: 800 !important;
-}
-#app[data-context="equipment"] .reference-random .random-primary-row {
-  margin: 0 !important;
-  gap: 12px !important;
-}
-#app[data-context="equipment"] .reference-random .random-primary-row button {
-  min-height: 52px !important;
-  border-radius: 12px !important;
-  font-size: 21px !important;
-  font-weight: 900 !important;
 }
 #app[data-context="equipment"] .reference-random .random-roster-heading {
   margin: 0 !important;
@@ -1985,34 +1860,19 @@ body.ifirst-fixed-1610 #app[data-context="equipment"] .vt-map-stage {
   gap: 10px 12px !important;
 }
 #app[data-context="equipment"] .ts-options {
-  grid-column: 1 !important;
-  display: flex !important;
-  flex-wrap: nowrap !important;
   align-items: center !important;
-  gap: 8px !important;
   margin: 0 !important;
 }
 #app[data-context="equipment"] .ts-mode,
 #app[data-context="equipment"] .ts-voice {
   flex: 0 0 auto !important;
-  min-height: 46px !important;
-  padding: 0 16px !important;
-  font-size: 15px !important;
 }
 #app[data-context="equipment"] .ts-actions {
-  grid-column: 2 !important;
-  display: flex !important;
-  flex-wrap: nowrap !important;
   align-items: center !important;
-  gap: 8px !important;
 }
 #app[data-context="equipment"] .ts-actions button,
 #app[data-context="equipment"] .ts-actions .ts-reset {
-  flex: 1 1 0 !important;
-  min-height: 46px !important;
-  height: 46px !important;
   padding: 0 14px !important;
-  font-size: 19px !important;
 }
 #app[data-context="equipment"] .ts-records,
 #app[data-context="equipment"] .ts-hint {
@@ -2030,13 +1890,8 @@ body.ifirst-fixed-1610 #app[data-context="equipment"] .reference-timer .timer-va
   line-height: 1 !important;
 }
 #app[data-context="equipment"] .reference-timer .rt-settings {
-  display: flex !important;
   flex-direction: row !important;
   flex-wrap: wrap !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 8px !important;
-  padding-top: 12px !important;
   border-top: 1px solid #272b35 !important;
 }
 #app[data-context="equipment"] .reference-timer .mode-toggle,
@@ -2050,9 +1905,6 @@ body.ifirst-fixed-1610 #app[data-context="equipment"] .reference-timer .timer-va
   max-width: none !important;
   margin: 0 !important;
 }
-#app[data-context="equipment"] .reference-timer .mode-toggle { order: 1 !important; }
-#app[data-context="equipment"] .reference-timer .timer-presets { order: 2 !important; }
-#app[data-context="equipment"] .reference-timer .timer-controls { order: 3 !important; }
 #app[data-context="equipment"] .reference-timer .mode-toggle button,
 #app[data-context="equipment"] .reference-timer .timer-presets button {
   min-height: 44px !important;
@@ -2062,21 +1914,11 @@ body.ifirst-fixed-1610 #app[data-context="equipment"] .reference-timer .timer-va
   white-space: nowrap !important;
 }
 #app[data-context="equipment"] .reference-timer .timer-controls button {
-  flex: 0 0 auto !important;
-  min-width: 84px !important;
-  min-height: 44px !important;
-  height: 44px !important;
-  padding: 0 18px !important;
-  border-radius: 11px !important;
-  font-size: 17px !important;
   font-weight: 900 !important;
-  white-space: nowrap !important;
 }
 #app[data-context="equipment"] .reference-timer .rt-custom {
-  order: 4 !important;
   flex: 1 0 100% !important;
   justify-content: center !important;
-  margin-top: 2px !important;
 }
 
 /* 3) 주사위: 대형 주사위 무대 + 하단 텍스트 제거 + 중앙 대형 결과 팝업 + 개수·굴리기 가로 1열 */
@@ -2085,10 +1927,6 @@ body.ifirst-fixed-1610 #app[data-context="equipment"] .reference-timer .timer-va
 }
 #app[data-context="equipment"] .mdice-stage {
   height: clamp(290px, 48dvh, 420px) !important;
-  margin: 0 !important;
-}
-body.ifirst-fixed-1610 #app[data-context="equipment"] .mdice-stage {
-  height: 365px !important;
 }
 #app[data-context="equipment"] .mdice-result {
   display: none !important;
@@ -2134,29 +1972,17 @@ body.ifirst-fixed-1610 #app[data-context="equipment"] .mdice-result.is-popup-ope
   font-size: 52px !important;
 }
 #app[data-context="equipment"] .mdice-console {
-  display: flex !important;
   flex-direction: row !important;
   flex-wrap: wrap !important;
-  align-items: center !important;
   justify-content: center !important;
-  gap: 10px 12px !important;
 }
 #app[data-context="equipment"] .mdice-countpanel {
   order: 1 !important;
   flex: 0 0 auto !important;
-  min-height: 46px !important;
-  padding: 5px 14px !important;
 }
 #app[data-context="equipment"] .mdice-roll {
   order: 2 !important;
   flex: 0 0 auto !important;
-  width: auto !important;
-  min-width: 180px !important;
-  min-height: 46px !important;
-  height: 46px !important;
-  padding: 0 24px !important;
-  border-radius: 12px !important;
-  font-size: 19px !important;
 }
 #app[data-context="equipment"] .mdice-reference {
   order: 3 !important;
@@ -2238,52 +2064,25 @@ body.ifirst-fixed-1610 #app[data-context="equipment"] .mdice-stage {
 #app .mi-preparation {
   display: none !important;
 }
-#app .mi-stage {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  justify-content: center !important;
-}
 #app .mi-stage .mi-exercise-label {
   display: none !important;
 }
 #app .mi-stage.mi-is-active #miExercise {
   order: 1 !important;
   font-size: clamp(54px, 9.5cqw, 140px) !important;
-  line-height: 1.12 !important;
-  font-weight: 950 !important;
-  color: #fde047 !important;
-  margin: 6px 0 8px !important;
   text-align: center !important;
   word-break: keep-all !important;
-}
-body.ifirst-fixed-1610 #app .mi-stage.mi-is-active #miExercise {
-  font-size: 112px !important;
 }
 #app .mi-stage.mi-is-active #miClock {
   order: 2 !important;
   font-size: clamp(64px, 11cqw, 150px) !important;
-  line-height: 1.02 !important;
-  margin: 4px 0 8px !important;
-}
-body.ifirst-fixed-1610 #app .mi-stage.mi-is-active #miClock {
-  font-size: 120px !important;
 }
 #app .mi-stage.mi-is-active #miNext {
   order: 3 !important;
 }
-#app .mi-actions {
-  display: flex !important;
-  flex-wrap: nowrap !important;
-  justify-content: center !important;
-  align-items: center !important;
-  gap: 10px !important;
-  max-width: none !important;
-  width: 100% !important;
-}
-#app .mi-actions #miToggle { order: 1 !important; min-width: 150px !important; }
-#app .mi-actions #miReset { order: 2 !important; min-width: 130px !important; }
-#app .mi-actions .ifirst-timer-voice-btn { order: 3 !important; flex: 0 0 auto !important; min-height: 54px !important; }
+#app .mi-actions #miToggle { min-width: 150px !important; }
+#app .mi-actions #miReset { min-width: 130px !important; }
+#app .mi-actions .ifirst-timer-voice-btn { flex: 0 0 auto !important; min-height: 54px !important; }
 
 /* 2) 월요일 셔틀런(편도·왕복 공통): 불필요 텍스트·로딩바 삭제 + 숫자 스톱워치 크기 + 목표 달성 축하 팝업 */
 #app .ms-heading,
@@ -2294,9 +2093,6 @@ body.ifirst-fixed-1610 #app .mi-stage.mi-is-active #miClock {
 #app .ms-count-note,
 #app .ms-definition {
   display: none !important;
-}
-#app .ms-stage {
-  position: relative !important;
 }
 #app .ms-round strong,
 #app #msRounds {
@@ -2376,11 +2172,7 @@ body.ifirst-fixed-1610 #app #msRounds {
   color: #fde047 !important;
   font-weight: 950 !important;
   text-align: center !important;
-  word-break: keep-all !important;
   text-shadow: 0 4px 24px rgba(250, 204, 21, 0.45) !important;
-}
-body.ifirst-fixed-1610 #app .mw-result.mw-has-result .mw-result-value {
-  font-size: 165px !important; /* 1920x1080 TV(1.5x)에서 약 250px 대형 표시 */
 }
 #app .mw-play #spinBtn,
 #app .mw-play .mw-primary {
@@ -2413,20 +2205,12 @@ body.ifirst-fixed-1610 #app .mw-result.mw-has-result .mw-result-value {
 #app .mg-root[data-mode="rope"] .mg-rope-move,
 #app .mg-root[data-mode="rope"] .mg-rope-move.is-idle {
   font-size: clamp(64px, min(22cqw, 30dvh), 300px) !important;
-  line-height: 1.06 !important;
   word-break: keep-all !important;
-}
-body.ifirst-fixed-1610 #app .mg-root[data-mode="rope"] .mg-rope-move,
-body.ifirst-fixed-1610 #app .mg-root[data-mode="rope"] .mg-rope-move.is-idle {
-  font-size: 190px !important; /* 1920x1080 TV(1.5x)에서 약 285px */
 }
 #app .mg-root[data-mode="rope"] .mg-metrics {
   order: 2 !important;
-  display: flex !important;
   flex-wrap: nowrap !important;
   align-items: center !important;
-  justify-content: center !important;
-  gap: 28px !important;
   padding-bottom: 4px !important;
 }
 #app .mg-root[data-mode="rope"] .mg-metric {
@@ -2451,9 +2235,7 @@ body.ifirst-fixed-1610 #app .mg-root[data-mode="rope"] .mg-rope-move.is-idle {
   white-space: nowrap !important;
 }
 #app .mg-root[data-mode="rope"] .mg-controls {
-  display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  gap: 12px !important;
 }
 #app .mg-root[data-mode="rope"] .mg-rope-finish {
   grid-column: auto !important;
@@ -2523,24 +2305,11 @@ body.ifirst-fixed-1610 {
   align-items: center !important;
   gap: 12px !important;
   margin-top: 0 !important;
-  padding-top: 16px !important;
   border-top: var(--ifirst-divider) !important;
 }
 #app[data-context="equipment"] .mdice-countpanel {
-  grid-column: 1 !important;
-  height: 56px !important;
-  min-height: 56px !important;
   padding: 0 14px !important;
   margin: 0 !important;
-}
-#app[data-context="equipment"] .mdice-roll {
-  grid-column: 2 !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  height: 56px !important;
-  min-height: 56px !important;
-  font-size: 20px !important;
-  border-radius: 14px !important;
 }
 #app[data-context="equipment"] .mdice-reference {
   grid-column: 1 / -1 !important;
@@ -2579,7 +2348,6 @@ body.ifirst-fixed-1610 {
   gap: 10px 10px !important;
 }
 #app[data-context="equipment"] .ts-options {
-  grid-column: 1 !important;
   display: flex !important;
   flex-wrap: nowrap !important;
   gap: 8px !important;
@@ -2594,7 +2362,6 @@ body.ifirst-fixed-1610 {
   white-space: nowrap !important;
 }
 #app[data-context="equipment"] .ts-actions {
-  grid-column: 2 !important;
   display: flex !important;
   flex-wrap: nowrap !important;
   gap: 8px !important;
@@ -2633,11 +2400,6 @@ body.ifirst-fixed-1610 {
   padding-bottom: 42px !important;
   overflow: hidden !important;
 }
-#app[data-context="equipment"] .reference-timer .rt-label {
-  position: absolute !important;
-  top: 4px !important;
-  left: 4px !important;
-}
 #app[data-context="equipment"] .reference-timer .timer-progress {
   position: absolute !important;
   bottom: 28px !important;
@@ -2653,35 +2415,19 @@ body.ifirst-fixed-1610 {
   margin: 0 !important;
 }
 #app[data-context="equipment"] .reference-timer .rt-settings {
-  display: grid !important;
   grid-template-columns: auto minmax(0, 1fr) auto !important;
-  align-items: center !important;
-  gap: 8px !important;
-  padding-top: 16px !important;
   border-top: var(--ifirst-divider) !important;
   margin: 0 !important;
 }
 #app[data-context="equipment"] .reference-timer .mode-toggle {
-  grid-column: 1 !important;
   order: 0 !important;
-  display: flex !important;
-  flex-wrap: nowrap !important;
-  gap: 6px !important;
 }
 #app[data-context="equipment"] .reference-timer .timer-presets {
-  grid-column: 2 !important;
   order: 0 !important;
-  display: flex !important;
-  flex-wrap: nowrap !important;
-  gap: 6px !important;
   min-width: 0 !important;
 }
 #app[data-context="equipment"] .reference-timer .timer-controls {
-  grid-column: 3 !important;
   order: 0 !important;
-  display: flex !important;
-  flex-wrap: nowrap !important;
-  gap: 6px !important;
 }
 #app[data-context="equipment"] .reference-timer .mode-toggle button {
   flex: 0 0 auto !important;
@@ -2713,9 +2459,7 @@ body.ifirst-fixed-1610 {
   white-space: nowrap !important;
 }
 #app[data-context="equipment"] .reference-timer .rt-custom {
-  grid-column: 1 / -1 !important;
   order: 0 !important;
-  margin-top: 24px !important;
 }
 
 /* ---------- [D] 추첨·조 편성: 고정 스테이지 + 흰선 + 가로 1열 버튼 + 하단 명단 ---------- */
@@ -2737,12 +2481,6 @@ body.ifirst-fixed-1610 {
   overflow-y: auto !important;
   padding: 36px 16px 32px !important;
 }
-#app[data-context="equipment"] .reference-random .random-heading {
-  position: absolute !important;
-  top: 6px !important;
-  left: 8px !important;
-  right: 8px !important;
-}
 #app[data-context="equipment"] .reference-random .random-display-note {
   position: absolute !important;
   bottom: 6px !important;
@@ -2760,14 +2498,12 @@ body.ifirst-fixed-1610 {
   margin: 0 !important;
 }
 #app[data-context="equipment"] .reference-random .random-mode-switch {
-  grid-column: 1 !important;
   display: flex !important;
   flex-wrap: nowrap !important;
   gap: 8px !important;
   margin: 0 !important;
 }
 #app[data-context="equipment"] .reference-random .random-primary-row {
-  grid-column: 2 !important;
   display: flex !important;
   flex-wrap: nowrap !important;
   gap: 8px !important;
@@ -2775,14 +2511,6 @@ body.ifirst-fixed-1610 {
 }
 #app[data-context="equipment"] .reference-random .random-mode-switch button,
 #app[data-context="equipment"] .reference-random .random-primary-row button {
-  flex: 1 1 0 !important;
-  min-width: 0 !important;
-  height: 56px !important;
-  min-height: 56px !important;
-  padding: 0 16px !important;
-  border-radius: 14px !important;
-  font-size: 18px !important;
-  font-weight: 900 !important;
   white-space: nowrap !important;
 }
 #app[data-context="equipment"] .reference-random .random-settings > :not(.random-mode-switch):not(.random-primary-row) {
@@ -2828,13 +2556,7 @@ body.ifirst-fixed-1610 {
   padding: 0 !important;
 }
 #app .mg-root[data-mode="rope"] .mg-metrics {
-  position: absolute !important;
-  bottom: 10px !important;
-  left: 16px !important;
-  right: 16px !important;
-  margin: 0 !important;
   padding: 0 !important;
-  justify-content: space-between !important;
 }
 #app .mg-root .mg-control-panel,
 #app .mg-root .mg-console {
@@ -2856,14 +2578,6 @@ body.ifirst-fixed-1610 {
   margin: 0 !important;
 }
 #app .mg-root .mg-controls button {
-  flex: 1 1 0 !important;
-  min-width: 0 !important;
-  height: 56px !important;
-  min-height: 56px !important;
-  padding: 0 14px !important;
-  border-radius: 14px !important;
-  font-size: 20px !important;
-  font-weight: 900 !important;
   white-space: nowrap !important;
 }
 #app .mg-root .mg-chips {
@@ -2935,16 +2649,7 @@ body.ifirst-fixed-1610 {
 #app .mi-actions #miToggle,
 #app .mi-actions #miReset,
 #app .mi-actions .ifirst-timer-voice-btn {
-  flex: 1 1 0 !important;
-  min-width: 0 !important;
-  width: auto !important;
-  height: 56px !important;
-  min-height: 56px !important;
-  padding: 0 16px !important;
   margin: 0 !important;
-  border-radius: 14px !important;
-  font-size: 20px !important;
-  font-weight: 900 !important;
   line-height: 1.1 !important;
   display: inline-flex !important;
   align-items: center !important;
@@ -2980,7 +2685,6 @@ body.ifirst-fixed-1610 {
   justify-content: center !important;
   padding: 12px 16px 40px !important;
   margin: 0 !important;
-  overflow: hidden !important;
 }
 #app .ms-stage-top {
   position: absolute !important;
@@ -3001,14 +2705,6 @@ body.ifirst-fixed-1610 {
   border-top: var(--ifirst-divider) !important;
 }
 #app .ms-actions button {
-  flex: 1 1 0 !important;
-  min-width: 0 !important;
-  height: 56px !important;
-  min-height: 56px !important;
-  padding: 0 16px !important;
-  border-radius: 14px !important;
-  font-size: 20px !important;
-  font-weight: 900 !important;
   white-space: nowrap !important;
 }
 #app .ms-sidebar {
@@ -3046,7 +2742,6 @@ body.ifirst-fixed-1610 {
 }
 #app .mw-root .mw-wheel {
   max-height: calc(var(--ifirst-stage-h) - 28px) !important;
-  width: auto !important;
 }
 #app .mw-root .mw-settings {
   margin-top: 18px !important;
@@ -3949,9 +3644,6 @@ body.ifirst-fixed-1610 #app .ifirst-result-popup .ifirst-popup-title.is-short {
   width: 100% !important;
   text-align: center !important;
 }
-body.ifirst-fixed-1610 #app .ifirst-result-popup .ifirst-popup-sub {
-  font-size: 48px !important;
-}
 
 /* 4) 추첨 중앙 정렬 보호 + 반응 도전/폭탄 게임 진행 중 이중 테두리 제거 */
 #app[data-context="equipment"] #randomNameResult.is-winner-pop {
@@ -4095,9 +3787,6 @@ body.ifirst-fixed-1610 #app .mi-stage #miClock.mi-clock-ready {
   font-weight: 950 !important;
   color: #f3f2e9 !important;
   margin: 0 !important;
-}
-body.ifirst-fixed-1610 #app .mi-stage.mi-is-active #miClock {
-  font-size: 210px !important;
 }
 #app .mi-stage.mi-is-active #miExercise {
   display: block !important;
@@ -4405,27 +4094,10 @@ body.ifirst-fixed-1610 #app[data-context="classroom"] .main-content {
   border-radius: 12px !important;
   min-height: 0 !important;
 }
-#app .reference-day-heading {
-  display: flex !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  flex-wrap: nowrap !important;
-  gap: 10px !important;
-  min-width: 0 !important;
-  flex: 1 1 auto !important;
-  margin: 0 !important;
-  padding: 0 !important;
-}
 #app .reference-day-heading #topBackHomeBtn {
   flex: 0 0 auto !important;
-  height: 32px !important;
-  min-height: 32px !important;
-  padding: 0 11px !important;
   margin: 0 !important;
-  font-size: 13px !important;
-  font-weight: 850 !important;
   line-height: 1 !important;
-  border-radius: 8px !important;
   white-space: nowrap !important;
   display: inline-flex !important;
   align-items: center !important;
@@ -4433,8 +4105,6 @@ body.ifirst-fixed-1610 #app[data-context="classroom"] .main-content {
 }
 #app .reference-day-heading h1 {
   flex: 0 0 auto !important;
-  font-size: 22px !important;
-  line-height: 1.1 !important;
   margin: 0 !important;
   letter-spacing: -0.02em !important;
   white-space: nowrap !important;
@@ -4442,7 +4112,6 @@ body.ifirst-fixed-1610 #app[data-context="classroom"] .main-content {
 #app .reference-day-heading p {
   flex: 0 1 auto !important;
   min-width: 0 !important;
-  font-size: 13px !important;
   line-height: 1.2 !important;
   margin: 0 !important;
   color: #b4b9cb !important;
@@ -4454,16 +4123,6 @@ body.ifirst-fixed-1610 #app[data-context="classroom"] .main-content {
   display: none !important;
 }
 #app .reference-day-heading [data-poomsae-contest-toggle] {
-  flex: 0 0 auto !important;
-  height: 32px !important;
-  min-height: 32px !important;
-  padding: 0 11px !important;
-  margin: 0 !important;
-  font-size: 13px !important;
-  font-weight: 850 !important;
-  line-height: 1 !important;
-  border-radius: 8px !important;
-  white-space: nowrap !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -4486,15 +4145,8 @@ body.ifirst-fixed-1610 #app[data-context="classroom"] .main-content {
   flex: 0 0 auto !important;
   width: auto !important;
   min-width: 0 !important;
-  height: 32px !important;
-  min-height: 32px !important;
-  padding: 0 11px !important;
   margin: 0 !important;
-  font-size: 13px !important;
-  font-weight: 850 !important;
   line-height: 1 !important;
-  border-radius: 8px !important;
-  border-bottom-width: 3px !important;
   white-space: nowrap !important;
   display: inline-flex !important;
   align-items: center !important;
@@ -4506,16 +4158,9 @@ body.ifirst-fixed-1610 #app[data-context="classroom"] .main-content {
   body:not(.ifirst-fixed-1610) #app header.reference-day-banner,
   body:not(.ifirst-fixed-1610) #app .reference-day-banner {
     flex-wrap: wrap !important;
-    gap: 6px !important;
     padding: 6px 10px !important;
-  }
-  body:not(.ifirst-fixed-1610) #app .reference-day-heading {
-    flex: 1 1 100% !important;
     flex-wrap: wrap !important;
     gap: 6px 8px !important;
-  }
-  body:not(.ifirst-fixed-1610) #app .reference-day-tabs {
-    width: 100% !important;
     overflow-x: auto !important;
   }
   body:not(.ifirst-fixed-1610) #app .reference-day-tabs button {
@@ -4532,14 +4177,8 @@ body.ifirst-fixed-1610 #app[data-context="classroom"] .main-content {
   overflow-x: auto !important;
 }
 #app .ml-tools button {
-  height: 40px !important;
-  min-height: 40px !important;
-  padding: 0 12px !important;
-  font-size: 17px !important;
   font-weight: 900 !important;
   line-height: 1 !important;
-  border-radius: 10px !important;
-  border-bottom-width: 3px !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -4547,23 +4186,15 @@ body.ifirst-fixed-1610 #app[data-context="classroom"] .main-content {
 }
 
 #app .sparring-tabs {
-  margin: 0 0 7px !important;
   padding: 0 !important;
-  gap: 6px !important;
   flex-wrap: nowrap !important;
   overflow-x: auto !important;
 }
 #app .sparring-tabs button {
   flex: 1 1 0 !important;
   min-width: max-content !important;
-  height: 40px !important;
-  min-height: 40px !important;
-  padding: 0 10px !important;
-  font-size: 15px !important;
   font-weight: 900 !important;
   line-height: 1 !important;
-  border-radius: 10px !important;
-  border-bottom-width: 3px !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -4571,28 +4202,17 @@ body.ifirst-fixed-1610 #app[data-context="classroom"] .main-content {
 }
 
 #app .friday-subbar {
-  margin: 0 0 7px !important;
   gap: 8px !important;
   flex-wrap: nowrap !important;
   align-items: center !important;
 }
 #app .friday-back-btn {
-  height: 38px !important;
-  min-height: 38px !important;
-  padding: 0 12px !important;
-  font-size: 14px !important;
-  border-radius: 10px !important;
   white-space: nowrap !important;
 }
 #app .friday-switch-pills {
-  padding: 3px !important;
   border-radius: 11px !important;
 }
 #app .friday-switch-pills button {
-  height: 32px !important;
-  min-height: 32px !important;
-  padding: 0 13px !important;
-  font-size: 14px !important;
   border-radius: 8px !important;
   white-space: nowrap !important;
 }
@@ -4602,8 +4222,6 @@ body.ifirst-fixed-1610 #app[data-context="classroom"] .main-content {
   padding-bottom: 0 !important;
 }
 #app .ps-nav .ps-tab {
-  height: 40px !important;
-  min-height: 40px !important;
   padding: 0 8px !important;
   font-size: clamp(13px, 1.3vw, 15px) !important;
   line-height: 1 !important;
@@ -4639,13 +4257,6 @@ body.ifirst-fixed-1610 #app .mg-root[data-mode="rope"] .mg-panel {
 #app .mw-root .ml-wheel-picker,
 #app .mg-root[data-mode="rope"] .mg-controls {
   padding-top: 12px !important;
-}
-#app .mw-root .mw-stage,
-#app .mw-root .mw-wheel {
-  width: 444px !important;
-  height: 444px !important;
-  max-width: 444px !important;
-  max-height: 444px !important;
 }
 
 /* 화요일: 빈 영역도 장비실 수준 메인 높이 확보 */
@@ -4739,9 +4350,6 @@ body.ifirst-fixed-1610 #app .friday-banner-card {
   gap: 12px !important;
   border-radius: 14px !important;
 }
-#app .reference-day-heading {
-  gap: 10px !important;
-}
 #app .reference-day-heading #topBackHomeBtn {
   height: 44px !important;
   min-height: 44px !important;
@@ -4756,14 +4364,6 @@ body.ifirst-fixed-1610 #app .friday-banner-card {
 }
 #app .reference-day-heading p {
   font-size: 14px !important;
-}
-#app .reference-day-heading [data-poomsae-contest-toggle] {
-  height: 42px !important;
-  min-height: 42px !important;
-  padding: 0 13px !important;
-  font-size: 14px !important;
-  font-weight: 900 !important;
-  border-radius: 10px !important;
 }
 #app .reference-day-tabs {
   gap: 6px !important;
@@ -5409,15 +5009,8 @@ body.ifirst-fixed-1610 #app .mg-root[data-mode="rope"] .mg-rope-move:not(.is-idl
   #app .room-choice-grid:has(> :nth-child(7)),
   body.ifirst-fixed-1610 #app .room-choice-grid:has(> :nth-child(7)) {
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-    gap: 12px !important;
-  }
-  #app .room-choice-grid:has(> :nth-child(7)) .room-choice {
-    min-height: 186px !important;
     padding: 16px 16px 14px !important;
     gap: 8px !important;
-  }
-  #app .room-choice-grid:has(> :nth-child(7)) .room-choice strong {
-    font-size: 22px !important;
   }
   #app .room-choice-grid:has(> :nth-child(7)) .room-choice .folder-description {
     font-size: 13.5px !important;
@@ -5729,10 +5322,6 @@ body.ifirst-fixed-1610 #app .referee-room .arena-toolbar {
 }
 
 
-
-
-
-
 /* =========================================================
    v36: 홈 1화면 맞춤 + 상단 배너 전체 폭 채움/크기 통일
         + 발차기 카운트 스크롤 시 메인+주요 버튼 1화면 맞춤
@@ -5756,54 +5345,39 @@ body.ifirst-fixed-1610 #app .referee-room .arena-toolbar {
     justify-content: center !important;
     width: min(1560px, 100%) !important;
     height: calc(100dvh - 85px) !important;
-    min-height: 0 !important;
     padding-block: 0 !important;
     margin-inline: auto !important;
   }
   #app .room-home-heading {
     flex: 0 0 auto !important;
-    margin: 0 0 14px !important;
   }
   #app .room-home-heading .room-eyebrow {
     font-size: 14px !important;
-    line-height: 1.3 !important;
   }
   #app .room-home-heading h1 {
     font-size: clamp(34px, 5.5dvh, 48px) !important;
-    line-height: 1.12 !important;
-    margin: 4px 0 6px !important;
-    white-space: nowrap !important;
   }
   #app .room-home-heading p {
     font-size: 17px !important;
-    line-height: 1.35 !important;
-    margin: 0 !important;
   }
   #app .room-home .folder-section {
     flex: 0 0 auto !important;
     margin: 0 !important;
-    min-height: 0 !important;
   }
   #app .room-home .folder-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    gap: 18px !important;
-    align-items: stretch !important;
   }
   #app .room-home .folder-card {
     height: clamp(300px, calc(100dvh - 285px), 540px) !important;
-    min-height: 0 !important;
     max-height: 100% !important;
-    padding: 26px 24px 20px !important;
   }
   #app .room-home .folder-card-head {
     flex-direction: column !important;
-    align-items: flex-start !important;
     gap: 10px !important;
     margin-bottom: 16px !important;
   }
   #app .room-home .folder-icon {
     width: 56px !important;
-    height: 56px !important;
   }
   #app .room-home .folder-icon .glyph {
     width: 40px !important;
@@ -5811,32 +5385,25 @@ body.ifirst-fixed-1610 #app .referee-room .arena-toolbar {
   }
   #app .room-home .folder-eyebrow {
     font-size: 15px !important;
-    line-height: 1.35 !important;
   }
   #app .room-home .folder-card > strong {
     font-size: clamp(32px, 4.5dvh, 42px) !important;
-    line-height: 1.15 !important;
     white-space: nowrap !important;
   }
   #app .room-home .folder-description {
     flex: 1 1 auto !important;
     min-height: 0 !important;
     overflow: hidden !important;
-    margin-top: 14px !important;
-    font-size: 18px !important;
     line-height: 1.6 !important;
   }
   #app .room-home .folder-footer {
     flex: 0 0 auto !important;
-    margin-top: 16px !important;
     padding-top: 12px !important;
-    font-size: 16px !important;
   }
   #app .room-home .room-foot {
     flex: 0 0 auto !important;
     align-items: center !important;
     margin-top: 12px !important;
-    font-size: 14px !important;
   }
   #app .room-home .room-foot .install-app-button {
     min-height: 42px !important;
@@ -5864,218 +5431,87 @@ body.ifirst-fixed-1610 #app .room-home .folder-card > strong {
   /* 장비실/출석 배너: 뒤로 버튼 + 도구 버튼이 폭을 균등하게 채움 */
   #app .utility-topline {
     display: flex !important;
-    align-items: stretch !important;
-    gap: 8px !important;
-    margin: 0 0 8px !important;
   }
   #app .utility-topline > .back-link {
     flex: 0 0 auto !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    height: 62px !important;
-    min-height: 62px !important;
-    margin: 0 !important;
-    padding: 0 16px !important;
     font-size: 18px !important;
-    font-weight: 900 !important;
-    line-height: 1 !important;
-    border-radius: 14px !important;
-    white-space: nowrap !important;
   }
   #app .utility-topline .reference-tool-nav {
     flex: 1 1 0 !important;
-    min-width: 0 !important;
-    height: 62px !important;
-    margin: 0 !important;
-    padding: 6px !important;
-    gap: 8px !important;
-    overflow: hidden !important;
   }
   #app .reference-tool-nav button {
     flex: 1 1 0 !important;
-    min-width: 0 !important;
-    width: auto !important;
-    height: 50px !important;
-    min-height: 50px !important;
-    padding: 4px 6px 8px !important;
     font-size: clamp(14px, 1.35vw, 17px) !important;
-    font-weight: 900 !important;
-    line-height: 1.15 !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
     text-align: center !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
   }
 
   /* 월~금 요일 배너: 제목은 왼쪽, 요일 버튼 5개가 남은 폭을 균등하게 채움 */
   #app header.reference-day-banner,
   #app .reference-day-banner {
     display: flex !important;
-    flex-direction: row !important;
-    align-items: center !important;
-    flex-wrap: nowrap !important;
-    gap: 12px !important;
-    height: 62px !important;
-    min-height: 62px !important;
-    padding: 4px 12px !important;
-    margin: 0 0 8px !important;
-    border-radius: 14px !important;
     box-sizing: border-box !important;
   }
   #app .reference-day-heading {
     display: flex !important;
-    flex-direction: row !important;
-    align-items: center !important;
-    flex-wrap: nowrap !important;
-    gap: 10px !important;
-    flex: 0 1 auto !important;
-    min-width: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
   }
   #app .reference-day-heading #topBackHomeBtn {
     flex: 0 0 auto !important;
-    height: 50px !important;
-    min-height: 50px !important;
-    padding: 0 16px !important;
-    margin: 0 !important;
-    font-size: 18px !important;
-    font-weight: 900 !important;
-    line-height: 1 !important;
-    border-radius: 11px !important;
-    white-space: nowrap !important;
   }
   #app .reference-day-heading h1 {
     flex: 0 0 auto !important;
-    font-size: 26px !important;
-    line-height: 1.1 !important;
-    margin: 0 !important;
-    white-space: nowrap !important;
   }
   #app .reference-day-heading p {
     flex: 0 1 auto !important;
-    min-width: 0 !important;
     max-width: 220px !important;
-    font-size: 14px !important;
-    line-height: 1.2 !important;
-    margin: 0 !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
     text-overflow: ellipsis !important;
   }
   #app .reference-day-heading [data-poomsae-contest-toggle] {
     flex: 0 0 auto !important;
-    height: 50px !important;
-    min-height: 50px !important;
-    padding: 0 14px !important;
-    margin: 0 !important;
-    font-size: 15px !important;
-    font-weight: 900 !important;
-    line-height: 1 !important;
-    border-radius: 11px !important;
-    white-space: nowrap !important;
   }
   #app .reference-day-tabs {
     display: flex !important;
     flex-direction: row !important;
-    align-items: center !important;
-    flex-wrap: nowrap !important;
-    gap: 8px !important;
-    flex: 1 1 0 !important;
-    min-width: 0 !important;
-    overflow: visible !important;
-    margin: 0 !important;
-    padding: 0 !important;
   }
   #app .reference-day-tabs button,
   #app .reference-day-tabs button[data-switch-day] {
     flex: 1 1 0 !important;
-    min-width: 0 !important;
     width: auto !important;
-    height: 50px !important;
-    min-height: 50px !important;
-    padding: 0 6px !important;
-    margin: 0 !important;
-    font-size: 18px !important;
-    font-weight: 900 !important;
-    line-height: 1 !important;
-    border-radius: 11px !important;
-    border-bottom-width: 4px !important;
-    white-space: nowrap !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
   }
 
   /* 프로그램 탭 줄(2번째 줄): 폭 균등 채움 + 글자 18px 통일, 높이 46px 유지 */
   #app .ml-tools,
   #app .sparring-tabs {
     display: flex !important;
-    flex-wrap: nowrap !important;
-    gap: 8px !important;
-    margin: 0 0 8px !important;
-    padding: 0 !important;
     overflow: hidden !important;
   }
   #app .ml-tools button,
   #app .sparring-tabs button {
     flex: 1 1 0 !important;
-    min-width: 0 !important;
-    height: 46px !important;
-    min-height: 46px !important;
-    padding: 0 8px !important;
-    font-size: 18px !important;
-    font-weight: 900 !important;
-    line-height: 1 !important;
     border-radius: 11px !important;
     border-bottom-width: 4px !important;
-    white-space: nowrap !important;
     display: inline-flex !important;
-    align-items: center !important;
     justify-content: center !important;
   }
   #app .ps-nav {
     display: flex !important;
-    flex-wrap: nowrap !important;
-    gap: 6px !important;
   }
   #app .ps-nav .ps-tab {
     flex: 1 1 0 !important;
-    min-width: 0 !important;
-    height: 44px !important;
-    min-height: 44px !important;
-    padding: 0 6px !important;
-    font-size: 16px !important;
-    font-weight: 900 !important;
     line-height: 1 !important;
-    white-space: nowrap !important;
   }
   #app .friday-subbar {
     display: flex !important;
     flex-wrap: nowrap !important;
     align-items: stretch !important;
-    gap: 8px !important;
     margin: 0 0 8px !important;
   }
   #app .friday-back-btn {
     flex: 0 0 auto !important;
-    height: 44px !important;
-    min-height: 44px !important;
-    padding: 0 16px !important;
-    font-size: 16px !important;
-    font-weight: 900 !important;
-    white-space: nowrap !important;
   }
   #app .friday-switch-pills {
     display: flex !important;
     flex: 1 1 0 !important;
-    min-width: 0 !important;
     gap: 6px !important;
-    padding: 3px !important;
   }
   #app .friday-switch-pills button {
     flex: 1 1 0 !important;
@@ -7121,8 +6557,6 @@ body.dojang-focus-mode #app .mw-root[data-dojang-focus-host="true"] .mw-stage {
   flex: 0 1 auto !important;
   width: min(500px, 92%, 66dvh) !important;
   height: auto !important;
-  max-width: 500px !important;
-  max-height: 500px !important;
   aspect-ratio: 1 !important;
   margin: 0 auto !important;
 }
@@ -7145,7 +6579,6 @@ body.dojang-focus-mode #app .mw-root[data-dojang-focus-host="true"] .mw-result {
   align-items: center !important;
   width: min(780px, 96%) !important;
   margin: 0 auto !important;
-  padding: 10px 18px !important;
 }
 body.dojang-focus-mode #app .mw-root[data-dojang-focus-host="true"] .mw-result-value {
   font-size: clamp(28px, 4.5vw, 48px) !important;
@@ -7367,7 +6800,6 @@ html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="dice"] .mdi
 html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="dice"] .mdice-countpanel {
   display: flex !important;
   align-items: center !important;
-  justify-content: space-between !important;
   gap: 12px !important;
 }
 
@@ -7567,14 +6999,8 @@ body.dojang-focus-mode #app[data-context] [data-sf-wave1="wheel"][data-dojang-fo
   position: static !important;
 }
 body.dojang-focus-mode #app[data-context] [data-sf-wave1="wheel"][data-dojang-focus-host="true"] .mw-stage {
-  flex: 1 1 auto !important;
   height: auto !important;
-  min-height: 0 !important;
   max-height: none !important;
-  width: 100% !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
   overflow: hidden !important;
 }
 body.dojang-focus-mode #app[data-context] [data-sf-wave1="wheel"][data-dojang-focus-host="true"] .mw-wheel {
@@ -7771,7 +7197,6 @@ body.dojang-focus-mode #app[data-context] [data-sf-wave1="random"][data-dojang-f
   display: flex !important;
   flex-direction: column !important;
   align-items: center !important;
-  justify-content: center !important;
   gap: 12px !important;
   overflow: hidden !important;
   position: static !important;
@@ -8279,14 +7704,12 @@ html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="random"] .r
 }
 html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="random"] .random-attendance-source button {
   flex: 1 1 0 !important;
-  min-width: 0 !important;
   height: 52px !important;
   min-height: 52px !important;
   padding: 0 10px !important;
   border-radius: 12px !important;
   font-size: 17px !important;
   font-weight: 850 !important;
-  white-space: nowrap !important;
 }
 html body:not(.dojang-focus-mode) #app[data-context] [data-sf-wave1="random"] .random-remove {
   display: flex !important;
@@ -8688,7 +8111,6 @@ body.dojang-focus-mode #app[data-context] .mg-root[data-mode="rope"][data-dojang
 body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] {
   display: flex !important;
   flex-direction: column !important;
-  gap: 8px !important;
   overflow: hidden !important;
 }
 body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dodge-ready-heading {
@@ -8701,17 +8123,6 @@ body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-ho
 }
 body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .roy-power-intro {
   font-size: clamp(15px, 2.4dvh, 19px) !important;
-}
-body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-hand {
-  flex: 1 1 auto !important;
-  min-height: 0 !important;
-  align-items: stretch !important;
-  padding: 6px 4px !important;
-}
-body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card {
-  min-height: 0 !important;
-  height: 100% !important;
-  max-height: 100% !important;
 }
 body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dodge-chosen-caption {
   flex: 0 0 auto !important;
@@ -9166,16 +8577,9 @@ body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-
 body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-stage {
   display: flex !important; flex-direction: column !important; flex: 1 1 auto !important; min-height: 0 !important;
 }
-body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-teams-panel {
-  flex: 1 1 auto !important; min-height: 0 !important; display: flex !important; flex-direction: column !important;
-}
 body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-team-grid {
-  flex: 1 1 auto !important; min-height: 0 !important; display: grid !important;
   grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
-  grid-template-rows: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important;
-}
-body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-team-card {
-  min-height: 0 !important; height: 100% !important; box-sizing: border-box !important; overflow: hidden !important;
+  grid-template-rows: repeat(3, minmax(0, 1fr)) !important;
 }
 #app .pb-team-card.is-inactive-slot { opacity: .45 !important; }
 /* v49 추가: 종료·순위 결과는 큰화면 안에서 바로 보이게(호스트 z 2350 위, 나가기 2395 아래) */
@@ -9203,7 +8607,7 @@ body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus
   justify-content: flex-start !important; gap: 10px !important; padding-right: 0 !important;
 }
 body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-clock {
-  font-size: clamp(52px, min(6vw, 10dvh), 88px) !important; line-height: 1 !important;
+  font-size: clamp(52px, min(6vw, 10dvh), 88px) !important;
 }
 body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-hp-block {
   grid-column: 1 !important; grid-row: 2 !important; z-index: 2 !important; align-self: center !important; width: 100% !important;
@@ -9226,23 +8630,10 @@ body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus
   width: 100% !important; height: 100% !important; object-fit: contain !important;
   transform: scale(1.3) !important;
 }
-body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] :is(.boss-desc, .boss-result-banner) {
-  grid-column: 3 !important; grid-row: 1 !important; z-index: 2 !important;
-  margin-top: 56px !important; font-size: clamp(18px, 1.8vw, 26px) !important; line-height: 1.45 !important;
+body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] :is(.boss-desc, .boss-result-banner) { font-size: clamp(18px, 1.8vw, 26px) !important;
   text-align: left !important; align-self: start !important;
 }
-body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-bottom-row {
-  grid-column: 3 !important; grid-row: 2 / -1 !important; z-index: 2 !important;
-  display: flex !important; flex-direction: column !important; justify-content: flex-end !important; gap: 14px !important;
-}
-body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-feed {
-  justify-content: flex-start !important; align-content: flex-end !important;
-}
-body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-actions {
-  display: flex !important; flex-direction: column !important; gap: 10px !important; width: 100% !important;
-}
-body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-actions .boss-btn {
-  width: 100% !important; min-height: 60px !important; font-size: clamp(18px, 1.8vw, 24px) !important; white-space: normal !important;
+body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-actions .boss-btn { font-size: clamp(18px, 1.8vw, 24px) !important;
 }
 
 /* === v51: 타격 아래 텍스트·설정 아이콘 / 보스 부하 겹침 / 파워 큰화면 재배치 === */
@@ -9268,8 +8659,7 @@ body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-
   flex: 0 0 auto !important; overflow: visible !important; text-overflow: clip !important;
   font-size: clamp(15px, 1.5vw, 19px) !important; white-space: nowrap !important;
 }
-body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-focus-host="true"] .kick-team-gear-btn {
-  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-focus-host="true"] .kick-team-gear-btn { align-items: center !important; justify-content: center !important;
   min-width: 30px !important; min-height: 28px !important; padding: 1px 4px !important; font-size: 14px !important;
 }
 body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-focus-host="true"] .kick-team-btns {
@@ -9314,18 +8704,12 @@ body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus
 body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-minions.is-boss-stage .boss-minion-face {
   font-size: clamp(44px, min(5.5vw, 9.5dvh), 84px) !important;
 }
-body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] :is(.boss-desc, .boss-result-banner) {
-  margin-top: 48px !important; font-size: clamp(15px, 1.5vw, 20px) !important; line-height: 1.4 !important;
-  padding: 12px 14px !important; max-width: 100% !important; box-sizing: border-box !important;
-}
-body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-bottom-row {
-  gap: 10px !important; min-width: 0 !important;
+body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] :is(.boss-desc, .boss-result-banner) { font-size: clamp(15px, 1.5vw, 20px) !important; max-width: 100% !important;
 }
 body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-feed {
-  font-size: clamp(13px, 1.3vw, 16px) !important; line-height: 1.35 !important;
+  font-size: clamp(13px, 1.3vw, 16px) !important;
 }
-body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-actions .boss-btn {
-  min-height: 50px !important; font-size: clamp(16px, 1.6vw, 21px) !important; padding: 8px 10px !important;
+body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-actions .boss-btn { font-size: clamp(16px, 1.6vw, 21px) !important;
 }
 
 /* 파워 대결 큰화면: 외곽 칸 삭제, 버튼 상단 이동, 측정 칸 확대·숫자 축소 중앙 */
@@ -9362,38 +8746,28 @@ body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focu
 body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-stage[data-mode="team"] .pb-meter-hero {
   display: none !important;
 }
-body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-clash-panel {
-  flex: 0 0 auto !important; padding: 8px 14px !important;
-}
 body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-clash-side strong {
   font-size: clamp(30px, min(3.8vw, 6dvh), 48px) !important; line-height: 1.05 !important;
 }
 body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-teams-panel {
-  flex: 1 1 auto !important; min-height: 0 !important; display: flex !important; flex-direction: column !important;
   background: none !important; border: 0 !important; padding: 0 !important;
 }
 body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-teams-head {
   flex: 0 0 auto !important; padding: 0 2px 6px !important; font-size: clamp(14px, 1.4vw, 18px) !important;
 }
-body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-team-grid {
-  flex: 1 1 auto !important; min-height: 0 !important;
-}
-body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-team-card {
-  display: flex !important; flex-direction: column !important; justify-content: center !important;
-  align-items: stretch !important; gap: 3px !important; padding: 8px 12px !important; overflow: hidden !important;
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-team-card { flex-direction: column !important; justify-content: center !important;
+  align-items: stretch !important;
 }
 body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-card-head strong {
-  font-size: clamp(14px, 1.4vw, 18px) !important; overflow: visible !important; text-overflow: clip !important;
+  font-size: clamp(14px, 1.4vw, 18px) !important;
 }
 body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-card-num-row {
-  flex: 1 1 auto !important; min-height: 0 !important; display: flex !important;
-  align-items: center !important; justify-content: center !important;
+  flex: 1 1 auto !important;
 }
 body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-card-num {
-  font-size: clamp(30px, min(3.8vw, 6.5dvh), 52px) !important; line-height: 1 !important;
+  font-size: clamp(30px, min(3.8vw, 6.5dvh), 52px) !important;
 }
-body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] :is(.pb-card-grade, .pb-card-foot) {
-  text-align: center !important; font-size: clamp(12px, 1.2vw, 15px) !important; line-height: 1.3 !important; white-space: nowrap !important;
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] :is(.pb-card-grade, .pb-card-foot) { font-size: clamp(12px, 1.2vw, 15px) !important;
 }
 body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-log {
   flex: 0 0 auto !important; min-height: 0 !important; padding: 2px 4px !important;
@@ -9420,7 +8794,7 @@ body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focu
   gap: 5px !important; min-height: 0 !important; overflow: hidden !important;
 }
 body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-card-num {
-  font-size: clamp(24px, min(3.2vw, 5dvh), 44px) !important; line-height: 1 !important;
+  font-size: clamp(24px, min(3.2vw, 5dvh), 44px) !important;
 }
 body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-card-num-row span {
   font-size: clamp(11px, 1.1vw, 14px) !important; white-space: nowrap !important;
@@ -9860,21 +9234,15 @@ html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-d
 }
 html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miPhaseBadge,
 html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active .mi-phase-badge {
-  order: -4 !important;
   align-self: center !important;
-  margin: 0 !important;
-  padding: 8px 26px !important;
   font-size: clamp(20px, min(2.6vw, 4.2dvh), 34px) !important;
   font-weight: 900 !important;
   border-radius: 999px !important;
 }
 html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miExercise,
 html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miExercise {
-  order: -3 !important;
-  margin: auto 0 0 !important;
   color: #fde047 !important;
   font-size: clamp(82px, min(14vw, 22dvh), 196px) !important;
-  line-height: 1.06 !important;
   font-weight: 950 !important;
   text-align: center !important;
   max-width: 100% !important;
@@ -9888,17 +9256,13 @@ html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-d
 }
 html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miClock,
 html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miClock {
-  order: -2 !important;
-  margin: 0 0 auto !important;
   color: #ffffff !important;
   font-size: clamp(128px, min(32vw, 44dvh), 360px) !important;
-  line-height: 0.95 !important;
   font-weight: 950 !important;
 }
 html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miClock.mi-clock-ready,
 html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-ready #miClock.mi-clock-ready {
   font-size: clamp(78px, min(16vw, 26dvh), 220px) !important;
-  margin: auto 0 !important;
 }
 html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-ready #miExercise {
   display: none !important;
@@ -10170,7 +9534,6 @@ html body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-foc
 }
 html body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-back-cta {
   width: 100% !important;
-  padding: 12px 16px !important;
   font-size: clamp(16px, 1.6vw, 22px) !important;
   margin: 0 !important;
 }
@@ -10193,7 +9556,6 @@ html body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-foc
 }
 html body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-title {
   font-size: clamp(30px, min(3.4vw, 5.8dvh), 50px) !important;
-  line-height: 1.18 !important;
   margin: 2px 0 0 !important;
   word-break: keep-all !important;
   text-align: center !important;
@@ -10205,7 +9567,6 @@ html body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-foc
   justify-content: center !important;
   width: 100% !important;
   font-size: clamp(20px, min(2.2vw, 3.8dvh), 30px) !important;
-  line-height: 1.48 !important;
   word-break: keep-all !important;
   text-align: center !important;
   margin: 0 !important;
