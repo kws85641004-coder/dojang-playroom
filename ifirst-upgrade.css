@@ -9920,7 +9920,7 @@ html body.dojang-focus-mode #app .ms-shuttle[data-dojang-focus-host="true"] .ms-
 /* --- 10. 목요일 겨루기 전광판 큰화면: 상단 여백 제거, 경기장 칸 확대, 선수·심판 설정 맨 아래, 청홍 배경 확장 + 점수 중앙 1.5배 --- */
 html body.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"],
 html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] {
-  padding: 8px 12px 10px !important;
+  padding: 56px 12px 20px !important;
   gap: 5px !important;
 }
 html body.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] .round-console {
