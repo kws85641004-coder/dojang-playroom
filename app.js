@@ -837,6 +837,8 @@ function openWeekdayActivity(day, id){
   if(day === '목요일'){
     if(state.thursdayTab === 'kick' && id !== 'kick') stopKickBoardTimer();
     if(id === 'kickcount'){
+      // 이미 활동 화면(subbar)이 떠 있으면 pill 클릭 핸들러가 패널을 연다. 여기서 다시 렌더하면 클릭이 반복된다.
+      if(document.querySelector('[data-weekday-subbar="목요일"] [data-ifirst-kick-count-tab]')) return;
       state.thursdayTab = 'referee';
       renderThursdayStudio();
       setTimeout(() => document.querySelector('[data-ifirst-kick-count-tab]')?.click(), 60);
