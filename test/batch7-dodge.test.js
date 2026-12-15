@@ -96,6 +96,7 @@ function harness({ muted = false } = {}) {
   state = vm.runInContext('state', context);
   for (const file of ['dodge-deck.js', 'dodge-card-face.js', 'gamefx.js']) vm.runInContext(read(file), context, { filename: file });
   window.playGameSound = effect => effects.push(effect);
+  window.playDodgeEndBuzzer = () => bells.push('dodge-end-buzzer');
   vm.runInContext(friday, context, { filename: 'app.js:Friday' });
   const run = code => vm.runInContext(code, context);
   run('renderRoyFridayDodge()');

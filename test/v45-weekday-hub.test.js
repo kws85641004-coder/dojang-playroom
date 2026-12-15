@@ -32,7 +32,7 @@ test('요일 허브 카탈로그와 화면 약속 스타일이 정의돼 있다'
   for (const [day, ids] of Object.entries({
     '월요일': ['interval', 'shuttle', 'exercise', 'games'],
     '수요일': ['basic', 'learn', 'quiz', 'listen', 'look', 'required', 'belt', 'dobok', 'contest'],
-    '목요일': ['referee', 'combo', 'kick', 'boss', 'relay', 'power']
+    '목요일': ['referee', 'combo', 'kick', 'boss', 'relay', 'kickcount']
   })) {
     const start = app.indexOf(`'${day}': {`);
     assert.ok(start >= 0, `${day} 허브 카탈로그 존재`);

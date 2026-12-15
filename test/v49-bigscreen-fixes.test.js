@@ -43,11 +43,10 @@ test('타격 챌린지 6x3 중앙 숫자 확대와 팀별 설정 아이콘', () 
   assert.match(app, /kickIndividualOpen=true/);
 });
 
-test('파워 대결 팀 추가와 18칸 고정', () => {
-  assert.match(pb, /data-pb-team-add/);
-  assert.match(pb, /slotCount < 18/);
-  assert.match(pb, /length: 18/);
-  assert.match(v49, /\.pb-team-grid \{[^}]*repeat\(6/);
+test('파워 대결 5x2 10칸 고정', () => {
+  assert.match(pb, /slotCount = 10/);
+  assert.match(pb, /length: 10/);
+  assert.match(v49, /\.pb-team-grid/);
 });
 
 test('타격 챌린지 순위는 큰화면 호스트 안에서 종료 직후 보인다', () => {

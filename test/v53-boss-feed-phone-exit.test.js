@@ -53,7 +53,8 @@ test('원칙: QR 경유 모든 경로에서 플레이룸 홈 노출 금지', () 
 test('파워 대결: 중계 열·최근 기록·막대바·진행 중 순위 표시 삭제, 최종 순위만 유지', () => {
   const pb = fs.readFileSync(path.join(root, 'power-battle.js'), 'utf8');
   assert.doesNotMatch(pb, /pb-meter-hero|pb-log|pb-record-pill|pb-card-gauge|pb-beam|pb-new-record/);
-  assert.doesNotMatch(pb, /의 발차기!|👑 1위|is-leader/);
+  assert.doesNotMatch(pb, /의 발차기!|is-leader/);
+  assert.match(pb, /pb-result-badge">👑 1위 우승/);
   assert.match(pb, /최종 순위표/);
   assert.match(css, /v53: 파워 대결 큰화면 정리/);
   assert.match(css, /\.pb-team-card \{\s*display: grid !important; grid-template-rows: auto minmax\(0, 1fr\) auto auto !important;/);
