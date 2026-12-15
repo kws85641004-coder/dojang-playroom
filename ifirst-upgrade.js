@@ -1031,7 +1031,19 @@
       kc.cancelPrep = () => clearTimeout(timer);
     }
   }
+  // v55: 발차기 카운트 큰화면 배경 삭제(초록 열기 단계 포함, 원칙: 큰화면 배경 없음)
+  function ensureKickCountBigScreenStyle() {
+    if (document.getElementById('ifirst-kc-v55-style')) return;
+    const style = document.createElement('style');
+    style.id = 'ifirst-kc-v55-style';
+    style.textContent = [
+      'body.dojang-focus-mode #app[data-context] .ifirst-kc-room[data-sf-thu="kickcount"][data-dojang-focus-host="true"]{background:none!important;border:0!important;box-shadow:none!important}',
+      'body.dojang-focus-mode #app[data-context] [data-sf-thu="kickcount"][data-dojang-focus-host="true"] .ifirst-kc-stage{background:none!important;border:0!important;box-shadow:none!important}'
+    ].join('\n');
+    document.head.appendChild(style);
+  }
   function renderKickCountPanel(tabsBar) {
+    ensureKickCountBigScreenStyle();
     closeKickCountPanel();
     kc.open = true;
     Array.from(tabsBar.parentElement.children).forEach(el => {

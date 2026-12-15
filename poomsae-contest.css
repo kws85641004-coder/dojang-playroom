@@ -419,3 +419,10 @@ body.dojang-focus-mode #app .pc-coach-stage[data-dojang-focus-host="true"] .pc-p
   font-size: clamp(24px, min(3vw, 6dvh), 36px);
   overflow-wrap: anywhere;
 }
+
+/* === v55: 심판 연결 흰 칸·제출 현황 pill 삭제 ===
+   요소 자체는 poomsae-contest.js에서 제거했다. 아래는 옛 마크업이 남아도 흰 칸이 다시 뜨지 않게 하는 안전장치.
+   기능 버튼(심판 접속·전체/개별 재접속·채점 종료 등)은 그대로 유지한다. */
+html body #app[data-context] .pc :is(.pc-judge-status-strip,.pc-judge-chip,.pc-sb-judge-pills,.pc-sb-jpill){
+  display:none!important;
+}

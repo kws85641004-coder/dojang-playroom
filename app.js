@@ -737,10 +737,10 @@ function wireDaySwitcher(rootEl){
    기존 활동 화면 자체는 재작성하지 않고 기존 탭/도구 진입점을 그대로 연다. */
 const WEEKDAY_HUBS = {
   '월요일': {
-    kicker: 'MONDAY TRAINING · 활동 선택',
+    kicker: '활동 선택',
     title: '오늘 월요일은 어떤 훈련을 할까요?',
     sub: '원하는 활동 배너를 눌러 바로 설정 화면으로 들어가요.',
-    badgePrefix: 'MONDAY',
+    badgePrefix: '',
     legacyAttr: 'data-ml-tab',
     items: [
       {id:'interval', icon:'↻', title:'인터벌', desc:'운동과 휴식을 번갈아, 서킷까지 한 번에 설정해요.', tags:['인터벌 · 서킷','운동별 시간','카운트다운']},
@@ -750,10 +750,10 @@ const WEEKDAY_HUBS = {
     ]
   },
   '수요일': {
-    kicker: 'WEDNESDAY POOMSAE · 활동 선택',
+    kicker: '활동 선택',
     title: '오늘 수요일은 어떤 품새 활동을 할까요?',
     sub: '원하는 활동 배너를 눌러 바로 설정 화면으로 들어가요.',
-    badgePrefix: 'WEDNESDAY',
+    badgePrefix: '',
     legacyAttr: 'data-ps-tab',
     items: [
       {id:'basic', icon:'🥋', title:'기본동작', desc:'서기 · 막기 · 지르기 · 차기 기본을 사진으로 익혀요.', tags:['동작 사진','분류별 보기']},
@@ -768,10 +768,10 @@ const WEEKDAY_HUBS = {
     ]
   },
   '목요일': {
-    kicker: 'THURSDAY SPARRING · 활동 선택',
+    kicker: '활동 선택',
     title: '오늘 목요일은 어떤 대결을 할까요?',
     sub: '원하는 활동 배너를 눌러 바로 설정 화면으로 들어가요.',
-    badgePrefix: 'THURSDAY',
+    badgePrefix: '',
     legacyAttr: 'data-thu-tab',
     items: [
       {id:'referee', icon:'📺', title:'심판 전광판', desc:'10개 경기장 점수를 심판 휴대폰과 실시간으로 연결해요.', tags:['10경기장','QR 심판 접속','라운드 타이머']},
@@ -804,10 +804,10 @@ function weekdayHubHtml(day){
   const hub = WEEKDAY_HUBS[day];
   if(!hub) return '';
   return `<section class="friday-hub weekday-hub" data-weekday-hub="${esc(day)}" data-hub-count="${hub.items.length}" aria-label="${esc(day)} 활동 선택">
-    <div class="friday-hub-head weekday-hub-head"><div><small>${esc(hub.kicker)}</small><h2>${esc(hub.title)}</h2><p>${esc(hub.sub)}</p></div></div>
+    <div class="friday-hub-head weekday-hub-head"><div><h2>${esc(hub.title)}</h2><p>${esc(hub.sub)}</p></div></div>
     <div class="friday-banner-grid weekday-banner-grid">
       ${hub.items.map((item, i) => `<button type="button" class="friday-banner-card weekday-banner-card" data-weekday-choice="${esc(item.id)}"${weekdayLegacyAttrHtml(hub, item)}>
-        <div class="friday-banner-top"><span class="friday-banner-badge">${esc(hub.badgePrefix)} ${String(i + 1).padStart(2, '0')}</span><span class="friday-banner-icon" aria-hidden="true">${esc(item.icon)}</span></div>
+        <div class="friday-banner-top"><span class="friday-banner-icon" aria-hidden="true">${esc(item.icon)}</span></div>
         <div class="friday-banner-body">
           <h3>${esc(item.title)}</h3>
           <p>${esc(item.desc)}</p>
@@ -881,7 +881,7 @@ function renderWeekdaySection(day){
   if(day === '화요일'){
     // 화요일 수업 미정: 활동 배너 없이 빈 상태 안내만 남긴다.
     state.weekdayActivity[day] = 'hub';
-    r.innerHTML = `<section class="tuesday-empty-stage weekday-empty" aria-label="화요일 수업 미정"><div class="weekday-empty-card"><span class="weekday-empty-kicker">TUESDAY</span><h2>화요일 수업은 아직 미정이에요</h2><p>수업이 정해지면 이 화면에 활동이 표시돼요.</p></div></section>`;
+    r.innerHTML = `<section class="tuesday-empty-stage weekday-empty" aria-label="화요일 수업 미정"><div class="weekday-empty-card"><h2>화요일 수업은 아직 미정이에요</h2><p>수업이 정해지면 이 화면에 활동이 표시돼요.</p></div></section>`;
     return;
   }
   if(!WEEKDAY_HUBS[day]) return;
@@ -1204,10 +1204,10 @@ function renderFridaySection(){
     return;
   }
   r.innerHTML=`<section class="friday-hub" aria-label="금요일 활동 선택">
-    <div class="friday-hub-head"><div><small>FRIDAY PLAYROOM · 게임 선택</small><h2>오늘 금요일은 어떤 게임을 할까요?</h2><p>원하는 게임 배너를 눌러 바로 시작해요.</p></div></div>
+    <div class="friday-hub-head"><div><h2>오늘 금요일은 어떤 게임을 할까요?</h2><p>원하는 게임 배너를 눌러 바로 시작해요.</p></div></div>
     <div class="friday-banner-grid">
       <button type="button" class="friday-banner-card" data-friday-choice="dodge">
-        <div class="friday-banner-top"><span class="friday-banner-badge">FRIDAY GAME 01</span><span class="friday-banner-icon" aria-hidden="true">🏐</span></div>
+        <div class="friday-banner-top"><span class="friday-banner-icon" aria-hidden="true">🏐</span></div>
         <div class="friday-banner-body">
           <h3>능력 피구</h3>
           <p>카드 3장 중 오늘의 능력을 골라 겨뤄요.</p>
@@ -1216,7 +1216,7 @@ function renderFridaySection(){
         <div class="friday-banner-cta"><span>능력 피구 열기</span><i aria-hidden="true">→</i></div>
       </button>
       <button type="button" class="friday-banner-card" data-friday-choice="charades">
-        <div class="friday-banner-top"><span class="friday-banner-badge">FRIDAY GAME 02</span><span class="friday-banner-icon" aria-hidden="true">🎭</span></div>
+        <div class="friday-banner-top"><span class="friday-banner-icon" aria-hidden="true">🎭</span></div>
         <div class="friday-banner-body">
           <h3>몸으로 말해요</h3>
           <p>온몸으로 설명하고 맞춰요.</p>
@@ -1391,6 +1391,18 @@ function renderRoyFridayDodgeEditor(r){
   });
 }
 
+// v55: 능력 피구 큰화면에서 나가기(버튼·Esc)를 누르면 카드/경기 화면이 아니라 처음 설정 화면으로 돌아간다.
+if(!window.__dodgeExitToSetupBound){
+  window.__dodgeExitToSetupBound = true;
+  const dodgeExitToSetup = () => {
+    if(!document.querySelector('#activityRoot .roy-friday-dodge, #activityRoot .dodge-match')) return;
+    if(state.dodgeStage !== 'cards' && !state.dodgePlaying) return;
+    stopDodgeTimer(); state.dodgePlaying = false; state.dodgeEditorOpen = false; state.dodgeStage = 'setup';
+    renderRoyFridayDodge();
+  };
+  document.addEventListener('click', e => { if(e.target?.closest?.('#dojangFocusExitBtn')) dodgeExitToSetup(); }, true);
+  document.addEventListener('keydown', e => { if(e.key === 'Escape' && document.body.classList.contains('dojang-focus-mode')) dodgeExitToSetup(); }, true);
+}
 function renderRoyFridayDodge(){
   const r=$('#activityRoot');if(!r)return;
   if(state.dodgeEditorOpen){renderRoyFridayDodgeEditor(r);return;}
@@ -1461,7 +1473,6 @@ function renderRoyFridayDodge(){
   const hasRevealed = state.dodgeRevealedIds.length > 0;
   r.innerHTML=`${showBar?fridaySubbarHtml('dodge'):''}<section class="roy-friday-dodge dp-lab dodge-card-stage" aria-label="능력 카드 고르기"><header class="dodge-ready-heading"><div><h2 class="roy-power-heading">능력 카드 고르기</h2><p class="roy-power-intro">카드를 뒤집어 확인하고, 원하는 카드를 한 번 더 눌러 골라요.</p></div></header>
     <div class="dp-hand ${shuffling ? 'is-shuffling-hand' : ''} ${chosenPower ? 'has-selected' : ''}">${threeCards.map((item,i)=>{const isRevealed=state.dodgeRevealedIds.includes(item.id);const isSelected=Boolean(chosenPower && item.id===chosenPower.id);return window.DodgeCardFace.powerCard(item,i,{faceDown:!isRevealed,shuffling,justFlipped:justFlippedId===item.id,justSelected:isSelected && justSelectedId===item.id,selected:isSelected,choiceAttribute:'data-pick-draft',choiceValue:item.id,scopeLabel:'양팀 공통',backLabel:`능력 카드 ${i+1}`,number:isSelected?'👑 선택 확정':'능력 카드',action:isSelected?'✦ 이번 판 능력 확정 ✦':'이 능력 선택하기 →'});}).join('')}</div>
-    <p class="dodge-chosen-caption">${chosenPower ? `이번 판의 능력 <b>${esc(chosenPower.name)}</b><span>${esc(chosenPower.desc)}</span>` : hasRevealed ? `<b>마음에 드는 능력 카드를 한 번 더 눌러 선택해 주세요!</b><span>공개된 카드를 누르면 이번 판의 공통 능력으로 확정돼요.</span>` : `<b>뒤집힌 카드를 터치해 능력을 확인해 주세요!</b><span>카드를 뒤집어 능력을 확인한 뒤, 원하는 카드를 다시 눌러 선택해요.</span>`}</p>
     <div class="dodge-card-actions">${timerVoiceToggleButtonHtml()}<button type="button" id="rerollThreeBtn">🃏 3가지 다시 뽑기</button><button type="button" id="dodgeStartBtn" ${chosenPower?'':'disabled'}>시작</button></div></section>`;
   if(showBar) wireFridaySubbar(r);
   window.syncTimerVoiceControls?.();
