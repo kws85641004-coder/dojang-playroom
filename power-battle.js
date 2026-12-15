@@ -221,7 +221,6 @@
           <div class="pb-team-card is-ghost ${i >= slotCount ? 'is-inactive-slot' : ''}">
             <div class="pb-card-head"><strong>${i + 1}팀</strong><span class="pb-card-rank">${i >= slotCount ? '팀 추가 대기' : '연결 대기'}</span></div>
             <div class="pb-card-num-row"><strong class="pb-card-num">0</strong><span>/ ${MAX_POWER}</span></div>
-            <div class="pb-card-gauge"><div class="pb-card-gauge-fill" style="--pb-w:0%"></div></div>
             <div class="pb-card-grade">📱 QR로 연결하면 여기에 측정 화면이 떠요</div>
             <div class="pb-card-foot">최고 0 · 0회</div>
           </div>
@@ -236,9 +235,9 @@
         const grade = getPowerGrade(card.last || 0);
         const side = card.team ? (card.team % 2 === 1 ? 'blue' : 'red') : 'none';
         const pct = Math.min(100, ((card.last || 0) / MAX_POWER) * 100);
-        const medal = card.rank === 1 ? '👑 1위' : card.rank === 2 ? '🥈 2위' : card.rank === 3 ? '🥉 3위' : card.rank ? `${card.rank}위` : '측정 전';
+        const medal = card.hits ? '측정 중' : '측정 전';
         return `
-          <div class="pb-team-card is-${side} ${card.ghost ? 'is-ghost' : ''} ${card.ghost && card.team > slotCount ? 'is-inactive-slot' : ''} ${card.rank === 1 ? 'is-leader' : ''} ${card.key === lastHitKey ? 'is-last-hit' : ''}" data-pb-card="${esc(card.key)}" style="--pb-card-color:${grade.color}">
+          <div class="pb-team-card is-${side} ${card.ghost ? 'is-ghost' : ''} ${card.ghost && card.team > slotCount ? 'is-inactive-slot' : ''} ${card.key === lastHitKey ? 'is-last-hit' : ''}" data-pb-card="${esc(card.key)}" style="--pb-card-color:${grade.color}">
             <div class="pb-card-head">
               <strong>${card.team ? (side === 'blue' ? '🔵' : '🔴') : '⚡'} ${esc(card.label)}</strong>
               <span class="pb-card-rank">${card.ghost ? (card.team > slotCount ? '팀 추가 대기' : '연결 대기') : medal}</span>
@@ -247,7 +246,6 @@
               <strong class="pb-card-num">${card.last || 0}</strong><span>/ ${MAX_POWER}</span>
               ${card.connected ? '<i class="pb-card-conn" title="연결됨"></i>' : ''}
             </div>
-            <div class="pb-card-gauge"><div class="pb-card-gauge-fill" data-tier="${grade.tier}" style="--pb-w:${pct.toFixed(1)}%"></div></div>
             <div class="pb-card-grade">${card.hits ? `${grade.icon} ${grade.label}` : '⚡ 첫 발차기 대기 중'}</div>
             <div class="pb-card-foot">최고 <b>${card.best}</b> · ${card.hits}회 · 합계 ${(card.total || 0).toLocaleString()}</div>
           </div>
@@ -314,44 +312,6 @@
         if (heavyHit) stage.classList.add('is-heavy-hit');
       }
 
-      const meterNum = host.querySelector('[data-pb-power-num]');
-      const meterFill = host.querySelector('[data-pb-meter-fill]');
-      const gradeBadge = host.querySelector('[data-pb-grade]');
-      const actorEl = host.querySelector('[data-pb-actor]');
-      const recNum = host.querySelector('[data-pb-record-num]');
-      const recHolder = host.querySelector('[data-pb-record-holder]');
-      const newRecBanner = host.querySelector('[data-pb-new-record]');
-
-      if (lastImpact) {
-        const pct = Math.min(100, (lastImpact.power / MAX_POWER) * 100);
-        if (meterNum) {
-          meterNum.textContent = String(lastImpact.power);
-          meterNum.style.color = lastImpact.grade.color;
-          meterNum.classList.remove('is-pop');
-          void meterNum.offsetWidth;
-          meterNum.classList.add('is-pop');
-        }
-        if (meterFill) {
-          meterFill.style.width = `${pct}%`;
-          meterFill.dataset.tier = String(lastImpact.grade.tier);
-        }
-        if (gradeBadge) {
-          gradeBadge.textContent = `${lastImpact.grade.icon} ${lastImpact.grade.label}`;
-          gradeBadge.style.borderColor = lastImpact.grade.color;
-          gradeBadge.style.color = lastImpact.grade.color;
-        }
-        if (actorEl) {
-          actorEl.textContent = `${lastImpact.actor}의 발차기!`;
-        }
-      }
-
-      if (recNum) recNum.textContent = recordPower > 0 ? `${recordPower}점` : '대기 중';
-      if (recHolder) recHolder.textContent = recordHolder || '첫 기록을 세워 보세요';
-
-      if (newRecBanner) {
-        newRecBanner.classList.toggle('is-show', Boolean(isNewRecord && mode === 'best'));
-      }
-
       // Team clash live update
       if (mode === 'team') {
         const total = bluePower + redPower;
@@ -360,23 +320,13 @@
         const rVal = host.querySelector('[data-pb-red-total]');
         const bSub = host.querySelector('[data-pb-blue-sub]');
         const rSub = host.querySelector('[data-pb-red-sub]');
-        const bBeam = host.querySelector('[data-pb-beam-blue]');
-        const rBeam = host.querySelector('[data-pb-beam-red]');
         if (bVal) bVal.textContent = bluePower.toLocaleString();
         if (rVal) rVal.textContent = redPower.toLocaleString();
         if (bSub) bSub.textContent = `최고 ${blueBest} · ${blueHits}회`;
         if (rSub) rSub.textContent = `최고 ${redBest} · ${redHits}회`;
-        if (bBeam) bBeam.style.width = `${bluePct}%`;
-        if (rBeam) rBeam.style.width = `${100 - bluePct}%`;
       }
       paintTeamCards();
 
-      const logEl = host.querySelector('[data-pb-log]');
-      if (logEl) {
-        logEl.innerHTML = recentLog.length
-          ? recentLog.map(item => `<span class="pb-log-chip is-${item.side} ${item.isNewRecord ? 'is-rec' : ''}">${item.grade.icon} ${esc(item.actor)} <b>${item.power}</b></span>`).join('')
-          : '<span class="pb-log-empty">시작 후 QR 휴대폰을 차면 실시간 파워가 측정돼요!</span>';
-      }
     }
 
     function startBattle() {
@@ -477,32 +427,6 @@
                 <small>${timeLimitSec > 0 ? '남은 시간' : '경과 시간'}</small>
                 <div class="pb-clock ${status === 'running' && timeLimitSec > 0 && leftMs <= 10000 ? 'is-urgent' : ''}" data-pb-clock>${clockDisplayText()}</div>
               </div>
-              <div class="pb-record-pill">
-                <small>👑 최고 파워</small>
-                <strong data-pb-record-num>${recordPower > 0 ? `${recordPower}점` : '대기 중'}</strong>
-                <span data-pb-record-holder>${esc(recordHolder || '첫 기록 도전!')}</span>
-              </div>
-            </div>
-
-            <div class="pb-new-record-banner ${lastImpact?.isNewRecord && mode === 'best' ? 'is-show' : ''}" data-pb-new-record>
-              👑 NEW RECORD!! 신기록 경신!!
-            </div>
-
-            <div class="pb-meter-hero pb-impact-strip">
-              <div class="pb-meter-actor" data-pb-actor>${lastImpact ? `${esc(lastImpact.actor)}의 발차기!` : '강하게 한 방 차 보세요!'}</div>
-              <div class="pb-meter-value-row">
-                <strong class="pb-meter-num" data-pb-power-num style="color:${lastImpact ? lastImpact.grade.color : '#f8fafc'}">${lastImpact ? lastImpact.power : 0}</strong>
-                <span class="pb-meter-max">/ ${MAX_POWER}</span>
-              </div>
-              <div class="pb-grade-badge" data-pb-grade style="${lastImpact ? `border-color:${lastImpact.grade.color};color:${lastImpact.grade.color}` : ''}">
-                ${lastImpact ? `${lastImpact.grade.icon} ${lastImpact.grade.label}` : '⚡ 파워 측정 대기'}
-              </div>
-              <div class="pb-gauge-shell">
-                <div class="pb-gauge-fill" data-pb-meter-fill data-tier="${curTier}" style="width:${pct}%"></div>
-                <div class="pb-gauge-ticks">
-                  <span>0</span><span>100 🔥</span><span>200 ⚡</span><span>300 💥</span><span>400 🐉</span><span>500 👑</span>
-                </div>
-              </div>
             </div>
 
             ${mode === 'team' ? `
@@ -519,10 +443,6 @@
                     <strong data-pb-red-total>${redPower.toLocaleString()}</strong>
                     <small data-pb-red-sub>최고 ${redBest} · ${redHits}회</small>
                   </div>
-                </div>
-                <div class="pb-beam-bar">
-                  <div class="pb-beam-blue" data-pb-beam-blue style="width:${bluePct}%"></div>
-                  <div class="pb-beam-red" data-pb-beam-red style="width:${100 - bluePct}%"></div>
                 </div>
               </div>
             ` : ''}
@@ -548,9 +468,6 @@
               </div>
             `}
 
-            <div class="pb-log" data-pb-log>
-              ${recentLog.length ? recentLog.map(item => `<span class="pb-log-chip is-${item.side} ${item.isNewRecord ? 'is-rec' : ''}">${item.grade.icon} ${esc(item.actor)} <b>${item.power}</b></span>`).join('') : '<span class="pb-log-empty">시작 후 QR 휴대폰을 차면 실시간 파워가 측정돼요!</span>'}
-            </div>
           </div>
 
           <div class="pb-controls">

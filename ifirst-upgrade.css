@@ -9480,3 +9480,27 @@ body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus
 #app .boss-raid-room .boss-feed-item {
   display: block !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;
 }
+
+/* === v53: 파워 대결 큰화면 정리 — 중계 열·최근 기록·막대바·진행 중 순위 삭제, 팀 칸 확대 === */
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-stage {
+  display: flex !important; flex-direction: column !important; flex: 1 1 auto !important; min-height: 0 !important; gap: 8px !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-teams-panel {
+  flex: 1 1 auto !important; min-height: 0 !important; display: flex !important; flex-direction: column !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-team-grid {
+  flex: 1 1 auto !important; min-height: 0 !important; display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  grid-template-rows: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-team-card {
+  display: grid !important; grid-template-rows: auto minmax(0, 1fr) auto auto !important;
+  gap: 2px !important; padding: 8px 10px !important; overflow: hidden !important; min-height: 0 !important; height: 100% !important;
+  box-sizing: border-box !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-card-num {
+  font-size: clamp(34px, min(4.6vw, 8dvh), 68px) !important; line-height: 1 !important;
+}
+body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-clash-panel {
+  flex: 0 0 auto !important; padding: 6px 14px !important;
+}
