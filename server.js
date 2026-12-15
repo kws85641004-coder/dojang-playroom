@@ -1107,6 +1107,10 @@ const server = http.createServer(async (req, res) => {
         refreshPersonSettings(session, person);
         const seenNow = Date.now();
         person.lastSeen = seenNow;
+        if (Number.isFinite(Number(data.battery)) && data.battery !== null && data.battery !== '') {
+          person.battery = Math.max(0, Math.min(100, Math.round(Number(data.battery))));
+          person.batteryCharging = Boolean(data.batteryCharging);
+        }
         session.participantTokens.set(id, participantToken);
         session.participantSeen.set(id, seenNow);
         session.people[id] = person;
@@ -1129,7 +1133,19 @@ const server = http.createServer(async (req, res) => {
         }
         const hbNow = Date.now();
         session.participantSeen.set(id, hbNow);
-        if (session.people[id]) session.people[id].lastSeen = hbNow;
+        if (session.people[id]) {
+          const person = session.people[id];
+          person.lastSeen = hbNow;
+          if (Number.isFinite(Number(data.battery)) && data.battery !== null && data.battery !== '') {
+            const level = Math.max(0, Math.min(100, Math.round(Number(data.battery))));
+            const charging = Boolean(data.batteryCharging);
+            const wasLow = typeof person.battery === 'number' && person.battery <= 20 && !person.batteryCharging;
+            const isLow = level <= 20 && !charging;
+            person.battery = level;
+            person.batteryCharging = charging;
+            if (wasLow !== isLow) emit(session, sessionSnapshot(session));
+          }
+        }
         return json(res, 200, { person: session.people[id], kickState: session.kickState });
       }
       if (req.method === 'POST' && action === 'participants-reset') {

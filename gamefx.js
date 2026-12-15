@@ -441,6 +441,14 @@
         sub.start(now); noise.start(now); crack.start(now);
         sub.stop(now + 0.88); noise.stop(now + dur + 0.02); crack.stop(now + 0.26);
       });
+    } else if (kind === 'minionDown') {
+      // 부하 쓰러지는 비명: 높게 시작해 떨어지는 합성음
+      tone(920, 0.10, 'sawtooth', 0, 0.30);
+      tone(640, 0.12, 'sawtooth', 0.07, 0.30);
+      tone(380, 0.20, 'sawtooth', 0.15, 0.28);
+    } else if (kind === 'bossWin') {
+      // 보스 승리 웃음: 낮게 끊어지는 합성음
+      [196, 185, 196, 147].forEach((f, i) => tone(f, 0.16, 'sawtooth', i * 0.17, 0.34));
     } else if (kind === 'wrong') {
       tone(310, 0.14, 'sawtooth', 0, 0.28);
       tone(215, 0.24, 'sawtooth', 0.13, 0.30);

@@ -376,9 +376,48 @@ async function refreshScreenWakeLock(){
   }catch{screenWake.message='화면 유지가 허용되지 않았어요 · 기기 자동 잠금을 꺼 주세요.';}
   finally{screenWake.pending=false;paintWakeStatus();}
 }
+let phoneBrightTimer=0,lastPaintedHits=-1;
 function paintPhoneScores(){
   const values={lockHits:state.hits,lockPower:state.lastPower,lockBest:state.best};
   for(const [id,value] of Object.entries(values)){const el=document.getElementById(id);if(el)el.textContent=String(value);}
+  // 배터리 절약: 평소 검은 대기 화면, 점수가 바뀔 때만 잠깐 밝아진다.
+  const overlay=document.getElementById('kickLockOverlay');
+  if(overlay&&state.hits!==lastPaintedHits){
+    lastPaintedHits=state.hits;
+    overlay.classList.add('is-bright');
+    clearTimeout(phoneBrightTimer);
+    phoneBrightTimer=setTimeout(()=>overlay.classList.remove('is-bright'),1400);
+  }
+}
+// 배터리 상태(가능한 브라우저에서만): 낮으면 선생님 화면에 표시되도록 하트비트에 실어 보낸다.
+const phoneBattery={level:null,charging:false,started:false};
+function startPhoneBatteryWatch(){
+  if(phoneBattery.started||typeof navigator.getBattery!=='function')return;
+  phoneBattery.started=true;
+  navigator.getBattery().then(bat=>{
+    const sync=()=>{phoneBattery.level=Math.round(bat.level*100);phoneBattery.charging=!!bat.charging;};
+    sync();
+    bat.addEventListener?.('levelchange',sync);
+    bat.addEventListener?.('chargingchange',sync);
+  }).catch(()=>{});
+}
+function phoneBatteryPayload(){
+  return phoneBattery.level===null?{}:{battery:phoneBattery.level,batteryCharging:phoneBattery.charging};
+}
+// 선생님 화면: 배터리 낮은 아이 휴대폰 표시(심판 제외, 연결형 활동 공통)
+function paintLowBatteryBanner(){
+  if(location.pathname==='/join')return;
+  const low=Object.values(state.people||{}).filter(person=>typeof person.battery==='number'&&person.battery<=20&&!person.batteryCharging)
+    .sort((a,b)=>a.battery-b.battery);
+  let banner=document.getElementById('lowBatteryBanner');
+  if(!low.length){banner?.remove();return;}
+  if(!banner){
+    banner=document.createElement('div');
+    banner.id='lowBatteryBanner';
+    banner.setAttribute('role','status');
+    document.body.appendChild(banner);
+  }
+  banner.textContent='🪫 배터리 낮음: '+low.map(person=>`${person.name||person.team+'팀'} ${person.battery}%`).join(' · ');
 }
 function paintPhoneSensorSettings(){
   const label=state.joinMode==='solo'?'측정 설정':`사범님 설정 · ${state.phoneSensorOverride?'개별 적용':'전체 적용'}`;
@@ -646,6 +685,7 @@ function connectEvents(){
         if(isKickVisible()) drawKick();
       }
       if(d.type==='kick-settings'||d.type==='kick-sync'){if(isKickVisible())drawKick();}
+      paintLowBatteryBanner();
       if(d.type==='arena'){
         if(d.arenas) state.arenas=d.arenas;
         applyRoundArenaSnapshot(d.court);
@@ -2346,19 +2386,19 @@ function drawJoin(){
       </div>
     </div>
 
-    <div id="kickLockOverlay" class="kick-lock-shield" style="display:${cfg.locked?'flex':'none'};position:fixed;inset:0;z-index:99999;background:#080c17;color:#fff;flex-direction:column;justify-content:space-between;align-items:center;padding:24px 18px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;">
+    <div id="kickLockOverlay" class="kick-lock-shield" style="display:${cfg.locked?'flex':'none'};position:fixed;inset:0;z-index:99999;background:#000;color:#fff;flex-direction:column;justify-content:space-between;align-items:center;padding:24px 18px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;">
       <div style="text-align:center;">
         <div id="kickLockStatusText" style="font-size:14px;color:${state.kickBoard.running?'#38bdf8':'#fde047'};font-weight:800;">
           ${state.kickBoard.running?'● 측정 중 · 강력 터치 잠금':'⏸ 사범님 시작 대기 중 · 강력 터치 잠금'}
         </div>
-        <div style="font-size:28px;font-weight:900;margin-top:6px;">${esc(state.name||'도전자')}</div>
+        <div class="kick-lock-team" style="font-size:20px;font-weight:900;margin-top:6px;">${esc(state.name||'도전자')}</div>
         <p data-wake-status style="font-size:13px">${esc(screenWake.message)}</p>
         <p data-phone-sensor-settings style="font-size:12px;color:#cbd5e1"></p>
         <p data-phone-orientation-status role="status"></p>
       </div>
       <div style="text-align:center;pointer-events:none;">
-        <div id="lockHits" style="font-size:110px;font-weight:900;line-height:1;color:#fde047;">${state.hits}</div>
-        <div style="font-size:20px;color:#cbd5e1;margin-top:8px;">파워 <b id="lockPower" style="color:#38bdf8;">${state.lastPower}</b>점 · 최고 <b id="lockBest" style="color:#fde047;">${state.best}</b>점 / 500</div>
+        <div id="lockHits" style="font-size:64px;font-weight:900;line-height:1;color:#fde047;">${state.hits}</div>
+        <div style="font-size:16px;color:#cbd5e1;margin-top:8px;">파워 <b id="lockPower" style="color:#38bdf8;">${state.lastPower}</b>점 · 최고 <b id="lockBest" style="color:#fde047;">${state.best}</b>점 / 500</div>
       </div>
       <div class="kick-lock-bottom" id="kickLockBottom">
         <button type="button" id="kickUnlockHoldBtn" class="kick-hold-unlock-btn" aria-label="한 손가락으로 2.5초 꾹 눌러 잠금 해제">
@@ -2462,7 +2502,8 @@ async function joinAndLock(activateSensors=true){
       let uid;
       try{uid=sessionStorage.getItem(`dojang-kick-id:${state.joinCode}`);if(!uid){uid=crypto.randomUUID();sessionStorage.setItem(`dojang-kick-id:${state.joinCode}`,uid);}}
       catch{uid=crypto.randomUUID();}
-      const x=await api(`/api/session/${state.joinCode}/join`,{id:uid,...(state.joinTeam!==null?{team:state.joinTeam}:{})});
+      globalThis.startPhoneBatteryWatch?.();
+      const x=await api(`/api/session/${state.joinCode}/join`,{id:uid,...(globalThis.phoneBatteryPayload?.()||{}),...(state.joinTeam!==null?{team:state.joinTeam}:{})});
       if(state.phoneEnded || epoch!==(state.phoneSessionEpoch||0)){
         releasePhoneConnection(state.joinCode,'kick',{id:x.person.id,token:x.participantToken});
         return;
@@ -2525,7 +2566,8 @@ async function heartbeatParticipant(){
   if(!state.joined||state.phoneEnded||state.joinMode!=='kick'||state.heartbeatBusy)return;
   state.heartbeatBusy=true;
   try{
-    const x=await api(`/api/session/${state.joinCode}/heartbeat`,{id:state.personId});
+    globalThis.startPhoneBatteryWatch?.();
+    const x=await api(`/api/session/${state.joinCode}/heartbeat`,{id:state.personId,...(globalThis.phoneBatteryPayload?.()||{})});
     if(!state.joined)return;
     applyPhoneKickState(x.kickState,x.person);flushPendingScore();refreshScreenWakeLock();
   }catch(error){if(error.status===403||error.status===404)endPhoneSession('참가 연결이 종료됐어요. 다시 참가하려면 QR을 스캔해 주세요.');}
@@ -2657,8 +2699,15 @@ function drawRefereePad(){
   window.DojangPhoneOrientation?.paint();
 }
 
+let lastMotionSampleAt=0;
 function onMotion(e){
   if(!state.kickBoard.running||!state.joined||!state.measured||document.visibilityState!=='visible')return;
+  // 배터리 절약: 약한 움직임 구간은 약 30Hz로만 처리하고, 타격 피크 구간은 전속 처리해 정확도를 유지한다.
+  const sampleNow=Date.now();
+  const rawMag=e.acceleration&&[e.acceleration.x,e.acceleration.y,e.acceleration.z].every(v=>typeof v==='number'&&Number.isFinite(v))
+    ?Math.hypot(e.acceleration.x,e.acceleration.y,e.acceleration.z):null;
+  if(!state.motionPeak&&rawMag!==null&&rawMag<state.kickCfg.threshold*0.8&&sampleNow-lastMotionSampleAt<33)return;
+  lastMotionSampleAt=sampleNow;
   const a=e.acceleration;const g=e.accelerationIncludingGravity;
   if(!a||![a.x,a.y,a.z].every(value=>typeof value==='number'&&Number.isFinite(value))){
     if(!g||![g.x,g.y,g.z].every(value=>typeof value==='number'&&Number.isFinite(value)))return;

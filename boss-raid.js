@@ -14,6 +14,16 @@
       .replace(/"/g, '&quot;');
   }
 
+  const MINIONS = {
+    golem: ['🧌','🗿','🦎','🐗','🦂','🕷️','🐺','🦇','🐍','🦖'],
+    tiger: ['🦊','🐺','🦁','🐗','🦝','🐻','🦬','🦌','🐆','🦓'],
+    dragon: ['🐲','🦎','🐍','🦖','🦕','🦇','🦅','🐢','🦂','🕷️'],
+    demon: ['👹','👺','👻','💀','🎃','🦇','🕷️','🐺','🦂','😈']
+  };
+  const MINION_CRIES = ['으악!','으억!','크악!','으아악!','꽥!'];
+  const MINION_COUNT = 10;
+  const BOSS_SIDE_MINIONS = 6;
+
   let activeInstance = null;
 
   function mount(host, ctx = {}) {
@@ -36,6 +46,8 @@
     let feed = [];
     let showQr = false;
     let enraged50 = false;
+    let prevAliveMinions = MINION_COUNT;
+    let prevStage = 'minions';
     let enraged20 = false;
     let tickTimer = null;
     let deadline = 0;
@@ -44,10 +56,29 @@
 
     function currentBoss() { return BOSSES[bossIdx] || BOSSES[0]; }
 
+    // 전체 HP의 앞 30%는 부하 단계, 나머지 70%가 보스 본체 HP다.
+    function minionMaxHp() { return Math.round(maxHp * 0.3); }
+    function bossMaxHp() { return Math.max(1, maxHp - minionMaxHp()); }
+    function stage() { return hp > bossMaxHp() ? 'minions' : 'boss'; }
+    function stageHp() { return stage() === 'minions' ? hp - bossMaxHp() : hp; }
+    function stageMaxHp() { return stage() === 'minions' ? minionMaxHp() : bossMaxHp(); }
+    function stagePct() {
+      const m = stageMaxHp();
+      return m > 0 ? Math.max(0, Math.min(100, (stageHp() / m) * 100)) : 0;
+    }
+    function aliveMinions() {
+      if (status === 'victory') return 0;
+      if (stage() === 'minions') {
+        return Math.max(0, Math.min(MINION_COUNT, Math.ceil((stageHp() / Math.max(1, minionMaxHp())) * MINION_COUNT)));
+      }
+      return Math.max(0, Math.min(BOSS_SIDE_MINIONS, Math.round((stagePct() / 100) * BOSS_SIDE_MINIONS)));
+    }
+
     // 체력 구간별 모습 단계: 멀쩡 → 상처 → 분노 → 빈사 (격파/패배는 상태가 우선)
     function phaseFor(pct) {
       if (status === 'victory') return 'victory';
       if (status === 'defeat') return 'defeat';
+      if (stage() === 'minions') return 'minions';
       if (pct <= 20) return 'critical';
       if (pct <= 50) return 'enraged';
       if (pct <= 75) return 'scratched';
@@ -83,6 +114,8 @@
       feed = [];
       enraged50 = false;
       enraged20 = false;
+      prevAliveMinions = MINION_COUNT;
+      prevStage = 'minions';
       render();
     }
 
@@ -112,6 +145,55 @@
         void avatar.offsetWidth;
         avatar.classList.add(variant === 'blocked' ? 'is-blocked' : 'is-hit');
       }
+    }
+
+    function paintMinions() {
+      const alive = aliveMinions();
+      const inBossStage = stage() === 'boss';
+      host.querySelectorAll('.boss-minion').forEach((el, i) => {
+        const visible = inBossStage ? i < BOSS_SIDE_MINIONS : true;
+        el.classList.toggle('is-hidden-slot', !visible);
+        el.classList.toggle('is-fallen', visible && i >= alive);
+      });
+      const arena = host.querySelector('.boss-arena');
+      if (arena) arena.dataset.stage = stage();
+    }
+
+    function cryMinionFall(count) {
+      const layer = host.querySelector('.boss-minions');
+      if (layer) {
+        for (let i = 0; i < Math.min(count, 3); i += 1) {
+          const cry = document.createElement('span');
+          cry.className = 'boss-minion-cry';
+          cry.textContent = MINION_CRIES[Math.floor(Math.random() * MINION_CRIES.length)];
+          cry.style.left = (18 + Math.random() * 60) + '%';
+          cry.style.top = (22 + Math.random() * 44) + '%';
+          layer.appendChild(cry);
+          setTimeout(() => cry.remove(), 950);
+        }
+      }
+      window.playGameSound?.('minionDown');
+    }
+
+    // 타격 뒤 부하가 쓰러졌는지 / 보스가 등장했는지 연출한다.
+    function afterDamageStageFx() {
+      const nowStage = stage();
+      const alive = aliveMinions();
+      if (prevStage === 'minions' && nowStage === 'boss' && hp > 0) {
+        prevStage = 'boss';
+        prevAliveMinions = alive;
+        render();
+        window.playGameSound?.('bombBoom');
+        window.triggerGameFx?.('levelup', host.querySelector('.boss-arena'), { label: `👑 ${currentBoss().name} 등장!!`, color: '#a855f7' });
+        feed.unshift({ text: `👑 부하 전멸! ${currentBoss().name} 등장!`, superCrit: true });
+        if (feed.length > 5) feed.pop();
+        paintLiveStats();
+        return true;
+      }
+      if (alive < prevAliveMinions) cryMinionFall(prevAliveMinions - alive);
+      prevAliveMinions = alive;
+      prevStage = nowStage;
+      return false;
     }
 
     function applyBlockedHit(power, actorName, teamNum) {
@@ -150,7 +232,7 @@
       feed.unshift({ text: `${key} ${labelTag} -${amount}`, crit: isCrit, superCrit: isSuper });
       if (feed.length > 5) feed.pop();
 
-      const pct = maxHp > 0 ? (hp / maxHp) * 100 : 0;
+      const pct = stagePct();
       if (hp <= 0) {
         clearTimers();
         setServerRunning(false);
@@ -165,12 +247,13 @@
         return;
       }
 
-      if (!enraged50 && pct <= 50) {
+      if (afterDamageStageFx()) return;
+      if (stage() === 'boss' && !enraged50 && pct <= 50) {
         enraged50 = true;
         window.DojangBGM?.setTempoBoost?.(1.08);
         window.playGameSound?.('levelUp');
         window.triggerGameFx?.('levelup', host.querySelector('.boss-arena'), { label: '🔥 보스 분노 모드!', color: '#f97316' });
-      } else if (!enraged20 && pct <= 20) {
+      } else if (stage() === 'boss' && !enraged20 && pct <= 20) {
         enraged20 = true;
         window.DojangBGM?.setTempoBoost?.(1.14);
         window.playGameSound?.('levelUp');
@@ -202,14 +285,17 @@
     }
 
     function paintLiveStats() {
-      const pct = maxHp > 0 ? Math.max(0, Math.min(100, (hp / maxHp) * 100)) : 0;
+      const pct = stagePct();
+      paintMinions();
       const arena = host.querySelector('.boss-arena');
       if (arena) {
         arena.dataset.phase = phaseFor(pct);
       }
       const phaseBadgeEl = host.querySelector('[data-boss-phase-badge]');
       if (phaseBadgeEl && status === 'running') {
-        phaseBadgeEl.textContent = pct <= 20
+        phaseBadgeEl.textContent = stage() === 'minions'
+          ? `👾 부하들을 먼저 쓰러뜨려라! (남은 부하 ${aliveMinions()}명)`
+          : pct <= 20
           ? '🔴 빈사 상태! 최후의 일격!'
           : pct <= 50
             ? '🟠 보스 분노 모드! 전력 질주!'
@@ -222,9 +308,13 @@
       const fill = host.querySelector('[data-boss-hp-fill]');
       if (fill) fill.style.width = `${pct.toFixed(1)}%`;
       const track = host.querySelector('.boss-hp-track');
-      if (track) track.setAttribute('aria-valuenow', String(hp));
+      if (track) { track.setAttribute('aria-valuemax', String(stageMaxHp())); track.setAttribute('aria-valuenow', String(stageHp())); }
+      const hpName = host.querySelector('[data-boss-hp-name]');
+      if (hpName) hpName.innerHTML = stage() === 'minions'
+        ? `👾 ${esc(currentBoss().name)}의 부하들 <small>(남은 부하 ${aliveMinions()}명)</small>`
+        : `${currentBoss().emoji} ${esc(currentBoss().name)} <small>(${currentBoss().tier})</small>`;
       const hpTxt = host.querySelector('[data-boss-hp-text]');
-      if (hpTxt) hpTxt.textContent = `${hp.toLocaleString()} / ${maxHp.toLocaleString()} (${Math.ceil(pct)}%)`;
+      if (hpTxt) hpTxt.textContent = `${stage() === 'minions' ? '부하' : '보스'} HP ${stageHp().toLocaleString()} / ${stageMaxHp().toLocaleString()} (${Math.ceil(pct)}%)`;
       const clock = host.querySelector('[data-boss-clock]');
       if (clock) {
         clock.textContent = (Math.max(0, leftMs) / 1000).toFixed(1) + '초';
@@ -284,7 +374,8 @@
             setServerRunning(false);
             window.DojangBGM?.stop?.();
             status = 'defeat';
-            window.playGameSound?.('wrong');
+            window.playGameSound?.('bossWin');
+            setTimeout(() => window.playGameSound?.('buzzer'), 420);
             render();
             return;
           }
@@ -321,15 +412,20 @@
     function render() {
       if (disposed) return;
       const b = currentBoss();
-      const pct = maxHp > 0 ? Math.max(0, Math.min(100, (hp / maxHp) * 100)) : 0;
+      const pct = stagePct();
       const phase = phaseFor(pct);
+      const inMinionStage = stage() === 'minions';
+      const aliveNow = aliveMinions();
+      const minionSet = MINIONS[b.id] || MINIONS.golem;
       const phaseBadge = status === 'victory'
         ? '🏆 보스 격파 대성공!!'
         : status === 'defeat'
-          ? '⏰ 시간 초과! 다시 도전하자!'
+          ? '😈 보스의 승리! 다시 도전하자!'
           : status === 'preparing'
             ? '⚡ 곧 전투 시작!'
-            : pct <= 20
+            : inMinionStage
+              ? `👾 부하들을 먼저 쓰러뜨려라! (남은 부하 ${aliveNow}명)`
+              : pct <= 20
               ? '🔴 빈사 상태! 최후의 일격!'
               : pct <= 50
                 ? '🟠 보스 분노 모드! 전력 질주!'
@@ -370,7 +466,7 @@
             </div>
           ` : ''}
 
-          <div class="boss-arena ${raidMode === 'power' ? 'is-power-mode' : ''}" data-phase="${phase}" data-boss="${b.id}" style="--boss-accent:${b.accent}">
+          <div class="boss-arena ${raidMode === 'power' ? 'is-power-mode' : ''}" data-phase="${phase}" data-stage="${stage()}" data-boss="${b.id}" style="--boss-accent:${b.accent}">
             <div class="boss-top-strip">
               <span class="boss-phase-badge" data-boss-phase-badge>${phaseBadge}</span>
               <div class="boss-clock ${status === 'running' && leftMs <= 10000 ? 'is-urgent' : ''}" data-boss-clock>${(Math.max(0, leftMs) / 1000).toFixed(1)}초</div>
@@ -386,10 +482,10 @@
 
             <div class="boss-hp-block">
               <div class="boss-hp-head">
-                <strong>${b.emoji} ${esc(b.name)} <small>(${b.tier})</small></strong>
-                <span data-boss-hp-text>${hp.toLocaleString()} / ${maxHp.toLocaleString()} (${Math.ceil(pct)}%)</span>
+                <strong data-boss-hp-name>${inMinionStage ? `👾 ${esc(b.name)}의 부하들 <small>(남은 부하 ${aliveNow}명)</small>` : `${b.emoji} ${esc(b.name)} <small>(${b.tier})</small>`}</strong>
+                <span data-boss-hp-text>${inMinionStage ? '부하' : '보스'} HP ${stageHp().toLocaleString()} / ${stageMaxHp().toLocaleString()} (${Math.ceil(pct)}%)</span>
               </div>
-              <div class="boss-hp-track" role="progressbar" aria-valuemin="0" aria-valuemax="${maxHp}" aria-valuenow="${hp}">
+              <div class="boss-hp-track" role="progressbar" aria-valuemin="0" aria-valuemax="${stageMaxHp()}" aria-valuenow="${stageHp()}">
                 <div class="boss-hp-fill" data-boss-hp-fill style="width:${pct.toFixed(1)}%"></div>
               </div>
             </div>
@@ -402,11 +498,14 @@
                 <span class="boss-scene-particles"></span>
                 <span class="boss-scene-ground"></span>
               </div>
-              <div class="boss-avatar boss-sprite-wrap ${status === 'victory' ? 'is-defeated' : status === 'running' ? 'is-alive' : ''}">
+              <div class="boss-minions ${inMinionStage ? 'is-minion-stage' : 'is-boss-stage'}" aria-hidden="true">
+                ${minionSet.map((face, i) => `<span class="boss-minion ${(!inMinionStage && i >= BOSS_SIDE_MINIONS) ? 'is-hidden-slot' : ''} ${i >= aliveNow ? 'is-fallen' : ''}" style="--minion-i:${i}"><i class="boss-minion-face">${face}</i><i class="boss-minion-stars">💫</i></span>`).join('')}
+              </div>
+              <div class="boss-avatar boss-sprite-wrap ${inMinionStage && status !== 'defeat' ? 'is-waiting' : ''} ${status === 'victory' ? 'is-defeated' : status === 'defeat' ? 'is-gloating' : status === 'running' ? 'is-alive' : ''}">
                 <img src="${b.sprite}" alt="${esc(b.name)} 보스 몬스터" class="boss-sprite-img">
                 <span class="boss-wounds" aria-hidden="true"><i></i><i></i><i></i></span>
                 <span class="boss-sweat" aria-hidden="true">💦</span>
-                ${status === 'victory' ? '<span class="boss-ko-stamp">K.O!!</span>' : ''}
+                ${status === 'victory' ? '<span class="boss-ko-stamp">K.O!!</span>' : status === 'defeat' ? '<span class="boss-win-stamp">😈 보스 승리!</span>' : ''}
               </div>
               ${status === 'victory' ? `
                 <div class="boss-result-banner is-win">
@@ -417,10 +516,10 @@
                 </div>
               ` : status === 'defeat' ? `
                 <div class="boss-result-banner is-lose">
-                  <h3>⏰ 아쉽다! 보스 HP가 ${hp.toLocaleString()} 남았어요!</h3>
-                  <p>${raidMode === 'power' ? `유효 강타 ${totalHits}회 · 튕겨냄 ${blockedHits}회! 더 강한 한 방으로 방어막을 뚫어 보자!` : `총 ${totalHits}회 타격! 다시 한 번 힘을 합쳐 격파해 보자!`}</p>
+                  <h3>😈 ${esc(b.name)}의 승리! ${inMinionStage ? `부하 HP ${stageHp().toLocaleString()} · 남은 부하 ${aliveNow}명` : `보스 HP ${hp.toLocaleString()} 남음`}</h3>
+                  <p>발차기 <b>${totalHits}회</b> · 총 데미지 <b>${totalDamage.toLocaleString()}</b>${raidMode === 'power' ? ` · 튕겨냄 ${blockedHits}회` : ''} · 다시 한 번 힘을 합쳐 격파해 보자!</p>
                 </div>
-              ` : `<p class="boss-desc">${raidMode === 'power' ? `약한 발차기는 튕겨낸다! 파워 ${minPower} 이상 강타로 보스의 방어막을 깨뜨려라!` : esc(b.desc)}</p>`}
+              ` : `<p class="boss-desc">${inMinionStage ? `👾 ${esc(b.name)}의 부하 ${MINION_COUNT}명을 먼저 쓰러뜨리면 보스가 등장해요!` : raidMode === 'power' ? `약한 발차기는 튕겨낸다! 파워 ${minPower} 이상 강타로 보스의 방어막을 깨뜨려라!` : esc(b.desc)}</p>`}
             </div>
 
             <div class="boss-bottom-row">
