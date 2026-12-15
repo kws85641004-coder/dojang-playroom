@@ -10,12 +10,12 @@
   const MAX_POWER = 500;
 
   function getPowerGrade(power) {
-    if (power >= 430) return { tier: 6, icon: '👑', label: '전설의 일격!!', color: '#fde047' };
-    if (power >= 350) return { tier: 5, icon: '🐉', label: '드래곤 스트라이크!', color: '#f97316' };
-    if (power >= 260) return { tier: 4, icon: '💥', label: '초강력 폭파!', color: '#fb7185' };
-    if (power >= 180) return { tier: 3, icon: '⚡', label: '번개 킥!', color: '#38bdf8' };
-    if (power >= 100) return { tier: 2, icon: '🔥', label: '강타!', color: '#34d399' };
-    return { tier: 1, icon: '💨', label: '워밍업', color: '#94a3b8' };
+    if (power >= 430) return { tier: 6, icon: '👑', label: '전설의 일격!!', short: '전설', color: '#fde047' };
+    if (power >= 350) return { tier: 5, icon: '🐉', label: '드래곤 스트라이크!', short: '드래곤', color: '#f97316' };
+    if (power >= 260) return { tier: 4, icon: '💥', label: '초강력 폭파!', short: '폭파', color: '#fb7185' };
+    if (power >= 180) return { tier: 3, icon: '⚡', label: '번개 킥!', short: '번개', color: '#38bdf8' };
+    if (power >= 100) return { tier: 2, icon: '🔥', label: '강타!', short: '강타', color: '#34d399' };
+    return { tier: 1, icon: '💨', label: '워밍업', short: '워밍업', color: '#94a3b8' };
   }
 
   let activeInstance = null;
@@ -214,40 +214,32 @@
       return cards;
     }
 
+    // v55: 타격 챌린지 칸과 같은 슬롯(머리 팀명·상태 / 가운데 숫자 / 아래 한 줄), 텍스트만 파워용
     function teamCardsHtml() {
-      const cards = getTeamCards();
-      if (!cards.length) {
-        return Array.from({ length: 18 }, (_, i) => `
-          <div class="pb-team-card is-ghost ${i >= slotCount ? 'is-inactive-slot' : ''}">
-            <div class="pb-card-head"><strong>${i + 1}팀</strong><span class="pb-card-rank">${i >= slotCount ? '팀 추가 대기' : '연결 대기'}</span></div>
-            <div class="pb-card-num-row"><strong class="pb-card-num">0</strong><span>/ ${MAX_POWER}</span></div>
-            <div class="pb-card-grade">📱 QR로 연결하면 여기에 측정 화면이 떠요</div>
-            <div class="pb-card-foot">최고 0 · 0회</div>
-          </div>
-        `).join('');
-      }
-      const filled = [...cards];
-      for (let t = 1; filled.length < 18 && t <= 18; t++) {
-        if (!filled.some(c => c.team === t)) filled.push({ key: 'ghost-' + t, team: t, label: t + '팀', best: 0, last: 0, hits: 0, total: 0, connected: false, ghost: true });
-      }
+      const filled = [...getTeamCards()];
+      Array.from({ length: 18 }, (_, i) => i + 1).forEach(t => {
+        if (filled.length < 18 && !filled.some(c => c.team === t)) filled.push({ key: 'ghost-' + t, team: t, label: t + '팀', best: 0, last: 0, hits: 0, total: 0, connected: false, ghost: true });
+      });
       filled.sort((a, b) => (a.team || 999) - (b.team || 999));
       return filled.slice(0, 18).map(card => {
         const grade = getPowerGrade(card.last || 0);
-        const side = card.team ? (card.team % 2 === 1 ? 'blue' : 'red') : 'none';
-        const pct = Math.min(100, ((card.last || 0) / MAX_POWER) * 100);
-        const medal = card.hits ? '측정 중' : '측정 전';
+        const side = card.team % 2 === 1 ? 'blue' : 'red';
+        const pill = card.ghost
+          ? (card.team > slotCount ? '추가 대기' : '대기')
+          : card.hits ? `${card.hits}회` : '연결';
         return `
-          <div class="pb-team-card is-${side} ${card.ghost ? 'is-ghost' : ''} ${card.ghost && card.team > slotCount ? 'is-inactive-slot' : ''} ${card.key === lastHitKey ? 'is-last-hit' : ''}" data-pb-card="${esc(card.key)}" style="--pb-card-color:${grade.color}">
+          <div class="pb-team-card is-${side} ${card.connected ? 'is-connected' : ''} ${card.ghost ? 'is-ghost' : ''} ${card.ghost && card.team > slotCount ? 'is-inactive-slot' : ''} ${card.key === lastHitKey ? 'is-last-hit' : ''}" data-pb-card="${esc(card.key)}" style="--pb-card-color:${grade.color}">
             <div class="pb-card-head">
-              <strong>${card.team ? (side === 'blue' ? '🔵' : '🔴') : '⚡'} ${esc(card.label)}</strong>
-              <span class="pb-card-rank">${card.ghost ? (card.team > slotCount ? '팀 추가 대기' : '연결 대기') : medal}</span>
+              <strong>${mode === 'team' ? (side === 'blue' ? '🔵 ' : '🔴 ') : ''}${card.team}팀</strong>
+              <span class="pb-card-rank">${pill}</span>
             </div>
             <div class="pb-card-num-row">
-              <strong class="pb-card-num">${card.last || 0}</strong><span>/ ${MAX_POWER}</span>
-              ${card.connected ? '<i class="pb-card-conn" title="연결됨"></i>' : ''}
+              <strong class="pb-card-num">${card.last || 0}</strong><span>점</span>
             </div>
-            <div class="pb-card-grade">${card.hits ? `${grade.icon} ${grade.label}` : '⚡ 첫 발차기 대기 중'}</div>
-            <div class="pb-card-foot">최고 <b>${card.best}</b> · ${card.hits}회 · 합계 ${(card.total || 0).toLocaleString()}</div>
+            <div class="pb-card-bottom">
+              <span>${card.hits ? `${grade.icon} ${grade.short}` : '⚡ 첫 킥 대기'}</span>
+              <b>최고 ${card.best}점</b>
+            </div>
           </div>
         `;
       }).join('');
@@ -298,8 +290,6 @@
         grid.className = `pb-team-grid ${teamGridClass()}`;
         grid.innerHTML = teamCardsHtml();
       }
-      const countEl = host.querySelector('[data-pb-team-count]');
-      if (countEl) countEl.textContent = `${slotCount}팀 활성 · 18칸 고정`;
     }
 
     function paintLive(heavyHit, isNewRecord) {
@@ -318,12 +308,8 @@
         const bluePct = total > 0 ? Math.max(8, Math.min(92, (bluePower / total) * 100)) : 50;
         const bVal = host.querySelector('[data-pb-blue-total]');
         const rVal = host.querySelector('[data-pb-red-total]');
-        const bSub = host.querySelector('[data-pb-blue-sub]');
-        const rSub = host.querySelector('[data-pb-red-sub]');
         if (bVal) bVal.textContent = bluePower.toLocaleString();
         if (rVal) rVal.textContent = redPower.toLocaleString();
-        if (bSub) bSub.textContent = `최고 ${blueBest} · ${blueHits}회`;
-        if (rSub) rSub.textContent = `최고 ${redBest} · ${redHits}회`;
       }
       paintTeamCards();
 
@@ -421,31 +407,25 @@
           ` : ''}
 
           <div class="pb-stage" data-status="${status}" data-tier="${curTier}" data-mode="${mode}">
-            <div class="pb-top-bar">
-              <span class="pb-status-badge">${status === 'finished' ? '🏆 측정 종료!' : status === 'preparing' ? '⚡ 측정 준비!' : status === 'running' ? '🔥 파워 측정 중!' : '⚡ 시작 대기'}</span>
-              <div class="pb-clock-wrap">
-                <small>${timeLimitSec > 0 ? '남은 시간' : '경과 시간'}</small>
-                <div class="pb-clock ${status === 'running' && timeLimitSec > 0 && leftMs <= 10000 ? 'is-urgent' : ''}" data-pb-clock>${clockDisplayText()}</div>
+            <div class="pb-clock-bar">
+              ${mode === 'team' ? `<span class="pb-clash-pill is-blue">🔵 청 합계 <strong data-pb-blue-total>${bluePower.toLocaleString()}</strong></span>` : ''}
+              <div class="pb-clock-center">
+                <span class="pb-phase">${status === 'finished' ? '측정 종료' : status === 'preparing' ? '준비 중' : status === 'running' ? '측정 중' : '시작 대기'}</span>
+                <div class="pb-clock ${status === 'running' && timeLimitSec > 0 && leftMs <= 10000 ? 'is-urgent' : ''}" data-pb-clock role="timer">${clockDisplayText()}</div>
+              </div>
+              ${mode === 'team' ? `<span class="pb-clash-pill is-red">🔴 홍 합계 <strong data-pb-red-total>${redPower.toLocaleString()}</strong></span>` : ''}
+              <div class="pb-actions">
+                <button type="button" class="pb-btn pb-btn-primary" data-pb-toggle>
+                  ${status === 'running' ? '일시정지' : status === 'preparing' ? '준비 중' : status === 'finished' ? '다시 대결' : '시작'}
+                </button>
+                ${mode === 'best'
+                  ? `<button type="button" class="pb-btn pb-btn-test" data-pb-test="any" ${status !== 'running' ? 'disabled' : ''}>테스트 킥</button>`
+                  : `<button type="button" class="pb-btn pb-btn-blue" data-pb-test="blue" ${status !== 'running' ? 'disabled' : ''}>청 테스트</button>
+                     <button type="button" class="pb-btn pb-btn-red" data-pb-test="red" ${status !== 'running' ? 'disabled' : ''}>홍 테스트</button>`
+                }
+                <button type="button" class="pb-btn" data-pb-reset>초기화</button>
               </div>
             </div>
-
-            ${mode === 'team' ? `
-              <div class="pb-clash-panel">
-                <div class="pb-clash-scores">
-                  <div class="pb-clash-side is-blue">
-                    <span>🔵 청팀 누적 파워</span>
-                    <strong data-pb-blue-total>${bluePower.toLocaleString()}</strong>
-                    <small data-pb-blue-sub>최고 ${blueBest} · ${blueHits}회</small>
-                  </div>
-                  <span class="pb-clash-vs">⚡ VS ⚡</span>
-                  <div class="pb-clash-side is-red">
-                    <span>🔴 홍팀 누적 파워</span>
-                    <strong data-pb-red-total>${redPower.toLocaleString()}</strong>
-                    <small data-pb-red-sub>최고 ${redBest} · ${redHits}회</small>
-                  </div>
-                </div>
-              </div>
-            ` : ''}
 
             ${status === 'finished' ? `
               <div class="pb-finish-banner">
@@ -457,31 +437,13 @@
                 ${rankingTableHtml()}
               </div>
             ` : `
-              <div class="pb-teams-panel">
-                <div class="pb-teams-head">
-                  <span>📟 팀별 측정 화면</span>
-                  <small data-pb-team-count>${slotCount}팀 활성 · 18칸 고정</small>
-                </div>
-                <div class="pb-team-grid ${teamGridClass()}" data-pb-team-grid>
-                  ${teamCardsHtml()}
-                </div>
+              <div class="pb-team-grid ${teamGridClass()}" data-pb-team-grid>
+                ${teamCardsHtml()}
               </div>
             `}
-
           </div>
 
           <div class="pb-controls">
-            <div class="pb-action-row">
-              <button type="button" class="pb-btn pb-btn-primary" data-pb-toggle>
-                ${status === 'running' ? '⏸ 일시정지' : status === 'preparing' ? '준비 중...' : status === 'finished' ? '🔄 다시 대결' : '⚡ 파워 측정 시작!'}
-              </button>
-              ${mode === 'best'
-                ? `<button type="button" class="pb-btn pb-btn-test" data-pb-test="any" ${status !== 'running' ? 'disabled' : ''}>⚡ 테스트 킥</button>`
-                : `<button type="button" class="pb-btn pb-btn-blue" data-pb-test="blue" ${status !== 'running' ? 'disabled' : ''}>🔵 청팀 테스트</button>
-                   <button type="button" class="pb-btn pb-btn-red" data-pb-test="red" ${status !== 'running' ? 'disabled' : ''}>🔴 홍팀 테스트</button>`
-              }
-              <button type="button" class="pb-btn" data-pb-reset>↺ 기록 초기화</button>
-            </div>
 
             <div class="pb-settings-row">
               <div class="pb-setting-group">

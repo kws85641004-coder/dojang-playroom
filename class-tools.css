@@ -116,3 +116,15 @@
   text-shadow: 0 4px 22px rgba(250, 204, 21, 0.48);
   animation: randomWinnerPop 0.55s cubic-bezier(.18,.89,.32,1.25);
 }
+
+/* === v55: 추첨·조편성 설정 버튼 텍스트 잘림 방지 === */
+.random-attendance-source > div { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.random-attendance-source button,
+.random-mode-switch button,
+.random-primary-row button {
+  min-width: 0; padding-inline: 4px; white-space: nowrap;
+  overflow: visible; text-overflow: clip; text-align: center;
+}
+.random-attendance-source button { font-size: clamp(14px, 1.7vw, 17px); }
+.random-primary-row button { font-size: clamp(15px, 1.9vw, 19px); }
+.random-primary-row :is(#drawOneName, #splitTeams) { font-size: clamp(20px, 2.6vw, 27px); }

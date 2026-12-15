@@ -467,7 +467,7 @@
 
             ${raidMode === 'power' ? `
               <div class="boss-power-strip">
-                <span class="boss-shield-pill">🛡️ 방어막 컷라인: <b>파워 ${minPower} 이상</b> (260+ 1.5배 · 350+ 2.2배 필살기!)</span>
+                <span class="boss-shield-pill">🛡️ 방어막 컷라인: <b>파워 ${minPower} 이상</b><span class="boss-shield-note">(260+ 1.5배 · 350+ 2.2배 필살기!)</span></span>
                 <span class="boss-best-pill" data-boss-best-shot>${bestShot.power > 0 ? `👑 최고 일격 ${esc(bestShot.actor)} ${bestShot.power}` : `🛡️ 방어막: 파워 ${minPower}+ 필요`}</span>
               </div>
             ` : ''}

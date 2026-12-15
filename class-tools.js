@@ -784,12 +784,14 @@ function drawClassToolContent() {
       t.groups ||= [];
       t.mode = t.mode === 'teams' ? 'teams' : 'name';
       const namesFromText = () => Array.from(new Set(t.text.split(/\r?\n/).map(name => name.trim()).filter(Boolean)));
+      // v55: 결과 표시에서만 이름 뒤 괄호(예: (목5금3))를 떼고 명단 원본은 유지한다.
+      const displayName = name => String(name || '').replace(/\s*\([^)]*\)\s*$/, '').trim() || String(name || '');
       el.innerHTML = `
         <section class="reference-random" aria-label="추첨·조편성">
           <div class="random-display">
             <header class="random-heading"><h2>추첨·조편성</h2><span id="randomParticipantCount">${namesFromText().length}명 참여</span></header>
             <p class="random-cue" id="randomCue">${t.mode === 'teams' ? '함께할 조를 공평하게 나눠요' : '오늘의 주인공은 누구일까요?'}</p>
-            <div id="randomNameResult" class="random-name-result" role="status" aria-live="polite" ${t.mode === 'teams' ? 'hidden' : ''}>${safeText(t.drawn || '?')}</div>
+            <div id="randomNameResult" class="random-name-result" role="status" aria-live="polite" ${t.mode === 'teams' ? 'hidden' : ''}>${safeText(t.drawn ? displayName(t.drawn) : '?')}</div>
             <div id="teamResult" class="random-team-result" role="status" aria-live="polite" ${t.mode === 'name' ? 'hidden' : ''}></div>
             <p class="random-display-note">같은 명단으로 추첨과 조편성을 사용해요.</p>
           </div>
@@ -816,7 +818,7 @@ function drawClassToolContent() {
       `;
 
       const paintGroups = () => {
-        $('#teamResult').innerHTML = t.groups.length ? t.groups.map((group, index) => `<article class="team-result-card"><h3>${index + 1}팀 <small>${group.length}명</small></h3><p>${group.map(safeText).join(' · ') || '참가자 없음'}</p></article>`).join('') : '<p class="random-team-empty">조편성을 누르면<br>여기에 조가 나타나요.</p>';
+        $('#teamResult').innerHTML = t.groups.length ? t.groups.map((group, index) => `<article class="team-result-card"><h3>${index + 1}팀 <small>${group.length}명</small></h3><p>${group.map(name => safeText(displayName(name))).join(' · ') || '참가자 없음'}</p></article>`).join('') : '<p class="random-team-empty">조편성을 누르면<br>여기에 조가 나타나요.</p>';
       };
       const paintCount = () => { $('#randomParticipantCount').textContent = `${namesFromText().length}명 참여`; };
       paintGroups();
@@ -885,7 +887,7 @@ function drawClassToolContent() {
         }
         window.playGameSound?.('rouletteWin');
         window.triggerGameFx?.('confetti', $('.reference-random .random-display'));
-        window.showIfirstResultPopup?.($('.reference-random .random-display'), selected, '오늘의 주인공 당첨!', '#a855f7', () => {
+        window.showIfirstResultPopup?.($('.reference-random .random-display'), displayName(selected), '오늘의 주인공 당첨!', '#a855f7', () => {
           t.drawn = '';
           const elNode = $('#randomNameResult');
           if (elNode) { elNode.textContent = '?'; elNode.classList.remove('is-winner-pop'); }

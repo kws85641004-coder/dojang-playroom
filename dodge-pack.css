@@ -220,3 +220,27 @@
   .dodge-match-arcade.is-final-countdown .dodge-match-clock { animation: none !important; }
   .dp-card, .dp-hand .dp-card, .dodge-power-holo, .dodge-match-clock, .dodge-match-status { animation: none !important; transition: none !important; }
 }
+
+/* === v55: 능력 피구 큰화면 — 물음표 중앙, 안내 칸 삭제분만큼 카드 세로 확대, 텍스트 중앙 === */
+#app .roy-friday-dodge .dodge-chosen-caption { display: none !important; }
+body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-hand {
+  flex: 1 1 auto !important; min-height: 0 !important; align-items: stretch !important;
+}
+body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card {
+  height: 100% !important; min-height: 0 !important; max-height: 100% !important;
+  text-align: center !important;
+}
+#app .roy-friday-dodge .dp-card.is-facedown {
+  align-items: center !important; justify-content: center !important; gap: clamp(10px, 2.4dvh, 24px) !important;
+  text-align: center !important;
+}
+#app .roy-friday-dodge .dp-card-back-emblem {
+  margin-inline: auto !important; align-self: center !important;
+  width: clamp(96px, 17dvh, 150px) !important; height: clamp(96px, 17dvh, 150px) !important;
+  font-size: clamp(56px, 10dvh, 88px) !important;
+}
+#app .roy-friday-dodge :is(.dp-card-back-top, .dp-card-back-title, .dp-card-back-cta, .dp-card-title, .dp-card-description, .dp-card-action) {
+  text-align: center !important;
+}
+#app .roy-friday-dodge .dp-card-cap { justify-content: center !important; }
+#app .roy-friday-dodge .dp-card-description { place-items: center !important; }

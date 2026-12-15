@@ -263,3 +263,14 @@
 @media (max-width: 720px) {
   .mw-root .mw-list { grid-template-columns: minmax(0, 1fr) !important; }
 }
+
+/* === v55: 운동 룰렛 큰화면 여백 없이 확대 (16:10/16:9 안전여백 유지) === */
+body.dojang-focus-mode #app .mw-root[data-dojang-focus-host="true"] .mw-stage {
+  width: min(96%, calc(100dvh - 200px)) !important;
+  max-width: none !important; max-height: none !important;
+  margin-inline: auto !important;
+}
+body.dojang-focus-mode #app .mw-root[data-dojang-focus-host="true"] .mw-wheel {
+  width: min(92vw, calc(100dvh - 200px), 980px) !important;
+  height: auto !important; aspect-ratio: 1 !important; margin-inline: auto !important;
+}

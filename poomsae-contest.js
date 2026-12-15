@@ -171,10 +171,6 @@
           </div>
           ${topRight}
         </header>
-        ${!judge && state && state.mode !== 'solo' && state.judges?.length ? `<div class="pc-judge-status-strip" aria-label="심판별 연결 상태">${state.judges.map(j => {
-          const lbl = state.mode === 'parallel' ? `코트 ${j.slot}` : `심판 ${j.slot}`;
-          return `<span class="pc-judge-chip ${j.connected ? 'is-on' : 'is-off'}"><b>${j.connected ? '●' : '⚠'} ${lbl}</b><small>${j.connected ? '연결됨' : '끊김'}</small>${button('reconnect-judge-slot', '🔄', `data-slot="${j.slot}" class="pc-chip-reconnect" title="${lbl}만 재접속"`)}</span>`;
-        }).join('')}</div>` : ''}
         <p class="pc-notice ${failure ? 'pc-error' : ''}" role="status" aria-live="polite">${esc(notice)}</p>
         ${content}
         ${!judge && state && state.mode !== 'solo' ? qrModalHtml() : ''}
@@ -413,10 +409,6 @@
               ${isTie ? `<b>${fixed(m.result.red, 3)}</b><small>동점 최종 점수</small>` : `<em>${submitted === state.judgeCount ? '채점 완료' : '시연 · 채점 중'}</em><small>실시간 점수는 심판 폰에만 표시돼요</small>`}
             </div>
           </article>
-        </div>
-
-        <div class="pc-sb-judge-pills" aria-label="심판 제출 현황">
-          ${m.scores.map((s, i) => `<div class="pc-sb-jpill ${s.submitted ? 'is-done' : ''}"><span>심판 ${i + 1}</span><b>${s.submitted ? '✓ 제출 완료' : paused ? '일시정지' : '채점 중…'}</b></div>`).join('')}
         </div>
 
         ${paused ? '<p class="pc-sb-status-msg" role="status">⏸ 채점 일시정지 중 · 입력한 점수와 연결은 그대로 유지돼요.</p>' : ''}
