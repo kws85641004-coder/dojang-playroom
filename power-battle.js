@@ -24,11 +24,12 @@
     if (!host) return () => {};
     if (activeInstance) activeInstance.cleanup();
 
-    let mode = 'best'; // 'best' (단발 최고 기록전) | 'team' (청·홍 파워 합산전)
+    let mode = ctx.initialMode === 'team' ? 'team' : 'best'; // 'best' (단발 최고 기록전) | 'team' (청·홍 파워 합산전)
     let timeLimitSec = 60; // 0 = 무제한
     let status = 'idle'; // idle | preparing | running | finished
     let showQr = false;
-    let slotCount = 4; // 활성 팀 수(추가 가능, 최대 18). 큰화면 칸은 6x3 18칸 고정
+    let popupClosed = false;
+    let slotCount = 10; // 5x2 10칸 고정
 
     // Best-hit mode state
     let recordPower = 0;
@@ -71,6 +72,7 @@
       setServerRunning(false);
       window.DojangBGM?.stop?.();
       status = 'idle';
+      popupClosed = false;
       recordPower = 0;
       recordHolder = '';
       teamBest = {};
@@ -109,6 +111,7 @@
       setServerRunning(false);
       window.DojangBGM?.stop?.();
       status = 'finished';
+      popupClosed = false;
       leftMs = 0;
       elapsedMs = timeLimitSec > 0 ? timeLimitSec * 1000 : (Date.now() - startedAt);
       if (mode === 'best') {
@@ -217,11 +220,11 @@
     // v55: 타격 챌린지 칸과 같은 슬롯(머리 팀명·상태 / 가운데 숫자 / 아래 한 줄), 텍스트만 파워용
     function teamCardsHtml() {
       const filled = [...getTeamCards()];
-      Array.from({ length: 18 }, (_, i) => i + 1).forEach(t => {
-        if (filled.length < 18 && !filled.some(c => c.team === t)) filled.push({ key: 'ghost-' + t, team: t, label: t + '팀', best: 0, last: 0, hits: 0, total: 0, connected: false, ghost: true });
+      Array.from({ length: 10 }, (_, i) => i + 1).forEach(t => {
+        if (filled.length < 10 && !filled.some(c => c.team === t)) filled.push({ key: 'ghost-' + t, team: t, label: t + '팀', best: 0, last: 0, hits: 0, total: 0, connected: false, ghost: true });
       });
       filled.sort((a, b) => (a.team || 999) - (b.team || 999));
-      return filled.slice(0, 18).map(card => {
+      return filled.slice(0, 10).map(card => {
         const grade = getPowerGrade(card.last || 0);
         const side = card.team % 2 === 1 ? 'blue' : 'red';
         const pill = card.ghost
@@ -369,6 +372,71 @@
       render();
     }
 
+    function resultPopupHtml() {
+      if (status !== 'finished' || popupClosed) return '';
+      if (mode === 'team') {
+        const win = bluePower > redPower ? 'blue' : redPower > bluePower ? 'red' : 'draw';
+        return `
+          <div class="pb-result-overlay is-team" role="dialog" aria-modal="true" aria-label="청·홍 파워전 결과">
+            <div class="pb-result-split">
+              <div class="pb-result-half is-blue ${win === 'blue' ? 'is-winner' : win === 'red' ? 'is-loser' : 'is-draw'}">
+                <div class="pb-result-badge">${win === 'blue' ? '🏆 청팀 승리!!' : win === 'draw' ? '🤝 무승부' : '🔵 청팀'}</div>
+                <div class="pb-result-score"><strong>${bluePower.toLocaleString()}</strong><span>점</span></div>
+                <div class="pb-result-meta">최고 단발 <b>${blueBest}점</b> · ${blueHits}회 타격</div>
+              </div>
+              <div class="pb-result-half is-red ${win === 'red' ? 'is-winner' : win === 'blue' ? 'is-loser' : 'is-draw'}">
+                <div class="pb-result-badge">${win === 'red' ? '🏆 홍팀 승리!!' : win === 'draw' ? '🤝 무승부' : '🔴 홍팀'}</div>
+                <div class="pb-result-score"><strong>${redPower.toLocaleString()}</strong><span>점</span></div>
+                <div class="pb-result-meta">최고 단발 <b>${redBest}점</b> · ${redHits}회 타격</div>
+              </div>
+            </div>
+            <div class="pb-result-actions">
+              <button type="button" class="pb-result-btn is-primary" data-pb-popup-again>🔄 다시 대결</button>
+              <button type="button" class="pb-result-btn" data-pb-popup-close>닫기</button>
+            </div>
+          </div>
+        `;
+      }
+      const rows = getSortedLeaderboard();
+      const top = rows[0];
+      const topGrade = top ? getPowerGrade(top.best) : null;
+      const others = rows.slice(1, 3);
+      return `
+        <div class="pb-result-overlay is-best" role="dialog" aria-modal="true" aria-label="최고 파워전 결과">
+          ${top ? `
+            <div class="pb-best-hero is-winner" style="--pb-hero-color:${topGrade.color}">
+              <div class="pb-result-badge">👑 1위 우승!!</div>
+              <div class="pb-best-name">${esc(top.label)}</div>
+              <div class="pb-result-score"><strong>${top.best}</strong><span>점</span></div>
+              <div class="pb-result-meta">${topGrade.icon} ${esc(topGrade.label)} · 총 ${top.hits}회 타격</div>
+            </div>
+            ${others.length ? `
+              <div class="pb-best-podium">
+                ${others.map((it, i) => {
+                  const g = getPowerGrade(it.best);
+                  return `<div class="pb-podium-card">
+                    <span class="pb-podium-rank">${i === 0 ? '🥈 2위' : '🥉 3위'}</span>
+                    <strong class="pb-podium-name">${esc(it.label)}</strong>
+                    <b class="pb-podium-score">${it.best}점</b>
+                    <small>${g.icon} ${esc(g.short)}</small>
+                  </div>`;
+                }).join('')}
+              </div>
+            ` : ''}
+          ` : `
+            <div class="pb-best-hero">
+              <div class="pb-result-badge">⚡ 측정 종료</div>
+              <div class="pb-best-name">측정된 기록이 없어요</div>
+            </div>
+          `}
+          <div class="pb-result-actions">
+            <button type="button" class="pb-result-btn is-primary" data-pb-popup-again>🔄 다시 대결</button>
+            <button type="button" class="pb-result-btn" data-pb-popup-close>닫기</button>
+          </div>
+        </div>
+      `;
+    }
+
     function render() {
       if (disposed) return;
       const counts = getTeamCounts();
@@ -441,6 +509,7 @@
                 ${teamCardsHtml()}
               </div>
             `}
+            ${resultPopupHtml()}
           </div>
 
           <div class="pb-controls">
@@ -450,7 +519,7 @@
                 <span>팀 수</span>
                 <button type="button" class="pb-chip" data-pb-team-dec ${locked || slotCount <= 1 ? 'disabled' : ''}>− 팀 줄이기</button>
                 <strong data-pb-slot-count>${slotCount}팀</strong>
-                <button type="button" class="pb-chip" data-pb-team-add ${locked || slotCount >= 18 ? 'disabled' : ''}>+ 팀 추가</button>
+                <button type="button" class="pb-chip" data-pb-team-add ${locked || slotCount >= 10 ? 'disabled' : ''}>+ 팀 추가</button>
               </div>
               <div class="pb-setting-group">
                 <span>대결 방식</span>
@@ -475,6 +544,8 @@
         else startBattle();
       });
       host.querySelector('[data-pb-reset]')?.addEventListener('click', resetBattle);
+      host.querySelector('[data-pb-popup-again]')?.addEventListener('click', () => { popupClosed = false; startBattle(); });
+      host.querySelector('[data-pb-popup-close]')?.addEventListener('click', () => { popupClosed = true; render(); });
 
       host.querySelectorAll('[data-pb-test]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -489,7 +560,7 @@
         });
       });
 
-      host.querySelector('[data-pb-team-add]')?.addEventListener('click', () => { if (!locked && slotCount < 18) { slotCount += 1; render(); } });
+      host.querySelector('[data-pb-team-add]')?.addEventListener('click', () => { if (!locked && slotCount < 10) { slotCount += 1; render(); } });
       host.querySelector('[data-pb-team-dec]')?.addEventListener('click', () => { if (!locked && slotCount > 1) { slotCount -= 1; render(); } });
       host.querySelectorAll('[data-pb-mode]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -554,6 +625,7 @@
     mount,
     onKick(person) { activeInstance?.onKick(person); },
     onPeopleChange() { activeInstance?.onPeopleChange(); },
-    isActive() { return Boolean(activeInstance && activeInstance.isConnected()); }
+    isActive() { return Boolean(activeInstance && activeInstance.isConnected()); },
+    cleanup() { activeInstance?.cleanup(); }
   };
 })();

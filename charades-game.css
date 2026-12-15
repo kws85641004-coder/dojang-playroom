@@ -629,9 +629,9 @@ body.ifirst-fixed-1610 #app .ch-stage-overlay {
 .ch-big-word {
   margin: 0;
   max-width: 100%;
-  font-size: clamp(64px, min(11.5vw, 22dvh), 156px);
+  font-size: clamp(96px, min(17vw, 32dvh), 234px);
   font-weight: 950;
-  line-height: 1.08;
+  line-height: 1.06;
   letter-spacing: -0.04em;
   color: #fff;
   word-break: keep-all;
@@ -640,13 +640,13 @@ body.ifirst-fixed-1610 #app .ch-stage-overlay {
   animation: chWordIn 0.24s cubic-bezier(0.2, 1.28, 0.35, 1) both;
 }
 .ch-big-word.is-long {
-  font-size: clamp(50px, min(8.6vw, 17dvh), 118px);
+  font-size: clamp(74px, min(13vw, 25dvh), 176px);
 }
 .ch-big-word.is-xlong {
-  font-size: clamp(38px, min(6.4vw, 13dvh), 88px);
+  font-size: clamp(56px, min(9.5vw, 19dvh), 132px);
 }
 .ch-big-word.is-xxlong {
-  font-size: clamp(28px, min(4.8vw, 10dvh), 64px);
+  font-size: clamp(42px, min(7.2vw, 15dvh), 96px);
 }
 .ch-phone-guide {
   margin-top: 18px;

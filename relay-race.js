@@ -65,6 +65,7 @@
     let winner = ''; // 'blue' | 'red' | 'draw'
     let finishReason = ''; // 'goal' | 'timeout'
     let showQr = false;
+    let popupClosed = false;
     let feed = [];
     let startedAt = 0;
     let deadline = 0;
@@ -90,6 +91,7 @@
       blueScore = 0;
       redScore = 0;
       status = 'idle';
+      popupClosed = false;
       winner = '';
       finishReason = '';
       feed = [];
@@ -113,6 +115,7 @@
       setServerRunning(false);
       window.DojangBGM?.stop?.();
       status = 'finished';
+      popupClosed = false;
       finishReason = reason;
       if (blueScore > redScore) winner = 'blue';
       else if (redScore > blueScore) winner = 'red';
@@ -344,7 +347,26 @@
               </div>
             </div>
 
-            ${status === 'finished' ? `
+            ${status === 'finished' && !popupClosed ? `
+              <div class="pb-result-overlay relay-result-overlay is-team" role="dialog" aria-modal="true" aria-label="릴레이 대결 결과">
+                <div class="pb-result-split">
+                  <div class="pb-result-half is-blue ${winner === 'blue' ? 'is-winner' : winner === 'red' ? 'is-loser' : 'is-draw'}">
+                    <div class="pb-result-badge">${winner === 'blue' ? '🏆 청팀 우승!!' : winner === 'draw' ? '🤝 무승부' : '🔵 청팀'}</div>
+                    <div class="pb-result-score"><strong>${blueScore}</strong><span>/ ${targetSteps}</span></div>
+                    <div class="pb-result-meta">${finishReason === 'timeout' ? `제한 시간 ${timeLimitSec}초 종료` : winner === 'blue' ? `⚡ 달성 기록 ${(elapsedMs / 1000).toFixed(1)}초` : `결승선까지 ${Math.max(0, targetSteps - blueScore)}회 남음`}</div>
+                  </div>
+                  <div class="pb-result-half is-red ${winner === 'red' ? 'is-winner' : winner === 'blue' ? 'is-loser' : 'is-draw'}">
+                    <div class="pb-result-badge">${winner === 'red' ? '🏆 홍팀 우승!!' : winner === 'draw' ? '🤝 무승부' : '🔴 홍팀'}</div>
+                    <div class="pb-result-score"><strong>${redScore}</strong><span>/ ${targetSteps}</span></div>
+                    <div class="pb-result-meta">${finishReason === 'timeout' ? `제한 시간 ${timeLimitSec}초 종료` : winner === 'red' ? `⚡ 달성 기록 ${(elapsedMs / 1000).toFixed(1)}초` : `결승선까지 ${Math.max(0, targetSteps - redScore)}회 남음`}</div>
+                  </div>
+                </div>
+                <div class="pb-result-actions">
+                  <button type="button" class="pb-result-btn is-primary" data-relay-popup-again>🔄 다시 대결</button>
+                  <button type="button" class="pb-result-btn" data-relay-popup-close>닫기</button>
+                </div>
+              </div>
+            ` : status === 'finished' ? `
               <div class="relay-winner-banner is-${winner}">
                 <h3>🏆 ${winTitle}</h3>
                 <p>최종 스코어 🔵 ${blueScore} : ${redScore} 🔴 · ${finishReason === 'timeout' ? `제한 시간 ${timeLimitSec}초 종료` : `달성 기록 ${(elapsedMs / 1000).toFixed(1)}초`}</p>
@@ -397,6 +419,8 @@
         else startRace();
       });
       host.querySelector('[data-relay-reset]')?.addEventListener('click', resetRace);
+      host.querySelector('[data-relay-popup-again]')?.addEventListener('click', () => { popupClosed = false; startRace(); });
+      host.querySelector('[data-relay-popup-close]')?.addEventListener('click', () => { popupClosed = true; render(); });
       host.querySelector('[data-relay-qr]')?.addEventListener('click', () => { showQr = !showQr; render(); });
       host.querySelector('[data-relay-reconnect]')?.addEventListener('click', () => ctx.reconnectKickPhones?.());
       host.querySelectorAll('[data-relay-boost]').forEach(btn => {

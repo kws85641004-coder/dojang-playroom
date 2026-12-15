@@ -389,15 +389,55 @@
     osc.connect(g); g.connect(ctx.destination);
     osc.start(startAt); osc.stop(startAt + dur + 0.02);
   }
+  function playBoostedBuzzer(ctx, freqs, dur, boost) {
+    const t = ctx.currentTime + 0.005;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.setValueAtTime(-14, t);
+    comp.knee.setValueAtTime(6, t);
+    comp.ratio.setValueAtTime(12, t);
+    comp.attack.setValueAtTime(0.002, t);
+    comp.release.setValueAtTime(0.08, t);
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(boost, t);
+    master.connect(comp);
+    comp.connect(ctx.destination);
+    freqs.forEach(([type, f0, f1, w]) => {
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(f0, t);
+      if (f1 && f1 !== f0) osc.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(w, t + 0.008);
+      g.gain.setValueAtTime(w, t + Math.max(0.02, dur - 0.03));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(g); g.connect(master);
+      osc.start(t); osc.stop(t + dur + 0.03);
+    });
+  }
   function playKickBuzzer(force) {
     if (!force && !audioAllowed()) return;
     const scale = fxGainScale(); if (!force && scale <= 0) return;
     withRunningCtx(ctx => {
-      const v = 0.45 * (force ? Math.max(0.5, scale) : scale), t = ctx.currentTime + 0.005;
-      tone(ctx, 'square', 1760, 1720, t, 0.13, v);
-      tone(ctx, 'sawtooth', 880, 860, t, 0.13, v * 0.55);
+      const boost = Math.min(3.2, 2.7 * (force ? Math.max(0.7, scale) : scale));
+      playBoostedBuzzer(ctx, [
+        ['square', 1760, 1740, 0.95],
+        ['sawtooth', 880, 870, 0.72],
+        ['square', 2640, 2600, 0.55]
+      ], 0.16, boost);
     });
   }
+  window.playDodgeEndBuzzer = function playDodgeEndBuzzer() {
+    if (!audioAllowed()) return;
+    const scale = fxGainScale(); if (scale <= 0) return;
+    withRunningCtx(ctx => {
+      const boost = Math.min(3.4, 2.9 * scale);
+      playBoostedBuzzer(ctx, [
+        ['sawtooth', 784, 740, 0.95],
+        ['square', 1568, 1520, 0.85],
+        ['square', 2352, 2280, 0.55]
+      ], 0.95, boost);
+    });
+  };
   function playStepCompleteChime() {
     if (!audioAllowed()) return;
     const scale = fxGainScale(); if (scale <= 0) return;
@@ -1057,6 +1097,10 @@
     kc.host = panel;
 
     const rebuild = () => {
+      const prevWinX = window.scrollX, prevWinY = window.scrollY;
+      const mainEl = document.getElementById('main');
+      const prevMainTop = mainEl ? mainEl.scrollTop : 0;
+      const prevListTop = panel.querySelector('.ifirst-kc-list')?.scrollTop || 0;
       const allPresets = [...BUILTIN_KICK_PRESETS, ...loadKickPresets()];
       panel.innerHTML = `
         <div class="ifirst-kc-stage">
@@ -1168,7 +1212,7 @@
         if (!name) return;
         kc.cfg.items.push({ name, target }); saveKickCountConfig(kc.cfg); rebuild();
       };
-      panel.querySelectorAll('[data-kc-quick]').forEach(b => b.onclick = () => { const inp = panel.querySelector('[name="kickName"]'); if (inp) { inp.value = b.dataset.kcQuick; inp.focus(); } });
+      panel.querySelectorAll('[data-kc-quick]').forEach(b => b.onclick = () => { const inp = panel.querySelector('[name="kickName"]'); if (inp) { inp.value = b.dataset.kcQuick; try { inp.focus({ preventScroll: true }); } catch { inp.focus(); } } });
       panel.querySelectorAll('[data-kc-edit-target]').forEach(inp => inp.onchange = e => {
         kc.cfg.items[Number(inp.dataset.kcEditTarget)].target = Math.max(1, Math.min(999, Math.round(Number(e.target.value) || 100)));
         saveKickCountConfig(kc.cfg); paintKickCountStage();
@@ -1191,6 +1235,14 @@
         saveKickCountConfig(kc.cfg); rebuild();
       });
       paintKickCountStage();
+      const newList = panel.querySelector('.ifirst-kc-list');
+      if (newList) newList.scrollTop = prevListTop;
+      if (mainEl && Math.abs(mainEl.scrollTop - prevMainTop) > 1) mainEl.scrollTop = prevMainTop;
+      if (Math.abs(window.scrollY - prevWinY) > 1) window.scrollTo(prevWinX, prevWinY);
+      requestAnimationFrame(() => {
+        if (mainEl && Math.abs(mainEl.scrollTop - prevMainTop) > 1) mainEl.scrollTop = prevMainTop;
+        if (Math.abs(window.scrollY - prevWinY) > 1) window.scrollTo(prevWinX, prevWinY);
+      });
     };
     tabsBar.after(panel);
     rebuild();

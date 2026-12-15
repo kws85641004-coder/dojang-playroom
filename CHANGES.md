@@ -1,3 +1,63 @@
+## v69 (20261215-if88) — 줄넘기 기록실 큰화면 여백 완전 채우기 보강 (v64~v68 누적 포함)
+- 줄넘기 기록실 큰화면에서 불필요한 CSV 내보내기 버튼 및 하단 안내 문구 숨김 처리
+- 상단 4개 요약 카드(기록 수·참여 인원·최고 기록·평균 기록)를 한 줄 가로형으로 정리하고 우측 나가기 버튼과 겹치지 않게 배치
+- 필터(종목·측정 시간·기간·검색)를 슬림한 1행으로 압축해 기록 영역 세로 공간 최대화
+- 순위 리스트를 TV 가로 비율에 맞춘 **2열 대형 카드 그리드**로 전환하고, 숨겨진 수정/삭제 열로 생기던 우측 빈 칸을 제거해 여백을 꽉 채움
+
+## v68 (20261215-if87) — 목요일·금요일·기록실 14종 통합 대개선 (v64~v67 누적 포함)
+- **목요일 타격·파워 3모드 통합 + 5×2(10칸) 통일** (`app.js`, `power-battle.js`, `ifirst-upgrade.css`):
+  - 목요일 독립 `파워 대결` 탭을 `타격 · 파워 챌린지` 안으로 통합(상단 3모드 스위처: `횟수 챌린지` / `최고 파워전` / `청·홍 파워전`, 모두 5×2 10칸 통일)
+- **청·홍 파워전 / 최고 파워전 / 릴레이 대결 대형 결과 팝업** (`power-battle.js`, `relay-race.js`, `ifirst-upgrade.css`):
+  - 청·홍 파워전 & 릴레이 대결: 왼쪽 파랑(청팀) vs 오른쪽 빨강(홍팀) 2분할 대형 팝업 + 초대형 점수/기록 + 우승 팀 황금 광채·반짝임 효과
+  - 최고 파워전: 1위 초대형 우승 카드(황금 광채 효과) + 2·3위 포디움 카드 팝업
+- **발차기 카운트 설정창 스크롤 튐 수정 + 신호음 3배 증폭** (`ifirst-upgrade.js`, `ifirst-upgrade.css`):
+  - `rebuild()` 전후 스크롤 위치 고정 + `preventScroll: true` + 설정창 1화면 컴팩트 맞춤
+  - `playKickBuzzer()` 3중 배음 + 컴프레서 고출력 증폭
+- **금요일 능력피구 카드·경기장·종료음** (`app.js`, `ifirst-upgrade.js`, `ifirst-upgrade.css`):
+  - 능력 카드 앞면·뒷면 내부 텍스트(상단·중앙·하단) 전체 확대(바깥 하단 버튼 유지)
+  - 경기 화면 상단 `청팀 VS 홍팀` 및 `DODGE ARENA · SPECIAL ABILITY MATCH` 줄 삭제, 하단 버튼 유지, 타이머·특수 능력 카드로 여백 채움
+  - 시간 종료 시 음성 멘트 없이 종료 신호음만 3배 크기로 재생(`window.playDodgeEndBuzzer`)
+- **금요일 몸으로 말해요** (`charades-game.css`): 중앙 제시어(`.ch-big-word`) 1.5배 확대
+- **출석체크 큰화면 스크롤 수정** (`ifirst-upgrade.css`): `#app[data-context] #toolContent[data-dojang-focus-host="true"]` `overflow-y: auto !important` 우선순위 보강
+- **스펙쌓기 & 줄넘기 기록실 큰화면** (`ifirst-upgrade.css`):
+  - 상단 `관 선택` 바(`.ifirst-branch-bar`) 삭제 및 바깥 여백 축소
+  - 스펙쌓기 순위표·상세기록표 카드를 **정사각형(`1:1`) 비율**로 변경하고 내부 텍스트 비율 맞춤 확대
+  - 줄넘기 기록실 여백 채우기 및 순위 텍스트 확대
+- `v64~v67` 전체 수정분(셔틀런 `#msRounds`, 룰렛 원판 1.5배, 품새 기본동작/배우기/유급자 상단 정중앙, 품새 퀴즈 1.5배, 심판 전광판 상단 라운드 타이머 바 확대, 발차기 콤보 정중앙·3칸 전체 확장) 함께 포함
+- `index.html`: 캐시 버스터 `20261215-if86` → `20261215-if87`
+
+## v67 (20261215-if86) — 목요일 타격 챌린지 5×2(10칸) 전환 및 칸·텍스트 확대 (v64~v66 누적 포함)
+- `app.js`: 타격 챌린지 고정 팀 수를 `18` → `10`팀(`FIXED_KICK_TEAMS = 10`, `cols = 5`, 기본 `teamCount = 10`)으로 변경
+- `ifirst-upgrade.css`:
+  - 타격 챌린지 그리드를 `5열 × 2행`으로 전환(일반 화면 + 큰화면 모두 적용)
+  - 큰화면 카드 내부 팀명(`22~34px`), 횟수 숫자(`82~156px`), 단위 `회`(`26~42px`), 최고 파워(`16~28px`)를 10칸 크기에 맞게 확대
+- `v64~v66` 전체 수정분(셔틀런 `#msRounds`, 룰렛 원판 1.5배, 품새 기본동작/배우기/유급자 상단 정중앙, 품새 퀴즈 1.5배, 심판 전광판 상단 라운드 타이머 바 확대, 발차기 콤보 정중앙·3칸 전체 확장) 함께 포함
+- `index.html`: 캐시 버스터 `20261215-if85` → `20261215-if86`
+
+## v66 (20261215-if85) — 발차기 콤보 큰화면 정중앙·3칸 전체 확장·텍스트 확대 (v64~v65 누적 포함)
+- `ifirst-upgrade.css`:
+  - 발차기 콤보 `.combo-cards`에 걸려 있던 기존 `max-height: 60dvh !important` 제한을 `max-height: none !important; height: 100% !important`로 해제
+  - 시작 전 안내 문구(`.combo-empty-hint`)가 화면 정중앙에 배치되도록 수정
+  - 3동작 카드(`.combo-arcade-card`)가 하단 여백 없이 화면 높이를 꽉 채우도록 확장하고, 번호 배지(`.combo-step-badge`: 최대 `92px`)와 발차기 텍스트(`h3`: 최대 `152px`)를 카드 높이에 맞게 확대
+- `v64~v65` 전체 수정분(셔틀런 `#msRounds`, 룰렛 원판 1.5배, 품새 기본동작/배우기/유급자 상단 정중앙, 품새 퀴즈 1.5배, 심판 전광판 라운드 타이머 바 확대) 함께 포함
+- `index.html`: 캐시 버스터 `20261215-if84` → `20261215-if85`
+
+## v65 (20261215-if84) — 심판 전광판 상단 라운드 타이머 가로 칸 요소 전체 확대 (v64 누적 포함)
+- `ifirst-upgrade.css`:
+  - `.referee-room[data-dojang-focus-host="true"]` 상단 여백을 `4px`로 바짝 끌어올려 상단 공간을 확보
+  - `.round-console` 내부 시계(`.round-clock`: 최대 `124px`), 라운드 타이머 라벨(`18~24px`), 시작/초기화/음성/적용 버튼 및 시간(초) 입력 칸(`height: 56px`, `font-size: 18~23px`, 입력칸 너비 `84px`) 전체 확대
+- `v64` 전체 수정분(셔틀런 `#msRounds`, 룰렛 원판 1.5배, 품새 기본동작/배우기/유급자 상단 정중앙, 품새 퀴즈 1.5배) 함께 포함
+- `index.html`: 캐시 버스터 `20261215-if83` → `20261215-if84`
+
+## v64 (20261215-if83) — 셔틀런 중앙 숫자(#msRounds) ID 우선순위 수정 + 룰렛 원판 1.5배 확대
+- `ifirst-upgrade.css` (룰렛 원판): 기존 `#app .mw-root .mw-play`의 `max-height: var(--ifirst-classroom-stage-h)`(432px) 잠금을 포커스 모드에서 `height: 100%; max-height: none`으로 해제하고 `.mw-stage`·`.mw-wheel`을 `height: 100%; aspect-ratio: 1 / 1`로 풀어 룰렛 원판 크기를 1.5배 이상 확대
+- `ifirst-upgrade.css`: 기존 `body.ifirst-fixed-1610 #app #msRounds { font-size: 200px !important; }` 규칙(ID 2개)이 `.ms-round strong`(ID 1개)을 덮어쓰던 원인 해결
+  - `#msRounds` ID를 직접 포함한 선택자로 특이도 상향 (`clamp(240px, min(42vw, 58dvh), 520px) !important; line-height: 0.9 !important`)
+- `poomsae-study.css`:
+  - 품새 기본동작·품새 배우기 상단 헤더(`.ps-study-top`)의 비대칭 `padding: 0 116px 0 0`을 제거하고 좌/우 버튼을 절대 배치해 흰색 동작명(`.ps-top-caption`)이 화면 정중앙·최상단에 오도록 수정 및 상단 여백 `4px`로 축소
+  - 품새 퀴즈 문제 텍스트(`.ps-quiz-big-question`)를 기존 `190px` 상한 대비 1.5배인 `clamp(110px, min(18vw, 30dvh), 285px)`로 확대
+- `index.html`: 캐시 버스터 `20261215-if82` → `20261215-if83`
+
 ## v63 (20261215-if82) — 보고 맞추기 정답 팝업 확대 및 2줄 잘림 수정 (v58~v62 누적 포함)
 - `poomsae-study.css`:
   - `.ps-look-answer-popup` 선택자 특이도를 `html body #app .ps-studio .ps-look-stage .ps-look-answer-popup`로 보강
