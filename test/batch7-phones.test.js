@@ -149,7 +149,7 @@ test('leave is genuine local teardown for prejoin, active, and already-ended pho
     assert.equal(h.calls.stream, 1); assert.equal(h.calls.motion, 1); assert.equal(h.calls.orientation, 1);
     assert.deepEqual(h.calls.intervals, [4, 3]); assert.deepEqual(h.calls.timeouts, [2]); assert.equal(h.storage.size, 0);
     assert.deepEqual(h.calls.history, ['/join']); assert.equal(h.state.refereeCredential, ''); assert.equal(h.state.refereeInviteToken, '');
-    assert.match(h.joinScreen.innerHTML, /나갔어요/); assert.doesNotMatch(h.joinScreen.innerHTML, /다시 접속|private-|COURT7/);
+    assert.match(h.joinScreen.innerHTML, /나갔어요/); assert.doesNotMatch(h.joinScreen.innerHTML, /도장 홈으로|private-|COURT7/); assert.match(h.joinScreen.innerHTML, /다시 접속/); assert.match(h.joinScreen.innerHTML, /나가기/);
     const previous = h.calls.fetches.length; h.context.leavePhoneSession(); assert.equal(h.calls.fetches.length, previous);
     if (mode === 'referee') {
       assert.equal(h.calls.fetches[0].url, '/api/session/COURT7/referee-leave');
@@ -179,7 +179,7 @@ test('leaving before kick join finishes releases delayed server seat without sta
   resolveJoin({ participantToken: 'late-token', person: { id: 'late-id' }, kickState: { roundId: 0 } }); await joining;
   assert.equal(h.state.joined, false); assert.equal(h.state.measured, false); assert.equal(sensors.length, 0);
   assert.ok(releases.some(args => args[1] === 'kick' && args[2].token === 'late-token'));
-  assert.equal(h.storage.size, 0); assert.doesNotMatch(h.joinScreen.innerHTML, /다시 접속/);
+  assert.equal(h.storage.size, 0); assert.doesNotMatch(h.joinScreen.innerHTML, /도장 홈으로/); assert.match(h.joinScreen.innerHTML, /다시 접속/); assert.match(h.joinScreen.innerHTML, /나가기/);
 });
 
 test('leave during a referee reconnect releases only that court and never reapplies delayed credential', async () => {

@@ -28,3 +28,9 @@ test('v51 power big screen moves buttons up and drops outer frame', () => {
   assert.match(v51, /\.pb-card-num \{\s*font-size: clamp\(30px, min\(3\.8vw, 6\.5dvh\), 52px\)/);
   assert.match(v51, /\.pb-card-num-row \{[^}]*justify-content: center/);
 });
+
+test('v51 kids phone ended screen has no dojang home button', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.doesNotMatch(app, /도장 홈으로/);
+  assert.match(app, /phoneLeft\)\{[\s\S]*?다시 접속[\s\S]*?나가기/);
+});
