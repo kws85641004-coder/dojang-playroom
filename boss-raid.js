@@ -47,7 +47,7 @@
     let showQr = false;
     let enraged50 = false;
     let prevAliveMinions = MINION_COUNT;
-    let prevStage = 'minions';
+    let prevStage = 'boss';
     let enraged20 = false;
     let tickTimer = null;
     let deadline = 0;
@@ -56,29 +56,21 @@
 
     function currentBoss() { return BOSSES[bossIdx] || BOSSES[0]; }
 
-    // 전체 HP의 앞 30%는 부하 단계, 나머지 70%가 보스 본체 HP다.
-    function minionMaxHp() { return Math.round(maxHp * 0.3); }
-    function bossMaxHp() { return Math.max(1, maxHp - minionMaxHp()); }
-    function stage() { return hp > bossMaxHp() ? 'minions' : 'boss'; }
-    function stageHp() { return stage() === 'minions' ? hp - bossMaxHp() : hp; }
-    function stageMaxHp() { return stage() === 'minions' ? minionMaxHp() : bossMaxHp(); }
+    // 부하 단계 없이 처음부터 보스 본체와 싸운다.
+    function bossMaxHp() { return Math.max(1, maxHp); }
+    function stage() { return 'boss'; }
+    function stageHp() { return hp; }
+    function stageMaxHp() { return bossMaxHp(); }
     function stagePct() {
       const m = stageMaxHp();
       return m > 0 ? Math.max(0, Math.min(100, (stageHp() / m) * 100)) : 0;
     }
-    function aliveMinions() {
-      if (status === 'victory') return 0;
-      if (stage() === 'minions') {
-        return Math.max(0, Math.min(MINION_COUNT, Math.ceil((stageHp() / Math.max(1, minionMaxHp())) * MINION_COUNT)));
-      }
-      return Math.max(0, Math.min(BOSS_SIDE_MINIONS, Math.round((stagePct() / 100) * BOSS_SIDE_MINIONS)));
-    }
+    function aliveMinions() { return 0; }
 
     // 체력 구간별 모습 단계: 멀쩡 → 상처 → 분노 → 빈사 (격파/패배는 상태가 우선)
     function phaseFor(pct) {
       if (status === 'victory') return 'victory';
       if (status === 'defeat') return 'defeat';
-      if (stage() === 'minions') return 'minions';
       if (pct <= 20) return 'critical';
       if (pct <= 50) return 'enraged';
       if (pct <= 75) return 'scratched';
@@ -115,7 +107,7 @@
       enraged50 = false;
       enraged20 = false;
       prevAliveMinions = MINION_COUNT;
-      prevStage = 'minions';
+      prevStage = 'boss';
       render();
     }
 
@@ -414,7 +406,7 @@
       const b = currentBoss();
       const pct = stagePct();
       const phase = phaseFor(pct);
-      const inMinionStage = stage() === 'minions';
+      const inMinionStage = false;
       const aliveNow = aliveMinions();
       const minionSet = MINIONS[b.id] || MINIONS.golem;
       const phaseBadge = status === 'victory'
@@ -497,9 +489,6 @@
                 <span class="boss-scene-near"></span>
                 <span class="boss-scene-particles"></span>
                 <span class="boss-scene-ground"></span>
-              </div>
-              <div class="boss-minions ${inMinionStage ? 'is-minion-stage' : 'is-boss-stage'}" aria-hidden="true">
-                ${minionSet.map((face, i) => `<span class="boss-minion ${(!inMinionStage && i >= BOSS_SIDE_MINIONS) ? 'is-hidden-slot' : ''} ${i >= aliveNow ? 'is-fallen' : ''}" style="--minion-i:${i}"><i class="boss-minion-face">${face}</i><i class="boss-minion-stars">💫</i></span>`).join('')}
               </div>
               <div class="boss-avatar boss-sprite-wrap ${inMinionStage && status !== 'defeat' ? 'is-waiting' : ''} ${status === 'victory' ? 'is-defeated' : status === 'defeat' ? 'is-gloating' : status === 'running' ? 'is-alive' : ''}">
                 <img src="${b.sprite}" alt="${esc(b.name)} 보스 몬스터" class="boss-sprite-img">

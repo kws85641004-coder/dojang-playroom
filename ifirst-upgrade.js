@@ -1191,6 +1191,21 @@
     if (!subbar || !pills) { if (kc.open) closeKickCountPanel(); return; }
     if (kc.open && kc.host && !kc.host.isConnected) closeKickCountPanel();
     if (pills.querySelector('[data-ifirst-kick-count-tab]')) return;
+    const existing = pills.querySelector('[data-weekday-switch="kickcount"]');
+    if (existing) {
+      existing.dataset.ifirstKickCountTab = '1';
+      existing.addEventListener('click', () => {
+        pills.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === existing)));
+        renderKickCountPanel(subbar);
+      });
+      subbar.addEventListener('click', e => {
+        const other = e.target?.closest?.('button');
+        if (!other || other === existing) return;
+        existing.setAttribute('aria-pressed', 'false');
+        if (kc.open) { closeKickCountPanel(); Array.from(subbar.parentElement.children).forEach(el => el.classList.remove('ifirst-branch-hidden')); }
+      }, true);
+      return;
+    }
     const btn = document.createElement('button');
     btn.type = 'button'; btn.dataset.ifirstKickCountTab = '1'; btn.setAttribute('aria-pressed', 'false');
     btn.style.setProperty('--tab', '#ff9158'); btn.textContent = '발차기 카운트';

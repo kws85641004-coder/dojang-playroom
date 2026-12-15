@@ -8,38 +8,61 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="description" content="아이퍼스트 태권도의 요일별 수련과 게임, 수업 타이머, 출석·기록을 한 곳에서 시작해요.">
+  <script>
+    // 아이들 QR 접속(/join)과 품새 심판 접속은 플레이룸 홈을 잠깐이라도 보여주지 않는다.
+    // 본문·스타일·앱 스크립트보다 먼저 실행되어 홈 화면을 가리고 참가 로딩 화면만 표시한다.
+    (function () {
+      try {
+        var qs = new URLSearchParams(location.search);
+        if (location.pathname === '/join' || qs.has('poomsaeJudge') || qs.has('left')) {
+          document.documentElement.classList.add('phone-join-boot');
+          if (qs.has('left')) document.documentElement.classList.add('phone-left-boot');
+          document.title = '챌린지 참가';
+        }
+      } catch (e) { /* 판별 실패 시 기존 흐름 유지 */ }
+    })();
+  </script>
+  <style>
+    html.phone-join-boot{background:#0b0f1c}
+    html.phone-join-boot body{background:#0b0f1c}
+    html.phone-join-boot .app-shell,html.phone-join-boot #installHelp{display:none!important}
+    html.phone-join-boot #joinScreen{display:block!important;min-height:100dvh;background:#0b0f1c;color:#fff}
+    html.phone-join-boot #joinScreen:empty{display:grid!important;place-items:center;padding:24px;text-align:center}
+    html.phone-join-boot #joinScreen:empty::before{content:'챌린지 참가 화면을 불러오는 중이에요…';font:700 clamp(20px,6vw,30px)/1.4 system-ui,-apple-system,'Malgun Gothic',sans-serif;color:#fff}
+      html.phone-left-boot #joinScreen:empty::before{content:'나갔어요. 이 탭을 닫아 주세요.'}
+  </style>
   <title>아이퍼스트 플레이룸 — 태권도 수업 스튜디오</title>
-  <link rel="icon" href="/assets/install/icon-192.png?v=20261215-if70" type="image/png">
-  <link rel="alternate" data-room-manifest href="/app.webmanifest?v=20261215-if70">
+  <link rel="icon" href="/assets/install/icon-192.png?v=20261215-if71" type="image/png">
+  <link rel="alternate" data-room-manifest href="/app.webmanifest?v=20261215-if71">
   <link rel="alternate" data-phone-manifest href="/phone.webmanifest" type="application/manifest+json">
   <script src="/phone-orientation.js"></script>
-  <link rel="apple-touch-icon" href="/assets/install/icon-192.png?v=20261215-if70">
-  <link rel="stylesheet" href="/styles.css?v=20261215-if70">
-  <link rel="stylesheet" href="/week.css?v=20261215-if70">
-  <link rel="stylesheet" href="/class-tools.css?v=20261215-if70">
-  <link rel="stylesheet" href="/spec-records.css?v=20261215-if70">
-  <link rel="stylesheet" href="/monday-studio.css?v=20261215-if70">
-  <link rel="stylesheet" href="/monday-wheel.css?v=20261215-if70">
-  <link rel="stylesheet" href="/monday-dice.css?v=20261215-if70">
-  <link rel="stylesheet" href="/dodge-pack.css?v=20261215-if70">
-  <link rel="stylesheet" href="/dodge-editor.css?v=20261215-if70">
-  <link rel="stylesheet" href="/monday-interval.css?v=20261215-if70">
-  <link rel="stylesheet" href="/monday-records.css?v=20261215-if70">
-  <link rel="stylesheet" href="/annual-timeline.css?v=20261215-if70">
-  <link rel="stylesheet" href="/monday-shuttle.css?v=20261215-if70">
-  <link rel="stylesheet" href="/monday-games.css?v=20261215-if70">
-  <link rel="stylesheet" href="/toolbox-tools.css?v=20261215-if70">
-  <link rel="stylesheet" href="/phone-room.css?v=20261215-if70">
-  <link rel="stylesheet" href="/playroom.css?v=20261215-if70">
-  <link rel="stylesheet" href="/poomsae-study.css?v=20261215-if70">
-  <link rel="stylesheet" href="/poomsae-contest.css?v=20261215-if70">
-  <link rel="stylesheet" href="/install-app.css?v=20261215-if70">
-  <link rel="stylesheet" href="/vehicle-tracker.css?v=20261215-if70">
-  <link rel="stylesheet" href="/wifi-qr.css?v=20261215-if70">
-  <link rel="stylesheet" href="/boss-raid.css?v=20261215-if70">
-  <link rel="stylesheet" href="/relay-race.css?v=20261215-if70">
-  <link rel="stylesheet" href="/power-battle.css?v=20261215-if70">
-  <link rel="stylesheet" href="/charades-game.css?v=20261215-if70">
+  <link rel="apple-touch-icon" href="/assets/install/icon-192.png?v=20261215-if71">
+  <link rel="stylesheet" href="/styles.css?v=20261215-if71">
+  <link rel="stylesheet" href="/week.css?v=20261215-if71">
+  <link rel="stylesheet" href="/class-tools.css?v=20261215-if71">
+  <link rel="stylesheet" href="/spec-records.css?v=20261215-if71">
+  <link rel="stylesheet" href="/monday-studio.css?v=20261215-if71">
+  <link rel="stylesheet" href="/monday-wheel.css?v=20261215-if71">
+  <link rel="stylesheet" href="/monday-dice.css?v=20261215-if71">
+  <link rel="stylesheet" href="/dodge-pack.css?v=20261215-if71">
+  <link rel="stylesheet" href="/dodge-editor.css?v=20261215-if71">
+  <link rel="stylesheet" href="/monday-interval.css?v=20261215-if71">
+  <link rel="stylesheet" href="/monday-records.css?v=20261215-if71">
+  <link rel="stylesheet" href="/annual-timeline.css?v=20261215-if71">
+  <link rel="stylesheet" href="/monday-shuttle.css?v=20261215-if71">
+  <link rel="stylesheet" href="/monday-games.css?v=20261215-if71">
+  <link rel="stylesheet" href="/toolbox-tools.css?v=20261215-if71">
+  <link rel="stylesheet" href="/phone-room.css?v=20261215-if71">
+  <link rel="stylesheet" href="/playroom.css?v=20261215-if71">
+  <link rel="stylesheet" href="/poomsae-study.css?v=20261215-if71">
+  <link rel="stylesheet" href="/poomsae-contest.css?v=20261215-if71">
+  <link rel="stylesheet" href="/install-app.css?v=20261215-if71">
+  <link rel="stylesheet" href="/vehicle-tracker.css?v=20261215-if71">
+  <link rel="stylesheet" href="/wifi-qr.css?v=20261215-if71">
+  <link rel="stylesheet" href="/boss-raid.css?v=20261215-if71">
+  <link rel="stylesheet" href="/relay-race.css?v=20261215-if71">
+  <link rel="stylesheet" href="/power-battle.css?v=20261215-if71">
+  <link rel="stylesheet" href="/charades-game.css?v=20261215-if71">
   <style>
     html,body,body.classroom-fit:not(.room-is-open){height:auto!important;min-height:100dvh;overflow-x:hidden;overflow-y:auto!important}
     body.classroom-fit .app-shell,.classroom-fit .app-shell{height:auto!important;min-height:100dvh}
@@ -240,12 +263,12 @@
     .pc-setup{max-width:none!important;width:100%;margin-inline:auto}
     .pc-setup h3,.pc-setup>p,.pc-setup .pc-mode-help{text-align:center}
   </style>
-  <link rel="stylesheet" href="/ifirst-upgrade.css?v=20261215-if70">
+  <link rel="stylesheet" href="/ifirst-upgrade.css?v=20261215-if71">
 </head>
 <body>
   <div id="app" class="app-shell" data-screen="home">
     <header class="topbar"><div class="bar-inner">
-      <a class="arcade-brand" href="/" data-go="home" aria-label="아이퍼스트 플레이룸 홈"><span class="brand-pad brand-pad-logo"><img src="/assets/install/ifirst-logo.png?v=20261215-if70" alt="아이퍼스트 태권도"></span><span>아이퍼스트 플레이룸<small>아이퍼스트 태권도 수업 스튜디오</small></span></a>
+      <a class="arcade-brand" href="/" data-go="home" aria-label="아이퍼스트 플레이룸 홈"><span class="brand-pad brand-pad-logo"><img src="/assets/install/ifirst-logo.png?v=20261215-if71" alt="아이퍼스트 태권도"></span><span>아이퍼스트 플레이룸<small>아이퍼스트 태권도 수업 스튜디오</small></span></a>
       <div class="bar-actions"><button type="button" class="chrome-btn" id="soundToggle" aria-label="소리 끄기" aria-pressed="true" title="소리 끄기"><svg class="glyph sound-on" aria-hidden="true"><use href="/stage-icons.svg#speaker"></use></svg><svg class="glyph sound-off" aria-hidden="true"><use href="/stage-icons.svg#mute"></use></svg><span class="audio-on">소리 켜짐</span><span class="audio-off">소리 꺼짐</span></button><button type="button" class="chrome-btn" id="hardRefreshBtn" aria-label="최신 버전으로 새로고침" title="캐시를 비우고 최신 버전 불러오기" data-suppress-game-speech><span aria-hidden="true">↻</span><span>새로고침</span></button><button type="button" class="chrome-btn settings-open-btn" id="settingsOpenBtn" aria-label="설정 열기" aria-expanded="false" aria-controls="settingsOverlay" title="설정" data-suppress-game-speech><span aria-hidden="true">⚙</span><span>설정</span></button><button type="button" class="chrome-btn" id="fullscreenBtn" aria-label="전체 화면" aria-pressed="false" title="전체 화면"><svg class="glyph" aria-hidden="true"><use href="/stage-icons.svg#expand"></use></svg><span>전체 화면</span></button></div>
     </div></header>
     <div class="workspace"><main id="main" class="main-content"><div class="room-home">
@@ -347,36 +370,36 @@
     <p>카카오톡이나 QR 앱 안에서 열었다면 먼저 Chrome 또는 Safari에서 다시 열어 주세요.</p>
     <form method="dialog"><button type="submit" autofocus>닫기</button></form>
   </dialog>
-  <script src="/install-app.js?v=20261215-if70" defer></script>
-  <script src="/qrcode.js?v=20261215-if70" defer></script>
-  <script src="/poomsae-contest.js?v=20261215-if70" defer></script>
-  <script src="/monday-wheel.js?v=20261215-if70" defer></script>
-  <script src="/monday-dice.js?v=20261215-if70" defer></script>
-  <script src="/monday-interval.js?v=20261215-if70" defer></script>
-  <script src="/monday-records.js?v=20261215-if70" defer></script>
-  <script src="/annual-timeline.js?v=20261215-if70" defer></script>
-  <script src="/monday-shuttle.js?v=20261215-if70" defer></script>
-  <script src="/monday-games.js?v=20261215-if70" defer></script>
-  <script src="/tool-stopwatch.js?v=20261215-if70" defer></script>
-  <script src="/monday-lab.js?v=20261215-if70" defer></script>
-  <script src="/vehicle-tracker.js?v=20261215-if70" defer></script>
-  <script src="/wifi-qr.js?v=20261215-if70" defer></script>
-  <script src="/boss-raid.js?v=20261215-if70" defer></script>
-  <script src="/relay-race.js?v=20261215-if70" defer></script>
-  <script src="/arcade-bgm.js?v=20261215-if70" defer></script>
-  <script src="/power-battle.js?v=20261215-if70" defer></script>
-  <script src="/charades-game.js?v=20261215-if70" defer></script>
-  <script src="/app.js?v=20261215-if70" defer></script>
-  <script src="/dodge-deck.js?v=20261215-if70" defer></script>
-  <script src="/dodge-editor.js?v=20261215-if70" defer></script>
-  <script src="/dodge-card-face.js?v=20261215-if70" defer></script>
-  <script src="/dayprogram.js?v=20261215-if70" defer></script>
-  <script src="/gamefx.js?v=20261215-if70" defer></script>
-  <script src="/spec-records.js?v=20261215-if70" defer></script>
-  <script src="/class-tools.js?v=20261215-if70" defer></script>
-  <script src="/poomsae-data.js?v=20261215-if70" defer></script>
-  <script src="/poomsae-study.js?v=20261215-if70" defer></script>
-  <script src="/ifirst-upgrade.js?v=20261215-if70" defer></script>
+  <script src="/install-app.js?v=20261215-if71" defer></script>
+  <script src="/qrcode.js?v=20261215-if71" defer></script>
+  <script src="/poomsae-contest.js?v=20261215-if71" defer></script>
+  <script src="/monday-wheel.js?v=20261215-if71" defer></script>
+  <script src="/monday-dice.js?v=20261215-if71" defer></script>
+  <script src="/monday-interval.js?v=20261215-if71" defer></script>
+  <script src="/monday-records.js?v=20261215-if71" defer></script>
+  <script src="/annual-timeline.js?v=20261215-if71" defer></script>
+  <script src="/monday-shuttle.js?v=20261215-if71" defer></script>
+  <script src="/monday-games.js?v=20261215-if71" defer></script>
+  <script src="/tool-stopwatch.js?v=20261215-if71" defer></script>
+  <script src="/monday-lab.js?v=20261215-if71" defer></script>
+  <script src="/vehicle-tracker.js?v=20261215-if71" defer></script>
+  <script src="/wifi-qr.js?v=20261215-if71" defer></script>
+  <script src="/boss-raid.js?v=20261215-if71" defer></script>
+  <script src="/relay-race.js?v=20261215-if71" defer></script>
+  <script src="/arcade-bgm.js?v=20261215-if71" defer></script>
+  <script src="/power-battle.js?v=20261215-if71" defer></script>
+  <script src="/charades-game.js?v=20261215-if71" defer></script>
+  <script src="/app.js?v=20261215-if71" defer></script>
+  <script src="/dodge-deck.js?v=20261215-if71" defer></script>
+  <script src="/dodge-editor.js?v=20261215-if71" defer></script>
+  <script src="/dodge-card-face.js?v=20261215-if71" defer></script>
+  <script src="/dayprogram.js?v=20261215-if71" defer></script>
+  <script src="/gamefx.js?v=20261215-if71" defer></script>
+  <script src="/spec-records.js?v=20261215-if71" defer></script>
+  <script src="/class-tools.js?v=20261215-if71" defer></script>
+  <script src="/poomsae-data.js?v=20261215-if71" defer></script>
+  <script src="/poomsae-study.js?v=20261215-if71" defer></script>
+  <script src="/ifirst-upgrade.js?v=20261215-if71" defer></script>
   <script>
     (function () {
       /* 1. 품새 스튜디오 & 반응 게임 스크롤 위치 고정 */

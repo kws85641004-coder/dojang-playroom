@@ -763,7 +763,8 @@ const WEEKDAY_HUBS = {
       {id:'kick', icon:'🎯', title:'타격 챌린지', desc:'휴대폰 센서로 발차기 횟수를 세어 팀 대결을 해요.', tags:['휴대폰 연결','팀 순위']},
       {id:'boss', icon:'🐉', title:'보스 격파', desc:'모두의 발차기를 모아 보스 체력을 깎아 격파해요.', tags:['협동 대결','보스 체력']},
       {id:'relay', icon:'🏃', title:'릴레이 대결', desc:'팀 릴레이 발차기로 먼저 결승선에 닿는 팀이 이겨요.', tags:['팀 릴레이','실시간 경주']},
-      {id:'power', icon:'⚡', title:'파워 대결', desc:'발차기 파워를 측정해 가장 강한 한 방을 가려요.', tags:['파워 측정','순위 대결']}
+      {id:'power', icon:'⚡', title:'파워 대결', desc:'발차기 파워를 측정해 가장 강한 한 방을 가려요.', tags:['파워 측정','순위 대결']},
+      {id:'kickcount', icon:'🦵', title:'발차기 카운트', desc:'신호음에 맞춰 발차기 횟수를 세어 목표를 채워요.', tags:['횟수 카운트','목표 설정','프리셋']}
     ]
   }
 };
@@ -835,6 +836,14 @@ function openWeekdayActivity(day, id){
   state.weekdayActivity[day] = id;
   if(day === '목요일'){
     if(state.thursdayTab === 'kick' && id !== 'kick') stopKickBoardTimer();
+    if(id === 'kickcount'){
+      // 이미 활동 화면(subbar)이 떠 있으면 pill 클릭 핸들러가 패널을 연다. 여기서 다시 렌더하면 클릭이 반복된다.
+      if(document.querySelector('[data-weekday-subbar="목요일"] [data-ifirst-kick-count-tab]')) return;
+      state.thursdayTab = 'referee';
+      renderThursdayStudio();
+      setTimeout(() => document.querySelector('[data-ifirst-kick-count-tab]')?.click(), 60);
+      return;
+    }
     state.thursdayTab = id;
     renderThursdayStudio();
     return;
@@ -1736,10 +1745,10 @@ function drawKick(){
 
   const cols=6;
   const nowTs=Date.now();
-  const cardsHtml=Array.from({length:teamCount},(_,i)=>{const team=i+1;const person=joinedList.find(person=>person.team===team);const hits=person?getRoundHits(person):0;const power=person?(person.best||0):0;const age=person&&person.lastSeen?Math.max(0,nowTs-person.lastSeen):0;const health=!person?'':age>35000?'is-stale':age>18000?'is-weak':'is-good';const healthText=!person?'대기':age>35000?'⚠ 불안정':age>18000?'● 약함':'● 연결';return `<article class="kick-team ${person?'connected':''} ${health}" data-team="${team}"><header><h3>${team}팀${person?'':' 대기'} <button type="button" class="kick-team-gear-btn" data-kick-gear="${team}" ${person?`data-kick-gear-id="${esc(person.id)}"`:''} title="${team}팀 센서 설정" aria-label="${team}팀 센서 설정">⚙️</button></h3>${person?`<div class="kick-team-btns"><span class="kick-conn-pill ${health}">${healthText}</span><button type="button" class="kick-team-reconnect-btn" data-kick-reconnect="${esc(person.id)}" data-team-num="${team}" title="${team}팀만 재접속" aria-label="${team}팀만 재접속">🔄</button><button type="button" class="kick-team-leave-btn" data-kick-remove="${esc(person.id)}" data-team-num="${team}" aria-label="${team}팀 연결 종료">나가기</button></div>`:'<span>대기</span>'}</header><div class="kick-hits"><strong>${hits}</strong><span>회</span></div><div class="kick-power"><span>최고 파워</span><b>${power} / 500점</b></div>${kb.showQr&&!person?`<img class="kick-slot-qr" width="120" height="120" src="${makeQrDataUrl(baseUrl+'&team='+team)}" alt="${team}팀 바로 참가 QR">`:''}</article>`;}).join('');
+  const cardsHtml=Array.from({length:teamCount},(_,i)=>{const team=i+1;const person=joinedList.find(person=>person.team===team);const hits=person?getRoundHits(person):0;const power=person?(person.best||0):0;const age=person&&person.lastSeen?Math.max(0,nowTs-person.lastSeen):0;const health=!person?'':age>35000?'is-stale':age>18000?'is-weak':'is-good';const healthText=!person?'대기':age>35000?'⚠ 불안정':age>18000?'● 약함':'● 연결';return `<article class="kick-team ${person?'connected':''} ${health}" data-team="${team}"><header><h3>${team}팀${person?'':' 대기'} <button type="button" class="kick-team-gear-btn" data-kick-gear="${team}" ${person?`data-kick-gear-id="${esc(person.id)}"`:''} title="${team}팀 센서 설정" aria-label="${team}팀 센서 설정">⚙️</button></h3>${person?`<div class="kick-team-btns"><span class="kick-conn-pill ${health}">${healthText}</span><button type="button" class="kick-team-reconnect-btn" data-kick-reconnect="${esc(person.id)}" data-team-num="${team}" title="${team}팀만 재접속" aria-label="${team}팀만 재접속">🔄</button><button type="button" class="kick-team-leave-btn" data-kick-remove="${esc(person.id)}" data-team-num="${team}" aria-label="${team}팀 연결 종료">나가기</button></div>`:'<span>대기</span>'}</header><div class="kick-hits"><strong>${hits}</strong><span>회</span></div><div class="kick-power"><span>최고 파워</span><b>${power} / 500점</b></div></article>`;}).join('');
   const ranked=[...joinedList].sort((a,b)=>getRoundHits(b)-getRoundHits(a)||(b.best||0)-(a.best||0));
   const rankModalHtml=kb.showRank?`<div class="kick-rank-overlay"><section role="dialog" aria-modal="true" aria-label="최종 순위"><header><h2>최종 순위</h2><button type="button" id="closeRankBtn">닫기</button></header>${ranked.map((p,idx)=>`<article><b>${idx+1}위</b><strong>${esc(p.name||'도전자')}</strong><span>${getRoundHits(p)}회 <small>파워 ${p.best||0}점</small></span></article>`).join('')||'<p>아직 연결된 도전자가 없어요.</p>'}</section></div>`:'';
-  const qrPanelHtml=kb.showQr?`<section class="kick-qr" aria-label="휴대폰 참가 QR"><img alt="빈 팀 자동 배정 QR 코드" src="${kickQrSrc}"><div><h2>휴대폰으로 챌린지 참가</h2><p>이 QR은 가장 앞의 빈 팀에 자동 배정해요.<br>팀 카드의 QR은 해당 팀에 바로 연결돼요.<br>이름 입력 없이 참가 · 연결 코드 <b>${esc(state.session)}</b></p><button type="button" id="hideQrBtn">QR 숨기기</button> <a href="/join?mode=solo" target="_blank" rel="noopener">휴대폰 혼자 측정</a></div></section>`:'';
+  const qrPanelHtml=kb.showQr?`<section class="kick-qr" aria-label="휴대폰 참가 QR"><img alt="빈 팀 자동 배정 QR 코드" src="${kickQrSrc}"><div><h2>휴대폰으로 챌린지 참가</h2><p>이 QR을 찍으면 가장 앞의 빈 팀에 자동 배정돼요.<br>이름 입력 없이 참가 · 연결 코드 <b>${esc(state.session)}</b></p><button type="button" id="hideQrBtn">QR 숨기기</button> <a href="/join?mode=solo" target="_blank" rel="noopener">휴대폰 혼자 측정</a></div></section>`:'';
   r.innerHTML=`<section class="kick-room kick-room-dense kick-room-fixed18 ${kb.showQr?'kick-qr-open':''}"><header class="sport-heading"><div><span>휴대폰 센서로 함께하는</span><h2>타격 챌린지</h2><small data-wake-status>${esc(screenWake.message)}</small></div><div class="kick-join-controls"><span class="kick-connected-count">연결 ${joinedList.length} / ${teamCount}</span><button type="button" id="kickReconnectBtn">🔄 전체 재접속</button><button type="button" id="toggleQrBtn" aria-expanded="${kb.showQr}">${kb.showQr?'QR 숨기기':'참가 QR 보기'}</button></div></header>
   <div class="kick-clock-bar kick-clock-bar-compact">
     <div class="kick-clock-center">
@@ -2355,7 +2364,7 @@ function drawJoin(){
   if(state.phoneLeft){
     joinScreen.innerHTML='<div class="phone-ended"><section class="phone-ended-card"><h1>나갔어요</h1><p>연결과 센서를 종료했어요. 이 탭을 닫아 주세요.</p><div class="phone-ended-actions"><button type="button" id="phoneReconnectBtn" class="phone-reconnect-btn">🔄 다시 접속</button><button type="button" id="phoneExitBtn" class="phone-leave-btn">나가기</button></div><p id="phoneLeaveStatus" role="status"></p></section></div>';
     $('#phoneReconnectBtn')?.addEventListener('click',()=>{state.phoneLeft=false;reconnectPhoneSession();});
-    $('#phoneExitBtn')?.addEventListener('click',()=>{try{window.close();}catch{}});
+    $('#phoneExitBtn')?.addEventListener('click',exitPhoneToHome);
     return;
   }
   if(state.phoneEnded){
@@ -2563,6 +2572,12 @@ function leavePhoneSession(){
   try{history.replaceState(null,'','/join');}catch{}
   releasePhoneConnection(code,mode,connection);
   try{window.close();}catch{}
+  // QR로 연 탭은 브라우저 정책상 window.close가 막힐 수 있다. 그때는 잠금 안내 화면으로 확실히 나간다.
+  try{window.setTimeout(()=>{ try{location.replace('/?left=1');}catch{} }, 350);}catch{}
+}
+function exitPhoneToHome(){
+  try{window.close();}catch{}
+  try{window.setTimeout(()=>{ try{location.replace('/?left=1');}catch{} }, 350);}catch{}
 }
 async function heartbeatParticipant(){
   if(!state.joined||state.phoneEnded||state.joinMode!=='kick'||state.heartbeatBusy)return;

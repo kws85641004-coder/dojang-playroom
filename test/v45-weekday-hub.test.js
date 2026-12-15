@@ -154,7 +154,7 @@ test('월~목 허브: 배너 표시, 클릭 시 활동 화면+subbar, 허브 복
     const expected = {
       '월요일': ['인터벌', '셔틀런', '운동 룰렛', '왕중왕전'],
       '수요일': ['기본동작', '품새 배우기', '품새 퀴즈', '듣고 맞추기', '보고 맞추기', '유급자 필수 동작', '띠 묶는 법', '도복 정리 방법', '품새 대회 · QR 채점'],
-      '목요일': ['심판 전광판', '발차기 콤보', '타격 챌린지', '보스 격파', '릴레이 대결', '파워 대결']
+      '목요일': ['심판 전광판', '발차기 콤보', '타격 챌린지', '보스 격파', '릴레이 대결', '파워 대결', '발차기 카운트']
     };
     const directActivity = {
       '월요일': '.mi-clock, .ms-shuttle, .mw-root, .mg-panel',
@@ -220,7 +220,7 @@ test('월~목 허브: 배너 표시, 클릭 시 활동 화면+subbar, 허브 복
     await evalJS(`window.openClassroomDay('목요일')`);
     await delay(350);
     await click('[data-weekday-choice="referee"]');
-    assert.deepEqual(await activityState(), { subbarDay: '목요일', active: 'referee', backLabel: '← 목요일 활동 선택', pillCount: 6 });
+    assert.deepEqual(await activityState(), { subbarDay: '목요일', active: 'referee', backLabel: '← 목요일 활동 선택', pillCount: 7 });
     assert.equal(await evalJS(`document.querySelectorAll('.arena-grid-5x2 > article').length`), 10, '심판 전광판 10경기장');
     assert.equal(await evalJS(`Boolean(document.querySelector('.sparring-tabs'))`), false, '목요일 탭 줄은 subbar로 대체');
     await click('[data-weekday-switch="combo"]');
