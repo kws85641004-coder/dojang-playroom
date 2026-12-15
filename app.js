@@ -2353,7 +2353,7 @@ async function requestPhoneFullscreen(){
   try{ await screen.orientation?.lock?.('portrait'); }catch{}
 }
 async function reconnectPhoneSession(){
-  if(state.phoneLeft || state.joinBusy)return;
+  if(state.phoneLeft || state.phoneNoReconnect || state.joinBusy)return;
   const epoch=state.phoneSessionEpoch||0;
   window.DojangPhoneOrientation?.start();
   if(state.joinMode === 'referee'){
@@ -2405,8 +2405,12 @@ async function reconnectPhoneSession(){
 function drawJoin(){
   if(state.phoneLeft){
     ensureKickLockGuards();
-    joinScreen.innerHTML='<div class="phone-ended"><section class="phone-ended-card"><h1>나갔어요</h1><p>연결과 센서를 종료했어요. 창이 자동으로 닫히지 않으면 이 탭을 직접 닫아 주세요.</p><div class="phone-ended-actions"><button type="button" id="phoneReconnectBtn" class="phone-reconnect-btn">🔄 다시 접속</button><button type="button" id="phoneExitBtn" class="phone-leave-btn">나가기</button></div><p id="phoneLeaveStatus" role="status"></p></section></div>';
-    $('#phoneReconnectBtn')?.addEventListener('click',()=>{state.phoneLeft=false;reconnectPhoneSession();});
+    const canReconnect = !state.phoneNoReconnect && !!state.joinCode;
+    const msg = state.phoneNoReconnect
+      ? '참가가 초기화되어 연결을 종료했어요. 다시 참가하려면 새 QR을 스캔해 주세요.'
+      : '연결과 센서를 종료했어요. 창이 자동으로 닫히지 않으면 이 탭을 직접 닫아 주세요.';
+    joinScreen.innerHTML=`<div class="phone-ended"><section class="phone-ended-card"><h1>나갔어요</h1><p>${msg}</p><div class="phone-ended-actions">${canReconnect?'<button type="button" id="phoneReconnectBtn" class="phone-reconnect-btn">🔄 다시 접속</button>':''}<button type="button" id="phoneExitBtn" class="phone-leave-btn">나가기</button></div><p id="phoneLeaveStatus" role="status"></p></section></div>`;
+    if(canReconnect) $('#phoneReconnectBtn')?.addEventListener('click',()=>{state.phoneLeft=false;reconnectPhoneSession();});
     $('#phoneExitBtn')?.addEventListener('click',exitPhoneToHome);
     return;
   }
@@ -2563,7 +2567,7 @@ async function joinAndLock(activateSensors=true){
         releasePhoneConnection(state.joinCode,'kick',{id:x.person.id,token:x.participantToken});
         return;
       }
-      if(Number(x.kickState.roundId||0)<state.roundId){endPhoneSession('참가 정보가 초기화됐어요. 새 QR을 스캔해 주세요.');return;}
+      if(Number(x.kickState.roundId||0)<state.roundId){endPhoneSession('참가 정보가 초기화됐어요. 새 QR을 스캔해 주세요.',{noReconnect:true});return;}
       state.participantToken=x.participantToken;
       try{sessionStorage.setItem(`dojang-kick-token:${state.joinCode}`,x.participantToken);}catch{}
       state.personId=x.person.id;state.name=x.person.name;state.joined=true;
@@ -2580,7 +2584,7 @@ async function joinAndLock(activateSensors=true){
   }catch(error){
     if(state.phoneEnded || epoch!==(state.phoneSessionEpoch||0))return;
     const messages={team_occupied:'해당 팀은 이미 연결돼 있어요. 다른 빈 팀 QR을 스캔해 주세요.',teams_full:'모든 팀이 연결돼 있어요. 사범님이 팀 수를 늘린 뒤 다시 스캔해 주세요.',participant_reconnect_forbidden:'이전 참가 연결이 종료됐어요. QR을 다시 스캔해 주세요.',join_closed:'사범님이 참가를 종료했어요. 새 QR을 스캔해 주세요.',session_not_found:'수업 연결이 만료됐어요. 새 QR을 스캔해 주세요.',invalid_team:'팀 번호를 확인해 주세요. 새 QR을 스캔해 주세요.'};
-    if(error.status===403||error.status===404||error.status===409||error.message==='invalid_team'){if(error.message==='join_closed')state.phoneLeft=false;endPhoneSession(messages[error.message]||error.message,{noReconnect:error.message==='join_closed'});}
+    if(error.status===403||error.status===404||error.status===409||error.message==='invalid_team'){if(error.message==='join_closed')state.phoneLeft=false;endPhoneSession(messages[error.message]||error.message,{noReconnect:['join_closed','participant_reconnect_forbidden','session_not_found'].includes(error.message)});}
     else{state.sensorNotice=messages[error.message]||error.message;drawJoin();}
   }finally{state.joinBusy=false;refreshScreenWakeLock();}
 }
@@ -2611,7 +2615,7 @@ function leavePhoneSession(){
   if(state.phoneLeft)return;
   const code=state.joinCode,mode=state.joinMode,connection={id:state.personId,token:state.participantToken,credential:state.refereeCredential,court:state.joinCourt};
   state.phoneLeft=true;
-  endPhoneSession('참가를 종료했어요. 이 탭을 닫아 주세요.');
+  endPhoneSession('참가를 종료했어요. 이 탭을 닫아 주세요.',{noReconnect:state.phoneNoReconnect});
   try{sessionStorage.removeItem(`dojang-referee:${code}:${state.joinCourt}`);}catch{}
   state.refereeCredential='';state.refereeToken='';state.refereeInviteToken='';state.personId='';
   releasePhoneConnection(code,mode,connection);

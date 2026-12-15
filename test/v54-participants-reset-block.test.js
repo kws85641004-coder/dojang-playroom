@@ -92,7 +92,9 @@ test('QR 주소에는 토큰이 실리고, 차단된 폰에는 재접속 버튼�
   assert.match(app, /state\.joinToken=params\.get\('jt'\)\|\|''/);
   assert.match(app, /joinToken:state\.joinToken/);
   assert.match(app, /join_closed:'사범님이 참가를 종료했어요\. 새 QR을 스캔해 주세요\.'/);
-  assert.match(app, /noReconnect:error\.message==='join_closed'/);
+  assert.match(app, /noReconnect:\['join_closed','participant_reconnect_forbidden','session_not_found'\]\.includes\(error\.message\)/);
+  assert.match(app, /const canReconnect = !state\.phoneNoReconnect && !!state\.joinCode/);
+  assert.match(app, /if\(state\.phoneLeft \|\| state\.phoneNoReconnect \|\| state\.joinBusy\)return/);
   assert.match(app, /if\(x\.joinToken\)state\.coachJoinToken=x\.joinToken/);
   for (const file of ['power-battle.js', 'boss-raid.js', 'relay-race.js']) {
     const src = fs.readFileSync(path.join(root, file), 'utf8');
