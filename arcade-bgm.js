@@ -96,7 +96,7 @@
       const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
       const volume = raw.volume == null || raw.volume === '' || !Number.isFinite(Number(raw.volume))
         ? 45
-        : Math.max(0, Math.min(100, Number(raw.volume)));
+        : Math.max(0, Math.min(400, Number(raw.volume)));
       // One-time recovery: stored BGM off/0% from before the version field
       // left BGM silent while the app toggle showed sound on.
       const stuck = raw.version !== 2 && (raw.enabled === false || volume <= 0);
@@ -140,6 +140,8 @@
   let activeMode = null; // 'synth' | 'mp3'
   let tempoBoost = 1;
   let mp3Audio = null;
+  let mp3Source = null;
+  let mp3GainNode = null;
   let playing = false;
   let previewing = false;
   let pendingTheme = null; // synth play requested before audio activation
@@ -148,8 +150,11 @@
 
   function setupAudioGraph(c) {
     const comp = c.createDynamicsCompressor();
-    comp.threshold.value = -16;
-    comp.ratio.value = 4;
+    comp.threshold.value = -6;
+    comp.knee.value = 3;
+    comp.ratio.value = 12;
+    comp.attack.value = 0.002;
+    comp.release.value = 0.1;
     masterGain = c.createGain();
     masterGain.gain.value = computeSynthGain();
     lastSynthGain = masterGain.gain.value;
@@ -237,7 +242,37 @@
     }
     if (mp3Audio) {
       const vol = computeMp3Gain();
-      mp3Audio.volume = Math.max(0, Math.min(1, vol));
+      if (vol > 1 && !mp3GainNode) {
+        try {
+          const c = ensureAudio();
+          if (c && typeof c.createMediaElementSource === 'function') {
+            mp3Source = c.createMediaElementSource(mp3Audio);
+            mp3GainNode = c.createGain();
+            const mp3Comp = c.createDynamicsCompressor();
+            mp3Comp.threshold.value = -4;
+            mp3Comp.knee.value = 2;
+            mp3Comp.ratio.value = 14;
+            mp3Comp.attack.value = 0.002;
+            mp3Comp.release.value = 0.1;
+            mp3Source.connect(mp3GainNode);
+            mp3GainNode.connect(mp3Comp);
+            mp3Comp.connect(c.destination);
+          }
+        } catch {}
+      }
+      if (mp3GainNode && audioCtx) {
+        mp3Audio.volume = 1;
+        const now = audioCtx.currentTime;
+        try {
+          mp3GainNode.gain.cancelScheduledValues?.(now);
+          mp3GainNode.gain.setValueAtTime?.(vol, now);
+          mp3GainNode.gain.value = vol;
+        } catch {
+          try { mp3GainNode.gain.value = vol; } catch {}
+        }
+      } else {
+        mp3Audio.volume = Math.max(0, Math.min(1, vol));
+      }
       if (vol <= 0 && !mp3Audio.paused) mp3Audio.pause();
     }
   }
@@ -382,7 +417,7 @@
       mp3Audio.src = url;
     }
     mp3Audio.currentTime = 0;
-    mp3Audio.volume = computeMp3Gain();
+    syncGain();
     if (cfg.enabled && !isAppMuted()) {
       mp3Audio.play().catch(() => {
         // Fallback to synth if MP3 fails to load/play
@@ -476,7 +511,7 @@
     });
 
     volInput?.addEventListener('input', () => {
-      cfg.volume = Math.max(0, Math.min(100, Number(volInput.value) || 0));
+      cfg.volume = Math.max(0, Math.min(400, Number(volInput.value) || 0));
       saveSettings();
       syncGain();
       if (volOut) volOut.textContent = `${cfg.volume}%`;

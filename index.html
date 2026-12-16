@@ -110,9 +110,9 @@
           <p>수업 중 화면이 자동으로 꺼지지 않도록 Wake Lock을 유지해요.</p>
         </div>
         <div class="settings-group">
-          <div class="settings-label"><label for="effectVolumeInput">효과음 볼륨</label><output id="effectVolumeValue" for="effectVolumeInput">100% · 이전 3배 음량</output></div>
-          <input id="effectVolumeInput" type="range" min="0" max="300" step="10" value="100">
-          <p>100%는 이전 3배 음량과 같고, 여기서 최대 3배 더 높일 수 있어요.</p>
+          <div class="settings-label"><label for="effectVolumeInput">효과음 볼륨</label><output id="effectVolumeValue" for="effectVolumeInput">100% · 현재 기준</output></div>
+          <input id="effectVolumeInput" type="range" min="0" max="500" step="10" value="100">
+          <p>100%는 기존 300% 음량과 같고, 최대 500%까지 조절할 수 있어요.</p>
           <button id="testEffectBtn" class="settings-test" type="button">효과음 들어보기</button>
         </div>
         <div class="settings-group">
@@ -131,8 +131,8 @@
             <option value="mp3-2">업로드 음원 · 무한계단 수업 2</option>
           </select>
           <div class="settings-label settings-sub-label"><label for="bgmVolumeInput">배경음악 볼륨</label><output id="bgmVolumeValue" for="bgmVolumeInput">45%</output></div>
-          <input id="bgmVolumeInput" type="range" min="0" max="100" step="5" value="45">
-          <p>음성 안내와 효과음이 잘 들리도록 기본 45%로 맞춰져 있어요.</p>
+          <input id="bgmVolumeInput" type="range" min="0" max="400" step="5" value="45">
+          <p>음성 안내와 효과음이 잘 들리도록 기본 45%로 맞춰져 있으며 최대 400%까지 조절할 수 있어요.</p>
           <button id="testBgmBtn" class="settings-test" type="button">🎵 BGM 미리 듣기</button>
         </div>
         <div class="settings-group">
@@ -283,10 +283,12 @@
           if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
           if (window.speechSynthesis.speaking || window.speechSynthesis.pending) window.speechSynthesis.cancel();
           if (window.speechSynthesis.paused && typeof window.speechSynthesis.resume === 'function') window.speechSynthesis.resume();
-          const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = 1.0; u.pitch = 1.08; u.volume = 1.0;
-          const voices = window.speechSynthesis.getVoices().filter(v => /^ko(?:[-_]|$)/i.test(v.lang || ''));
-          const voice = voices.find(v => v.default && v.localService) || voices.find(v => v.localService) || voices.find(v => v.default) || null;
-          if (voice) u.voice = voice;
+          const u = new SpeechSynthesisUtterance(text);
+          if (window.dojangAudioSettings?.configureUtterance) {
+            window.dojangAudioSettings.configureUtterance(u);
+          } else {
+            u.lang = 'ko-KR'; u.rate = 1.0; u.pitch = 1.0; u.volume = 1.0;
+          }
           window.speechSynthesis.speak(u);
         } catch (_) {}
       }

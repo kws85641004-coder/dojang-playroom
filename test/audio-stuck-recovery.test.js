@@ -100,7 +100,7 @@ test('stored 0% volumes recover once and stuck AudioContext falls back to media 
   const settings = sandbox.dojangAudioSettings.get();
   assert.equal(settings.effectVolume, 100, 'stored 0% effect volume must recover');
   assert.equal(settings.speechVolume, 100, 'stored 0% speech volume must recover');
-  assert.equal(JSON.parse(storage.get('dojang-audio-settings-v1')).version, 3);
+  assert.equal(JSON.parse(storage.get('dojang-audio-settings-v1')).version, 4);
 
   sandbox.playGameSound('tap');
   await new Promise(r => setTimeout(r, 450));

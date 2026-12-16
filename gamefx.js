@@ -3,9 +3,10 @@
 
   const STORAGE_KEY = 'dojang-sound';
   const SETTINGS_KEY = 'dojang-audio-settings-v1';
-  // Previous release's 300% output is the new 100% reference point.
+  // 직전 버전의 300% 출력을 새로운 100% 기본값으로 재설정(기존 3배 × 3 = 9배 기준), 최대 500% 지원.
+  const SETTINGS_VERSION = 4;
   const DEFAULT_SETTINGS = { effectVolume: 100, speechVolume: 100, speechRate: 1, voiceURI: '', timerCountVoice: true };
-  const EFFECT_REFERENCE_GAIN = 3;
+  const EFFECT_REFERENCE_GAIN = 9;
   const clamp = (value, min, max, fallback) => {
     if (value == null || value === '') return fallback;
     const number = Number(value);
@@ -14,8 +15,17 @@
   function loadSettings() {
     try {
       const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+      let effectVolume = DEFAULT_SETTINGS.effectVolume;
+      if (stored.effectVolume != null && stored.effectVolume !== '') {
+        if (stored.version >= SETTINGS_VERSION) {
+          effectVolume = clamp(stored.effectVolume, 0, 500, DEFAULT_SETTINGS.effectVolume);
+        } else {
+          const prev = clamp(stored.effectVolume, 0, 300, DEFAULT_SETTINGS.effectVolume);
+          effectVolume = prev <= 0 ? (stored.version === 3 ? 0 : DEFAULT_SETTINGS.effectVolume) : Math.max(DEFAULT_SETTINGS.effectVolume, Math.round(prev / 3));
+        }
+      }
       return {
-        effectVolume: stored.effectVolume == null ? DEFAULT_SETTINGS.effectVolume : clamp(stored.effectVolume, 0, 300, DEFAULT_SETTINGS.effectVolume) / (stored.version >= 2 ? 1 : 3),
+        effectVolume,
         speechVolume: clamp(stored.speechVolume, 0, 100, DEFAULT_SETTINGS.speechVolume),
         speechRate: clamp(stored.speechRate, 0.6, 1.4, DEFAULT_SETTINGS.speechRate),
         voiceURI: typeof stored.voiceURI === 'string' ? stored.voiceURI : '',
@@ -44,11 +54,11 @@
     // "소리 켜짐" while every cue was silent, with no visible way back.
     // Restore audible defaults once; a deliberate 0% set afterwards (stored
     // as version 3) is respected.
-    if (enabled && (!previous || previous.version !== 3)) {
+    if (enabled && (!previous || previous.version < 3)) {
       if (settings.effectVolume <= 0) settings.effectVolume = DEFAULT_SETTINGS.effectVolume;
       if (settings.speechVolume <= 0) settings.speechVolume = DEFAULT_SETTINGS.speechVolume;
     }
-    if (!previous || previous.version !== 3) localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...settings, version: 3 }));
+    if (!previous || previous.version !== SETTINGS_VERSION) localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...settings, version: SETTINGS_VERSION }));
   } catch (_) {}
   let ctx = null;
   let master = null;
@@ -124,11 +134,11 @@
       ctx = new AudioContext();
       master = ctx.createGain();
       effectsCompressor = ctx.createDynamicsCompressor();
-      effectsCompressor.threshold.setValueAtTime(-6, ctx.currentTime);
-      effectsCompressor.knee.setValueAtTime(4, ctx.currentTime);
-      effectsCompressor.ratio.setValueAtTime(8, ctx.currentTime);
-      effectsCompressor.attack.setValueAtTime(0.003, ctx.currentTime);
-      effectsCompressor.release.setValueAtTime(0.12, ctx.currentTime);
+      effectsCompressor.threshold.setValueAtTime(-3, ctx.currentTime);
+      effectsCompressor.knee.setValueAtTime(2, ctx.currentTime);
+      effectsCompressor.ratio.setValueAtTime(16, ctx.currentTime);
+      effectsCompressor.attack.setValueAtTime(0.001, ctx.currentTime);
+      effectsCompressor.release.setValueAtTime(0.08, ctx.currentTime);
       master.connect(effectsCompressor);
       effectsCompressor.connect(ctx.destination);
       speechMaster = ctx.createGain();
@@ -790,6 +800,34 @@
     } catch (_) { return []; }
   }
 
+  /* 앱 내 모든 화면의 음성 안내(TTS)가 항상 동일한 단일 한국어 목소리를 쓰도록 결정적으로 선택한다. */
+  function pickKoreanVoice() {
+    const korean = koreanVoices();
+    if (!korean.length) return null;
+    if (settings.voiceURI) {
+      const chosen = korean.find(v => v.voiceURI === settings.voiceURI);
+      if (chosen) return chosen;
+    }
+    const sorted = [...korean].sort((a, b) =>
+      (Number(Boolean(b.default && b.localService)) - Number(Boolean(a.default && a.localService)))
+      || (Number(Boolean(b.localService)) - Number(Boolean(a.localService)))
+      || (Number(Boolean(b.default)) - Number(Boolean(a.default)))
+      || String(a.voiceURI || a.name || '').localeCompare(String(b.voiceURI || b.name || ''))
+    );
+    return sorted[0] || null;
+  }
+
+  function configureUtterance(utterance) {
+    if (!utterance) return utterance;
+    utterance.lang = 'ko-KR';
+    utterance.rate = settings.speechRate;
+    utterance.pitch = 1.0;
+    utterance.volume = settings.speechVolume / 100;
+    const voice = pickKoreanVoice();
+    if (voice) utterance.voice = voice;
+    return utterance;
+  }
+
   function playFallbackClip(item) {
     const name = clipNames[item.text] || (item.kind === 'end' ? 'end' : null);
     const bytes = name && clipBytes.get(name);
@@ -869,19 +907,7 @@
       if (synth.paused && typeof synth.resume === 'function') {
         try { synth.resume(); } catch (_) {}
       }
-      const utterance = new Utterance(item.text);
-      utterance.lang = 'ko-KR';
-      utterance.rate = settings.speechRate;
-      utterance.pitch = 1.05;
-      utterance.volume = settings.speechVolume / 100;
-      // Voices can arrive asynchronously: consult the current list for each cue.
-      const korean = koreanVoices();
-      const voice = (settings.voiceURI ? korean.find(v => v.voiceURI === settings.voiceURI) : null)
-        || korean.find(v => v.default && v.localService)
-        || korean.find(v => v.localService)
-        || korean.find(v => v.default)
-        || null;
-      if (voice) utterance.voice = voice;
+      const utterance = configureUtterance(new Utterance(item.text));
       utterance.onend = () => finish(item);
       utterance.onerror = () => {
         if (activeSpeech === item && !item.failed && playFallbackClip(item)) return;
@@ -1207,13 +1233,13 @@
 
   function setSettings(changes) {
     settings = {
-      effectVolume: clamp(changes.effectVolume ?? settings.effectVolume, 0, 300, DEFAULT_SETTINGS.effectVolume),
+      effectVolume: clamp(changes.effectVolume ?? settings.effectVolume, 0, 500, DEFAULT_SETTINGS.effectVolume),
       speechVolume: clamp(changes.speechVolume ?? settings.speechVolume, 0, 100, DEFAULT_SETTINGS.speechVolume),
       speechRate: clamp(changes.speechRate ?? settings.speechRate, 0.6, 1.4, DEFAULT_SETTINGS.speechRate),
       voiceURI: typeof changes.voiceURI === 'string' ? changes.voiceURI : settings.voiceURI,
       timerCountVoice: typeof changes.timerCountVoice === 'boolean' ? changes.timerCountVoice : settings.timerCountVoice
     };
-    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...settings, version: 3 })); } catch (_) {}
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...settings, version: SETTINGS_VERSION })); } catch (_) {}
     applyAudioGains();
     syncTimerVoiceControls();
     return { ...settings };
@@ -1254,6 +1280,8 @@
       lang: voice.lang,
       localService: Boolean(voice.localService)
     })),
+    pickVoice: pickKoreanVoice,
+    configureUtterance,
     enabled: () => enabled,
     setEnabled
   };

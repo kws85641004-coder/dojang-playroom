@@ -551,17 +551,14 @@
         const cfg = global.dojangAudioSettings?.get?.() || { speechVolume: 100, speechRate: 1, voiceURI: '' };
         const rate = Number(cfg.speechRate) || 1;
         const u = new Utterance(spokenText);
-        u.lang = 'ko-KR';
-        u.rate = rate;
-        u.pitch = 1.05;
-        u.volume = Math.max(0, Math.min(1, (Number(cfg.speechVolume ?? 100)) / 100));
-        const voices = synth.getVoices().filter(v => /^ko(?:[-_]|$)/i.test(v.lang || ''));
-        const voice = (cfg.voiceURI ? voices.find(v => v.voiceURI === cfg.voiceURI) : null)
-          || voices.find(v => v.default && v.localService)
-          || voices.find(v => v.localService)
-          || voices.find(v => v.default)
-          || null;
-        if (voice) u.voice = voice;
+        if (global.dojangAudioSettings?.configureUtterance) {
+          global.dojangAudioSettings.configureUtterance(u);
+        } else {
+          u.lang = 'ko-KR';
+          u.rate = rate;
+          u.pitch = 1.0;
+          u.volume = Math.max(0, Math.min(1, (Number(cfg.speechVolume ?? 100)) / 100));
+        }
         activeUtterance = u;
         u.onend = finish;
         u.onerror = finish;
