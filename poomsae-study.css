@@ -820,3 +820,14 @@ html body #app .ps-studio .ps-look-bar .ps-look-action-btn {
   flex: 0 1 176px !important;
   min-width: 140px !important;
 }
+
+
+/* v74 (20261215-if93): 1280x720 고정 무대 기준 품새 큰화면 전 기기 비율 통일 */
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .ps-studio .ps-study-workspace[data-dojang-focus-host="true"] .ps-top-caption .ps-action-label { font-size: 44px !important; }
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .ps-studio .ps-care-workspace[data-dojang-focus-host="true"] .ps-care-caption h3 { font-size: 40px !important; }
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .ps-studio .ps-quiz-stage[data-dojang-focus-host="true"] .ps-quiz-big-question { font-size: 168px !important; }
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .ps-studio .ps-quiz-stage[data-dojang-focus-host="true"] .ps-quiz-small-question { font-size: 22px !important; }
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .ps-studio .ps-quiz-stage[data-dojang-focus-host="true"] .ps-quiz-answer-name { font-size: 56px !important; }
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .ps-studio .ps-listen-stage[data-dojang-focus-host="true"] .ps-choice-title { font-size: 56px !important; }
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .ps-studio .ps-listen-stage[data-dojang-focus-host="true"] .ps-choice-num { font-size: 32px !important; }
+html body.ifirst-fixed-1610 #app .ps-studio .ps-look-stage .ps-look-answer-popup { font-size: 112px !important; }
