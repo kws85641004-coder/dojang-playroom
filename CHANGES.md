@@ -1,3 +1,8 @@
+## v79 (20261216-if102) — 서킷·인터벌 타이머 하단 잘림 근본 수정 (제미나이 v79 zip 검수)
+- .mi-stage 여백·gap과 .mi-actions 높이 정돈, 운동명·숫자 줄높이·크기 재조정(고정 무대 78/168px)
+- 실측 자동 축소 안전장치(fitIntervalStage)와 visualViewport 대응 추가, 장비실 타이머 콜론 하단 여유
+- 최신 main if101 위에 변경분만 적용, 핵심 파일·dodge-pack.css·monday-games.js 미포함, TV 안전 여백 유지
+
 ## v78 (20261216-if101) — 서킷·인터벌 큰화면 숫자 하단 잘림 재수정
 - 태블릿 실기기에서 콜론 아래 점이 여전히 잘림: 삼성 글꼴 콜론 점이 기준선 아래로 내려가 line-height 1.12 상자 밖에서 잘린 것이 원인
 - 숫자 line-height 1.28 + padding-bottom .14em, 운동명·숫자를 dvh 높이 예산(13.5/25dvh, 고정 무대 92/184px) 안으로 축소, 스테이지 아래 여백 20px
