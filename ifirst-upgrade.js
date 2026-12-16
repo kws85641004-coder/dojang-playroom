@@ -1339,19 +1339,45 @@
     stage.dataset.ifirstFitKey = key;
     clock.style.removeProperty('font-size');
     if (ex) ex.style.removeProperty('font-size');
-    const needH = stage.scrollHeight;
-    const needW = clock.scrollWidth;
-    if (needH <= availH + 2 && needW <= availW - 16) return;
-    const ratioH = needH > availH + 2 ? (availH - 8) / needH : 1;
-    const ratioW = needW > availW - 16 ? (availW - 24) / needW : 1;
-    const ratio = Math.max(0.45, Math.min(0.96, Math.min(ratioH, ratioW)));
-    const baseClock = parseFloat(getComputedStyle(clock).fontSize) || 160;
-    const nextClock = Math.max(56, Math.floor(baseClock * ratio));
-    clock.style.setProperty('font-size', `${nextClock}px`, 'important');
-    if (ex && ratioH < 1) {
-      const baseEx = parseFloat(getComputedStyle(ex).fontSize) || 72;
-      const nextEx = Math.max(30, Math.floor(baseEx * Math.max(ratio, 0.72)));
-      ex.style.setProperty('font-size', `${nextEx}px`, 'important');
+
+    const measure = () => {
+      const sc = getComputedStyle(stage);
+      const padY = (parseFloat(sc.paddingTop) || 0) + (parseFloat(sc.paddingBottom) || 0);
+      const gap = parseFloat(sc.rowGap || sc.gap) || 0;
+      let visibleCount = 0;
+      let fixedH = padY;
+      let heroH = 0;
+      for (const child of stage.children) {
+        const cs = getComputedStyle(child);
+        if (cs.display === 'none' || child.offsetHeight <= 0) continue;
+        visibleCount += 1;
+        const h = child.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+        if (child === clock || child === ex) heroH += h;
+        else fixedH += h;
+      }
+      if (visibleCount > 1) fixedH += gap * (visibleCount - 1);
+      return { totalH: fixedH + heroH, fixedH, heroH, clockW: clock.scrollWidth, exW: ex ? ex.scrollWidth : 0 };
+    };
+
+    for (let pass = 0; pass < 2; pass++) {
+      const m = measure();
+      const maxH = availH - 8;
+      const maxW = availW - 20;
+      if (m.totalH <= maxH && m.clockW <= maxW && m.exW <= maxW) break;
+      const remainHeroH = Math.max(80, maxH - m.fixedH);
+      const ratioH = m.heroH > remainHeroH ? remainHeroH / m.heroH : 1;
+      const ratioClockW = m.clockW > maxW ? maxW / m.clockW : 1;
+      const ratioExW = m.exW > maxW ? maxW / m.exW : 1;
+      const clockRatio = Math.max(0.35, Math.min(0.96, Math.min(ratioH, ratioClockW)));
+      const exRatio = Math.max(0.35, Math.min(0.96, Math.min(ratioH, ratioExW)));
+      if (clockRatio < 1) {
+        const curC = parseFloat(getComputedStyle(clock).fontSize) || 150;
+        clock.style.setProperty('font-size', `${Math.max(44, Math.floor(curC * clockRatio))}px`, 'important');
+      }
+      if (ex && exRatio < 1) {
+        const curE = parseFloat(getComputedStyle(ex).fontSize) || 68;
+        ex.style.setProperty('font-size', `${Math.max(24, Math.floor(curE * exRatio))}px`, 'important');
+      }
     }
   }
 
