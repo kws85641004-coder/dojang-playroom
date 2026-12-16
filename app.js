@@ -2058,7 +2058,7 @@ function renderThursdayStudio(){
   r.innerHTML = `<div class="sparring-room">
     ${dayHeaderShell('목요일')}
     ${weekdaySubbarHtml('목요일', state.thursdayTab)}
-    ${state.thursdayTab==='kick'?'<div id="thursdayKickMount"></div>':state.thursdayTab==='boss'?'<div id="thursdayBossMount"></div>':state.thursdayTab==='relay'?'<div id="thursdayRelayMount"></div>':state.thursdayTab==='power'?'<div id="thursdayPowerMount"></div>':state.thursdayTab==='combo'?`
+    ${state.thursdayTab==='kick'?'<div id="thursdayKickMount"></div>':state.thursdayTab==='boss'?'<div id="thursdayBossMount"></div>':state.thursdayTab==='relay'?'<div id="thursdayRelayMount"></div>':state.thursdayTab==='combo'?`
     ${(()=>{const total=state.comboTotal||0;const base=Math.max(0,total-state.comboSeq.length);const tier=total>=49?6:total>=37?5:total>=28?4:total>=19?3:total>=10?2:1;const tierLabel=tier===6?'👑 LEGENDARY MASTER!':tier===5?'🔴 SUPER NOVA!':tier===4?'🟠 FIRE COMBO!':tier===3?'🟣 HYPER COMBO!':tier===2?'🔵 SPEED COMBO!':'🟢 WARM-UP COMBO';return `<section class="combo-room combo-tiered" data-combo-tier="${tier}"><header class="sport-heading"><div><h2>발차기 콤보</h2></div><div class="combo-head-actions">${total>0?`<span class="combo-total-pill"><b>🔥 ${total} COMBO</b><small>${tierLabel}</small></span>`:''}<button type="button" id="drawComboSeqBtn" class="sport-primary">3동작 콤보 뽑기</button><button type="button" id="resetComboSeqBtn">초기화</button></div></header>
       <div class="combo-cards combo-arcade-cards">${state.comboSeq.length?state.comboSeq.map((m,i)=>`<article class="combo-arcade-card" style="--combo-i:${i}"><span class="combo-step-badge">${base+i+1}</span><h3>${esc(m)}</h3></article>${i<state.comboSeq.length-1?'<div class="combo-arrow" aria-hidden="true">⚡</div>':''}`).join(''):'<p class="combo-empty-hint">⚡ [3동작 콤보 뽑기]를 누르면 멋진 연속 발차기 미션이 등장해요!</p>'}</div>`;})()}
       <details class="combo-edit"><summary>콤보 항목 관리</summary><div class="combo-items">${state.comboItems.map((item,idx)=>`<span>${esc(item)}<button type="button" data-del-combo="${idx}" aria-label="${esc(item)} 삭제">×</button></span>`).join('')}</div><div class="combo-add"><input id="newComboMoveInput" placeholder="동작 추가 · 예: 뛰어앞차기"><button type="button" id="addComboMoveBtn">항목 추가</button></div></details></section>`:`
@@ -2205,34 +2205,6 @@ function renderThursdayStudio(){
     }
     return;
   }
-  if(state.thursdayTab === 'power'){
-    const mountEl = $('#thursdayPowerMount');
-    if(mountEl && window.DojangPowerBattle){
-      window.DojangPowerBattle.mount(mountEl, {
-        getPeople: () => state.people,
-        getSessionCode: () => state.session,
-        getKickJoinUrl: () => kickJoinUrl(),
-        setKickRunning: (running) => {
-          state.kickBoard.running = Boolean(running);
-          syncKickStateToServer();
-        },
-        reconnectKickPhones: async () => {
-          try {
-            if (!state.session) await ensureSession();
-            const x = await api(`/api/session/${state.session}/reconnect-phones`, { mode: 'kick' });
-            if (x.people) state.people = x.people;
-            connectEvents();
-            window.DojangPowerBattle.onPeopleChange();
-            toast('연결된 휴대폰에 재접속 신호를 보냈어요.');
-          } catch {
-            toast('재접속에 실패했어요. 인터넷 연결을 확인해 주세요.');
-          }
-        }
-      });
-    }
-    return;
-  }
-
   r.querySelector('#applyRoundSecBtn')?.addEventListener('click', () => {
     const val = Math.max(1, Math.min(999, Number(r.querySelector('#customRoundSecInput')?.value || 90)));
     stopRoundTimer();
