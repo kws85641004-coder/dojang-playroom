@@ -54,7 +54,7 @@ function dispatchFetch(listeners, url, mode = 'cors') {
 
 test('versioned assets are cache-first after the first fetch', async () => {
   const { listeners, fetchCount } = loadWorker();
-  const url = 'https://example.test/app.js?v=20261216-if99';
+  const url = 'https://example.test/app.js?v=20261216-if100';
   const first = dispatchFetch(listeners, url);
   assert.ok(first.responded, 'versioned asset handled by worker');
   assert.equal(await (await first.responded).text(), `body:${url}`);
@@ -80,5 +80,5 @@ test('index assets all carry the cache version', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const refs = [...html.matchAll(/(?:href|src)="(\/[^"#]+\.(?:css|js|webmanifest)(?:\?[^"]*)?)"/g)].map(m => m[1]);
   assert.ok(refs.length >= 58, `expected css/js/manifest refs, got ${refs.length}`);
-  for (const ref of refs) assert.match(ref, /\?v=20261216-if99$/, ref);
+  for (const ref of refs) assert.match(ref, /\?v=20261216-if100$/, ref);
 });

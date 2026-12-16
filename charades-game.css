@@ -1061,3 +1061,11 @@ html body.ifirst-fixed-1610 #app .ch-big-word { font-size: 148px !important; }
 html body.ifirst-fixed-1610 #app .ch-big-word.is-long { font-size: 112px !important; }
 html body.ifirst-fixed-1610 #app .ch-big-word.is-xlong { font-size: 86px !important; }
 html body.ifirst-fixed-1610 #app .ch-big-word.is-xxlong { font-size: 64px !important; }
+
+
+/* v77 (20261216-if100, 제미나이 v75 검수): 1280x720 고정 무대 기준 몸으로 말해요 HUD·카운트다운·결과 전 기기 통일 */
+html body.ifirst-fixed-1610 #app .ch-hud-timer { font-size: 40px !important; }
+html body.ifirst-fixed-1610 #app .ch-center-score strong { font-size: 52px !important; }
+html body.ifirst-fixed-1610 #app .ch-countdown-num { font-size: 196px !important; }
+html body.ifirst-fixed-1610 #app .ch-countdown-num.is-go { font-size: 128px !important; }
+html body.ifirst-fixed-1610 #app .ch-result-title { font-size: 40px !important; }

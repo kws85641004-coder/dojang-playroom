@@ -11592,3 +11592,79 @@ html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .dodge-card-sta
 html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-description.dp-desc-m { font-size: 26px !important; }
 html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-description.dp-desc-l { font-size: 22px !important; }
 html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-description.dp-desc-xl { font-size: 19px !important; }
+
+
+/* =========================================================
+   v77 (20261216-if100, 제미나이 v75 검수): 고정모드(1280x720) 휴대폰·태블릿 분기 오류 완전 제거
+   - @media (min-height: 600px) 태블릿 전용 분기 무력화 및 홈/요일허브 px 통일
+   - 주사위·반응도전·폭탄게임 설정 화면 및 얼굴 출석 갤러리 dvh/vh 제거
+   ========================================================= */
+
+/* 1) 첫 화면 홈: 스마트폰(height<600)과 태블릿(height>=600) 100% 동일 고정 높이 */
+html body.ifirst-fixed-1610 #app .main-content:has(> .room-home) {
+  padding: 8px 18px 10px !important;
+}
+html body.ifirst-fixed-1610 #app .room-home {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  width: 100% !important;
+  max-width: 1244px !important;
+  height: 620px !important;
+  min-height: 0 !important;
+  padding-block: 0 !important;
+  margin-inline: auto !important;
+}
+html body.ifirst-fixed-1610 #app .room-home-heading h1 {
+  font-size: 38px !important;
+  line-height: 1.12 !important;
+}
+
+/* 2) 요일 허브 & 금요일 허브 배너: dvh/vw 대신 1280x720 고정 px */
+html body.ifirst-fixed-1610 #app .friday-hub:not(.weekday-hub) .friday-banner-card {
+  min-height: 390px !important;
+  padding: 22px 26px 20px !important;
+}
+html body.ifirst-fixed-1610 #app .friday-hub:not(.weekday-hub) .friday-banner-body h3 { font-size: 46px !important; }
+html body.ifirst-fixed-1610 #app .friday-hub:not(.weekday-hub) .friday-banner-body p { font-size: 19px !important; }
+
+html body.ifirst-fixed-1610 #app .weekday-hub[data-hub-count="4"] .weekday-banner-card {
+  min-height: 360px !important;
+  padding: 20px 18px 16px !important;
+}
+html body.ifirst-fixed-1610 #app .weekday-hub[data-hub-count="4"] .friday-banner-body h3 { font-size: 34px !important; }
+html body.ifirst-fixed-1610 #app .weekday-hub[data-hub-count="4"] .friday-banner-body p { font-size: 16px !important; }
+
+html body.ifirst-fixed-1610 #app .weekday-hub[data-hub-count="7"] .weekday-banner-card {
+  min-height: 162px !important;
+}
+html body.ifirst-fixed-1610 #app .weekday-hub[data-hub-count="7"] .friday-banner-body h3 { font-size: 24px !important; }
+html body.ifirst-fixed-1610 #app .weekday-hub[data-hub-count="7"] .friday-banner-body p { font-size: 13.5px !important; }
+
+html body.ifirst-fixed-1610 #app .weekday-hub[data-hub-count="9"] .weekday-banner-card {
+  min-height: 148px !important;
+}
+html body.ifirst-fixed-1610 #app .weekday-hub[data-hub-count="9"] .friday-banner-body h3 { font-size: 24px !important; }
+html body.ifirst-fixed-1610 #app .weekday-hub[data-hub-count="9"] .friday-banner-body p { font-size: 14px !important; }
+
+/* 3) 장비실 주사위 · 반응도전 · 폭탄게임 일반(설정) 화면 vh/dvh 제거 */
+html body.ifirst-fixed-1610:not(.dojang-focus-mode) #app .mdice-layout .mdice-play {
+  min-height: 440px !important;
+}
+html body.ifirst-fixed-1610:not(.dojang-focus-mode) #app .mdice-layout .mdice-stage {
+  height: 320px !important;
+}
+html body.ifirst-fixed-1610:not(.dojang-focus-mode) #app .mg-root .mg-stage {
+  min-height: 340px !important;
+}
+
+/* 4) 얼굴 출석 갤러리 & 모달: 720px 고정 무대 안으로 제한 */
+html body.ifirst-fixed-1610 #app .face-gallery {
+  max-height: 660px !important;
+}
+html body.ifirst-fixed-1610 #app .face-gallery-photo {
+  height: 270px !important;
+}
+html body.ifirst-fixed-1610 #app .at-modal {
+  max-height: 648px !important;
+}

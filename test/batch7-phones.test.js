@@ -39,8 +39,8 @@ function orientationHarness({ pathname = '/join', search = '', installed = false
 
 test('early head manifest selection covers every QR phone and leaves tablet/TV landscape unchanged', () => {
   const html = read('index.html');
-  assert.match(html, /<link rel="alternate" data-phone-manifest href="\/phone\.webmanifest\?v=20261216-if99"/);
-  assert.ok(html.indexOf('<script src="/phone-orientation.js?v=20261216-if99"></script>') < html.indexOf('/styles.css'));
+  assert.match(html, /<link rel="alternate" data-phone-manifest href="\/phone\.webmanifest\?v=20261216-if100"/);
+  assert.ok(html.indexOf('<script src="/phone-orientation.js?v=20261216-if100"></script>') < html.indexOf('/styles.css'));
   for (const route of [{ pathname: '/join', search: '?mode=kick' }, { pathname: '/join', search: '?mode=referee' }, { pathname: '/', search: '?poomsaeJudge=test&slot=1' }]) {
     const h = orientationHarness(route);
     assert.equal(h.rootManifest.rel, 'alternate'); assert.equal(h.phoneManifest.rel, 'manifest'); assert.ok(h.api);
