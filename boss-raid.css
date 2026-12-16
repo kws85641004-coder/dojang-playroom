@@ -1304,3 +1304,33 @@ html body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-
   word-break: keep-all !important;
   overflow-wrap: break-word !important;
 }
+
+
+/* v77 (20261216-if100, 제미나이 v75 검수): 1280x720 고정 무대 기준 보스 격파 전 기기 비율 통일 */
+html body.ifirst-fixed-1610 #app .boss-raid-room .boss-hero-stage {
+  min-height: 410px !important;
+}
+html body.ifirst-fixed-1610 #app .boss-raid-room .boss-sprite-wrap {
+  width: 360px !important;
+}
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-sprite-wrap {
+  width: 470px !important;
+  max-width: 470px !important;
+}
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-minions.is-minion-stage .boss-minion-face {
+  font-size: 118px !important;
+}
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-minions.is-boss-stage .boss-minion-face {
+  font-size: 76px !important;
+}
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-result-banner {
+  width: 820px !important;
+  max-width: 1120px !important;
+  padding: 28px 36px !important;
+}
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-result-banner h3 {
+  font-size: 52px !important;
+}
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-result-banner p {
+  font-size: 24px !important;
+}
