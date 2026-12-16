@@ -1225,3 +1225,82 @@ html body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-
   font-size: clamp(22px, min(2.8vw, 4.6dvh), 34px) !important;
   line-height: 1.45 !important;
 }
+
+/* =========================================================
+   v94-7: 보스 격파 결과 팝업 즉시 정중앙 고정·확대·어절 줄바꿈 + 상단 상태 배지 1줄 고정
+   ========================================================= */
+.boss-phase-badge,
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-phase-badge {
+  white-space: nowrap !important;
+  width: max-content !important;
+  max-width: none !important;
+  flex-shrink: 0 !important;
+  font-size: clamp(14px, 1.35vw, 18px) !important;
+  line-height: 1.25 !important;
+  padding: 6px 14px !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-arena {
+  grid-template-columns: minmax(250px, 310px) minmax(0, 1fr) minmax(220px, 300px) !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-top-strip {
+  overflow: visible !important;
+}
+.boss-result-overlay,
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-result-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2500 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 24px 24px 86px !important;
+  pointer-events: none !important;
+  box-sizing: border-box !important;
+}
+.boss-result-overlay .boss-result-banner,
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-result-overlay .boss-result-banner {
+  position: static !important;
+  inset: auto !important;
+  left: auto !important;
+  top: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+  grid-column: auto !important;
+  grid-row: auto !important;
+  width: min(1060px, 92vw) !important;
+  max-width: 92vw !important;
+  max-height: 82dvh !important;
+  margin: 0 !important;
+  padding: clamp(32px, 5dvh, 56px) clamp(36px, 5vw, 64px) !important;
+  border-radius: 28px !important;
+  border: 3px solid #facc15 !important;
+  background: rgba(11, 17, 32, 0.94) !important;
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.78) !important;
+  text-align: center !important;
+  backdrop-filter: blur(8px) !important;
+  box-sizing: border-box !important;
+  pointer-events: auto !important;
+  overflow-y: auto !important;
+  word-break: keep-all !important;
+  overflow-wrap: break-word !important;
+}
+.boss-result-overlay .boss-result-banner.is-lose,
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-result-overlay .boss-result-banner.is-lose {
+  border-color: #f87171 !important;
+}
+.boss-result-overlay .boss-result-banner h3,
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-result-overlay .boss-result-banner h3 {
+  font-size: clamp(42px, min(5.6vw, 9dvh), 76px) !important;
+  line-height: 1.18 !important;
+  margin: 0 0 16px !important;
+  word-break: keep-all !important;
+  overflow-wrap: break-word !important;
+}
+.boss-result-overlay .boss-result-banner p,
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-result-overlay .boss-result-banner p {
+  font-size: clamp(23px, min(2.9vw, 4.6dvh), 36px) !important;
+  line-height: 1.48 !important;
+  margin: 0 !important;
+  word-break: keep-all !important;
+  overflow-wrap: break-word !important;
+}

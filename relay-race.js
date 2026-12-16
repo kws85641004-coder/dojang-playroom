@@ -278,7 +278,7 @@
       const rPct = targetSteps > 0 ? Math.min(100, (redScore / targetSteps) * 100) : 0;
       const sessionCode = ctx.getSessionCode?.() || '';
       const qrUrl = sessionCode ? (ctx.getKickJoinUrl?.() || `${location.origin}/join?code=${encodeURIComponent(sessionCode)}&mode=kick`) : '';
-      const qrSrc = showQr && qrUrl && typeof window.makeQrDataUrl === 'function' ? window.makeQrDataUrl(qrUrl) : '';
+      const qrSrc = qrUrl && typeof window.makeQrDataUrl === 'function' ? window.makeQrDataUrl(qrUrl) : '';
       const locked = status === 'running' || status === 'preparing';
 
       const winTitle = winner === 'draw'
@@ -295,19 +295,11 @@
             <div class="relay-head-controls">
               <span class="relay-conn-pill" data-relay-conn>QR 연결 ${counts.total}팀 (🔵${counts.blue} · 🔴${counts.red})</span>
               <button type="button" class="relay-btn" data-relay-reconnect>🔄 전체 재접속</button>
-              <button type="button" class="relay-btn" data-relay-qr>${showQr ? 'QR 숨기기' : '📱 참가 QR 보기'}</button>
+              <button type="button" class="relay-btn" data-relay-qr aria-haspopup="dialog">📱 참가 QR 보기</button>
             </div>
           </header>
 
-          ${showQr && qrSrc ? `
-            <div class="relay-qr-banner">
-              <img src="${qrSrc}" alt="릴레이 대결 휴대폰 참가 QR" width="144" height="144">
-              <div>
-                <h3>홀수 팀 = 🔵 청팀 · 짝수 팀 = 🔴 홍팀 자동 배정!</h3>
-                <p>타격 챌린지에 이미 연결된 휴대폰은 그대로 쓸 수 있어요. 휴대폰 없이 아래 버튼으로 사범님이 직접 눌러 진행할 수도 있어요 · 연결 코드 <b>${esc(sessionCode)}</b></p>
-              </div>
-            </div>
-          ` : ''}
+
 
           <div class="relay-stadium" data-status="${status}">
             <div class="relay-top-bar">
@@ -421,7 +413,7 @@
       host.querySelector('[data-relay-reset]')?.addEventListener('click', resetRace);
       host.querySelector('[data-relay-popup-again]')?.addEventListener('click', () => { popupClosed = false; startRace(); });
       host.querySelector('[data-relay-popup-close]')?.addEventListener('click', () => { popupClosed = true; render(); });
-      host.querySelector('[data-relay-qr]')?.addEventListener('click', () => { showQr = !showQr; render(); });
+      host.querySelector('[data-relay-qr]')?.addEventListener('click', () => { window.openDojangQrModal?.({ title: '📱 릴레이 대결 참가 QR', subtitle: '홀수 팀 = 🔵 청팀 · 짝수 팀 = 🔴 홍팀 자동 배정! 이미 연결된 휴대폰은 그대로 쓸 수 있어요.', qrSrc, sessionCode }); });
       host.querySelector('[data-relay-reconnect]')?.addEventListener('click', () => ctx.reconnectKickPhones?.());
       host.querySelectorAll('[data-relay-boost]').forEach(btn => {
         btn.addEventListener('click', () => {

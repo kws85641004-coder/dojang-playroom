@@ -217,14 +217,30 @@
       return cards;
     }
 
+    function teamGridDims(count) {
+      const n = Math.max(1, Math.min(10, Number(count) || 10));
+      if (n <= 1) return { cols: 1, rows: 1 };
+      if (n === 2) return { cols: 2, rows: 1 };
+      if (n === 3) return { cols: 3, rows: 1 };
+      if (n === 4) return { cols: 2, rows: 2 };
+      if (n <= 6) return { cols: 3, rows: 2 };
+      if (n <= 8) return { cols: 4, rows: 2 };
+      return { cols: 5, rows: 2 };
+    }
+
+    function activeTeamTargetCount(filledLen) {
+      return Math.max(1, Math.min(10, Math.max(slotCount, filledLen || 0)));
+    }
+
     // v55: 타격 챌린지 칸과 같은 슬롯(머리 팀명·상태 / 가운데 숫자 / 아래 한 줄), 텍스트만 파워용
     function teamCardsHtml() {
       const filled = [...getTeamCards()];
-      Array.from({ length: 10 }, (_, i) => i + 1).forEach(t => {
-        if (filled.length < 10 && !filled.some(c => c.team === t)) filled.push({ key: 'ghost-' + t, team: t, label: t + '팀', best: 0, last: 0, hits: 0, total: 0, connected: false, ghost: true });
+      const targetCount = activeTeamTargetCount(filled.length);
+      Array.from({ length: targetCount }, (_, i) => i + 1).forEach(t => {
+        if (filled.length < targetCount && !filled.some(c => c.team === t)) filled.push({ key: 'ghost-' + t, team: t, label: t + '팀', best: 0, last: 0, hits: 0, total: 0, connected: false, ghost: true });
       });
       filled.sort((a, b) => (a.team || 999) - (b.team || 999));
-      return filled.slice(0, 10).map(card => {
+      return filled.slice(0, targetCount).map(card => {
         const grade = getPowerGrade(card.last || 0);
         const side = card.team % 2 === 1 ? 'blue' : 'red';
         const pill = card.ghost
@@ -290,7 +306,12 @@
     function paintTeamCards() {
       const grid = host.querySelector('[data-pb-team-grid]');
       if (grid) {
+        const count = activeTeamTargetCount(getTeamCards().length);
+        const dims = teamGridDims(count);
         grid.className = `pb-team-grid ${teamGridClass()}`;
+        grid.dataset.teamCount = String(count);
+        grid.style.setProperty('--pb-cols', String(dims.cols));
+        grid.style.setProperty('--pb-rows', String(dims.rows));
         grid.innerHTML = teamCardsHtml();
       }
     }
@@ -442,7 +463,7 @@
       const counts = getTeamCounts();
       const sessionCode = ctx.getSessionCode?.() || '';
       const qrUrl = sessionCode ? (ctx.getKickJoinUrl?.() || `${location.origin}/join?code=${encodeURIComponent(sessionCode)}&mode=kick`) : '';
-      const qrSrc = showQr && qrUrl && typeof window.makeQrDataUrl === 'function' ? window.makeQrDataUrl(qrUrl) : '';
+      const qrSrc = qrUrl && typeof window.makeQrDataUrl === 'function' ? window.makeQrDataUrl(qrUrl) : '';
       const locked = status === 'running' || status === 'preparing';
 
       const pct = lastImpact ? Math.min(100, (lastImpact.power / MAX_POWER) * 100) : 0;
@@ -460,19 +481,11 @@
             <div class="pb-head-controls">
               <span class="pb-conn-pill" data-pb-conn>QR 연결 ${counts.total}팀 (🔵${counts.blue} · 🔴${counts.red})</span>
               <button type="button" class="pb-btn" data-pb-reconnect>🔄 전체 재접속</button>
-              <button type="button" class="pb-btn" data-pb-qr>${showQr ? 'QR 숨기기' : '📱 참가 QR 보기'}</button>
+              <button type="button" class="pb-btn" data-pb-qr aria-haspopup="dialog">📱 참가 QR 보기</button>
             </div>
           </header>
 
-          ${showQr && qrSrc ? `
-            <div class="pb-qr-banner">
-              <img src="${qrSrc}" alt="파워 대결 휴대폰 참가 QR" width="144" height="144">
-              <div>
-                <h3>발차기 세기(0~500 파워)로 승부해요!</h3>
-                <p>이미 연결된 QR 휴대폰을 그대로 쓸 수 있어요. <b>청·홍 파워 합산전</b>에서는 홀수 팀이 🔵 청팀, 짝수 팀이 🔴 홍팀으로 자동 배정돼요 · 연결 코드 <b>${esc(sessionCode)}</b></p>
-              </div>
-            </div>
-          ` : ''}
+
 
           <div class="pb-stage" data-status="${status}" data-tier="${curTier}" data-mode="${mode}">
             <div class="pb-clock-bar">
@@ -505,9 +518,11 @@
                 ${rankingTableHtml()}
               </div>
             ` : `
-              <div class="pb-team-grid ${teamGridClass()}" data-pb-team-grid>
-                ${teamCardsHtml()}
-              </div>
+              ${(() => {
+                const count = activeTeamTargetCount(getTeamCards().length);
+                const dims = teamGridDims(count);
+                return `<div class="pb-team-grid ${teamGridClass()}" data-pb-team-grid data-team-count="${count}" style="--pb-cols:${dims.cols};--pb-rows:${dims.rows}">${teamCardsHtml()}</div>`;
+              })()}
             `}
             ${resultPopupHtml()}
           </div>
@@ -522,11 +537,6 @@
                 <button type="button" class="pb-chip" data-pb-team-add ${locked || slotCount >= 10 ? 'disabled' : ''}>+ 팀 추가</button>
               </div>
               <div class="pb-setting-group">
-                <span>대결 방식</span>
-                <button type="button" class="pb-chip ${mode === 'best' ? 'is-on' : ''}" data-pb-mode="best" ${locked ? 'disabled' : ''}>👑 단발 최고 파워전</button>
-                <button type="button" class="pb-chip ${mode === 'team' ? 'is-on' : ''}" data-pb-mode="team" ${locked ? 'disabled' : ''}>⚔️ 청·홍 파워 합산전</button>
-              </div>
-              <div class="pb-setting-group">
                 <span>제한 시간</span>
                 ${[0, 30, 60, 90].map(sec => `<button type="button" class="pb-chip ${timeLimitSec === sec ? 'is-on' : ''}" data-pb-time="${sec}" ${locked ? 'disabled' : ''}>${sec === 0 ? '무제한' : `${sec}초`}</button>`).join('')}
                 <input type="number" class="pb-num-input" name="pbTimeSec" min="0" max="600" step="5" value="${timeLimitSec}" ${locked ? 'disabled' : ''} aria-label="제한 시간(초)">
@@ -537,7 +547,7 @@
         </section>
       `;
 
-      host.querySelector('[data-pb-qr]')?.addEventListener('click', () => { showQr = !showQr; render(); });
+      host.querySelector('[data-pb-qr]')?.addEventListener('click', () => { window.openDojangQrModal?.({ title: '📱 파워 챌린지 참가 QR', subtitle: '이미 연결된 QR 휴대폰을 그대로 쓸 수 있어요. 청·홍 파워전에서는 홀수 팀이 🔵 청팀, 짝수 팀이 🔴 홍팀으로 자동 배정돼요.', qrSrc, sessionCode }); });
       host.querySelector('[data-pb-reconnect]')?.addEventListener('click', () => ctx.reconnectKickPhones?.());
       host.querySelector('[data-pb-toggle]')?.addEventListener('click', () => {
         if (status === 'running' || status === 'preparing') pauseBattle();

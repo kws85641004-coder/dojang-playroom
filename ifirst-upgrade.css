@@ -10591,3 +10591,182 @@ html body.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-h
   width: 60px !important;
   padding: 0 6px !important;
 }
+
+/* =========================================================
+   v94-6: 최고 파워전 & 청·홍 파워전 큰화면 균형 그리드 + 타격 챌린지 규격 카드·숫자 확대
+   ========================================================= */
+#app .pb-room .pb-team-grid.is-fixed18,
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-stage .pb-team-grid {
+  display: grid !important;
+  grid-template-columns: repeat(var(--pb-cols, 5), minmax(0, 1fr)) !important;
+  grid-template-rows: repeat(var(--pb-rows, 2), minmax(0, 1fr)) !important;
+  gap: 12px !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-stage .pb-team-grid .pb-team-card {
+  display: grid !important;
+  grid-template-rows: auto minmax(0, 1fr) auto !important;
+  padding: 14px 16px !important;
+  border-radius: 18px !important;
+  gap: 6px !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  box-sizing: border-box !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-stage .pb-team-grid .pb-card-head strong {
+  font-size: clamp(22px, min(2.2vw, 3.6dvh), 34px) !important;
+  font-weight: 900 !important;
+  line-height: 1.15 !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-stage .pb-team-grid .pb-card-rank {
+  font-size: clamp(16px, 1.5vw, 22px) !important;
+  padding: 4px 10px !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-stage .pb-team-grid .pb-card-num-row {
+  display: flex !important;
+  align-items: baseline !important;
+  justify-content: center !important;
+  gap: 6px !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-stage .pb-team-grid .pb-card-num {
+  font-size: clamp(82px, min(10vw, 17dvh), 156px) !important;
+  line-height: 1 !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-stage .pb-team-grid .pb-card-num-row span {
+  font-size: clamp(26px, min(2.8vw, 4.5dvh), 42px) !important;
+  font-weight: 850 !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-stage .pb-team-grid .pb-card-bottom {
+  font-size: clamp(16px, min(1.6vw, 2.8dvh), 24px) !important;
+  line-height: 1.25 !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-stage .pb-team-grid .pb-card-bottom b {
+  font-size: clamp(18px, min(1.9vw, 3.2dvh), 28px) !important;
+}
+/* 파워·릴레이 결과 팝업 어절 단위 줄바꿈 보장 */
+#app .pb-result-overlay,
+#app .pb-result-overlay * {
+  word-break: keep-all !important;
+}
+
+/* =========================================================
+   v94-8: 목요일 참가 QR 공통 정중앙 대형 팝업 (심판 접속 팝업창 동일 스타일)
+   ========================================================= */
+.dojang-qr-modal {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2700 !important;
+  display: grid !important;
+  place-items: center !important;
+  padding: 20px !important;
+  background: rgba(6, 8, 16, 0.86) !important;
+  backdrop-filter: blur(8px) !important;
+  box-sizing: border-box !important;
+}
+.dojang-qr-dialog {
+  width: min(760px, 92vw) !important;
+  max-height: 92dvh !important;
+  overflow-y: auto !important;
+  padding: 24px 28px 28px !important;
+  border-radius: 22px !important;
+  border: 2.5px solid #f97316 !important;
+  background: #141926 !important;
+  color: #f8fafc !important;
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.78) !important;
+  box-sizing: border-box !important;
+}
+.dojang-qr-dialog .sparring-qr-head {
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+  margin-bottom: 18px !important;
+}
+.dojang-qr-dialog .sparring-qr-head h3 {
+  margin: 0 !important;
+  font-size: clamp(24px, 2.6vw, 32px) !important;
+  font-weight: 950 !important;
+  color: #fde68a !important;
+  word-break: keep-all !important;
+}
+.dojang-qr-dialog .sparring-qr-head p {
+  margin: 6px 0 0 !important;
+  font-size: clamp(15px, 1.5vw, 18px) !important;
+  line-height: 1.45 !important;
+  color: #cbd5e1 !important;
+  word-break: keep-all !important;
+}
+.dojang-qr-dialog .sparring-qr-close {
+  flex: 0 0 auto !important;
+  min-height: 46px !important;
+  padding: 8px 18px !important;
+  border-radius: 12px !important;
+  border: 1.5px solid #94a3b8 !important;
+  background: #232d42 !important;
+  color: #fff !important;
+  font-size: 16px !important;
+  font-weight: 900 !important;
+  cursor: pointer !important;
+}
+.dojang-qr-dialog .kick-qr {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 16px !important;
+  padding: 20px 16px 8px !important;
+  background: transparent !important;
+  border: 0 !important;
+  text-align: center !important;
+}
+.dojang-qr-dialog .dojang-qr-img {
+  width: clamp(240px, 42dvh, 360px) !important;
+  height: clamp(240px, 42dvh, 360px) !important;
+  padding: 14px !important;
+  border-radius: 18px !important;
+  background: #fff !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;
+  object-fit: contain !important;
+}
+.dojang-qr-dialog .dojang-qr-code-pill {
+  padding: 10px 24px !important;
+  border-radius: 999px !important;
+  background: rgba(249, 115, 22, 0.16) !important;
+  border: 1.5px solid rgba(251, 146, 60, 0.65) !important;
+  font-size: clamp(20px, 2.2vw, 28px) !important;
+  font-weight: 850 !important;
+  color: #fde68a !important;
+}
+.dojang-qr-dialog .dojang-qr-code-pill b {
+  font-size: 1.15em !important;
+  color: #fff !important;
+  letter-spacing: 0.06em !important;
+}
+.dojang-qr-dialog .dojang-qr-link {
+  display: inline-flex !important;
+  align-items: center !important;
+  padding: 10px 18px !important;
+  border-radius: 12px !important;
+  background: #1e293b !important;
+  border: 1px solid #475569 !important;
+  color: #93c5fd !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  text-decoration: none !important;
+}
+
+/* v94-7 보완: ifirst-upgrade.css의 align-self:start 잔재 차단 -> 보스 결과 팝업 정중앙 고정 */
+html body #app .boss-result-overlay,
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-result-overlay {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 24px 24px 80px !important;
+}
+html body #app .boss-result-overlay .boss-result-banner,
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="boss"][data-dojang-focus-host="true"] .boss-result-overlay .boss-result-banner {
+  align-self: center !important;
+  margin: auto !important;
+  text-align: center !important;
+}
