@@ -1,6 +1,6 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 홈·카테고리 팝업·1단계 시범 타이머 (sb-home.css)
- * 기준: RULES.md (v83 / 20261216-sb2)
+ * 기준: RULES.md (v84 / 20261216-sb3)
  * ========================================================================== */
 
 /* 제2 원칙: 홈화면 중앙 영역 — 3대 배너 균등 꽉 채움 (스크롤 없음) */
@@ -8,23 +8,23 @@
   flex: 1 1 0;
   min-height: 0;
   width: 100%;
-  padding: 20px 20px 22px;
+  padding: 20px 18px 22px;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
   overflow: hidden;
 }
 
+/* 제8 원칙 4번: 둥근 모서리 카드에 border-top 금지 → overflow:hidden + ::before 상단 바 */
 .sb-home-card {
   --card-accent: #38bdf8;
   position: relative;
   min-width: 0;
   min-height: 0;
   height: 100%;
-  padding: 30px 26px;
+  padding: 34px 26px 24px;
   border-radius: 22px;
-  border: 2px solid rgba(255, 255, 255, 0.14);
-  border-top: 8px solid var(--card-accent);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
   background: linear-gradient(180deg, #182136 0%, #111726 100%);
   color: #f8fafc;
   display: flex;
@@ -34,7 +34,17 @@
   text-align: left;
   cursor: pointer;
   overflow: hidden;
-  transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+
+.sb-home-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 8px;
+  background: var(--card-accent);
 }
 
 .sb-home-card:hover {
@@ -54,14 +64,14 @@
 }
 
 .sb-home-card-icon {
-  width: 72px;
-  height: 72px;
-  border-radius: 18px;
+  width: 76px;
+  height: 76px;
+  border-radius: 20px;
   background: rgba(255, 255, 255, 0.08);
   border: 1.5px solid rgba(255, 255, 255, 0.18);
   display: grid;
   place-items: center;
-  font-size: 38px;
+  font-size: 40px;
   line-height: 1;
 }
 
@@ -69,26 +79,40 @@
   font-size: 16px;
   font-weight: 800;
   color: var(--card-accent);
-  letter-spacing: 0.01em;
+  letter-spacing: -0.01em;
 }
 
 .sb-home-card-title {
   margin: 0;
-  font-size: 46px;
+  font-size: 48px;
   font-weight: 800;
   line-height: 1.12;
   letter-spacing: -0.03em;
   color: #ffffff;
-  text-wrap: balance;
 }
 
-.sb-home-card-desc {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 1.48;
-  color: #b7c3db;
-  text-wrap: balance;
+/* 제2 원칙 3번: 가운뎃점 줄글 금지 → 개별 칩(태그) 목록으로 카드 중앙 공간 균형 채움 */
+.sb-home-chip-list {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  margin-top: 6px;
+}
+
+.sb-home-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  font-size: 16px;
+  font-weight: 700;
+  color: #e2e8f0;
+  white-space: nowrap;
 }
 
 .sb-home-card-foot {
@@ -98,14 +122,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 800;
   color: var(--card-accent);
+  font-variant-numeric: tabular-nums;
 }
 
 .sb-home-card-arrow {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   border-radius: 999px;
   background: var(--card-accent);
   color: #0b0f1a;
@@ -116,53 +141,72 @@
 }
 
 /* ============================================================================
- * Fix #2 & 제3 원칙 1번 보완: 카테고리 팝업창 — 홈 중앙 영역 여백 없이 꽉 채움
+ * 제3 원칙 1번: 카테고리 팝업창 — 홈 상단바와 시각 분리 + 좌우 끝선 정렬 + 대형 카드
  * ========================================================================== */
-.sb-cat-popup {
+.sb-cat-backdrop {
   position: absolute;
   inset: 0;
   z-index: 40;
-  background: #0c101a;
+  background: rgba(6, 9, 16, 0.82);
+  padding: 14px 18px 18px;
   display: flex;
   flex-direction: column;
-  padding: 14px 18px 18px;
-  gap: 14px;
+  overflow: hidden;
+}
+
+.sb-cat-popup {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  background: #121829;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  border-radius: 22px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+  padding: 16px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   overflow: hidden;
 }
 
 .sb-cat-popup-head {
-  flex: 0 0 52px;
-  height: 52px;
+  flex: 0 0 48px;
+  height: 48px;
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 4px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 0;
 }
 
 .sb-cat-popup-title-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
+}
+
+.sb-cat-popup-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  line-height: 1;
 }
 
 .sb-cat-popup-title {
   margin: 0;
-  font-size: 26px;
+  font-size: 28px;
   font-weight: 800;
+  letter-spacing: -0.02em;
   color: #ffffff;
 }
 
-.sb-cat-popup-sub {
-  font-size: 15px;
-  font-weight: 700;
-  color: #94a3b8;
-}
-
-/* 팝업 내부 배너 그리드: 남은 중앙 영역 100% 꽉 채움 */
 .sb-cat-grid {
   flex: 1 1 0;
   min-height: 0;
@@ -188,26 +232,35 @@
   min-width: 0;
   min-height: 0;
   height: 100%;
-  padding: 22px 20px;
+  padding: 24px 18px 20px;
   border-radius: 18px;
   border: 1.5px solid rgba(255, 255, 255, 0.16);
-  border-top: 6px solid var(--item-accent);
-  background: linear-gradient(180deg, #1a2338 0%, #131a2b 100%);
+  background: linear-gradient(180deg, #1b243b 0%, #141c2e 100%);
   color: #f8fafc;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 12px;
+  gap: 14px;
   cursor: pointer;
   overflow: hidden;
   transition: transform 0.1s ease, border-color 0.12s ease, background-color 0.12s ease;
 }
 
+.sb-cat-item::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 7px;
+  background: var(--item-accent);
+}
+
 .sb-cat-item:hover {
   border-color: var(--item-accent);
-  background: #1f2a42;
+  background: #212c47;
   transform: translateY(-2px);
 }
 
@@ -216,62 +269,53 @@
 }
 
 .sb-cat-item.is-soon {
-  opacity: 0.72;
-}
-
-.sb-cat-item-badge {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 800;
-  background: rgba(56, 189, 248, 0.2);
-  border: 1px solid #38bdf8;
-  color: #e0f2fe;
-}
-
-.sb-cat-item.is-soon .sb-cat-item-badge {
-  background: rgba(148, 163, 184, 0.16);
-  border-color: rgba(148, 163, 184, 0.4);
-  color: #cbd5e1;
+  opacity: 0.62;
 }
 
 .sb-cat-item-icon {
-  font-size: 46px;
+  font-size: 62px;
   line-height: 1;
+  display: grid;
+  place-items: center;
+}
+
+.sb-cat-item-icon svg {
+  width: 60px;
+  height: 60px;
+  display: block;
 }
 
 .sb-cat-item-name {
-  font-size: 28px;
+  font-size: 32px;
   font-weight: 800;
   line-height: 1.15;
+  letter-spacing: -0.02em;
   color: #ffffff;
   text-wrap: balance;
 }
 
 .sb-cat-item-desc {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 700;
   line-height: 1.35;
   color: #a6b2cc;
   text-wrap: balance;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ============================================================================
- * 1단계 시범 도구: 수업 타이머 세팅창 내부 스타일 (중앙 정렬·균등 채움)
+ * 제3 원칙 2번 & 제8 원칙 1번: 세팅창 내부 — 단정한 버튼 + 직접 입력 + 옵션
  * ========================================================================== */
 .sb-timer-preview {
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 20px;
+  gap: 24px;
 }
 
 .sb-timer-preview-digits {
-  font-size: 76px;
+  font-size: 80px;
   font-weight: 800;
   line-height: 1;
   color: #facc15;
@@ -279,42 +323,70 @@
   letter-spacing: -0.02em;
 }
 
-.sb-timer-preset-grid {
+.sb-timer-direct {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: #101523;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.sb-timer-input {
+  width: 68px;
+  height: 42px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: #1b2438;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 800;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.sb-timer-input:focus {
+  outline: none;
+  border-color: #38bdf8;
+}
+
+.sb-timer-unit {
+  font-size: 16px;
+  font-weight: 800;
+  color: #cbd5e1;
+  margin-right: 4px;
+}
+
+.sb-timer-btn-group {
   width: 100%;
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
   gap: 10px;
 }
 
-.sb-timer-preset-btn {
-  height: 50px;
+.sb-timer-chip-btn {
+  min-width: 106px;
+  height: 46px;
+  padding: 0 20px;
   font-size: 17px;
   font-weight: 800;
-  border-radius: 12px;
-}
-
-.sb-timer-step-grid {
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.sb-timer-mode-grid {
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  border-radius: 11px;
 }
 
 .sb-timer-mode-btn {
-  height: 50px;
+  min-width: 168px;
+  height: 46px;
+  padding: 0 24px;
   font-size: 17px;
   font-weight: 800;
-  border-radius: 12px;
+  border-radius: 11px;
 }
 
-/* 큰화면 타이머 상태별 강조색 (막대 바 없음 — 제8 원칙 5번 준수) */
+/* 큰화면 타이머 상태별 강조색 (막대 바 없음 — 제8 원칙 6번 준수) */
 .sb-big-display.is-timer-work {
   color: #ffffff;
 }
