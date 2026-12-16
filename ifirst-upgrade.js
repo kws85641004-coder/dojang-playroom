@@ -534,7 +534,9 @@
       }
     }
     if (!useFixed) { document.documentElement.style.removeProperty('--ifirst-scale'); return; }
-    const vw = window.innerWidth || FIXED_W, vh = window.innerHeight || FIXED_H;
+    const vv = window.visualViewport;
+    const vw = Math.min(window.innerWidth || FIXED_W, (vv && vv.width > 0) ? vv.width : Infinity);
+    const vh = Math.min(window.innerHeight || FIXED_H, (vv && vv.height > 0) ? vv.height : Infinity);
     // 16:9 화면(TV 직접 연결)은 잘림이 없어 꽉 채우고, 16:10 태블릿 미러링에서만 줄인다.
     const safeFactor = getTvSafeArea() && (vw / vh) < 1.75 ? TV_SAFE_FACTOR : 1;
     const scale = String(Number((Math.max(0.2, Math.min(vw / FIXED_W, vh / FIXED_H)) * safeFactor).toFixed(4)));
@@ -562,10 +564,20 @@
       if (!btn) return;
       setAspectMode(btn.dataset.ifirstAspect);
     });
-    const refresh = () => { applyAspectMode(); setTimeout(applyAspectMode, 140); };
+    const refresh = () => {
+      applyAspectMode();
+      const activeHost = document.querySelector('[data-sf-wave1="interval"][data-dojang-focus-host="true"]');
+      if (activeHost) fitIntervalStage(activeHost);
+      setTimeout(() => {
+        applyAspectMode();
+        const h = document.querySelector('[data-sf-wave1="interval"][data-dojang-focus-host="true"]');
+        if (h) fitIntervalStage(h);
+      }, 140);
+    };
     window.addEventListener('resize', refresh);
     window.addEventListener('orientationchange', refresh);
     document.addEventListener('fullscreenchange', refresh);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', refresh);
     paintAspectSettings();
     applyAspectMode();
   }
@@ -1309,6 +1321,33 @@
   function setClassSafe(el, cls, active) {
     if (el && el.classList.contains(cls) !== Boolean(active)) el.classList.toggle(cls, Boolean(active));
   }
+  function fitIntervalStage(host) {
+    if (!host || host.getAttribute('data-sf-wave1') !== 'interval') return;
+    if (!document.body.classList.contains('dojang-focus-mode')) return;
+    const stage = host.querySelector('.mi-stage.mi-is-active');
+    const clock = stage?.querySelector('#miClock');
+    if (!stage || !clock) return;
+    const ex = stage.querySelector('#miExercise');
+    clock.style.removeProperty('font-size');
+    if (ex) ex.style.removeProperty('font-size');
+    const availH = stage.clientHeight;
+    const availW = stage.clientWidth;
+    if (availH < 120 || availW < 160) return;
+    let guard = 0;
+    while (guard < 12 && (stage.scrollHeight > availH + 1 || clock.scrollWidth > availW - 16)) {
+      const curClock = parseFloat(getComputedStyle(clock).fontSize) || 120;
+      const nextClock = Math.max(48, Math.floor(curClock * 0.9));
+      clock.style.setProperty('font-size', `${nextClock}px`, 'important');
+      if (ex && stage.scrollHeight > availH + 1) {
+        const curEx = parseFloat(getComputedStyle(ex).fontSize) || 64;
+        const nextEx = Math.max(28, Math.floor(curEx * 0.92));
+        ex.style.setProperty('font-size', `${nextEx}px`, 'important');
+      }
+      if (nextClock <= 48) break;
+      guard += 1;
+    }
+  }
+
   function syncHeroTextScale(host) {
     if (!host) return;
     host.querySelectorAll('#miExercise, [data-rope-move], [data-signal-movement], #randomNameResult, .mw-result-value').forEach(el => {
@@ -1322,6 +1361,9 @@
         setClassSafe(el, 'is-two-line', isTwoLine);
       }
     });
+    if (host.getAttribute('data-sf-wave1') === 'interval') {
+      fitIntervalStage(host);
+    }
   }
 
   function makeSwitchButton(selector) {
