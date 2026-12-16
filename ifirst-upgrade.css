@@ -11668,3 +11668,65 @@ html body.ifirst-fixed-1610 #app .face-gallery-photo {
 html body.ifirst-fixed-1610 #app .at-modal {
   max-height: 648px !important;
 }
+
+/* =========================================================
+   v78 (20261216-if101): 서킷·인터벌 큰화면 숫자 하단 잘림 재수정
+   - 태블릿 실기기에서 콜론 아래 점이 여전히 잘림. 삼성 기본 글꼴은
+     콜론 점이 숫자 기준선 아래로 내려가, line-height 1.12 상자
+     밖으로 나가 스테이지 overflow:hidden 경계에서 잘린다.
+   - 수정: 숫자 line-height 1.28 + padding-bottom .14em으로 점까지
+     상자 안에 넣고, 운동명·숫자 크기를 dvh 높이 예산 안으로 줄여
+     배지+안내+운동명+숫자 합이 스테이지 높이를 넘지 않게 한다.
+     (16:10 태블릿·16:9 TV, 고정 무대·기기 맞춤 모두)
+   ========================================================= */
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage,
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active {
+  padding: 8px 20px 20px !important;
+  gap: clamp(4px, 0.9dvh, 10px) !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miExercise,
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miExercise {
+  flex: 0 0 auto !important;
+  font-size: clamp(52px, min(10vw, 13.5dvh), 124px) !important;
+  line-height: 1.22 !important;
+  padding-bottom: 0.06em !important;
+  overflow: visible !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miExercise.is-long {
+  font-size: clamp(44px, min(8.4vw, 11dvh), 104px) !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miExercise.is-xlong {
+  font-size: clamp(36px, min(6.8vw, 9dvh), 84px) !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miClock,
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miClock {
+  flex: 0 0 auto !important;
+  font-size: clamp(80px, min(20vw, 25dvh), 228px) !important;
+  line-height: 1.28 !important;
+  padding-bottom: 0.14em !important;
+  overflow: visible !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miClock.mi-clock-ready,
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-ready #miClock.mi-clock-ready {
+  line-height: 1.28 !important;
+  padding-bottom: 0.1em !important;
+  overflow: visible !important;
+}
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miExercise,
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miExercise {
+  font-size: 92px !important;
+  line-height: 1.22 !important;
+}
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miExercise.is-long {
+  font-size: 76px !important;
+}
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miExercise.is-xlong {
+  font-size: 60px !important;
+}
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miClock,
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miClock {
+  font-size: 184px !important;
+  line-height: 1.28 !important;
+  padding-bottom: 0.14em !important;
+  overflow: visible !important;
+}
