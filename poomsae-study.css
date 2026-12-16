@@ -777,3 +777,46 @@ html body #app .ps-studio .ps-look-stage .ps-look-answer-popup.is-revealed {
   justify-content: center !important;
   transform: translate(-50%, -50%) scale(1) !important;
 }
+
+/* =========================================================
+   v94-2/3: 수요일 큰화면 상단 여백 축소·텍스트 확대·간격 확보 + 퀴즈/보고맞추기 단일 버튼
+   ========================================================= */
+html body.dojang-focus-mode #app[data-context] .ps-studio .ps-study-workspace[data-dojang-focus-host="true"] .ps-detail {
+  margin-top: -32px !important;
+  gap: clamp(14px, 2.2dvh, 22px) !important;
+}
+html body.dojang-focus-mode #app[data-context] .ps-studio .ps-study-workspace[data-dojang-focus-host="true"] .ps-top-caption {
+  gap: 4px !important;
+}
+html body.dojang-focus-mode #app[data-context] .ps-studio .ps-study-workspace[data-dojang-focus-host="true"] .ps-top-caption .ps-action-label {
+  font-size: clamp(48px, min(6.2vw, 10dvh), 92px) !important;
+  line-height: 1.08 !important;
+  word-break: keep-all !important;
+}
+html body.dojang-focus-mode #app[data-context] .ps-studio .ps-study-workspace[data-dojang-focus-host="true"] .ps-top-caption .ps-stance {
+  font-size: clamp(19px, min(2.3vw, 3.6dvh), 28px) !important;
+  line-height: 1.2 !important;
+  word-break: keep-all !important;
+}
+/* 퀴즈 단일 버튼(정답 보기 -> 다음 문제) 중앙 정렬 */
+html body #app .ps-studio .ps-quiz-controls {
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+html body #app .ps-studio .ps-quiz-controls .ps-quiz-action-btn {
+  width: min(460px, 100%) !important;
+}
+html body.dojang-focus-mode #app[data-context] .ps-studio .ps-quiz-stage[data-dojang-focus-host="true"] .ps-quiz-controls .ps-quiz-action-btn {
+  min-height: 44px !important;
+  height: auto !important;
+  padding: 6px 24px !important;
+  font-size: 17px !important;
+}
+/* 보고 맞추기 단일 버튼(정답 보기 -> 다음 문제) 여유 폭 확보 */
+html body #app .ps-studio .ps-look-bar .ps-look-action-btn {
+  flex: 0 1 176px !important;
+  min-width: 140px !important;
+}
