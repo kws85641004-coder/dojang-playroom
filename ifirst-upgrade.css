@@ -10497,3 +10497,55 @@ html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-d
   margin: auto 0 !important;
   padding-bottom: 0 !important;
 }
+
+/* =========================================================
+   v94-1: 결과 팝업 텍스트 영역/버튼 영역 완전 분리 (룰렛 포함 공통)
+   - 텍스트(.ifirst-popup-body)는 남는 높이 안에서만 자라고(넘치면 JS가 글자 축소),
+     버튼(.ifirst-popup-actions)은 항상 하단에 고정되어 밀리거나 잘리지 않는다.
+   ========================================================= */
+html body #app .ifirst-result-popup .ifirst-popup-body.is-flat {
+  display: contents !important;
+}
+html body #app .ifirst-result-popup .ifirst-popup-body:not(.is-flat) {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: clamp(4px, 1.2dvh, 14px) !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+html body #app .ifirst-result-popup .ifirst-popup-body:not(.is-flat) > :first-child {
+  margin-top: auto !important;
+}
+html body #app .ifirst-result-popup .ifirst-popup-body:not(.is-flat) > :last-child {
+  margin-bottom: auto !important;
+}
+html body #app .ifirst-result-popup .ifirst-popup-body:not(.is-flat) > * {
+  flex: 0 0 auto !important;
+  max-width: 100% !important;
+  word-break: keep-all !important;
+  overflow-wrap: break-word !important;
+}
+html body #app .ifirst-result-popup .ifirst-popup-body:not(.is-flat) > .ifirst-popup-extra {
+  flex: 0 1 auto !important;
+  min-height: 0 !important;
+}
+html body #app .ifirst-result-popup .ifirst-popup-actions {
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  margin-top: 0 !important;
+  flex-wrap: nowrap !important;
+  position: relative !important;
+  z-index: 2 !important;
+}
+html body #app .ifirst-result-popup,
+html body #app .ifirst-result-popup .ifirst-popup-title,
+html body #app .ifirst-result-popup .ifirst-popup-sub,
+html body #app .ifirst-result-popup .ifirst-popup-metric {
+  word-break: keep-all !important;
+}

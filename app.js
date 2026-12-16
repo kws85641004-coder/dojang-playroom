@@ -2856,31 +2856,37 @@ window.showIfirstResultPopup = function showIfirstResultPopup(container, title, 
   box.setAttribute('aria-live', 'assertive');
   box.style.setProperty('--ifirst-popup-accent', accent);
 
+  /* 텍스트 영역(.ifirst-popup-body)과 버튼 영역(.ifirst-popup-actions)을 분리해 글자가 길어도 버튼이 밀리지 않게 한다. */
+  const body = document.createElement('div');
+  const flatBody = !!(opts && opts.extraHtml && /sf-team-popup-grid/.test(opts.extraHtml));
+  body.className = 'ifirst-popup-body' + (flatBody ? ' is-flat' : '');
+  box.appendChild(body);
+
   const titleEl = document.createElement('strong');
   const titleLen = String(title || '').trim().length;
   titleEl.className = 'ifirst-popup-title' + (titleLen > 20 ? ' is-xxlong' : titleLen > 12 ? ' is-xlong' : titleLen > 8 ? ' is-long' : '');
   titleEl.textContent = title;
-  box.appendChild(titleEl);
+  body.appendChild(titleEl);
 
   if (opts && opts.metric) {
     const metricEl = document.createElement('p');
     metricEl.className = 'ifirst-popup-metric';
     metricEl.textContent = opts.metric;
-    box.appendChild(metricEl);
+    body.appendChild(metricEl);
   }
 
   if (subtitle) {
     const subEl = document.createElement('p');
     subEl.className = 'ifirst-popup-sub';
     subEl.textContent = subtitle;
-    box.appendChild(subEl);
+    body.appendChild(subEl);
   }
 
   if (opts && opts.extraHtml) {
     const extraEl = document.createElement('div');
     extraEl.className = 'ifirst-popup-extra';
     extraEl.innerHTML = opts.extraHtml;
-    box.appendChild(extraEl);
+    body.appendChild(extraEl);
   }
 
   const actionsEl = document.createElement('div');
@@ -2916,6 +2922,31 @@ window.showIfirstResultPopup = function showIfirstResultPopup(container, title, 
   actionsEl.append(againBtn, backBtn);
   box.appendChild(actionsEl);
   container.appendChild(box);
+  if (!flatBody) window.fitIfirstResultPopup(box);
+};
+/* 텍스트가 텍스트 영역보다 크면 글자 크기를 단계적으로 줄여 버튼 영역 위에 딱 맞춘다. */
+window.fitIfirstResultPopup = function fitIfirstResultPopup(box) {
+  const body = box && box.querySelector('.ifirst-popup-body');
+  if (!body || body.classList.contains('is-flat')) return;
+  const targets = Array.from(body.querySelectorAll('.ifirst-popup-title, .ifirst-popup-metric, .ifirst-popup-sub'));
+  const run = () => {
+    if (!box.isConnected || !body.clientHeight) return;
+    targets.forEach(el => el.style.removeProperty('font-size'));
+    const base = targets.map(el => parseFloat(getComputedStyle(el).fontSize) || 0);
+    let factor = 1;
+    for (let i = 0; i < 24; i += 1) {
+      const over = body.scrollHeight > body.clientHeight + 1 || body.scrollWidth > body.clientWidth + 1;
+      if (!over || factor <= 0.2) break;
+      factor *= 0.92;
+      targets.forEach((el, idx) => { if (base[idx]) el.style.setProperty('font-size', Math.max(12, base[idx] * factor).toFixed(1) + 'px', 'important'); });
+    }
+  };
+  requestAnimationFrame(run);
+  if (typeof ResizeObserver === 'function' && !box.__fitObserver) {
+    let last = 0;
+    box.__fitObserver = new ResizeObserver(() => { const w = body.clientWidth * 10000 + body.clientHeight; if (w !== last) { last = w; run(); } });
+    box.__fitObserver.observe(box);
+  }
 };
 window.hideIfirstResultPopup = function hideIfirstResultPopup(container) {
   (container || document).querySelectorAll('.ifirst-result-popup').forEach(el => el.remove());
