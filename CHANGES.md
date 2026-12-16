@@ -1,3 +1,27 @@
+## v80 (20261216-if103) — 서킷·인터벌 운동명·타이머 사라짐 긴급 수정 (제미나이 v80 zip 검수)
+## 작업 요약
+태블릿 월요일 서킷·인터벌 큰화면에서 `v79` 배포 직후 운동명(`#miExercise`)과 타이머 숫자(`#miClock`)가 통째로 사라지던(미표시) 현상을 긴급 수정하고, 하단 잘림 방지 구조를 안정화했습니다.
+
+## 원인 분석
+1. **0.1초마다 반복된 `fitIntervalStage` 강제 레이아웃 재계산**: `monday-interval.js`가 타이머 틱마다 `.mi-stage`의 `className`을 갱신하면서 `MutationObserver` → `syncHeroTextScale` → `fitIntervalStage`가 초당 10회 실행되었고, 매번 `#miClock`/`#miExercise`의 `font-size`를 제거 후 `while` 루프로 재계산하면서 태블릿(Android Chrome/삼성 인터넷) `transform: scale(...)` + `container-type: inline-size` 합성 레이어에서 두 요소 렌더링이 누락되는 현상이 발생했습니다.
+2. **`.mi-stage`의 `overflow: hidden` + `margin-top/bottom: auto` 조합**: 동적 재계산 중 중앙 요소가 클리핑되거나 밀릴 수 있는 불안정한 구조를 단순화했습니다.
+
+## 수정 파일 (4개, 오버레이)
+- `ifirst-upgrade.css`:
+  - 큰화면 몰입 모드(`.dojang-focus-mode`)에서 `.mi-main`의 `container-type`을 `normal`로 해제해 `transform: scale` 고정 무대와의 GPU 합성 충돌 원천 차단
+  - `.mi-stage`를 `justify-content: center` + `overflow: visible`로 변경하고 `margin-top/bottom: auto` 제거
+  - `.mi-stage.mi-is-active #miExercise`와 `#miClock`에 `display: block`, `visibility: visible`, `opacity: 1` 명시 보장
+  - 고정모드(1280×720: 운동명 `84px`, 타이머 `180px`, `line-height: 1.08`, `padding-bottom: 0.08em`) 및 기기맞춤모드 모두 하단 여유(+140px 이상) 확보
+- `ifirst-upgrade.js`:
+  - `fitIntervalStage(host)`에 메모이제이션(`availW x availH | exLen | clockLen | isFixed`)을 적용해 스테이지 크기나 글자 수가 바뀔 때만 **1회 단일 비율 계산**으로 축소하고, 타이머 틱(0.1초)마다 DOM 스타일을 건드리지 않도록 수정
+- `index.html`:
+  - 캐시 버스터 `20261216-if102` → `20261216-if103` 일괄 갱신 (63곳)
+- `CHANGES.md`:
+  - 이번 패치 내역 기록
+
+## 제외 파일 (보존)
+- `server.js`, `dodge-pack.css`, `annual-timeline.js`, `.env` 미포함
+
 ## v79 (20261216-if102) — 서킷·인터벌 타이머 하단 잘림 근본 수정 (제미나이 v79 zip 검수)
 - .mi-stage 여백·gap과 .mi-actions 높이 정돈, 운동명·숫자 줄높이·크기 재조정(고정 무대 78/168px)
 - 실측 자동 축소 안전장치(fitIntervalStage)와 visualViewport 대응 추가, 장비실 타이머 콜론 하단 여유

@@ -1328,23 +1328,30 @@
     const clock = stage?.querySelector('#miClock');
     if (!stage || !clock) return;
     const ex = stage.querySelector('#miExercise');
-    clock.style.removeProperty('font-size');
-    if (ex) ex.style.removeProperty('font-size');
     const availH = stage.clientHeight;
     const availW = stage.clientWidth;
     if (availH < 120 || availW < 160) return;
-    let guard = 0;
-    while (guard < 12 && (stage.scrollHeight > availH + 1 || clock.scrollWidth > availW - 16)) {
-      const curClock = parseFloat(getComputedStyle(clock).fontSize) || 120;
-      const nextClock = Math.max(48, Math.floor(curClock * 0.9));
-      clock.style.setProperty('font-size', `${nextClock}px`, 'important');
-      if (ex && stage.scrollHeight > availH + 1) {
-        const curEx = parseFloat(getComputedStyle(ex).fontSize) || 64;
-        const nextEx = Math.max(28, Math.floor(curEx * 0.92));
-        ex.style.setProperty('font-size', `${nextEx}px`, 'important');
-      }
-      if (nextClock <= 48) break;
-      guard += 1;
+    const exLen = (ex?.textContent || '').trim().length;
+    const clockLen = (clock.textContent || '').trim().length;
+    const isFixed = document.body.classList.contains('ifirst-fixed-1610') ? '1' : '0';
+    const key = `${availW}x${availH}|${exLen}|${clockLen}|${isFixed}`;
+    if (stage.dataset.ifirstFitKey === key) return;
+    stage.dataset.ifirstFitKey = key;
+    clock.style.removeProperty('font-size');
+    if (ex) ex.style.removeProperty('font-size');
+    const needH = stage.scrollHeight;
+    const needW = clock.scrollWidth;
+    if (needH <= availH + 2 && needW <= availW - 16) return;
+    const ratioH = needH > availH + 2 ? (availH - 8) / needH : 1;
+    const ratioW = needW > availW - 16 ? (availW - 24) / needW : 1;
+    const ratio = Math.max(0.45, Math.min(0.96, Math.min(ratioH, ratioW)));
+    const baseClock = parseFloat(getComputedStyle(clock).fontSize) || 160;
+    const nextClock = Math.max(56, Math.floor(baseClock * ratio));
+    clock.style.setProperty('font-size', `${nextClock}px`, 'important');
+    if (ex && ratioH < 1) {
+      const baseEx = parseFloat(getComputedStyle(ex).fontSize) || 72;
+      const nextEx = Math.max(30, Math.floor(baseEx * Math.max(ratio, 0.72)));
+      ex.style.setProperty('font-size', `${nextEx}px`, 'important');
     }
   }
 
