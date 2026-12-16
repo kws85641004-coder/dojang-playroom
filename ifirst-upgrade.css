@@ -10549,3 +10549,45 @@ html body #app .ifirst-result-popup .ifirst-popup-sub,
 html body #app .ifirst-result-popup .ifirst-popup-metric {
   word-break: keep-all !important;
 }
+
+/* =========================================================
+   v94-4: 겨루기 전광판 큰화면 상단 가로열 위쪽 여백 제거 · 시계만 1.5배 · 나머지 요소 원복
+   ========================================================= */
+html body.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] .round-console,
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] .round-console.round-console-centered {
+  margin-top: -50px !important;
+  padding: 6px 124px 6px 16px !important;
+  gap: 12px !important;
+  align-items: center !important;
+}
+html body.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] .round-centered-tag {
+  font-size: 13px !important;
+  font-weight: 850 !important;
+}
+html body.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] .round-console.round-console-centered .round-clock,
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] .round-console.round-console-centered .round-clock {
+  font-size: clamp(108px, min(14vw, 20dvh), 176px) !important;
+  line-height: 0.9 !important;
+  min-width: 260px !important;
+}
+html body.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] .round-centered-controls {
+  gap: 8px !important;
+}
+html body.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] .round-centered-controls button,
+html body.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] .round-custom-inline input {
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 0 13px !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  border-radius: 10px !important;
+}
+html body.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] .round-custom-inline {
+  gap: 6px !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+}
+html body.dojang-focus-mode #app[data-context] .referee-room[data-dojang-focus-host="true"] .round-custom-inline input {
+  width: 60px !important;
+  padding: 0 6px !important;
+}
