@@ -11063,3 +11063,148 @@ html body.dojang-focus-mode #app[data-context] .spec-shell[data-dojang-focus-hos
   word-break: keep-all !important;
   overflow-wrap: break-word !important;
 }
+
+/* =========================================================
+   v72 (20261216-if95, 제미나이 zip 검수 반영):
+   1) 서킷·인터벌 큰화면: 배지·회색 안내 상단 밀착 + 운동명·타이머 확대(여백 제거·잘림 방지)
+   2) 금요일 능력피구 카드(앞면·뒷면): 내부 텍스트 대폭 확대 및 여백 채우기 (하단 버튼 유지)
+   3) 목요일 파워 대결(최고·청홍): 카드 내부 숫자 정중앙 정렬
+   4) 목요일 발차기 챌린지: 참가자 없는 대기 칸 파워 대결처럼 어둡게(dimmed) 표시
+   ========================================================= */
+
+/* 1) 월요일 서킷·인터벌 큰화면: 상단 배지 위 여백 제거 + 중앙 운동명·타이머 꽉 채우기 */
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage,
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active {
+  justify-content: flex-start !important;
+  padding: 6px 20px 10px !important;
+  gap: clamp(4px, 0.9dvh, 10px) !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miExercise,
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miExercise {
+  margin-top: auto !important;
+  margin-bottom: 0 !important;
+  font-size: clamp(72px, min(13vw, 19.5dvh), 174px) !important;
+  line-height: 1.06 !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miExercise.is-long {
+  font-size: clamp(56px, min(10vw, 16dvh), 140px) !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miExercise.is-xlong {
+  font-size: clamp(44px, min(8vw, 13dvh), 110px) !important;
+}
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage #miClock,
+html body.dojang-focus-mode #app[data-context] [data-sf-wave1="interval"][data-dojang-focus-host="true"] .mi-stage.mi-is-active #miClock {
+  margin-top: 0 !important;
+  margin-bottom: auto !important;
+  padding-bottom: 4px !important;
+  font-size: clamp(116px, min(28vw, 37.5dvh), 315px) !important;
+  line-height: 0.95 !important;
+}
+
+/* 2) 금요일 능력피구 능력 카드(앞면·뒷면): 내부 텍스트 대폭 확대 + 여백 채우기 */
+html body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card {
+  padding: 20px 18px 18px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+}
+html body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-cap {
+  font-size: clamp(20px, 2vw, 28px) !important;
+  gap: 10px !important;
+}
+html body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-tier-badge {
+  font-size: clamp(19px, 1.9vw, 26px) !important;
+  padding: 6px 18px !important;
+}
+html body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-title {
+  font-size: clamp(50px, min(5.4vw, 9dvh), 82px) !important;
+  line-height: 1.1 !important;
+  margin: 0 !important;
+}
+html body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-description {
+  flex: 1 1 auto !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: clamp(30px, min(3.3vw, 5.6dvh), 48px) !important;
+  line-height: 1.35 !important;
+  padding: 0 8px !important;
+  margin: 0 !important;
+  word-break: keep-all !important;
+  text-align: center !important;
+}
+html body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-tags {
+  gap: 10px !important;
+}
+html body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-tags span,
+html body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-tags strong {
+  font-size: clamp(19px, 1.9vw, 26px) !important;
+  padding: 7px 18px !important;
+}
+html body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-action {
+  font-size: clamp(24px, 2.5vw, 34px) !important;
+  font-weight: 950 !important;
+  padding-top: 14px !important;
+  margin: 0 !important;
+}
+html body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-back-top {
+  font-size: clamp(20px, 2vw, 28px) !important;
+}
+html body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-back-top b {
+  font-size: clamp(20px, 2vw, 28px) !important;
+  padding: 6px 16px !important;
+}
+html body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-back-emblem {
+  width: clamp(160px, 28dvh, 240px) !important;
+  height: clamp(160px, 28dvh, 240px) !important;
+  font-size: clamp(96px, 17dvh, 154px) !important;
+}
+html body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-back-title {
+  font-size: clamp(40px, min(4.6vw, 7.6dvh), 64px) !important;
+}
+html body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-back-cta {
+  font-size: clamp(23px, 2.3vw, 32px) !important;
+  padding: 14px 18px !important;
+}
+
+/* 3) 목요일 파워 대결(최고 파워전·청홍 파워전): 숫자가 위로 쏠리지 않고 카드 정중앙 정렬 */
+#app .pb-team-grid.is-fixed18 .pb-team-card,
+html body.dojang-focus-mode #app[data-context] .pb-team-card {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  align-items: stretch !important;
+}
+#app .pb-team-grid.is-fixed18 .pb-card-num-row,
+html body.dojang-focus-mode #app[data-context] .pb-card-num-row {
+  flex: 1 1 auto !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin: 0 !important;
+}
+#app .pb-team-grid.is-fixed18 .pb-card-num-row span,
+html body.dojang-focus-mode #app[data-context] .pb-card-num-row span {
+  align-self: center !important;
+  margin-top: 0.35em !important;
+}
+
+/* 4) 목요일 발차기(타격) 챌린지: 참가자 없는 대기 슬롯을 파워 대결처럼 어둡게(dimmed) 표시 */
+#app .kick-room .kick-team:not(.connected),
+html body.dojang-focus-mode #app[data-context] .kick-room .kick-team:not(.connected) {
+  opacity: 0.52 !important;
+  border-style: dashed !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+  background: rgba(15, 23, 42, 0.58) !important;
+}
+#app .kick-room .kick-team:not(.connected) .kick-hits strong,
+html body.dojang-focus-mode #app[data-context] .kick-room .kick-team:not(.connected) .kick-hits strong {
+  color: #94a3b8 !important;
+}
+#app .kick-room .kick-team.connected,
+html body.dojang-focus-mode #app[data-context] .kick-room .kick-team.connected {
+  opacity: 1 !important;
+  border-style: solid !important;
+}
