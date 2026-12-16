@@ -11169,16 +11169,20 @@ html body.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-foc
   padding: 14px 18px !important;
 }
 
-/* 3) 목요일 파워 대결(최고 파워전·청홍 파워전): 숫자가 위로 쏠리지 않고 카드 정중앙 정렬 */
+/* 3) 목요일 파워 대결(최고 파워전·청홍 파워전): 옛날 grid 충돌 제거 + 숫자 정중앙 정렬 확정(v73) */
 #app .pb-team-grid.is-fixed18 .pb-team-card,
-html body.dojang-focus-mode #app[data-context] .pb-team-card {
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-team-card,
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-focus-host="true"] .pb-team-card,
+html body.dojang-focus-mode #app[data-context] .pb-room[data-dojang-focus-host="true"] .pb-team-card {
   display: flex !important;
   flex-direction: column !important;
   justify-content: space-between !important;
   align-items: stretch !important;
 }
 #app .pb-team-grid.is-fixed18 .pb-card-num-row,
-html body.dojang-focus-mode #app[data-context] .pb-card-num-row {
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-card-num-row,
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-focus-host="true"] .pb-card-num-row,
+html body.dojang-focus-mode #app[data-context] .pb-room[data-dojang-focus-host="true"] .pb-card-num-row {
   flex: 1 1 auto !important;
   display: flex !important;
   align-items: center !important;
@@ -11186,13 +11190,16 @@ html body.dojang-focus-mode #app[data-context] .pb-card-num-row {
   margin: 0 !important;
 }
 #app .pb-team-grid.is-fixed18 .pb-card-num-row span,
-html body.dojang-focus-mode #app[data-context] .pb-card-num-row span {
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="power"][data-dojang-focus-host="true"] .pb-card-num-row span,
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-focus-host="true"] .pb-card-num-row span,
+html body.dojang-focus-mode #app[data-context] .pb-room[data-dojang-focus-host="true"] .pb-card-num-row span {
   align-self: center !important;
   margin-top: 0.35em !important;
 }
 
-/* 4) 목요일 발차기(타격) 챌린지: 참가자 없는 대기 슬롯을 파워 대결처럼 어둡게(dimmed) 표시 */
+/* 4) 목요일 발차기(타격) 챌린지: 참가자 없는 대기 슬롯 어둡게(dimmed) 최고 특이도 확정(v73) */
 #app .kick-room .kick-team:not(.connected),
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-focus-host="true"] .kick-team:not(.connected),
 html body.dojang-focus-mode #app[data-context] .kick-room .kick-team:not(.connected) {
   opacity: 0.52 !important;
   border-style: dashed !important;
@@ -11200,10 +11207,12 @@ html body.dojang-focus-mode #app[data-context] .kick-room .kick-team:not(.connec
   background: rgba(15, 23, 42, 0.58) !important;
 }
 #app .kick-room .kick-team:not(.connected) .kick-hits strong,
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-focus-host="true"] .kick-team:not(.connected) .kick-hits strong,
 html body.dojang-focus-mode #app[data-context] .kick-room .kick-team:not(.connected) .kick-hits strong {
   color: #94a3b8 !important;
 }
 #app .kick-room .kick-team.connected,
+html body.dojang-focus-mode #app[data-context] [data-sf-thu="challenge"][data-dojang-focus-host="true"] .kick-team.connected,
 html body.dojang-focus-mode #app[data-context] .kick-room .kick-team.connected {
   opacity: 1 !important;
   border-style: solid !important;
