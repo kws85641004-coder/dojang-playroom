@@ -429,7 +429,7 @@
 
       const sessionCode = ctx.getSessionCode?.() || '';
       const qrUrl = sessionCode ? (ctx.getKickJoinUrl?.() || `${location.origin}/join?code=${encodeURIComponent(sessionCode)}&mode=kick`) : '';
-      const qrSrc = showQr && qrUrl && typeof window.makeQrDataUrl === 'function' ? window.makeQrDataUrl(qrUrl) : '';
+      const qrSrc = qrUrl && typeof window.makeQrDataUrl === 'function' ? window.makeQrDataUrl(qrUrl) : '';
       const connectedCount = getConnectedCount();
       const topTeam = Object.values(contrib).sort((a, z) => z.dmg - a.dmg)[0] || null;
       const locked = status === 'running' || status === 'preparing';
@@ -444,19 +444,11 @@
             <div class="boss-head-controls">
               <span class="boss-conn-pill" data-boss-conn>연결 ${connectedCount} / 18팀</span>
               <button type="button" class="boss-btn" data-boss-reconnect>🔄 전체 재접속</button>
-              <button type="button" class="boss-btn" data-boss-qr>${showQr ? 'QR 숨기기' : '📱 참가 QR 보기'}</button>
+              <button type="button" class="boss-btn" data-boss-qr aria-haspopup="dialog">📱 참가 QR 보기</button>
             </div>
           </header>
 
-          ${showQr && qrSrc ? `
-            <div class="boss-qr-banner">
-              <img src="${qrSrc}" alt="보스 격파 휴대폰 참가 QR" width="144" height="144">
-              <div>
-                <h3>타격 챌린지 QR과 그대로 연결돼요!</h3>
-                <p>이미 타격 챌린지에 연결된 휴대폰은 다시 찍지 않아도 바로 보스를 공격할 수 있어요 · 연결 코드 <b>${esc(sessionCode)}</b></p>
-              </div>
-            </div>
-          ` : ''}
+
 
           <div class="boss-arena ${raidMode === 'power' ? 'is-power-mode' : ''}" data-phase="${phase}" data-stage="${stage()}" data-boss="${b.id}" style="--boss-accent:${b.accent}">
             <div class="boss-top-strip">
@@ -496,19 +488,7 @@
                 <span class="boss-sweat" aria-hidden="true">💦</span>
                 ${status === 'defeat' ? '<span class="boss-win-stamp">😈 보스 승리!</span>' : ''}
               </div>
-              ${status === 'victory' ? `
-                <div class="boss-result-banner is-win">
-                  <h3>🏆 ${esc(b.name)} 격파 대성공!!</h3>
-                  <p>${raidMode === 'power'
-                    ? `유효 강타 <b>${totalHits}회</b> (막힘 ${blockedHits}회) · 총 데미지 <b>${totalDamage.toLocaleString()}</b>${bestShot.power > 0 ? ` · 👑 최강 일격 <b>${esc(bestShot.actor)} (${bestShot.power})</b>` : ''}`
-                    : `총 <b>${totalHits}회</b> 협동 발차기 · 총 데미지 <b>${totalDamage.toLocaleString()}</b>${topTeam ? ` · 최다 기여 <b>${esc(topTeam.name)}</b>` : ''}`}</p>
-                </div>
-              ` : status === 'defeat' ? `
-                <div class="boss-result-banner is-lose">
-                  <h3>😈 ${esc(b.name)}의 승리! ${inMinionStage ? `부하 HP ${stageHp().toLocaleString()} · 남은 부하 ${aliveNow}명` : `보스 HP ${hp.toLocaleString()} 남음`}</h3>
-                  <p>발차기 <b>${totalHits}회</b> · 총 데미지 <b>${totalDamage.toLocaleString()}</b>${raidMode === 'power' ? ` · 튕겨냄 ${blockedHits}회` : ''} · 다시 한 번 힘을 합쳐 격파해 보자!</p>
-                </div>
-              ` : `<p class="boss-desc">${inMinionStage ? `👾 ${esc(b.name)}의 부하 ${MINION_COUNT}명을 먼저 쓰러뜨리면 보스가 등장해요!` : raidMode === 'power' ? `약한 발차기는 튕겨낸다! 파워 ${minPower} 이상 강타로 보스의 방어막을 깨뜨려라!` : esc(b.desc)}</p>`}
+              ${status !== 'victory' && status !== 'defeat' ? `<p class="boss-desc">${inMinionStage ? `👾 ${esc(b.name)}의 부하 ${MINION_COUNT}명을 먼저 쓰러뜨리면 보스가 등장해요!` : raidMode === 'power' ? `약한 발차기는 튕겨낸다! 파워 ${minPower} 이상 강타로 보스의 방어막을 깨뜨려라!` : esc(b.desc)}</p>` : ''}
             </div>
 
             <div class="boss-bottom-row">
@@ -525,6 +505,24 @@
               </div>
             </div>
           </div>
+
+          ${status === 'victory' ? `
+            <div class="boss-result-overlay" role="dialog" aria-live="assertive">
+              <div class="boss-result-banner is-win">
+                <h3>🏆 ${esc(b.name)} 격파 대성공!!</h3>
+                <p>${raidMode === 'power'
+                  ? `유효 강타 <b>${totalHits}회</b> (막힘 ${blockedHits}회) · 총 데미지 <b>${totalDamage.toLocaleString()}</b>${bestShot.power > 0 ? ` · 👑 최강 일격 <b>${esc(bestShot.actor)} (${bestShot.power})</b>` : ''}`
+                  : `총 <b>${totalHits}회</b> 협동 발차기 · 총 데미지 <b>${totalDamage.toLocaleString()}</b>${topTeam ? ` · 최다 기여 <b>${esc(topTeam.name)}</b>` : ''}`}</p>
+              </div>
+            </div>
+          ` : status === 'defeat' ? `
+            <div class="boss-result-overlay" role="dialog" aria-live="assertive">
+              <div class="boss-result-banner is-lose">
+                <h3>😈 ${esc(b.name)}의 승리! ${inMinionStage ? `부하 HP ${stageHp().toLocaleString()} · 남은 부하 ${aliveNow}명` : `보스 HP ${hp.toLocaleString()} 남음`}</h3>
+                <p>발차기 <b>${totalHits}회</b> · 총 데미지 <b>${totalDamage.toLocaleString()}</b>${raidMode === 'power' ? ` · 튕겨냄 ${blockedHits}회` : ''} · 다시 한 번 힘을 합쳐 격파해 보자!</p>
+              </div>
+            </div>
+          ` : ''}
 
           <div class="boss-roster-panel">
             <div class="boss-mode-bar">
@@ -573,7 +571,7 @@
         }
       });
       host.querySelector('[data-boss-reset]')?.addEventListener('click', () => resetBattle(true));
-      host.querySelector('[data-boss-qr]')?.addEventListener('click', () => { showQr = !showQr; render(); });
+      host.querySelector('[data-boss-qr]')?.addEventListener('click', () => { window.openDojangQrModal?.({ title: '📱 보스 격파 참가 QR', subtitle: '이미 타격 챌린지에 연결된 휴대폰은 다시 찍지 않아도 바로 보스를 공격할 수 있어요.', qrSrc, sessionCode }); });
       host.querySelector('[data-boss-reconnect]')?.addEventListener('click', () => ctx.reconnectKickPhones?.());
       host.querySelectorAll('[data-boss-mode]').forEach(btn => {
         btn.addEventListener('click', () => {

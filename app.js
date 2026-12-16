@@ -1821,8 +1821,8 @@ function drawKick(){
   const cardsHtml=Array.from({length:teamCount},(_,i)=>{const team=i+1;const person=joinedList.find(person=>person.team===team);const hits=person?getRoundHits(person):0;const power=person?(person.best||0):0;const age=person&&person.lastSeen?Math.max(0,nowTs-person.lastSeen):0;const health=!person?'':age>35000?'is-stale':age>18000?'is-weak':'is-good';const healthText=!person?'대기':age>35000?'⚠ 불안정':age>18000?'● 약함':'● 연결';return `<article class="kick-team ${person?'connected':''} ${health}" data-team="${team}"><header><h3>${team}팀${person?'':' 대기'} <button type="button" class="kick-team-gear-btn" data-kick-gear="${team}" ${person?`data-kick-gear-id="${esc(person.id)}"`:''} title="${team}팀 센서 설정" aria-label="${team}팀 센서 설정">⚙️</button></h3>${person?`<div class="kick-team-btns"><span class="kick-conn-pill ${health}">${healthText}</span><button type="button" class="kick-team-reconnect-btn" data-kick-reconnect="${esc(person.id)}" data-team-num="${team}" title="${team}팀만 재접속" aria-label="${team}팀만 재접속">🔄</button><button type="button" class="kick-team-leave-btn" data-kick-remove="${esc(person.id)}" data-team-num="${team}" aria-label="${team}팀 연결 종료">나가기</button></div>`:'<span>대기</span>'}</header><div class="kick-hits"><strong>${hits}</strong><span>회</span></div><div class="kick-power"><span>최고 파워</span><b>${power} / 500점</b></div></article>`;}).join('');
   const ranked=[...joinedList].sort((a,b)=>getRoundHits(b)-getRoundHits(a)||(b.best||0)-(a.best||0));
   const rankModalHtml=kb.showRank?`<div class="kick-rank-overlay"><section role="dialog" aria-modal="true" aria-label="최종 순위"><header><h2>최종 순위</h2><button type="button" id="closeRankBtn">닫기</button></header>${ranked.map((p,idx)=>`<article><b>${idx+1}위</b><strong>${esc(p.name||'도전자')}</strong><span>${getRoundHits(p)}회 <small>파워 ${p.best||0}점</small></span></article>`).join('')||'<p>아직 연결된 도전자가 없어요.</p>'}</section></div>`:'';
-  const qrPanelHtml=kb.showQr?`<section class="kick-qr" aria-label="휴대폰 참가 QR"><img alt="빈 팀 자동 배정 QR 코드" src="${kickQrSrc}"><div><h2>휴대폰으로 챌린지 참가</h2><p>이 QR을 찍으면 가장 앞의 빈 팀에 자동 배정돼요.<br>이름 입력 없이 참가 · 연결 코드 <b>${esc(state.session)}</b></p><button type="button" id="hideQrBtn">QR 숨기기</button> <a href="/join?mode=solo" target="_blank" rel="noopener">휴대폰 혼자 측정</a></div></section>`:'';
-  r.innerHTML=`${kickModeSwitcherHtml()}<section class="kick-room kick-room-dense kick-room-fixed18 ${kb.showQr?'kick-qr-open':''}"><header class="sport-heading"><div><span>휴대폰 센서로 함께하는</span><h2>타격 챌린지</h2><small data-wake-status>${esc(screenWake.message)}</small></div><div class="kick-join-controls"><span class="kick-connected-count">연결 ${joinedList.length} / ${teamCount}</span><button type="button" id="kickReconnectBtn">🔄 전체 재접속</button><button type="button" id="toggleQrBtn" aria-expanded="${kb.showQr}">${kb.showQr?'QR 숨기기':'참가 QR 보기'}</button></div></header>
+  const qrPanelHtml='';
+  r.innerHTML=`${kickModeSwitcherHtml()}<section class="kick-room kick-room-dense kick-room-fixed18"><header class="sport-heading"><div><span>휴대폰 센서로 함께하는</span><h2>타격 챌린지</h2><small data-wake-status>${esc(screenWake.message)}</small></div><div class="kick-join-controls"><span class="kick-connected-count">연결 ${joinedList.length} / ${teamCount}</span><button type="button" id="kickReconnectBtn">🔄 전체 재접속</button><button type="button" id="toggleQrBtn" aria-haspopup="dialog">📱 참가 QR 보기</button></div></header>
   <div class="kick-clock-bar kick-clock-bar-compact">
     <div class="kick-clock-center">
       <span class="kick-phase">${kb.running?'측정 중':kb.preparing?'준비 중':'시작 대기'}</span>
@@ -1899,8 +1899,7 @@ function drawKick(){
       toast(`${teamNum}팀 연결 종료에 실패했어요.`);
     }
   });
-  $('#toggleQrBtn').onclick=()=>{kb.showQr=!kb.showQr;drawKick();};
-  $('#hideQrBtn')?.addEventListener('click',()=>{kb.showQr=false;drawKick();});
+  $('#toggleQrBtn').onclick=()=>{window.openDojangQrModal?.({title:'📱 타격 챌린지 참가 QR',subtitle:'이 QR을 찍으면 가장 앞의 빈 팀에 자동 배정돼요. 이름 입력 없이 바로 참가할 수 있어요.',qrSrc:kickQrSrc,sessionCode:state.session,extraHtml:'<a class="dojang-qr-link" href="/join?mode=solo" target="_blank" rel="noopener">휴대폰 혼자 측정</a>'});};
   $('#closeRankBtn')?.addEventListener('click',()=>{kb.showRank=false;drawKick();});
   bindKickSettings(r);
   r.querySelectorAll('[data-kick-gear]').forEach(btn=>btn.onclick=()=>{
@@ -2856,31 +2855,37 @@ window.showIfirstResultPopup = function showIfirstResultPopup(container, title, 
   box.setAttribute('aria-live', 'assertive');
   box.style.setProperty('--ifirst-popup-accent', accent);
 
+  /* 텍스트 영역(.ifirst-popup-body)과 버튼 영역(.ifirst-popup-actions)을 분리해 글자가 길어도 버튼이 밀리지 않게 한다. */
+  const body = document.createElement('div');
+  const flatBody = !!(opts && opts.extraHtml && /sf-team-popup-grid/.test(opts.extraHtml));
+  body.className = 'ifirst-popup-body' + (flatBody ? ' is-flat' : '');
+  box.appendChild(body);
+
   const titleEl = document.createElement('strong');
   const titleLen = String(title || '').trim().length;
   titleEl.className = 'ifirst-popup-title' + (titleLen > 20 ? ' is-xxlong' : titleLen > 12 ? ' is-xlong' : titleLen > 8 ? ' is-long' : '');
   titleEl.textContent = title;
-  box.appendChild(titleEl);
+  body.appendChild(titleEl);
 
   if (opts && opts.metric) {
     const metricEl = document.createElement('p');
     metricEl.className = 'ifirst-popup-metric';
     metricEl.textContent = opts.metric;
-    box.appendChild(metricEl);
+    body.appendChild(metricEl);
   }
 
   if (subtitle) {
     const subEl = document.createElement('p');
     subEl.className = 'ifirst-popup-sub';
     subEl.textContent = subtitle;
-    box.appendChild(subEl);
+    body.appendChild(subEl);
   }
 
   if (opts && opts.extraHtml) {
     const extraEl = document.createElement('div');
     extraEl.className = 'ifirst-popup-extra';
     extraEl.innerHTML = opts.extraHtml;
-    box.appendChild(extraEl);
+    body.appendChild(extraEl);
   }
 
   const actionsEl = document.createElement('div');
@@ -2916,7 +2921,76 @@ window.showIfirstResultPopup = function showIfirstResultPopup(container, title, 
   actionsEl.append(againBtn, backBtn);
   box.appendChild(actionsEl);
   container.appendChild(box);
+  if (!flatBody) window.fitIfirstResultPopup(box);
+};
+/* 텍스트가 텍스트 영역보다 크면 글자 크기를 단계적으로 줄여 버튼 영역 위에 딱 맞춘다. */
+window.fitIfirstResultPopup = function fitIfirstResultPopup(box) {
+  const body = box && box.querySelector('.ifirst-popup-body');
+  if (!body || body.classList.contains('is-flat')) return;
+  const targets = Array.from(body.querySelectorAll('.ifirst-popup-title, .ifirst-popup-metric, .ifirst-popup-sub'));
+  const run = () => {
+    if (!box.isConnected || !body.clientHeight) return;
+    targets.forEach(el => el.style.removeProperty('font-size'));
+    const base = targets.map(el => parseFloat(getComputedStyle(el).fontSize) || 0);
+    let factor = 1;
+    for (let i = 0; i < 24; i += 1) {
+      const over = body.scrollHeight > body.clientHeight + 1 || body.scrollWidth > body.clientWidth + 1;
+      if (!over || factor <= 0.2) break;
+      factor *= 0.92;
+      targets.forEach((el, idx) => { if (base[idx]) el.style.setProperty('font-size', Math.max(12, base[idx] * factor).toFixed(1) + 'px', 'important'); });
+    }
+  };
+  requestAnimationFrame(run);
+  if (typeof ResizeObserver === 'function' && !box.__fitObserver) {
+    let last = 0;
+    box.__fitObserver = new ResizeObserver(() => { const w = body.clientWidth * 10000 + body.clientHeight; if (w !== last) { last = w; run(); } });
+    box.__fitObserver.observe(box);
+  }
 };
 window.hideIfirstResultPopup = function hideIfirstResultPopup(container) {
   (container || document).querySelectorAll('.ifirst-result-popup').forEach(el => el.remove());
+};
+
+/* 목요일 참가 QR 공통 정중앙 대형 팝업 (심판 접속 팝업창과 동일 디자인) */
+window.closeDojangQrModal = function closeDojangQrModal() {
+  document.getElementById('dojangQrModal')?.remove();
+  if (window.__dojangQrEscHandler) {
+    document.removeEventListener('keydown', window.__dojangQrEscHandler);
+    window.__dojangQrEscHandler = null;
+  }
+};
+window.openDojangQrModal = function openDojangQrModal(opts = {}) {
+  window.closeDojangQrModal();
+  const title = String(opts.title || '📱 휴대폰 참가 QR');
+  const subtitle = String(opts.subtitle || '스마트폰 카메라로 QR 코드를 스캔하면 바로 참가할 수 있어요.');
+  const qrSrc = String(opts.qrSrc || '');
+  const sessionCode = String(opts.sessionCode || '');
+  const extraHtml = String(opts.extraHtml || '');
+  const modal = document.createElement('div');
+  modal.id = 'dojangQrModal';
+  modal.className = 'sparring-qr-modal dojang-qr-modal';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-label', title);
+  modal.innerHTML = `
+    <div class="sparring-qr-dialog dojang-qr-dialog">
+      <div class="sparring-qr-head">
+        <div>
+          <h3>${esc(title)}</h3>
+          <p>${esc(subtitle)}</p>
+        </div>
+        <button type="button" class="sparring-qr-close" id="closeDojangQrModalBtn">✕ 닫기</button>
+      </div>
+      <div class="kick-qr" aria-label="휴대폰 참가 QR">
+        ${qrSrc ? `<img class="dojang-qr-img" src="${qrSrc}" alt="${esc(title)}" width="320" height="320">` : '<p class="dojang-qr-empty">QR 코드를 준비하고 있어요. 잠시 후 다시 눌러 주세요.</p>'}
+        ${sessionCode ? `<div class="dojang-qr-code-pill">연결 코드 <b>${esc(sessionCode)}</b></div>` : ''}
+        ${extraHtml ? `<div class="dojang-qr-extra">${extraHtml}</div>` : ''}
+      </div>
+    </div>
+  `;
+  modal.addEventListener('click', e => { if (e.target === modal) window.closeDojangQrModal(); });
+  modal.querySelector('#closeDojangQrModalBtn')?.addEventListener('click', () => window.closeDojangQrModal());
+  window.__dojangQrEscHandler = e => { if (e.key === 'Escape') { e.stopPropagation(); window.closeDojangQrModal(); } };
+  document.addEventListener('keydown', window.__dojangQrEscHandler);
+  document.body.appendChild(modal);
 };

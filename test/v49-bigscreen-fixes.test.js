@@ -43,9 +43,10 @@ test('타격 챌린지 6x3 중앙 숫자 확대와 팀별 설정 아이콘', () 
   assert.match(app, /kickIndividualOpen=true/);
 });
 
-test('파워 대결 5x2 10칸 고정', () => {
+test('파워 대결 5x2(10팀) 및 팀 수별 균형 그리드', () => {
   assert.match(pb, /slotCount = 10/);
-  assert.match(pb, /length: 10/);
+  assert.match(pb, /function teamGridDims\(/);
+  assert.match(pb, /return \{ cols: 5, rows: 2 \}/);
   assert.match(v49, /\.pb-team-grid/);
 });
 

@@ -23,8 +23,8 @@ test('스펙쌓기: 잠금 왼쪽 큰화면 버튼, 배너 먼저 고르고 고�
   const spec = read('spec-records.js');
   const actions = spec.slice(spec.indexOf('class="spec-header-actions"'), spec.indexOf('</span>', spec.indexOf('class="spec-header-actions"')));
   assert.ok(actions.indexOf('records-focus-btn') < actions.indexOf('data-spec-logout'), '큰화면 버튼이 잠금 왼쪽');
-  assert.match(spec, /data-spec-focus-view="ranking"><strong>순위표<\/strong>/);
-  assert.match(spec, /data-spec-focus-view="detail"><strong>상세 기록표<\/strong>/);
+  assert.match(spec, /data-spec-focus-view="ranking">[\s\S]*?<strong>순위표<\/strong>/);
+  assert.match(spec, /data-spec-focus-view="detail">[\s\S]*?<strong>상세 기록표<\/strong>/);
   // 큰화면 진입 시 배너 선택부터, 고르면 그 표만
   assert.match(spec, /data-spec-focus-open[\s\S]*?state\.focusView = '';/);
   const css = read('ifirst-upgrade.css');

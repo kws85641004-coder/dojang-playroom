@@ -71,11 +71,14 @@ function browserChecks() {
   // Quiz tab (prompt -> reveal photo -> next -> range filter)
   click('[data-ps-tab="quiz"]');
   check(q('.ps-quiz-big-question')?.textContent.includes('번') && !q('.ps-quiz-big-question')?.textContent.includes('동작'), 'Quiz shows the requested big 1번-style prompt');
-  const revealBtn = all('.ps-quiz-controls button')[0];
-  revealBtn.click();
+  equal(all('.ps-quiz-controls button').length, 1, 'Quiz uses a single toggle button');
+  const actionBtn = all('.ps-quiz-controls button')[0];
+  equal(actionBtn.textContent.trim(), '정답 보기', 'Quiz button starts as 정답 보기');
+  actionBtn.click();
   check(q('.ps-quiz-answer-photo img'), 'Quiz reveals answer photo');
   check(q('.ps-quiz-answer-name')?.textContent.length > 0, 'Quiz reveals action name');
-  all('.ps-quiz-controls button')[1].click();
+  equal(all('.ps-quiz-controls button')[0].textContent.trim(), '다음 문제', 'Quiz button switches to 다음 문제 after reveal');
+  all('.ps-quiz-controls button')[0].click();
   check(q('.ps-quiz-big-question'), 'Quiz next question resets reveal');
   checks.push('Quiz prompt, reveal, next and range bar work');
 
@@ -109,8 +112,12 @@ function browserChecks() {
   check(q('.ps-look-photo img'), 'Look tab displays basic action photo');
   const revealBtn2 = q('[data-ps-look-reveal]');
   check(revealBtn2, 'Look tab reveal button exists');
+  equal(revealBtn2.textContent.trim(), '정답 보기', 'Look button starts as 정답 보기');
   revealBtn2.click(); // 정답
   check(q('.ps-look-answer-display.is-revealed')?.textContent.length > 0, 'Look tab reveals action name');
+  equal(q('[data-ps-look-reveal]').textContent.trim(), '다음 문제', 'Look button switches to 다음 문제 after reveal');
+  q('[data-ps-look-reveal]').click(); // 다음 문제
+  check(!q('.ps-look-answer-display.is-revealed'), 'Look single button advances to next card');
   checks.push('Listen and Look tabs work cleanly');
 
   if (origSynth) Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: origSynth });

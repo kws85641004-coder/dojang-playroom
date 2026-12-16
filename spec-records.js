@@ -130,12 +130,29 @@
     <div class="spec-filters"><label for="specFilterName">기록 검색<input id="specFilterName" type="search" value="${escapeHtml(state.filterName)}" placeholder="이름·내용·날짜 검색" autocomplete="off"></label><label for="specFilterKind">분류<select id="specFilterKind"><option value="">전체</option>${KINDS.map(kind => `<option value="${kind}" ${state.filterKind === kind ? 'selected' : ''}>${kind}</option>`).join('')}</select></label></div>
     <p class="spec-list-count" data-spec-detail-count role="status"></p><div class="spec-student-list" data-spec-student-list></div>
     <button class="spec-detail-more" type="button" data-spec-more-names hidden>아이 더 보기</button></section>`;
+  const rankGridDims = count => {
+    const n = Math.max(1, Number(count) || 1);
+    if (n <= 4) return { cols: n, rows: 1 };
+    if (n <= 10) return { cols: Math.ceil(n / 2), rows: 2 };
+    if (n <= 18) return { cols: Math.ceil(n / 3), rows: 3 };
+    if (n <= 28) return { cols: Math.ceil(n / 4), rows: 4 };
+    if (n <= 45) return { cols: Math.ceil(n / 5), rows: 5 };
+    const cols = Math.ceil(Math.sqrt(n * 1.85));
+    return { cols, rows: Math.ceil(n / cols) };
+  };
   const updateRanking = ranking => {
     const shown = ranking.filter(item => item.count >= state.rankMin);
     state.root.querySelector('[data-spec-ranking-count]').textContent = `${state.rankMin}개 이상 · ${shown.length}명`;
-    state.root.querySelector('[data-spec-ranking-list]').innerHTML = shown.length ? shown.map(item => {
+    const listEl = state.root.querySelector('[data-spec-ranking-list]');
+    const dims = rankGridDims(shown.length);
+    listEl.style.setProperty('--spec-cols', String(dims.cols));
+    listEl.style.setProperty('--spec-rows', String(dims.rows));
+    listEl.dataset.rankCount = String(shown.length);
+    listEl.classList.toggle('is-dense', shown.length > 18);
+    listEl.classList.toggle('is-ultra-dense', shown.length > 35);
+    listEl.innerHTML = shown.length ? shown.map(item => {
       const shownName = displayStudentName(item.name);
-      return `<li value="${item.rank}" class="${item.medal ? `spec-rank-${item.medal}` : ''}"><button type="button" data-spec-rank-name="${escapeHtml(item.name)}" aria-label="${escapeHtml(shownName)}, ${item.rank}등, 스티커 ${item.count}개, 상세기록 보기"><span class="spec-rank-number" aria-hidden="true">${item.rank}등</span><b>${escapeHtml(shownName)}</b><strong>${item.count}<small>개</small></strong></button></li>`;
+      return `<li value="${item.rank}" class="${item.medal ? `spec-rank-${item.medal}` : ''}"><button type="button" data-spec-rank-name="${escapeHtml(item.name)}" aria-label="${escapeHtml(shownName)}, ${item.rank}등, 스티커 ${item.count}개, 상세기록 보기"><span class="spec-rank-number spec-rank-count-badge">${item.count}개</span><b>${escapeHtml(shownName)}</b></button></li>`;
     }).join('') : '<li class="spec-row-empty">기준을 충족한 아이가 아직 없어요.</li>';
   };
   const detailRows = byName => {
@@ -242,8 +259,20 @@
     const studentOptions = names.map(name => `<option value="${escapeHtml(name)}" ${draft.studentName === name ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('');
     frame(`${heading('', `<span class="spec-header-actions"><button type="button" class="records-focus-btn" data-spec-focus-open data-sf-open="#app .spec-shell" data-suppress-game-speech aria-label="스펙쌓기 큰화면으로 보기">⛶ 큰화면</button><button type="button" data-spec-logout class="spec-logout" ${state.saving ? 'disabled' : ''}>잠금</button></span>`)}
       <div class="spec-focus-chooser" role="group" aria-label="큰화면으로 볼 표 고르기">
-        <button type="button" data-spec-focus-view="ranking"><strong>순위표</strong><span>스티커 순위를 크게 봐요</span></button>
-        <button type="button" data-spec-focus-view="detail"><strong>상세 기록표</strong><span>아이별 기록을 크게 봐요</span></button>
+        <button type="button" class="spec-chooser-card is-ranking" data-spec-focus-view="ranking">
+          <span class="spec-chooser-badge">🏆 TOP RANKING</span>
+          <span class="spec-chooser-icon" aria-hidden="true">🏆</span>
+          <strong>순위표</strong>
+          <span>스티커 순위를 한눈에 크게 봐요</span>
+          <em class="spec-chooser-cta">순위표 열기 →</em>
+        </button>
+        <button type="button" class="spec-chooser-card is-detail" data-spec-focus-view="detail">
+          <span class="spec-chooser-badge">⭐ FULL LOG</span>
+          <span class="spec-chooser-icon" aria-hidden="true">📋</span>
+          <strong>상세 기록표</strong>
+          <span>아이별 스티커 기록을 자세히 봐요</span>
+          <em class="spec-chooser-cta">상세 기록표 열기 →</em>
+        </button>
       </div>
       <button type="button" class="spec-focus-back" data-spec-focus-view="">← 표 고르기로</button>
       <div class="spec-layout">${rankMarkup()}${detailMarkup()}<form class="spec-form spec-panel" data-spec-form aria-labelledby="specFormHeading">

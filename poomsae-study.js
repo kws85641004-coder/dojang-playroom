@@ -503,19 +503,21 @@
       stage.append(card);
 
       const controls = node('div', 'ps-quiz-controls');
-      const revealBtn = button('정답 보기', state.quizRevealed ? 'ps-quiz-btn' : 'ps-primary ps-quiz-btn', () => {
+      /* 하단 단일 버튼: 문제 화면에서는 '정답 보기', 정답 공개 후에는 같은 버튼이 '다음 문제'로 바뀐다. */
+      const actionBtn = button(state.quizRevealed ? '다음 문제' : '정답 보기', 'ps-primary ps-quiz-btn ps-quiz-action-btn', () => {
+        if (state.quizRevealed) {
+          pickQuizItem();
+          render();
+          return;
+        }
         state.quizRevealed = true;
         global.playGameSound?.('diceWin');
         render();
         const c = root.querySelector('.ps-quiz-card');
         if (c) { c.classList.add('is-reveal-pop'); global.triggerGameFx?.('confetti', c); }
       });
-      revealBtn.disabled = state.quizRevealed;
-      const nextBtn = button('다음 문제', state.quizRevealed ? 'ps-primary ps-quiz-btn' : 'ps-quiz-btn', () => {
-        pickQuizItem();
-        render();
-      });
-      controls.append(revealBtn, nextBtn);
+      actionBtn.dataset.psQuizAction = state.quizRevealed ? 'next' : 'reveal';
+      controls.append(actionBtn);
       stage.append(controls);
 
       stage.append(renderRangeBar(state.quizRange, () => {
@@ -549,17 +551,14 @@
         const cfg = global.dojangAudioSettings?.get?.() || { speechVolume: 100, speechRate: 1, voiceURI: '' };
         const rate = Number(cfg.speechRate) || 1;
         const u = new Utterance(spokenText);
-        u.lang = 'ko-KR';
-        u.rate = rate;
-        u.pitch = 1.05;
-        u.volume = Math.max(0, Math.min(1, (Number(cfg.speechVolume ?? 100)) / 100));
-        const voices = synth.getVoices().filter(v => /^ko(?:[-_]|$)/i.test(v.lang || ''));
-        const voice = (cfg.voiceURI ? voices.find(v => v.voiceURI === cfg.voiceURI) : null)
-          || voices.find(v => v.default && v.localService)
-          || voices.find(v => v.localService)
-          || voices.find(v => v.default)
-          || null;
-        if (voice) u.voice = voice;
+        if (global.dojangAudioSettings?.configureUtterance) {
+          global.dojangAudioSettings.configureUtterance(u);
+        } else {
+          u.lang = 'ko-KR';
+          u.rate = rate;
+          u.pitch = 1.0;
+          u.volume = Math.max(0, Math.min(1, (Number(cfg.speechVolume ?? 100)) / 100));
+        }
         activeUtterance = u;
         u.onend = finish;
         u.onerror = finish;
@@ -780,7 +779,10 @@
         display.textContent = state.lookRevealed && state.lookCard ? text(state.lookCard.label) : '';
         display.classList.toggle('is-revealed', !!(state.lookRevealed && state.lookCard));
       }
-      if (revealBtn) revealBtn.disabled = !!state.lookRevealed;
+      if (revealBtn) {
+        revealBtn.disabled = false;
+        revealBtn.textContent = state.lookRevealed ? '다음 문제' : '정답 보기';
+      }
     }
 
     function scheduleLookAuto() {
@@ -850,12 +852,13 @@
       photoWrap.append(answerBox);
       stage.append(photoWrap);
 
-      // 컴팩트 하단 조작 바: [이전] [정답] [다음] [자동 넘기기] [2~6초]
+      // 컴팩트 하단 조작 바: [이전] [정답 보기/다음 문제 단일 버튼] [자동 넘기기] [2~6초]
       const bar = node('div', 'ps-look-bar');
       const prevBtn = button('이전', 'ps-look-btn', () => prevLookCard());
       prevBtn.disabled = state.lookIndex <= 0;
-      const revealBtn = button('정답', 'ps-primary ps-look-btn', () => {
-        if (state.lookRevealed) return;
+      /* 하단 단일 버튼: 정답 공개 전에는 '정답 보기', 공개 후에는 같은 버튼이 '다음 문제'로 바뀐다. */
+      const revealBtn = button(state.lookRevealed ? '다음 문제' : '정답 보기', 'ps-primary ps-look-btn ps-look-action-btn', () => {
+        if (state.lookRevealed) { advanceLookCard(false); return; }
         state.lookRevealed = true;
         paintLookAnswer();
         if (state.lookAuto) {
@@ -864,8 +867,6 @@
         }
       });
       revealBtn.dataset.psLookReveal = '';
-
-      const nextBtn = button('다음', 'ps-look-btn', () => advanceLookCard(false));
 
       const autoBtn = button(state.lookAuto ? '자동 넘기기: 켜짐' : '자동 넘기기: 꺼짐', 'ps-look-auto-btn', () => {
         state.lookAuto = !state.lookAuto;
@@ -889,7 +890,7 @@
         if (state.lookAuto) scheduleLookAuto();
       });
 
-      bar.append(prevBtn, revealBtn, nextBtn, autoBtn, secSelect);
+      bar.append(prevBtn, revealBtn, autoBtn, secSelect);
       stage.append(bar);
       body.append(stage);
       paintLookAnswer();

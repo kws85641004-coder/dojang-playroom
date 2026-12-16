@@ -162,7 +162,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
     await threshold(page, 5);
     const ranks = await rankItems(page);
     assert.equal(ranks.length, 7, 'Minimum five stickers includes all seven, not five people');
-    assert.deepEqual(await page.locator('.spec-rank-number').allTextContents(), ['1등', '1등', '1등', '1등', '1등', '1등', '2등']);
+    assert.deepEqual(await page.locator('.spec-rank-number').allTextContents(), ['6개', '6개', '6개', '6개', '6개', '6개', '5개']);
     assert.equal(await page.locator('.spec-rank-gold').count(), 6, 'All members of tied highest count receive gold');
     assert.equal(await page.locator('.spec-rank-silver').count(), 1, 'Next distinct count receives silver');
     assert.equal(await page.locator('.spec-rank-bronze').count(), 0);

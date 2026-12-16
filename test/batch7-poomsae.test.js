@@ -209,13 +209,16 @@ test('batch7: quiz ordinals change to 번 while form ranges, reveal, linked answ
       assert.match(question, /^태극 1장 \d+번$/);
       const index = Number(question.match(/(\d+)번$/)[1]) - 1;
       const cards = actionGroups(h.data.sets.find(s => s.id === 'taegeuk-1'))[index];
+      assert.equal(h.all('.ps-quiz-controls button').length, 1);
+      assert.equal(h.all('.ps-quiz-controls button')[0].textContent, '정답 보기');
       h.all('.ps-quiz-controls button')[0].click();
       assert.equal(h.q('.ps-quiz-small-question').textContent, question);
       assert.equal(h.q('.ps-quiz-answer-name').textContent, combined(cards, 'label'));
       assert.equal(h.q('.ps-quiz-answer-stance')?.textContent || '', combined(cards, 'stance'));
       assert.deepEqual(h.all('.ps-quiz-answer-photo img').map(img => new URL(img.src).pathname), Array.from(cards, c => c.image));
       sawLinked ||= cards.length > 1;
-      h.all('.ps-quiz-controls button')[1].click();
+      assert.equal(h.all('.ps-quiz-controls button')[0].textContent, '다음 문제');
+      h.all('.ps-quiz-controls button')[0].click();
       assert.notEqual(h.q('.ps-quiz-big-question').textContent, question, 'no immediately repeated question');
     }
     assert.ok(sawLinked, 'linked answers exercised');
