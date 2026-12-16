@@ -11245,7 +11245,7 @@ html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] [data-sf-wave1=
 
 /* [장비실] 3. 추첨 · 조편성 */
 html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] [data-sf-wave1="random"][data-dojang-focus-host="true"] #randomNameResult {
-  font-size: 240px !important;
+  font-size: 264px !important;
   line-height: 0.96 !important;
 }
 html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] [data-sf-wave1="random"][data-dojang-focus-host="true"] .ifirst-result-popup.is-random .ifirst-popup-title {
@@ -11353,17 +11353,17 @@ html body.ifirst-fixed-1610.dojang-focus-mode #app .ms-shuttle[data-dojang-focus
   line-height: 0.92 !important;
 }
 
-/* [월요일] 3. 운동 룰렛 (720px 고정 무대 안 완벽 맞춤 490px 원판) */
+/* [월요일] 3. 운동 룰렛 (720px 고정 무대 안 완벽 맞춤 520px 원판) */
 html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] [data-sf-wave1="wheel"][data-dojang-focus-host="true"] .mw-stage,
 html body.ifirst-fixed-1610.dojang-focus-mode #app .mw-root[data-dojang-focus-host="true"] .mw-stage {
-  width: 490px !important;
-  max-width: 490px !important;
-  max-height: 490px !important;
+  width: 520px !important;
+  max-width: 520px !important;
+  max-height: 520px !important;
 }
 html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] [data-sf-wave1="wheel"][data-dojang-focus-host="true"] .mw-wheel,
 html body.ifirst-fixed-1610.dojang-focus-mode #app .mw-root[data-dojang-focus-host="true"] .mw-wheel {
-  width: 490px !important;
-  max-width: 490px !important;
+  width: 520px !important;
+  max-width: 520px !important;
   max-height: 490px !important;
   height: auto !important;
 }
