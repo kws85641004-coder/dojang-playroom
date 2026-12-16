@@ -1,363 +1,543 @@
-/* =========================================================
-   아이퍼스트 플레이룸 — 새 스케치북 공통 엔진 (sb-core.js)
-   - 제1 원칙: 1280×800 전 기기 동일 고정 무대 + TV 안전 여백(93%)
-   - 제3 원칙: 진입 흐름(홈 → 팝업 → 세팅 → 큰화면 → 결과 팝업)
-   - 제5 원칙: Web Audio API 믹싱 사운드 (유튜브 뮤직 등 외부 소리 보호)
-   - 제6·8 원칙: 텍스트/요소 자동 맞춤
-   - 제7 원칙: WakeLock 화면 꺼짐 방지
-   ========================================================= */
-(() => {
-  'use strict';
+/* ============================================================================
+ * 아이퍼스트 플레이룸 — 새 스케치북 공통 엔진 (sb-core.js)
+ * 기준: RULES.md (v83 / 20261216-sb2)
+ * 역할:
+ *  - ?new=1 활성화 가드 (기존 '/' 라이브 및 학생 QR '/join' 경로 100% 보존)
+ *  - 제1 원칙: 전 기기 동일 1280 x 800 고정 무대 + TV 안전 여백(93%)
+ *  - 제5 원칙: Web Audio API 믹싱 전용 사운드 엔진 (외부 음악 보호 + 500% 리미터)
+ *  - 제6·8 원칙: 상한 제한 없는 자동 글자 크기 맞춤(fitTextInBox) + 메모이제이션
+ *  - 제7 원칙: WakeLock 화면 꺼짐 방지 + 설정 localStorage 자동 저장
+ * ========================================================================== */
+(function () {
+  "use strict";
 
-  const STAGE_W = 1280;
-  const STAGE_H = 800;
-  const SAFE_FACTOR = 0.93;
-  const TV_SAFE_KEY = 'sb_tv_safe_v1';
-  const SOUND_KEY = 'sb_sound_v1';
+  var VERSION = "20261216-sb2";
+  var STAGE_W = 1280;
+  var STAGE_H = 800;
+  var PREF_KEY = "ifirst_sb_prefs_v2";
 
-  // ?new=1 이면 새 스케치북 진입, ?new=0 이면 기존 라이브 유지
-  function isSketchbookRequested() {
-    const qs = new URLSearchParams(location.search);
-    const param = qs.get('new');
-    if (param === '1') {
-      try { localStorage.setItem('sb_mode_v1', '1'); } catch (_) {}
+  function isStudentQrRoute() {
+    var path = (window.location.pathname || "").toLowerCase();
+    var params = new URLSearchParams(window.location.search || "");
+    if (
+      path.indexOf("/join") === 0 ||
+      path.indexOf("/phone") === 0 ||
+      path.indexOf("/kiosk") === 0
+    ) {
       return true;
     }
-    if (param === '0') {
-      try { localStorage.removeItem('sb_mode_v1'); } catch (_) {}
-      return false;
+    if (
+      params.has("join") ||
+      params.has("code") ||
+      params.get("role") === "phone" ||
+      params.get("phone") === "1" ||
+      params.get("mode") === "phone"
+    ) {
+      return true;
     }
-    try { return localStorage.getItem('sb_mode_v1') === '1'; } catch (_) { return false; }
+    return false;
   }
 
-  // 제9 원칙: 학생 QR 참여 경로(/join)에서는 사범님 웹앱(새 스케치북) 본체 진입 차단
-  function isStudentJoinRoute() {
-    const qs = new URLSearchParams(location.search);
-    return location.pathname === '/join' || qs.has('poomsaeJudge') || qs.has('code');
+  function shouldActivate() {
+    if (isStudentQrRoute()) return false;
+    var params = new URLSearchParams(window.location.search || "");
+    return params.get("new") === "1";
   }
 
-  if (!isSketchbookRequested() || isStudentJoinRoute()) {
-    // 기존 라이브 모드일 때도 설정 등에서 새 스케치북으로 건너갈 수 있는 전역 헬퍼만 노출
-    window.SB_OpenNewSketchbook = () => {
-      try { localStorage.setItem('sb_mode_v1', '1'); } catch (_) {}
-      const url = new URL(location.href);
-      url.searchParams.set('new', '1');
-      location.href = url.toString();
-    };
-    return;
+  var DEFAULT_PREFS = {
+    tvSafe: false,
+    soundEnabled: true,
+    sfxVolume: 100,
+    dynamicTts: false,
+    wakeLockEnabled: true
+  };
+
+  function loadPrefs() {
+    try {
+      var raw = window.localStorage.getItem(PREF_KEY);
+      if (!raw) return Object.assign({}, DEFAULT_PREFS);
+      var parsed = JSON.parse(raw);
+      return Object.assign({}, DEFAULT_PREFS, parsed || {});
+    } catch (_e) {
+      return Object.assign({}, DEFAULT_PREFS);
+    }
   }
 
-  // 제1 원칙: viewport 통일 (브라우저 이중 확대/자동 글자 확대 차단)
-  const vp = document.querySelector('meta[name="viewport"]');
-  if (vp) vp.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
+  function savePrefs(prefs) {
+    try {
+      window.localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
+    } catch (_e) {
+      // ignore storage quota errors
+    }
+  }
 
-  document.documentElement.classList.add('sb-active');
-  document.body.classList.add('sb-active');
+  /* --------------------------------------------------------------------------
+   * 제5 원칙: Web Audio API 전용 믹싱 엔진 (SB_Audio)
+   * ------------------------------------------------------------------------ */
+  var SB_Audio = (function () {
+    var ctx = null;
+    var masterGain = null;
+    var limiter = null;
+    var voiceBuffers = Object.create(null);
 
-  // 제5 원칙: 외부 오디오(유튜브 뮤직 등)를 끊지 않는 Web Audio 효과음 엔진
-  const SB_Audio = (() => {
-    let ctx = null;
-    function getCtx() {
+    function ensureContext() {
+      var AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
       if (!ctx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) ctx = new AC();
+        ctx = new AudioCtx();
+        masterGain = ctx.createGain();
+        limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.setValueAtTime(-4, ctx.currentTime);
+        limiter.knee.setValueAtTime(12, ctx.currentTime);
+        limiter.ratio.setValueAtTime(12, ctx.currentTime);
+        limiter.attack.setValueAtTime(0.003, ctx.currentTime);
+        limiter.release.setValueAtTime(0.15, ctx.currentTime);
+        masterGain.connect(limiter);
+        limiter.connect(ctx.destination);
       }
-      if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+      if (ctx.state === "suspended") {
+        ctx.resume().catch(function () {});
+      }
       return ctx;
     }
-    function isEnabled() {
-      try { return localStorage.getItem(SOUND_KEY) !== 'off'; } catch (_) { return true; }
+
+    function getGainValue() {
+      var p = SB_Core.prefs;
+      if (!p.soundEnabled) return 0;
+      var pct = Math.max(0, Math.min(500, Number(p.sfxVolume) || 0));
+      return (pct / 100) * 0.45;
     }
-    function setEnabled(on) {
-      try { localStorage.setItem(SOUND_KEY, on ? 'on' : 'off'); } catch (_) {}
-    }
-    function tone(freq = 880, dur = 0.14, type = 'sine', gainVal = 0.18) {
-      if (!isEnabled()) return;
-      const c = getCtx();
-      if (!c) return;
-      const now = c.currentTime;
-      const osc = c.createOscillator();
-      const g = c.createGain();
-      osc.type = type;
+
+    function tone(freq, duration, type, delay, gainScale) {
+      var audio = ensureContext();
+      if (!audio) return;
+      var vol = getGainValue() * (gainScale == null ? 1 : gainScale);
+      if (vol <= 0) return;
+
+      var now = audio.currentTime + (delay || 0);
+      var osc = audio.createOscillator();
+      var g = audio.createGain();
+
+      osc.type = type || "triangle";
       osc.frequency.setValueAtTime(freq, now);
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.exponentialRampToValueAtTime(gainVal, now + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.001, vol), now + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
       osc.connect(g);
-      g.connect(c.destination);
+      g.connect(masterGain);
+
       osc.start(now);
-      osc.stop(now + dur + 0.02);
+      osc.stop(now + duration + 0.02);
     }
-    function endChime() {
-      tone(660, 0.16, 'triangle', 0.22);
-      setTimeout(() => tone(880, 0.16, 'triangle', 0.22), 160);
-      setTimeout(() => tone(1174, 0.34, 'triangle', 0.26), 320);
+
+    function playClick() {
+      tone(640, 0.055, "sine", 0, 0.45);
     }
-    return { isEnabled, setEnabled, tone, endChime };
+
+    function playTick() {
+      tone(880, 0.08, "triangle", 0, 0.8);
+    }
+
+    function playCountdown(num) {
+      var freq = num === 1 ? 1046.5 : num === 2 ? 932.3 : 830.6;
+      tone(freq, 0.14, "triangle", 0, 1.0);
+    }
+
+    function playStart() {
+      tone(784, 0.12, "triangle", 0, 0.95);
+      tone(1174.66, 0.24, "triangle", 0.11, 1.15);
+    }
+
+    function playFinish() {
+      tone(880, 0.16, "sawtooth", 0, 0.85);
+      tone(1108.73, 0.16, "sawtooth", 0.14, 0.9);
+      tone(1318.51, 0.38, "triangle", 0.28, 1.2);
+      tone(1760, 0.42, "sine", 0.32, 0.8);
+    }
+
+    function loadVoiceBuffer(key, url) {
+      var audio = ensureContext();
+      if (!audio || !key || !url) return Promise.resolve(false);
+      return fetch(url)
+        .then(function (res) {
+          if (!res.ok) throw new Error("fetch_failed");
+          return res.arrayBuffer();
+        })
+        .then(function (arr) {
+          return audio.decodeAudioData(arr);
+        })
+        .then(function (decoded) {
+          voiceBuffers[key] = decoded;
+          return true;
+        })
+        .catch(function () {
+          return false;
+        });
+    }
+
+    function playVoiceCue(key) {
+      var audio = ensureContext();
+      if (!audio || !voiceBuffers[key]) return false;
+      var vol = getGainValue();
+      if (vol <= 0) return false;
+      var src = audio.createBufferSource();
+      var g = audio.createGain();
+      src.buffer = voiceBuffers[key];
+      g.gain.setValueAtTime(vol * 1.4, audio.currentTime);
+      src.connect(g);
+      g.connect(masterGain);
+      src.start(0);
+      return true;
+    }
+
+    function speakDynamic(text) {
+      if (!SB_Core.prefs.soundEnabled || !SB_Core.prefs.dynamicTts) return;
+      if (!text || !("speechSynthesis" in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        var utter = new SpeechSynthesisUtterance(String(text));
+        utter.lang = "ko-KR";
+        utter.rate = 1.05;
+        window.speechSynthesis.speak(utter);
+      } catch (_e) {
+        // ignore TTS errors
+      }
+    }
+
+    return {
+      unlock: ensureContext,
+      playClick: playClick,
+      playTick: playTick,
+      playCountdown: playCountdown,
+      playStart: playStart,
+      playFinish: playFinish,
+      loadVoiceBuffer: loadVoiceBuffer,
+      playVoiceCue: playVoiceCue,
+      speakDynamic: speakDynamic
+    };
   })();
 
-  // 제7 원칙: 큰화면 진행 중 화면 꺼짐 방지 (WakeLock)
-  let wakeLock = null;
-  async function requestWake() {
-    try {
-      if ('wakeLock' in navigator && !wakeLock) {
-        wakeLock = await navigator.wakeLock.request('screen');
-        wakeLock.addEventListener('release', () => { wakeLock = null; });
-      }
-    } catch (_) {}
-  }
-  async function releaseWake() {
-    try {
-      if (wakeLock) { await wakeLock.release(); wakeLock = null; }
-    } catch (_) {}
+  /* --------------------------------------------------------------------------
+   * 제7 원칙 1번: WakeLock 화면 꺼짐 방지
+   * ------------------------------------------------------------------------ */
+  var wakeSentinel = null;
+  var wakeWanted = false;
+
+  function acquireWakeLock() {
+    wakeWanted = true;
+    if (!SB_Core.prefs.wakeLockEnabled) return;
+    if (!navigator.wakeLock || !navigator.wakeLock.request) return;
+    if (wakeSentinel && !wakeSentinel.released) return;
+    navigator.wakeLock
+      .request("screen")
+      .then(function (sentinel) {
+        wakeSentinel = sentinel;
+        sentinel.addEventListener("release", function () {
+          wakeSentinel = null;
+        });
+      })
+      .catch(function () {
+        // ignore unsupported/background errors
+      });
   }
 
-  function getTvSafe() {
-    try { return localStorage.getItem(TV_SAFE_KEY) === 'on'; } catch (_) { return false; }
-  }
-  function setTvSafe(on) {
-    try { localStorage.setItem(TV_SAFE_KEY, on ? 'on' : 'off'); } catch (_) {}
-    applyStageScale();
-  }
-
-  // 제1 원칙: 전 기기 1280×800 동일 비율 스케일링
-  function applyStageScale() {
-    const vv = window.visualViewport;
-    const vw = Math.min(window.innerWidth || STAGE_W, (vv && vv.width > 0) ? vv.width : Infinity);
-    const vh = Math.min(window.innerHeight || STAGE_H, (vv && vv.height > 0) ? vv.height : Infinity);
-    const factor = getTvSafe() ? SAFE_FACTOR : 1;
-    const scale = Math.max(0.2, Math.min(vw / STAGE_W, vh / STAGE_H) * factor);
-    document.documentElement.style.setProperty('--sb-scale', scale.toFixed(4));
+  function releaseWakeLock() {
+    wakeWanted = false;
+    if (wakeSentinel) {
+      var s = wakeSentinel;
+      wakeSentinel = null;
+      s.release().catch(function () {});
+    }
   }
 
-  // 제6 원칙: 지정 영역을 넘치지 않도록 요소 폰트 크기 자동 맞춤
-  function fitElementInBox(el, container, minPx = 28, maxPx = 260) {
-    if (!el || !container) return;
-    const availW = container.clientWidth - 24;
-    const availH = container.clientHeight - 16;
-    if (availW <= 0 || availH <= 0) return;
-    el.style.fontSize = `${maxPx}px`;
-    let lo = minPx, hi = maxPx, best = minPx;
-    while (lo <= hi) {
-      const mid = Math.floor((lo + hi) / 2);
-      el.style.fontSize = `${mid}px`;
-      if (el.scrollWidth <= availW && el.scrollHeight <= availH) {
+  /* --------------------------------------------------------------------------
+   * 제6·8 원칙: 상한 제한 없는 자동 글자 맞춤 (fitTextInBox) + 메모이제이션
+   * - 300px 같은 인위적 상한 없음 (사방 가용 여백 최대 채움)
+   * - 단어 끊어짐 0% (keep-all), 띄어쓰기 없는 긴 단어는 폭에 맞춰 자동 축소
+   * - 글자 형태/박스 크기가 바뀔 때만 1회 계산 (0.1초/1초 틱마다 DOM 재계산 방지)
+   * ------------------------------------------------------------------------ */
+  function fitTextInBox(el, box, opts) {
+    if (!el || !box) return;
+    opts = opts || {};
+
+    var style = window.getComputedStyle(box);
+    var padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+    var padY = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+    var availW = Math.floor(box.clientWidth - padX);
+    var availH = Math.floor(box.clientHeight - padY);
+    if (availW <= 20 || availH <= 20) return;
+
+    var text = (el.textContent || "").trim();
+    var isNumeric = opts.numericOnly != null
+      ? !!opts.numericOnly
+      : /^[0-9:.\-+/?!%\s]+$/.test(text);
+    var singleLine = !!(opts.singleLine || isNumeric);
+
+    var shapeKey = isNumeric ? "N:" + text.length : "T:" + text;
+    var memoKey = shapeKey + "@" + availW + "x" + availH + ":" + (singleLine ? "1" : "M");
+    if (!opts.force && el.dataset.sbFitKey === memoKey) {
+      return;
+    }
+
+    var minSize = opts.minSize || 24;
+    var maxSize = opts.maxSize || Math.min(720, Math.floor(availH * (isNumeric ? 1.06 : 0.94)));
+    if (maxSize < minSize) maxSize = minSize;
+
+    el.style.whiteSpace = singleLine ? "nowrap" : "normal";
+    el.style.maxWidth = singleLine ? "none" : availW + "px";
+    el.style.wordBreak = "keep-all";
+    el.style.overflowWrap = "normal";
+
+    var low = minSize;
+    var high = maxSize;
+    var best = minSize;
+
+    for (var i = 0; i < 11 && low <= high; i++) {
+      var mid = Math.floor((low + high) / 2);
+      el.style.fontSize = mid + "px";
+
+      var fitsW = Math.max(el.scrollWidth, el.offsetWidth) <= availW + 1;
+      var fitsH = Math.max(el.scrollHeight, el.offsetHeight) <= availH + 1;
+      if (fitsW && fitsH) {
         best = mid;
-        lo = mid + 1;
+        low = mid + 1;
       } else {
-        hi = mid - 1;
+        high = mid - 1;
       }
     }
-    el.style.fontSize = `${best}px`;
+
+    el.style.fontSize = best + "px";
+    el.dataset.sbFitKey = memoKey;
   }
 
-  // DOM 뼈대 생성 (제2 원칙 + 제3 원칙)
-  const root = document.createElement('div');
-  root.id = 'sbStage';
-  root.innerHTML = `
-    <div class="sb-shell">
-      <header class="sb-topbar">
-        <div class="sb-brand">
-          <img class="sb-brand-icon" src="/assets/install/icon-192.png" alt="아이퍼스트 플레이룸">
-          <span class="sb-brand-name">아이퍼스트 플레이룸</span>
-        </div>
-        <div class="sb-topbar-actions">
-          <button type="button" class="sb-btn" id="sbSoundBtn">🔊 소리 켜짐</button>
-          <button type="button" class="sb-btn" id="sbTvSafeBtn">📺 TV 안전여백: 꺼짐</button>
-          <button type="button" class="sb-btn" id="sbSettingsBtn">⚙️ 설정</button>
-        </div>
-      </header>
-      <main class="sb-center" id="sbCenter"></main>
-    </div>
-
-    <div class="sb-modal-backdrop" id="sbPopupBackdrop" hidden>
-      <div class="sb-modal" role="dialog" aria-modal="true">
-        <div class="sb-modal-head">
-          <h2 class="sb-modal-title" id="sbPopupTitle"></h2>
-          <button type="button" class="sb-btn" id="sbPopupCloseBtn">닫기</button>
-        </div>
-        <div class="sb-modal-body" id="sbPopupBody"></div>
-      </div>
-    </div>
-
-    <section class="sb-big-overlay" id="sbBigOverlay" hidden>
-      <header class="sb-big-top">
-        <div class="sb-big-top-left" id="sbBigTopLeft"></div>
-        <div class="sb-big-top-center" id="sbBigTopCenter"></div>
-        <div class="sb-big-top-right">
-          <button type="button" class="sb-btn" id="sbBigExitBtn">나가기</button>
-        </div>
-      </header>
-      <div class="sb-big-main" id="sbBigMain"></div>
-      <footer class="sb-big-bottom" id="sbBigBottom"></footer>
-    </section>
-
-    <section class="sb-result-overlay" id="sbResultOverlay" hidden>
-      <div class="sb-result-main" id="sbResultMain"></div>
-      <footer class="sb-result-bottom">
-        <button type="button" class="sb-btn sb-btn-primary" id="sbResultRetryBtn">다시</button>
-        <button type="button" class="sb-btn" id="sbResultExitBtn">나가기</button>
-      </footer>
-    </section>
-  `;
-  document.body.appendChild(root);
-
-  const els = {
-    center: document.getElementById('sbCenter'),
-    soundBtn: document.getElementById('sbSoundBtn'),
-    tvSafeBtn: document.getElementById('sbTvSafeBtn'),
-    settingsBtn: document.getElementById('sbSettingsBtn'),
-    popupBackdrop: document.getElementById('sbPopupBackdrop'),
-    popupTitle: document.getElementById('sbPopupTitle'),
-    popupBody: document.getElementById('sbPopupBody'),
-    popupCloseBtn: document.getElementById('sbPopupCloseBtn'),
-    bigOverlay: document.getElementById('sbBigOverlay'),
-    bigTopLeft: document.getElementById('sbBigTopLeft'),
-    bigTopCenter: document.getElementById('sbBigTopCenter'),
-    bigExitBtn: document.getElementById('sbBigExitBtn'),
-    bigMain: document.getElementById('sbBigMain'),
-    bigBottom: document.getElementById('sbBigBottom'),
-    resultOverlay: document.getElementById('sbResultOverlay'),
-    resultMain: document.getElementById('sbResultMain'),
-    resultRetryBtn: document.getElementById('sbResultRetryBtn'),
-    resultExitBtn: document.getElementById('sbResultExitBtn')
-  };
-
-  function syncTopbarButtons() {
-    const soundOn = SB_Audio.isEnabled();
-    els.soundBtn.textContent = soundOn ? '🔊 소리 켜짐' : '🔇 소리 꺼짐';
-    els.soundBtn.setAttribute('aria-pressed', String(soundOn));
-    const safeOn = getTvSafe();
-    els.tvSafeBtn.textContent = safeOn ? '📺 TV 안전여백: 켜짐' : '📺 TV 안전여백: 꺼짐';
-    els.tvSafeBtn.setAttribute('aria-pressed', String(safeOn));
-  }
-
-  let activeBigCleanup = null;
-  let activeRetryHandler = null;
-
-  function openPopup(title, renderFn) {
-    els.popupTitle.textContent = title;
-    els.popupBody.innerHTML = '';
-    renderFn(els.popupBody);
-    els.popupBackdrop.hidden = false;
-  }
-
-  function closePopup() {
-    els.popupBackdrop.hidden = true;
-    els.popupBody.innerHTML = '';
-  }
-
-  function openBigScreen({ topLeft = '', topCenter = '', renderMain, renderBottom, onExit, onRetry }) {
-    els.bigTopLeft.textContent = topLeft;
-    els.bigTopCenter.textContent = topCenter;
-    els.bigMain.innerHTML = '';
-    els.bigBottom.innerHTML = '';
-    activeBigCleanup = onExit || null;
-    activeRetryHandler = onRetry || null;
-    renderMain(els.bigMain);
-    renderBottom(els.bigBottom);
-    els.bigOverlay.hidden = false;
-    requestWake();
-  }
-
-  function closeBigScreen() {
-    if (typeof activeBigCleanup === 'function') {
-      try { activeBigCleanup(); } catch (_) {}
+  /* --------------------------------------------------------------------------
+   * 제1 원칙: 1280 x 800 스케일 계산 (visualViewport 반영)
+   * ------------------------------------------------------------------------ */
+  function updateStageScale() {
+    var vp = document.getElementById("sb-viewport");
+    if (!vp) return;
+    var vv = window.visualViewport;
+    var vw = vv ? vv.width : window.innerWidth;
+    var vh = vv ? vv.height : window.innerHeight;
+    var ratio = Math.min(vw / STAGE_W, vh / STAGE_H);
+    if (SB_Core.prefs.tvSafe) {
+      ratio *= 0.93;
     }
-    activeBigCleanup = null;
-    els.resultOverlay.hidden = true;
-    els.bigOverlay.hidden = true;
-    els.bigMain.innerHTML = '';
-    els.bigBottom.innerHTML = '';
-    releaseWake();
+    var safeRatio = Math.max(0.15, Math.round(ratio * 10000) / 10000);
+    vp.style.setProperty("--sb-scale", String(safeRatio));
   }
 
-  function showResultPopup(renderMainFn) {
-    els.resultMain.innerHTML = '';
-    renderMainFn(els.resultMain);
-    els.resultOverlay.hidden = false;
+  /* --------------------------------------------------------------------------
+   * 공통 UI 헬퍼: 토스트 & 설정 모달
+   * ------------------------------------------------------------------------ */
+  var toastTimer = null;
+  function showToast(msg) {
+    var stage = document.getElementById("sb-stage");
+    if (!stage) return;
+    var el = stage.querySelector(".sb-toast");
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "sb-toast";
+      stage.appendChild(el);
+    }
+    el.textContent = msg;
+    el.classList.remove("sb-hidden");
+    if (toastTimer) window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(function () {
+      el.classList.add("sb-hidden");
+    }, 2200);
   }
 
-  els.soundBtn.addEventListener('click', () => {
-    SB_Audio.setEnabled(!SB_Audio.isEnabled());
-    syncTopbarButtons();
-    if (SB_Audio.isEnabled()) SB_Audio.tone(880, 0.1);
-  });
+  function openSettingsModal(onChange) {
+    var stage = document.getElementById("sb-stage");
+    if (!stage) return;
+    var existing = stage.querySelector(".sb-modal-backdrop");
+    if (existing) existing.remove();
 
-  els.tvSafeBtn.addEventListener('click', () => {
-    setTvSafe(!getTvSafe());
-    syncTopbarButtons();
-  });
+    var backdrop = document.createElement("div");
+    backdrop.className = "sb-modal-backdrop";
+    backdrop.innerHTML =
+      '<div class="sb-modal-card" role="dialog" aria-modal="true" aria-label="새 스케치북 설정">' +
+      '  <div class="sb-modal-head">' +
+      '    <h2>⚙ 설정 (새 스케치북 ' + VERSION + ')</h2>' +
+      '    <button type="button" class="sb-btn" data-sb-close>닫기</button>' +
+      '  </div>' +
+      '  <div class="sb-modal-body">' +
+      '    <div class="sb-pref-row">' +
+      '      <div class="sb-pref-info">' +
+      '        <strong>TV 안전 여백 (93%)</strong>' +
+      '        <span>TV 미러링 시 가장자리 잘림을 막기 위해 1280×800 무대를 93%로 안전 축소합니다.</span>' +
+      '      </div>' +
+      '      <button type="button" class="sb-btn" data-pref-toggle="tvSafe"></button>' +
+      '    </div>' +
+      '    <div class="sb-pref-row">' +
+      '      <div class="sb-pref-info">' +
+      '        <strong>웹앱 효과음·알림음 (외부 음악 보호)</strong>' +
+      '        <span>Web Audio 믹싱으로 유튜브 뮤직 재생을 끊지 않고 함께 재생합니다.</span>' +
+      '      </div>' +
+      '      <button type="button" class="sb-btn" data-pref-toggle="soundEnabled"></button>' +
+      '    </div>' +
+      '    <div class="sb-pref-row">' +
+      '      <div class="sb-pref-info">' +
+      '        <strong>효과음 볼륨 (최대 500%)</strong>' +
+      '        <span>리미터가 내장되어 큰 볼륨에서도 소리가 찢어지지 않습니다.</span>' +
+      '      </div>' +
+      '      <div class="sb-range-wrap">' +
+      '        <input type="range" min="0" max="500" step="10" data-pref-range="sfxVolume">' +
+      '        <span class="sb-range-val" data-pref-val="sfxVolume"></span>' +
+      '        <button type="button" class="sb-btn" data-sb-test-sound>테스트</button>' +
+      '      </div>' +
+      '    </div>' +
+      '    <div class="sb-pref-row">' +
+      '      <div class="sb-pref-info">' +
+      '        <strong>화면 꺼짐 방지 (WakeLock)</strong>' +
+      '        <span>큰화면 수업 중 태블릿·TV 화면이 자동으로 꺼지지 않게 유지합니다.</span>' +
+      '      </div>' +
+      '      <button type="button" class="sb-btn" data-pref-toggle="wakeLockEnabled"></button>' +
+      '    </div>' +
+      '    <div class="sb-pref-row">' +
+      '      <div class="sb-pref-info">' +
+      '        <strong>동적 텍스트 음성 안내 (선택 TTS)</strong>' +
+      '        <span>이름·동작명 등 바뀌는 문구만 읽어줍니다. 외부 음악 보호를 위해 기본 꺼짐입니다.</span>' +
+      '      </div>' +
+      '      <button type="button" class="sb-btn" data-pref-toggle="dynamicTts"></button>' +
+      '    </div>' +
+      '    <div class="sb-pref-row">' +
+      '      <div class="sb-pref-info">' +
+      '        <strong>기존 라이브 화면으로 돌아가기</strong>' +
+      '        <span>기존 도장 플레이룸 화면(/)으로 바로 이동합니다.</span>' +
+      '      </div>' +
+      '      <button type="button" class="sb-btn sb-btn--danger" data-sb-legacy>기존 화면 열기</button>' +
+      '    </div>' +
+      '  </div>' +
+      '</div>';
 
-  els.settingsBtn.addEventListener('click', () => {
-    openPopup('설정', body => {
-      body.innerHTML = `
-        <div class="sb-setting-row">
-          <div>
-            <strong>고정 무대 기준 (제1 원칙)</strong>
-            <small>갤럭시 탭 S7+ 16:10 (1280 × 800) 고정 비율이 모든 기기에 동일하게 적용됩니다.</small>
-          </div>
-          <span class="sb-btn is-on">1280 × 800 고정</span>
-        </div>
-        <div class="sb-setting-row">
-          <div>
-            <strong>TV 미러링 안전 여백 (93%)</strong>
-            <small>TV 연결 시 테두리가 잘리면 켜짐으로 두세요. 태블릿 단독 사용 시 꺼짐이 꽉 찹니다.</small>
-          </div>
-          <button type="button" class="sb-btn" id="sbModalSafeToggle">${getTvSafe() ? '켜짐 (93%)' : '꺼짐 (100%)'}</button>
-        </div>
-        <div class="sb-setting-row">
-          <div>
-            <strong>기존 도장 웹앱으로 돌아가기</strong>
-            <small>새 스케치북 테스트 중 기존 수업 화면이 필요할 때 바로 전환합니다.</small>
-          </div>
-          <button type="button" class="sb-btn" id="sbBackLegacyBtn">기존 화면 열기</button>
-        </div>
-      `;
-      body.querySelector('#sbModalSafeToggle').addEventListener('click', e => {
-        const next = !getTvSafe();
-        setTvSafe(next);
-        syncTopbarButtons();
-        e.currentTarget.textContent = next ? '켜짐 (93%)' : '꺼짐 (100%)';
+    function syncControls() {
+      backdrop.querySelectorAll("[data-pref-toggle]").forEach(function (btn) {
+        var key = btn.getAttribute("data-pref-toggle");
+        var on = !!SB_Core.prefs[key];
+        btn.textContent = on ? "켜짐" : "꺼짐";
+        btn.classList.toggle("sb-btn--active", on);
       });
-      body.querySelector('#sbBackLegacyBtn').addEventListener('click', () => {
-        try { localStorage.removeItem('sb_mode_v1'); } catch (_) {}
-        const url = new URL(location.href);
-        url.searchParams.delete('new');
-        location.href = url.toString();
-      });
+      var range = backdrop.querySelector('[data-pref-range="sfxVolume"]');
+      var valEl = backdrop.querySelector('[data-pref-val="sfxVolume"]');
+      if (range && valEl) {
+        range.value = String(SB_Core.prefs.sfxVolume);
+        valEl.textContent = SB_Core.prefs.sfxVolume + "%";
+      }
+    }
+
+    backdrop.addEventListener("click", function (ev) {
+      if (ev.target === backdrop || ev.target.closest("[data-sb-close]")) {
+        SB_Audio.playClick();
+        backdrop.remove();
+        return;
+      }
+      var toggleBtn = ev.target.closest("[data-pref-toggle]");
+      if (toggleBtn) {
+        var key = toggleBtn.getAttribute("data-pref-toggle");
+        SB_Core.setPref(key, !SB_Core.prefs[key]);
+        SB_Audio.playClick();
+        syncControls();
+        if (typeof onChange === "function") onChange();
+        return;
+      }
+      if (ev.target.closest("[data-sb-test-sound]")) {
+        SB_Audio.playStart();
+        return;
+      }
+      if (ev.target.closest("[data-sb-legacy]")) {
+        SB_Audio.playClick();
+        window.location.href = "/?new=0";
+      }
     });
-  });
 
-  els.popupCloseBtn.addEventListener('click', closePopup);
-  els.popupBackdrop.addEventListener('click', e => {
-    if (e.target === els.popupBackdrop) closePopup();
-  });
+    var volInput = backdrop.querySelector('[data-pref-range="sfxVolume"]');
+    if (volInput) {
+      volInput.addEventListener("input", function () {
+        SB_Core.setPref("sfxVolume", Number(volInput.value) || 0);
+        syncControls();
+      });
+    }
 
-  els.bigExitBtn.addEventListener('click', closeBigScreen);
+    syncControls();
+    stage.appendChild(backdrop);
+  }
 
-  // 제3 원칙 4번: '다시' → 세팅창 안 가고 큰화면 초기 상태, '나가기' → 세팅창 복귀
-  els.resultRetryBtn.addEventListener('click', () => {
-    els.resultOverlay.hidden = true;
-    if (typeof activeRetryHandler === 'function') activeRetryHandler();
-  });
-  els.resultExitBtn.addEventListener('click', closeBigScreen);
+  /* --------------------------------------------------------------------------
+   * 공개 SB_Core API
+   * ------------------------------------------------------------------------ */
+  var SB_Core = {
+    version: VERSION,
+    STAGE_W: STAGE_W,
+    STAGE_H: STAGE_H,
+    active: false,
+    prefs: loadPrefs(),
+    audio: SB_Audio,
+    isStudentQrRoute: isStudentQrRoute,
+    shouldActivate: shouldActivate,
+    updateStageScale: updateStageScale,
+    fitTextInBox: fitTextInBox,
+    fitElementInBox: fitTextInBox,
+    acquireWakeLock: acquireWakeLock,
+    releaseWakeLock: releaseWakeLock,
+    showToast: showToast,
+    openSettingsModal: openSettingsModal,
 
-  window.addEventListener('resize', applyStageScale);
-  window.addEventListener('orientationchange', applyStageScale);
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', applyStageScale);
+    setPref: function (key, value) {
+      SB_Core.prefs[key] = value;
+      savePrefs(SB_Core.prefs);
+      if (key === "tvSafe") {
+        updateStageScale();
+      }
+      if (key === "wakeLockEnabled") {
+        if (value && wakeWanted) acquireWakeLock();
+        if (!value) releaseWakeLock();
+      }
+    },
 
-  applyStageScale();
-  syncTopbarButtons();
+    mount: function () {
+      if (!shouldActivate()) return null;
+      SB_Core.active = true;
 
-  window.SB = {
-    els,
-    Audio: SB_Audio,
-    openPopup,
-    closePopup,
-    openBigScreen,
-    closeBigScreen,
-    showResultPopup,
-    fitElementInBox
+      document.documentElement.classList.add("sb-active");
+      if (document.body) {
+        document.body.classList.add("sb-active");
+      }
+
+      var viewport = document.getElementById("sb-viewport");
+      if (!viewport) {
+        viewport = document.createElement("div");
+        viewport.id = "sb-viewport";
+        viewport.innerHTML = '<div id="sb-stage" data-sb-version="' + VERSION + '"></div>';
+        document.body.appendChild(viewport);
+      }
+
+      updateStageScale();
+      window.addEventListener("resize", updateStageScale);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", updateStageScale);
+      }
+
+      document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible" && wakeWanted && SB_Core.prefs.wakeLockEnabled) {
+          acquireWakeLock();
+        }
+      });
+
+      document.addEventListener(
+        "pointerdown",
+        function () {
+          SB_Audio.unlock();
+        },
+        { once: true, passive: true }
+      );
+
+      return document.getElementById("sb-stage");
+    }
   };
+
+  window.SB_Core = SB_Core;
 })();
