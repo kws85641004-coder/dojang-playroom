@@ -1054,3 +1054,10 @@ body.ifirst-fixed-1610 #app .ch-modal-overlay {
   .ch-center-score { grid-column: 1 / -1; order: -1; flex-direction: row; gap: 16px; }
   .ch-action-btn { min-height: 92px; }
 }
+
+
+/* v74 (20261215-if93): 1280x720 고정 무대 기준 몸으로 말해요 제시어 전 기기 비율 통일 */
+html body.ifirst-fixed-1610 #app .ch-big-word { font-size: 148px !important; }
+html body.ifirst-fixed-1610 #app .ch-big-word.is-long { font-size: 112px !important; }
+html body.ifirst-fixed-1610 #app .ch-big-word.is-xlong { font-size: 86px !important; }
+html body.ifirst-fixed-1610 #app .ch-big-word.is-xxlong { font-size: 64px !important; }
