@@ -1,21 +1,11 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 공통 틀 (sb-core.css)
- * 기준: RULES.md (v83 / 20261216-sb2)
+ * 기준: RULES.md (v84 / 20261216-sb3)
  * 주의: 모든 규칙은 html.sb-active / #sb-viewport 스코프 내부로만 격리되어
  *       기존 라이브('/') 화면에 단 1px도 영향을 주지 않습니다.
  * ========================================================================== */
 
-/* 제8 원칙 3번: 문장 내 숫자·기호와 한글의 시각 높이 자동 균일화 */
-@font-face {
-  font-family: "SBNumFix";
-  src: local("Pretendard"), local("Apple SD Gothic Neo"), local("Malgun Gothic"),
-       local("Noto Sans KR"), local("Roboto"), local("Arial");
-  unicode-range: U+0030-0039, U+003A, U+0021, U+003F, U+002B, U+002D, U+002F, U+002E;
-  size-adjust: 108%;
-  font-weight: 100 900;
-}
-
-/* 제4 원칙 3번: 새 스케치북 활성 시 뒤쪽 구 화면(#app) 및 구 오버레이 100% 완전 차단 */
+/* 제4 원칙 2번: 새 스케치북 활성 시 뒤쪽 구 화면(#app) 및 구 오버레이 100% 완전 차단 */
 html.sb-active,
 body.sb-active {
   margin: 0 !important;
@@ -42,7 +32,7 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   pointer-events: none !important;
 }
 
-/* 제1 원칙: 전 기기 동일 1280 x 800 (16:10) 고정 무대 뷰포트 */
+/* 제1 원칙 & 제8 원칙 2번: 단일 폰트 체계로 한글·숫자·기호 굵기 통일 */
 #sb-viewport {
   --sb-bg: #0c101a;
   --sb-surface: #151b2b;
@@ -65,7 +55,7 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   z-index: 2147483000;
   background: #07090f;
   overflow: hidden;
-  font-family: "SBNumFix", "Pretendard", "SUIT", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  font-family: "Pretendard", "SUIT", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
   color: var(--sb-text);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -128,7 +118,7 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   min-width: 0;
   background: transparent;
   border: 0;
-  padding: 6px 8px 6px 2px;
+  padding: 6px 8px 6px 0;
   color: var(--sb-text);
   cursor: pointer;
   border-radius: 12px;
@@ -175,18 +165,19 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 42px;
+  height: 44px;
   min-width: 0;
-  padding: 0 14px;
+  padding: 0 16px;
   border-radius: 11px;
   border: 1px solid var(--sb-border);
   background: var(--sb-surface-2);
   color: var(--sb-text);
   font-family: inherit;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 800;
   line-height: 1;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
 }
@@ -261,8 +252,8 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
 
 /* ============================================================================
  * 제3 원칙 2번: 세팅창 3단 고정 (홈 상단바 아래)
- *   - 상단: 이전 고정 + 축소판 1줄 (가로 스크롤·좌우 여백 없음)
- *   - 중앙: 680px 제한 제거, 양끝 최소 안전 여백(18px) 유지, 중앙 정렬·균등 채움
+ *   - 상단: 이전 고정 + 축소판 1줄 (좌우 여백 18px 기준선 통일)
+ *   - 중앙: 680px 제한 제거, 양끝 최소 안전 여백(18px) 유지, 버튼 단정하게 가운데 정렬
  *   - 하단: 화면 전환 단일 버튼만 고정
  * ========================================================================== */
 .sb-setting-shell {
@@ -276,13 +267,13 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
 }
 
 .sb-setting-top {
-  flex: 0 0 58px;
-  height: 58px;
+  flex: 0 0 60px;
+  height: 60px;
   width: 100%;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 10px;
+  padding: 0 var(--sb-edge-pad);
   background: #111726;
   border-bottom: 1px solid var(--sb-border);
   overflow: hidden;
@@ -316,7 +307,7 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   color: var(--sb-text-muted);
   font-family: inherit;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 800;
   white-space: nowrap;
   text-align: center;
   display: inline-flex;
@@ -342,21 +333,20 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   opacity: 0.62;
 }
 
-/* Fix #3: 680px 폭 제한 제거, 양끝 최소 안전 여백(18px) 유지, 내부 중앙 정렬 */
 .sb-setting-body {
   flex: 1 1 0;
   min-height: 0;
   width: 100%;
   max-width: none !important;
   margin: 0;
-  padding: 18px var(--sb-edge-pad);
+  padding: 16px var(--sb-edge-pad);
   overflow-y: auto;
   overflow-x: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
-  gap: 16px;
+  justify-content: center;
+  gap: 14px;
 }
 
 .sb-setting-section {
@@ -365,17 +355,17 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   background: var(--sb-surface);
   border: 1px solid var(--sb-border);
   border-radius: 16px;
-  padding: 18px 20px;
+  padding: 16px 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
 }
 
 .sb-setting-section-title {
   width: 100%;
   text-align: center;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 800;
   color: var(--sb-text-muted);
   margin: 0;
@@ -404,16 +394,16 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
 }
 
 .sb-launch-btn {
-  min-width: 240px;
-  height: 50px;
-  padding: 0 32px;
-  border-radius: 14px;
-  font-size: 19px;
+  min-width: 180px;
+  height: 48px;
+  padding: 0 28px;
+  border-radius: 12px;
+  font-size: 18px;
   font-weight: 800;
 }
 
 /* ============================================================================
- * 제3 원칙 3번: 큰화면 (홈 상단바 없음, 우측 상단 나가기 오버레이, 겹침 0%)
+ * 제3 원칙 3번: 큰화면 (홈 상단바 없음, 우측 상단 나가기 오버레이, 상·하 대칭 중앙 정렬)
  * ========================================================================== */
 .sb-big-shell {
   position: relative;
@@ -425,20 +415,19 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   background: #0a0e18;
 }
 
-/* 우측 상단 오버레이 나가기 버튼 (Q2=B) */
 .sb-big-exit {
   position: absolute;
   top: 14px;
   right: 16px;
   z-index: 30;
-  height: 42px;
+  height: 40px;
   padding: 0 16px;
   border-radius: 11px;
   border: 1px solid rgba(255, 255, 255, 0.24);
   background: #182034;
   color: #f8fafc;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 800;
   cursor: pointer;
 }
 
@@ -446,7 +435,7 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   background: #24304d;
 }
 
-/* 중앙 무대: 상·하단 침범 0% 최우선으로 사방 여백 최대 채움 */
+/* 상·하 대칭 58px 안전 여백으로 나가기 버튼과 겹침 0% + 숫자가 정중앙에 위치 */
 .sb-big-stage {
   position: relative;
   flex: 1 1 0;
@@ -455,8 +444,7 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   display: flex;
   align-items: center;
   justify-content: center;
-  /* 우측 상단 나가기 버튼(top 14px + height 42px = 56px)과 겹침 0% 보장 */
-  padding: 60px 24px 16px;
+  padding: 58px 28px 58px;
   overflow: hidden;
 }
 
@@ -480,20 +468,21 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
 }
 
 .sb-big-controls {
-  flex: 0 0 78px;
-  height: 78px;
+  flex: 0 0 80px;
+  height: 80px;
   width: 100%;
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
   gap: 12px;
-  padding: 0 20px 10px;
+  padding: 0 20px;
   border-top: 1px solid rgba(255, 255, 255, 0.14);
   background: #0d1220;
 }
 
 .sb-big-controls .sb-btn {
+  min-width: 112px;
   height: 48px;
   padding: 0 24px;
   font-size: 17px;
@@ -501,7 +490,7 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
 }
 
 /* ============================================================================
- * 제3 원칙 4번 & Fix #5: 결과 팝업 (2단 고정, 100% 완전 불투명, 텍스트 자동 최대화)
+ * 제3 원칙 4번: 결과 팝업 (2단 고정, 100% 불투명, 핵심 텍스트 정중앙 최대화, 단정한 버튼)
  * ========================================================================== */
 .sb-result-overlay {
   position: absolute;
@@ -520,19 +509,16 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   flex: 1 1 0;
   min-height: 0;
   width: 100%;
-  padding: 28px 32px 18px;
+  padding: 36px 36px;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
   overflow: hidden;
 }
 
 .sb-result-title-box {
   width: 100%;
-  flex: 1 1 0;
-  min-height: 0;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -544,42 +530,32 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   flex: 0 0 auto;
   text-align: center;
   font-weight: 800;
-  line-height: 1.02;
+  line-height: 1;
   color: #facc15;
   text-wrap: balance;
   font-variant-numeric: tabular-nums;
 }
 
-.sb-result-sub {
-  flex: 0 0 auto;
-  max-width: 100%;
-  text-align: center;
-  font-size: 28px;
-  font-weight: 700;
-  color: #cbd5e1;
-  text-wrap: balance;
-}
-
 .sb-result-actions {
-  flex: 0 0 88px;
-  height: 88px;
+  flex: 0 0 80px;
+  height: 80px;
   width: 100%;
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  padding: 0 24px;
+  gap: 12px;
+  padding: 0 20px;
   background: #101626;
   border-top: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .sb-result-actions .sb-btn {
-  min-width: 160px;
-  height: 50px;
-  padding: 0 28px;
-  font-size: 18px;
-  border-radius: 13px;
+  min-width: 112px;
+  height: 48px;
+  padding: 0 24px;
+  font-size: 17px;
+  border-radius: 12px;
 }
 
 /* ============================================================================
@@ -698,7 +674,7 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   border: 1px solid #38bdf8;
   color: #f8fafc;
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 800;
   white-space: nowrap;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
   pointer-events: none;

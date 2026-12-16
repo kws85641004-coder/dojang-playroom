@@ -1,6 +1,6 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 공통 엔진 (sb-core.js)
- * 기준: RULES.md (v83 / 20261216-sb2)
+ * 기준: RULES.md (v84 / 20261216-sb3)
  * 역할:
  *  - ?new=1 활성화 가드 (기존 '/' 라이브 및 학생 QR '/join' 경로 100% 보존)
  *  - 제1 원칙: 전 기기 동일 1280 x 800 고정 무대 + TV 안전 여백(93%)
@@ -11,10 +11,10 @@
 (function () {
   "use strict";
 
-  var VERSION = "20261216-sb2";
+  var VERSION = "20261216-sb3";
   var STAGE_W = 1280;
   var STAGE_H = 800;
-  var PREF_KEY = "ifirst_sb_prefs_v2";
+  var PREF_KEY = "ifirst_sb_prefs_v3";
 
   function isStudentQrRoute() {
     var path = (window.location.pathname || "").toLowerCase();
@@ -254,9 +254,6 @@
 
   /* --------------------------------------------------------------------------
    * 제6·8 원칙: 상한 제한 없는 자동 글자 맞춤 (fitTextInBox) + 메모이제이션
-   * - 300px 같은 인위적 상한 없음 (사방 가용 여백 최대 채움)
-   * - 단어 끊어짐 0% (keep-all), 띄어쓰기 없는 긴 단어는 폭에 맞춰 자동 축소
-   * - 글자 형태/박스 크기가 바뀔 때만 1회 계산 (0.1초/1초 틱마다 DOM 재계산 방지)
    * ------------------------------------------------------------------------ */
   function fitTextInBox(el, box, opts) {
     if (!el || !box) return;

@@ -1,31 +1,38 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 홈·카테고리 팝업·1단계 시범 타이머 (sb-home.js)
- * 기준: RULES.md (v83 / 20261216-sb2)
+ * 기준: RULES.md (v84 / 20261216-sb3)
  * 흐름: 홈화면 → 카테고리 팝업 → 세팅창 → 화면 전환(큰화면) → 시작 → 결과 팝업
  * ========================================================================== */
 (function () {
   "use strict";
 
-  var TIMER_STORE_KEY = "ifirst_sb_timer_v2";
+  var TIMER_STORE_KEY = "ifirst_sb_timer_v3";
+
+  var WIFI_SVG =
+    '<svg viewBox="0 0 64 64" fill="none" stroke="#22d3ee" stroke-width="5.5" stroke-linecap="round">' +
+    '<path d="M8 24C21.5 11.5 42.5 11.5 56 24"/>' +
+    '<path d="M16.5 34C25.5 25.5 38.5 25.5 47.5 34"/>' +
+    '<path d="M25 43.5C29 39.8 35 39.8 39 43.5"/>' +
+    '<circle cx="32" cy="52" r="3.5" fill="#22d3ee" stroke="none"/>' +
+    '</svg>';
 
   var CATEGORIES = [
     {
       id: "equipment",
-      eyebrow: "수업 도구 · 실시간 차량 추적",
+      eyebrow: "수업 도구 및 실시간 차량 추적",
       title: "장비실",
-      icon: "⏱️",
+      icon: "🧰",
       accent: "#38bdf8",
-      desc: "타이머 · 스톱워치 · 주사위 · 추첨·조 · 반응도전 · 폭탄게임 · 차량추적 · 와이파이",
       gridCols: 4,
       tools: [
-        { id: "timer", tab: "타이머", name: "수업 타이머", icon: "⏱️", desc: "운동·휴식 카운트다운", ready: true, accent: "#38bdf8" },
-        { id: "stopwatch", tab: "스톱워치", name: "스톱워치", icon: "⏲️", desc: "기록 측정 · 10초 알림", ready: false, accent: "#60a5fa" },
-        { id: "dice", tab: "주사위", name: "운동 주사위", icon: "🎲", desc: "1개·2개 주사위 운동", ready: false, accent: "#a78bfa" },
-        { id: "draw", tab: "추첨·조", name: "추첨·조 편성", icon: "🎯", desc: "한 명 뽑기 · 팀 나누기", ready: false, accent: "#f472b6" },
+        { id: "timer", tab: "타이머", name: "수업 타이머", icon: "⏱️", desc: "운동 / 휴식 카운트다운", ready: true, accent: "#38bdf8" },
+        { id: "stopwatch", tab: "스톱워치", name: "스톱워치", icon: "⏲️", desc: "기록 측정 / 10초 알림", ready: false, accent: "#60a5fa" },
+        { id: "dice", tab: "주사위", name: "운동 주사위", icon: "🎲", desc: "1개 / 2개 주사위 운동", ready: false, accent: "#a78bfa" },
+        { id: "draw", tab: "추첨·조", name: "추첨·조 편성", icon: "🎯", desc: "한 명 뽑기 / 팀 나누기", ready: false, accent: "#f472b6" },
         { id: "reaction", tab: "반응도전", name: "반응 도전", icon: "⚡", desc: "신호 동작 순발력 게임", ready: false, accent: "#facc15" },
         { id: "bomb", tab: "폭탄게임", name: "폭탄 게임", icon: "💣", desc: "랜덤 타이머 폭탄 넘기기", ready: false, accent: "#fb7185" },
         { id: "vehicle", tab: "차량추적", name: "차량 추적", icon: "🚌", desc: "도장 차량 실시간 위치", ready: false, accent: "#34d399" },
-        { id: "wifi", tab: "와이파이", name: "와이파이 QR", icon: "📶", desc: "초등관 와이파이 접속", ready: false, accent: "#22d3ee" }
+        { id: "wifi", tab: "와이파이", name: "와이파이 QR", iconSvg: WIFI_SVG, desc: "초등관 와이파이 접속", ready: false, accent: "#22d3ee" }
       ]
     },
     {
@@ -34,29 +41,27 @@
       title: "요일별 수업",
       icon: "🥋",
       accent: "#a855f7",
-      desc: "체력 · 도구 · 품새 스튜디오 · 겨루기·발차기 · 능력 피구 · 몸으로 말해요",
       gridCols: 3,
       tools: [
-        { id: "mon", tab: "월요일", name: "월요일 (체력)", icon: "🏃", desc: "인터벌 · 서킷 · 셔틀런 · 룰렛 · 왕중왕전", ready: false, accent: "#fb923c" },
+        { id: "mon", tab: "월요일", name: "월요일 (체력)", icon: "🏃", desc: "인터벌 / 서킷 / 셔틀런 / 룰렛 / 왕중왕전", ready: false, accent: "#fb923c" },
         { id: "tue", tab: "화요일", name: "화요일 (도구)", icon: "🎯", desc: "요일별 도구 활동 허브", ready: false, accent: "#facc15" },
-        { id: "wed", tab: "수요일", name: "수요일 (품새)", icon: "🥋", desc: "기본동작 · 품새 배우기 · 퀴즈", ready: false, accent: "#38bdf8" },
-        { id: "thu", tab: "목요일", name: "목요일 (겨루기)", icon: "🔥", desc: "전광판 · 콤보 · 타격 · 보스 · 릴레이", ready: false, accent: "#f43f5e" },
-        { id: "fri", tab: "금요일", name: "금요일 (게임)", icon: "🏐", desc: "능력 피구 · 몸으로 말해요", ready: false, accent: "#4ade80" }
+        { id: "wed", tab: "수요일", name: "수요일 (품새)", icon: "🥋", desc: "기본동작 / 품새 배우기 / 퀴즈", ready: false, accent: "#38bdf8" },
+        { id: "thu", tab: "목요일", name: "목요일 (겨루기)", icon: "🔥", desc: "전광판 / 콤보 / 타격 / 보스 / 릴레이", ready: false, accent: "#f43f5e" },
+        { id: "fri", tab: "금요일", name: "금요일 (게임)", icon: "🏐", desc: "능력 피구 / 몸으로 말해요", ready: false, accent: "#4ade80" }
       ]
     },
     {
       id: "records",
-      eyebrow: "초등관 · 유아관 · 점프스타 · 플러스",
+      eyebrow: "초등관 / 유아관 / 점프스타 / 플러스",
       title: "출석·기록",
       icon: "📋",
       accent: "#22c55e",
-      desc: "출석 체크 · 얼굴출석 · 스펙쌓기 · 줄넘기 기록실 · 연간 타임라인",
       gridCols: 3,
       tools: [
         { id: "attendance", tab: "출석체크", name: "출석 체크", icon: "✅", desc: "월별 구글 시트 출석 관리", ready: false, accent: "#22c55e" },
         { id: "face", tab: "얼굴출석", name: "얼굴출석 키오스크", icon: "📸", desc: "입구 자동 얼굴 인식 출석", ready: false, accent: "#14b8a6" },
-        { id: "spec", tab: "스펙쌓기", name: "스펙쌓기", icon: "🏅", desc: "심사·행사 이력 및 순위표", ready: false, accent: "#facc15" },
-        { id: "jump", tab: "줄넘기", name: "줄넘기 기록실", icon: "🪢", desc: "종목별 최고 기록 · 순위", ready: false, accent: "#38bdf8" },
+        { id: "spec", tab: "스펙쌓기", name: "스펙쌓기", icon: "🏅", desc: "심사 및 행사 이력 / 순위표", ready: false, accent: "#facc15" },
+        { id: "jump", tab: "줄넘기", name: "줄넘기 기록실", icon: "🪢", desc: "종목별 최고 기록 / 순위", ready: false, accent: "#38bdf8" },
         { id: "timeline", tab: "타임라인", name: "연간 타임라인", icon: "🗓️", desc: "연도별 도장 행사 기록", ready: false, accent: "#a78bfa" }
       ]
     }
@@ -72,14 +77,15 @@
   ];
 
   function loadTimerConfig() {
-    var fallback = { mode: "work", seconds: 10 };
+    var fallback = { mode: "work", seconds: 10, countdownBeep: true };
     try {
       var raw = window.localStorage.getItem(TIMER_STORE_KEY);
       if (!raw) return fallback;
       var parsed = JSON.parse(raw);
       return {
         mode: parsed.mode === "rest" ? "rest" : "work",
-        seconds: Math.max(5, Math.min(3600, Number(parsed.seconds) || 10))
+        seconds: Math.max(5, Math.min(3600, Number(parsed.seconds) || 10)),
+        countdownBeep: parsed.countdownBeep !== false
       };
     } catch (_e) {
       return fallback;
@@ -161,7 +167,7 @@
       return (
         '<header class="sb-topbar">' +
         '  <button type="button" class="sb-brand" data-act="go-home" aria-label="아이퍼스트 플레이룸 홈으로">' +
-        '    <img class="sb-brand-icon" src="/assets/install/icon-192.png" alt="아이퍼스트" onerror="this.remove()">' +
+        '    <img class="sb-brand-icon" src="/assets/install/icon-192.png" alt="아이퍼스트">' +
         '    <span class="sb-brand-name">아이퍼스트 플레이룸</span>' +
         '  </button>' +
         '  <div class="sb-topbar-actions">' +
@@ -179,13 +185,19 @@
 
     function renderHomeCentral() {
       var cardsHtml = CATEGORIES.map(function (cat) {
+        var chipsHtml = cat.tools
+          .map(function (t) {
+            return '<span class="sb-home-chip">' + t.tab + "</span>";
+          })
+          .join("");
+
         return (
           '<button type="button" class="sb-home-card" style="--card-accent:' + cat.accent + '" data-act="open-cat" data-cat="' + cat.id + '">' +
           '  <div class="sb-home-card-top">' +
           '    <div class="sb-home-card-icon" aria-hidden="true">' + cat.icon + '</div>' +
           '    <div class="sb-home-card-eyebrow">' + cat.eyebrow + '</div>' +
           '    <h2 class="sb-home-card-title">' + cat.title + '</h2>' +
-          '    <p class="sb-home-card-desc">' + cat.desc + '</p>' +
+          '    <div class="sb-home-chip-list">' + chipsHtml + '</div>' +
           '  </div>' +
           '  <div class="sb-home-card-foot">' +
           '    <span>' + cat.tools.length + '개 메뉴 열기</span>' +
@@ -201,10 +213,10 @@
         var colsClass = cat.gridCols === 4 ? "sb-cat-grid--cols-4" : "sb-cat-grid--cols-3";
         var itemsHtml = cat.tools
           .map(function (t) {
+            var iconVisual = t.iconSvg ? t.iconSvg : t.icon;
             return (
               '<button type="button" class="sb-cat-item ' + (t.ready ? "" : "is-soon") + '" style="--item-accent:' + t.accent + '" data-act="pick-tool" data-cat="' + cat.id + '" data-tool="' + t.id + '">' +
-              '  <span class="sb-cat-item-badge">' + (t.ready ? "사용 가능" : "이식 예정") + '</span>' +
-              '  <span class="sb-cat-item-icon" aria-hidden="true">' + t.icon + '</span>' +
+              '  <span class="sb-cat-item-icon" aria-hidden="true">' + iconVisual + '</span>' +
               '  <span class="sb-cat-item-name">' + t.name + '</span>' +
               '  <span class="sb-cat-item-desc">' + t.desc + '</span>' +
               '</button>'
@@ -213,16 +225,18 @@
           .join("");
 
         popupHtml =
-          '<section class="sb-cat-popup" role="dialog" aria-label="' + cat.title + ' 메뉴">' +
-          '  <div class="sb-cat-popup-head">' +
-          '    <div class="sb-cat-popup-title-wrap">' +
-          '      <h2 class="sb-cat-popup-title">' + cat.icon + " " + cat.title + '</h2>' +
-          '      <span class="sb-cat-popup-sub">' + cat.eyebrow + '</span>' +
+          '<div class="sb-cat-backdrop" data-act="close-cat-bg">' +
+          '  <section class="sb-cat-popup" role="dialog" aria-label="' + cat.title + ' 메뉴">' +
+          '    <div class="sb-cat-popup-head">' +
+          '      <div class="sb-cat-popup-title-wrap">' +
+          '        <span class="sb-cat-popup-icon" aria-hidden="true">' + cat.icon + '</span>' +
+          '        <h2 class="sb-cat-popup-title">' + cat.title + '</h2>' +
+          '      </div>' +
+          '      <button type="button" class="sb-btn" data-act="close-cat">닫기 ✕</button>' +
           '    </div>' +
-          '    <button type="button" class="sb-btn" data-act="close-cat">닫기 ✕</button>' +
-          '  </div>' +
-          '  <div class="sb-cat-grid ' + colsClass + '">' + itemsHtml + '</div>' +
-          '</section>';
+          '    <div class="sb-cat-grid ' + colsClass + '">' + itemsHtml + '</div>' +
+          '  </section>' +
+          '</div>';
       }
 
       return '<main class="sb-main"><div class="sb-home-board">' + cardsHtml + '</div>' + popupHtml + '</main>';
@@ -230,10 +244,13 @@
 
     function renderTimerSettingBody() {
       var cfg = state.timerConfig;
+      var curMin = Math.floor(cfg.seconds / 60);
+      var curSec = cfg.seconds % 60;
+
       var presetHtml = TIMER_PRESETS.map(function (p) {
         var active = cfg.seconds === p.sec ? "sb-btn--active" : "";
         return (
-          '<button type="button" class="sb-btn sb-timer-preset-btn ' + active + '" data-act="timer-preset" data-sec="' + p.sec + '">' +
+          '<button type="button" class="sb-btn sb-timer-chip-btn ' + active + '" data-act="timer-preset" data-sec="' + p.sec + '">' +
           p.label +
           '</button>'
         );
@@ -244,23 +261,33 @@
         '  <h3 class="sb-setting-section-title">설정된 시간</h3>' +
         '  <div class="sb-timer-preview">' +
         '    <span class="sb-timer-preview-digits" id="sbTimerPreview">' + formatMMSS(cfg.seconds) + '</span>' +
+        '    <div class="sb-timer-direct">' +
+        '      <input type="number" class="sb-timer-input" id="sbTimerMinInput" min="0" max="60" value="' + curMin + '" aria-label="분">' +
+        '      <span class="sb-timer-unit">분</span>' +
+        '      <input type="number" class="sb-timer-input" id="sbTimerSecInput" min="0" max="59" value="' + curSec + '" aria-label="초">' +
+        '      <span class="sb-timer-unit">초</span>' +
+        '      <button type="button" class="sb-btn sb-btn--accent" data-act="timer-apply-direct">적용</button>' +
+        '    </div>' +
         '  </div>' +
-        '  <div class="sb-timer-step-grid">' +
-        '    <button type="button" class="sb-btn sb-timer-preset-btn" data-act="timer-step" data-delta="-60">− 1분</button>' +
-        '    <button type="button" class="sb-btn sb-timer-preset-btn" data-act="timer-step" data-delta="-10">− 10초</button>' +
-        '    <button type="button" class="sb-btn sb-timer-preset-btn" data-act="timer-step" data-delta="10">+ 10초</button>' +
-        '    <button type="button" class="sb-btn sb-timer-preset-btn" data-act="timer-step" data-delta="60">+ 1분</button>' +
+        '  <div class="sb-timer-btn-group">' +
+        '    <button type="button" class="sb-btn sb-timer-chip-btn" data-act="timer-step" data-delta="-60">− 1분</button>' +
+        '    <button type="button" class="sb-btn sb-timer-chip-btn" data-act="timer-step" data-delta="-10">− 10초</button>' +
+        '    <button type="button" class="sb-btn sb-timer-chip-btn" data-act="timer-step" data-delta="10">+ 10초</button>' +
+        '    <button type="button" class="sb-btn sb-timer-chip-btn" data-act="timer-step" data-delta="60">+ 1분</button>' +
         '  </div>' +
         '</div>' +
         '<div class="sb-setting-section">' +
         '  <h3 class="sb-setting-section-title">빠른 시간 선택</h3>' +
-        '  <div class="sb-timer-preset-grid">' + presetHtml + '</div>' +
+        '  <div class="sb-timer-btn-group">' + presetHtml + '</div>' +
         '</div>' +
         '<div class="sb-setting-section">' +
-        '  <h3 class="sb-setting-section-title">수업 모드</h3>' +
-        '  <div class="sb-timer-mode-grid">' +
+        '  <h3 class="sb-setting-section-title">수업 모드 및 알림</h3>' +
+        '  <div class="sb-timer-btn-group">' +
         '    <button type="button" class="sb-btn sb-timer-mode-btn ' + (cfg.mode === "work" ? "sb-btn--accent" : "") + '" data-act="timer-mode" data-mode="work">🔥 운동 타이머</button>' +
         '    <button type="button" class="sb-btn sb-timer-mode-btn ' + (cfg.mode === "rest" ? "sb-btn--accent" : "") + '" data-act="timer-mode" data-mode="rest">💧 휴식 타이머</button>' +
+        '    <button type="button" class="sb-btn sb-timer-mode-btn ' + (cfg.countdownBeep ? "sb-btn--active" : "") + '" data-act="timer-toggle-beep">' +
+             (cfg.countdownBeep ? "🔔 3초 카운트음 켜짐" : "🔕 3초 카운트음 꺼짐") +
+        '    </button>' +
         '  </div>' +
         '</div>'
       );
@@ -324,14 +351,12 @@
 
       var resultHtml = "";
       if (state.timer.finished) {
-        var subMsg = state.timerConfig.mode === "rest" ? "휴식 시간이 끝났습니다" : "운동 시간이 끝났습니다";
         resultHtml =
           '<div class="sb-result-overlay" role="dialog" aria-modal="true" aria-label="결과">' +
           '  <div class="sb-result-body">' +
           '    <div class="sb-result-title-box" id="sbResultTitleBox">' +
           '      <span class="sb-result-title-text" id="sbResultTitleText">시간 종료!</span>' +
           '    </div>' +
-          '    <div class="sb-result-sub">' + subMsg + '</div>' +
           '  </div>' +
           '  <div class="sb-result-actions">' +
           '    <button type="button" class="sb-btn sb-btn--primary" data-act="result-again">다시</button>' +
@@ -383,6 +408,16 @@
       }
     }
 
+    function bindSafeAssets() {
+      var brandImg = stage.querySelector(".sb-brand-icon");
+      if (brandImg && !brandImg.dataset.sbBound) {
+        brandImg.dataset.sbBound = "1";
+        brandImg.addEventListener("error", function () {
+          brandImg.style.display = "none";
+        });
+      }
+    }
+
     function render() {
       if (state.screen === "home") {
         window.SB_Core.releaseWakeLock();
@@ -397,6 +432,7 @@
           fitActiveBigText(true);
         });
       }
+      bindSafeAssets();
     }
 
     function tickTimer() {
@@ -413,7 +449,7 @@
           digitsEl.className = "sb-big-display is-numeric " + getTimerDisplayClass();
           fitActiveBigText(false);
         }
-        if (wholeSec > 0 && wholeSec <= 3) {
+        if (state.timerConfig.countdownBeep && wholeSec > 0 && wholeSec <= 3) {
           window.SB_Core.audio.playCountdown(wholeSec);
         }
       }
@@ -450,6 +486,13 @@
     }
 
     stage.addEventListener("click", function (ev) {
+      if (ev.target.classList && ev.target.classList.contains("sb-cat-backdrop")) {
+        window.SB_Core.audio.playClick();
+        state.openCategoryId = null;
+        render();
+        return;
+      }
+
       var btn = ev.target.closest("[data-act]");
       if (!btn) return;
       var act = btn.getAttribute("data-act");
@@ -539,6 +582,19 @@
         return;
       }
 
+      if (act === "timer-apply-direct") {
+        window.SB_Core.audio.playClick();
+        var minEl = document.getElementById("sbTimerMinInput");
+        var secEl = document.getElementById("sbTimerSecInput");
+        var m = Math.max(0, Math.min(60, parseInt(minEl ? minEl.value : "0", 10) || 0));
+        var s = Math.max(0, Math.min(59, parseInt(secEl ? secEl.value : "0", 10) || 0));
+        var total = Math.max(5, Math.min(3600, m * 60 + s));
+        state.timerConfig.seconds = total;
+        saveTimerConfig(state.timerConfig);
+        render();
+        return;
+      }
+
       if (act === "timer-preset") {
         window.SB_Core.audio.playClick();
         var sec = Number(btn.getAttribute("data-sec")) || 10;
@@ -560,6 +616,14 @@
       if (act === "timer-mode") {
         window.SB_Core.audio.playClick();
         state.timerConfig.mode = btn.getAttribute("data-mode") === "rest" ? "rest" : "work";
+        saveTimerConfig(state.timerConfig);
+        render();
+        return;
+      }
+
+      if (act === "timer-toggle-beep") {
+        window.SB_Core.audio.playClick();
+        state.timerConfig.countdownBeep = !state.timerConfig.countdownBeep;
         saveTimerConfig(state.timerConfig);
         render();
         return;
