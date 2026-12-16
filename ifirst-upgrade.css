@@ -11534,3 +11534,61 @@ html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] [data-sf-wave1=
   font-size: 192px !important;
   line-height: 1.12 !important;
 }
+
+/* v76 능력피구 카드: 뒷면 번호 칸 삭제, 물음표 중앙, 상단·하단 문구 한 줄, 긴 이름·설명 자동 축소로 잘림·겹침 방지 */
+#app .roy-friday-dodge .dp-card-back-top {
+  justify-content: center !important;
+  text-align: center !important;
+  white-space: nowrap !important;
+  font-size: clamp(20px, 2.2vw, 30px) !important;
+  font-weight: 950 !important;
+  letter-spacing: -0.02em !important;
+}
+#app .roy-friday-dodge .dp-card-back-emblem {
+  align-self: center !important;
+  margin: auto !important;
+}
+#app .roy-friday-dodge .dp-card-back-title {
+  white-space: nowrap !important;
+  text-align: center !important;
+  letter-spacing: -0.03em !important;
+  font-size: clamp(30px, 3.4vw, 42px) !important;
+  line-height: 1.15 !important;
+}
+#app .roy-friday-dodge .dp-card-title {
+  flex: none !important;
+  max-width: 100% !important;
+  word-break: keep-all !important;
+  overflow-wrap: anywhere !important;
+}
+#app .roy-friday-dodge .dp-card-title.dp-title-s { font-size: clamp(42px, 4.6vw, 56px) !important; white-space: nowrap !important; }
+#app .roy-friday-dodge .dp-card-title.dp-title-m { font-size: clamp(36px, 3.9vw, 46px) !important; white-space: nowrap !important; }
+#app .roy-friday-dodge .dp-card-title.dp-title-l { font-size: clamp(30px, 3.3vw, 38px) !important; white-space: nowrap !important; }
+#app .roy-friday-dodge .dp-card-title.dp-title-xl { font-size: clamp(26px, 2.8vw, 32px) !important; line-height: 1.2 !important; }
+#app .roy-friday-dodge .dp-card-description {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  word-break: keep-all !important;
+  overflow-wrap: anywhere !important;
+}
+#app .roy-friday-dodge .dp-card-description.dp-desc-s { font-size: clamp(26px, 2.8vw, 34px) !important; }
+#app .roy-friday-dodge .dp-card-description.dp-desc-m { font-size: clamp(22px, 2.3vw, 27px) !important; line-height: 1.4 !important; }
+#app .roy-friday-dodge .dp-card-description.dp-desc-l { font-size: clamp(19px, 2vw, 23px) !important; line-height: 1.4 !important; }
+#app .roy-friday-dodge .dp-card-description.dp-desc-xl { font-size: clamp(17px, 1.8vw, 20px) !important; line-height: 1.4 !important; }
+#app .roy-friday-dodge .dp-card-tags {
+  flex: none !important;
+  position: relative !important;
+  z-index: 1 !important;
+  margin-top: 6px !important;
+}
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-back-top { font-size: 30px !important; }
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-back-title { font-size: 40px !important; }
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-title.dp-title-s { font-size: 54px !important; }
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-title.dp-title-m { font-size: 44px !important; }
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-title.dp-title-l { font-size: 37px !important; }
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-title.dp-title-xl { font-size: 31px !important; }
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-description.dp-desc-s { font-size: 32px !important; }
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-description.dp-desc-m { font-size: 26px !important; }
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-description.dp-desc-l { font-size: 22px !important; }
+html body.ifirst-fixed-1610.dojang-focus-mode #app[data-context] .dodge-card-stage[data-dojang-focus-host="true"] .dp-card-description.dp-desc-xl { font-size: 19px !important; }
