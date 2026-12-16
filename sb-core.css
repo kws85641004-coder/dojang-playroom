@@ -1,11 +1,8 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 공통 틀 (sb-core.css)
- * 기준: RULES.md (v84 / 20261216-sb3)
- * 주의: 모든 규칙은 html.sb-active / #sb-viewport 스코프 내부로만 격리되어
- *       기존 라이브('/') 화면에 단 1px도 영향을 주지 않습니다.
+ * 기준: RULES.md (v85 / 20261216-sb4)
  * ========================================================================== */
 
-/* 제4 원칙 2번: 새 스케치북 활성 시 뒤쪽 구 화면(#app) 및 구 오버레이 100% 완전 차단 */
 html.sb-active,
 body.sb-active {
   margin: 0 !important;
@@ -32,7 +29,6 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   pointer-events: none !important;
 }
 
-/* 제1 원칙 & 제8 원칙 2번: 단일 폰트 체계로 한글·숫자·기호 굵기 통일 */
 #sb-viewport {
   --sb-bg: #0c101a;
   --sb-surface: #151b2b;
@@ -75,7 +71,8 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
 }
 
 #sb-viewport input,
-#sb-viewport textarea {
+#sb-viewport textarea,
+#sb-viewport select {
   user-select: text;
   -webkit-user-select: text;
 }
@@ -96,7 +93,7 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
-/* 제2 원칙: 홈/세팅 상단바 (왼쪽 아이콘+이름만 / 오른쪽 설정 버튼들만) */
+/* 제2 원칙: 홈/세팅 상단바 */
 .sb-topbar {
   flex: 0 0 var(--sb-topbar-h);
   height: var(--sb-topbar-h);
@@ -136,11 +133,6 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   background: linear-gradient(135deg, #38bdf8, #6366f1);
   border: 1.5px solid rgba(255, 255, 255, 0.32);
   flex: 0 0 40px;
-  display: grid;
-  place-items: center;
-  font-weight: 800;
-  font-size: 18px;
-  color: #ffffff;
 }
 
 .sb-brand-name {
@@ -196,6 +188,13 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   cursor: not-allowed;
 }
 
+.sb-btn--sm {
+  height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+  border-radius: 9px;
+}
+
 .sb-btn--primary {
   background: #2563eb;
   border-color: #60a5fa;
@@ -214,6 +213,16 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
 
 .sb-btn--accent:hover {
   background: #0369a1;
+}
+
+.sb-btn--success {
+  background: #15803d;
+  border-color: #4ade80;
+  color: #ffffff;
+}
+
+.sb-btn--success:hover {
+  background: #166534;
 }
 
 .sb-btn--danger {
@@ -238,7 +247,6 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   color: #ffffff !important;
 }
 
-/* 제2 원칙: 중앙 영역 (하단바 없음, 홈 스크롤 없음) */
 .sb-main {
   position: relative;
   flex: 1 1 0;
@@ -251,10 +259,7 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
 }
 
 /* ============================================================================
- * 제3 원칙 2번: 세팅창 3단 고정 (홈 상단바 아래)
- *   - 상단: 이전 고정 + 축소판 1줄 (좌우 여백 18px 기준선 통일)
- *   - 중앙: 680px 제한 제거, 양끝 최소 안전 여백(18px) 유지, 버튼 단정하게 가운데 정렬
- *   - 하단: 화면 전환 단일 버튼만 고정
+ * 제3 원칙 2번: 세팅창 3단 고정
  * ========================================================================== */
 .sb-setting-shell {
   flex: 1 1 0;
@@ -345,7 +350,7 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 14px;
 }
 
@@ -403,7 +408,7 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
 }
 
 /* ============================================================================
- * 제3 원칙 3번: 큰화면 (홈 상단바 없음, 우측 상단 나가기 오버레이, 상·하 대칭 중앙 정렬)
+ * 제3 원칙 3번: 큰화면 (홈 상단바 없음, 우측 상단 나가기 오버레이, 상·하 대칭 정렬)
  * ========================================================================== */
 .sb-big-shell {
   position: relative;
@@ -435,13 +440,13 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   background: #24304d;
 }
 
-/* 상·하 대칭 58px 안전 여백으로 나가기 버튼과 겹침 0% + 숫자가 정중앙에 위치 */
 .sb-big-stage {
   position: relative;
   flex: 1 1 0;
   min-height: 0;
   width: 100%;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   padding: 58px 28px 58px;
@@ -490,7 +495,7 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
 }
 
 /* ============================================================================
- * 제3 원칙 4번: 결과 팝업 (2단 고정, 100% 불투명, 핵심 텍스트 정중앙 최대화, 단정한 버튼)
+ * 제3 원칙 4번: 결과 팝업 (2단 고정, 100% 불투명, 핵심 텍스트 정중앙 최대화)
  * ========================================================================== */
 .sb-result-overlay {
   position: absolute;
@@ -509,16 +514,19 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   flex: 1 1 0;
   min-height: 0;
   width: 100%;
-  padding: 36px 36px;
+  padding: 32px 36px;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 16px;
   overflow: hidden;
 }
 
 .sb-result-title-box {
   width: 100%;
-  height: 100%;
+  flex: 1 1 0;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -530,7 +538,7 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   flex: 0 0 auto;
   text-align: center;
   font-weight: 800;
-  line-height: 1;
+  line-height: 1.02;
   color: #facc15;
   text-wrap: balance;
   font-variant-numeric: tabular-nums;
@@ -559,7 +567,7 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
 }
 
 /* ============================================================================
- * 설정 모달 & 토스트 알림 (100% 불투명 단색 패널)
+ * 설정 모달 & 토스트 알림
  * ========================================================================== */
 .sb-modal-backdrop {
   position: absolute;

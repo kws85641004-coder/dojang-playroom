@@ -1,20 +1,17 @@
 /* ============================================================================
- * 아이퍼스트 플레이룸 — 새 스케치북 공통 엔진 (sb-core.js)
- * 기준: RULES.md (v84 / 20261216-sb3)
- * 역할:
- *  - ?new=1 활성화 가드 (기존 '/' 라이브 및 학생 QR '/join' 경로 100% 보존)
- *  - 제1 원칙: 전 기기 동일 1280 x 800 고정 무대 + TV 안전 여백(93%)
- *  - 제5 원칙: Web Audio API 믹싱 전용 사운드 엔진 (외부 음악 보호 + 500% 리미터)
- *  - 제6·8 원칙: 상한 제한 없는 자동 글자 크기 맞춤(fitTextInBox) + 메모이제이션
- *  - 제7 원칙: WakeLock 화면 꺼짐 방지 + 설정 localStorage 자동 저장
+ * 아이퍼스트 플레이룸 — 새 스케치북 공통 엔진 + 동적 모듈 로더 (sb-core.js)
+ * 기준: RULES.md (v85 / 20261216-sb4)
  * ========================================================================== */
 (function () {
   "use strict";
 
-  var VERSION = "20261216-sb3";
+  var VERSION = "20261216-sb4";
   var STAGE_W = 1280;
   var STAGE_H = 800;
-  var PREF_KEY = "ifirst_sb_prefs_v3";
+  var PREF_KEY = "ifirst_sb_prefs_v4";
+
+  var modules = Object.create(null);
+  var moduleListeners = [];
 
   function isStudentQrRoute() {
     var path = (window.location.pathname || "").toLowerCase();
@@ -71,9 +68,52 @@
     }
   }
 
-  /* --------------------------------------------------------------------------
-   * 제5 원칙: Web Audio API 전용 믹싱 엔진 (SB_Audio)
-   * ------------------------------------------------------------------------ */
+  /* 동적 모듈 로더 */
+  function ensureAsset(tagName, attrName, url) {
+    var list = document.querySelectorAll(tagName + "[" + attrName + "]");
+    for (var i = 0; i < list.length; i++) {
+      var val = list[i].getAttribute(attrName) || "";
+      if (val.indexOf(url.split("?")[0]) === 0) return;
+    }
+    var el = document.createElement(tagName);
+    if (tagName === "link") {
+      el.rel = "stylesheet";
+      el.href = url;
+    } else {
+      el.src = url;
+      el.defer = true;
+    }
+    document.head.appendChild(el);
+  }
+
+  function loadDynamicModules() {
+    ensureAsset("link", "href", "/sb-equip.css?v=" + VERSION);
+    ensureAsset("script", "src", "/sb-equip.js?v=" + VERSION);
+  }
+
+  function registerModule(name, api) {
+    if (!name || !api) return;
+    modules[name] = api;
+    for (var i = 0; i < moduleListeners.length; i++) {
+      try {
+        moduleListeners[i](name, api);
+      } catch (_e) {
+        // ignore listener errors
+      }
+    }
+  }
+
+  function getModule(name) {
+    return modules[name] || null;
+  }
+
+  function onModuleReady(fn) {
+    if (typeof fn === "function") {
+      moduleListeners.push(fn);
+    }
+  }
+
+  /* 제5 원칙: Web Audio API 전용 믹싱 엔진 */
   var SB_Audio = (function () {
     var ctx = null;
     var masterGain = null;
@@ -137,7 +177,7 @@
     }
 
     function playTick() {
-      tone(880, 0.08, "triangle", 0, 0.8);
+      tone(920, 0.05, "triangle", 0, 0.65);
     }
 
     function playCountdown(num) {
@@ -150,11 +190,51 @@
       tone(1174.66, 0.24, "triangle", 0.11, 1.15);
     }
 
+    function playDiceRoll() {
+      for (var i = 0; i < 6; i++) {
+        tone(420 + (i % 3) * 140, 0.055, "triangle", i * 0.09, 0.65);
+      }
+    }
+
     function playFinish() {
       tone(880, 0.16, "sawtooth", 0, 0.85);
       tone(1108.73, 0.16, "sawtooth", 0.14, 0.9);
       tone(1318.51, 0.38, "triangle", 0.28, 1.2);
       tone(1760, 0.42, "sine", 0.32, 0.8);
+    }
+
+    function playExplosion() {
+      var audio = ensureContext();
+      if (!audio) return;
+      var vol = getGainValue();
+      if (vol <= 0) return;
+      var now = audio.currentTime + 0.01;
+
+      tone(220, 0.45, "sawtooth", 0, 1.8);
+      tone(95, 0.85, "square", 0.02, 2.0);
+      tone(58, 1.1, "sawtooth", 0.04, 1.9);
+
+      var dur = 1.15;
+      var len = Math.floor(audio.sampleRate * dur);
+      var buf = audio.createBuffer(1, len, audio.sampleRate);
+      var data = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audio.sampleRate * 0.34));
+      }
+      var noise = audio.createBufferSource();
+      noise.buffer = buf;
+      var filter = audio.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(1600, now);
+      filter.frequency.exponentialRampToValueAtTime(240, now + dur);
+      var g = audio.createGain();
+      g.gain.setValueAtTime(Math.min(2.2, vol * 2.4), now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      noise.connect(filter);
+      filter.connect(g);
+      g.connect(masterGain);
+      noise.start(now);
+      noise.stop(now + dur);
     }
 
     function loadVoiceBuffer(key, url) {
@@ -212,16 +292,16 @@
       playTick: playTick,
       playCountdown: playCountdown,
       playStart: playStart,
+      playDiceRoll: playDiceRoll,
       playFinish: playFinish,
+      playExplosion: playExplosion,
       loadVoiceBuffer: loadVoiceBuffer,
       playVoiceCue: playVoiceCue,
       speakDynamic: speakDynamic
     };
   })();
 
-  /* --------------------------------------------------------------------------
-   * 제7 원칙 1번: WakeLock 화면 꺼짐 방지
-   * ------------------------------------------------------------------------ */
+  /* 제7 원칙 1번: WakeLock 화면 꺼짐 방지 */
   var wakeSentinel = null;
   var wakeWanted = false;
 
@@ -238,9 +318,7 @@
           wakeSentinel = null;
         });
       })
-      .catch(function () {
-        // ignore unsupported/background errors
-      });
+      .catch(function () {});
   }
 
   function releaseWakeLock() {
@@ -252,9 +330,7 @@
     }
   }
 
-  /* --------------------------------------------------------------------------
-   * 제6·8 원칙: 상한 제한 없는 자동 글자 맞춤 (fitTextInBox) + 메모이제이션
-   * ------------------------------------------------------------------------ */
+  /* 제6·8 원칙: 상한 제한 없는 자동 글자 맞춤 (fitTextInBox) + 메모이제이션 */
   function fitTextInBox(el, box, opts) {
     if (!el || !box) return;
     opts = opts || {};
@@ -309,9 +385,7 @@
     el.dataset.sbFitKey = memoKey;
   }
 
-  /* --------------------------------------------------------------------------
-   * 제1 원칙: 1280 x 800 스케일 계산 (visualViewport 반영)
-   * ------------------------------------------------------------------------ */
+  /* 제1 원칙: 1280 x 800 스케일 계산 */
   function updateStageScale() {
     var vp = document.getElementById("sb-viewport");
     if (!vp) return;
@@ -326,9 +400,7 @@
     vp.style.setProperty("--sb-scale", String(safeRatio));
   }
 
-  /* --------------------------------------------------------------------------
-   * 공통 UI 헬퍼: 토스트 & 설정 모달
-   * ------------------------------------------------------------------------ */
+  /* 공통 UI 헬퍼: 토스트 & 설정 모달 */
   var toastTimer = null;
   function showToast(msg) {
     var stage = document.getElementById("sb-stage");
@@ -463,9 +535,6 @@
     stage.appendChild(backdrop);
   }
 
-  /* --------------------------------------------------------------------------
-   * 공개 SB_Core API
-   * ------------------------------------------------------------------------ */
   var SB_Core = {
     version: VERSION,
     STAGE_W: STAGE_W,
@@ -482,6 +551,9 @@
     releaseWakeLock: releaseWakeLock,
     showToast: showToast,
     openSettingsModal: openSettingsModal,
+    registerModule: registerModule,
+    getModule: getModule,
+    onModuleReady: onModuleReady,
 
     setPref: function (key, value) {
       SB_Core.prefs[key] = value;
@@ -503,6 +575,8 @@
       if (document.body) {
         document.body.classList.add("sb-active");
       }
+
+      loadDynamicModules();
 
       var viewport = document.getElementById("sb-viewport");
       if (!viewport) {
