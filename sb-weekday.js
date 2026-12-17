@@ -3404,14 +3404,41 @@
       function court() { return refSt.courts[courtIdx]; }
 
       var wrap = mk("div", "sbw-ref-wrap");
+      /* 옛 전광판 배치 계승: 상단 라운드 타이머 바 (배치·기능만, 옛 규칙은 가져오지 않음) */
       var clockbar = mk("div", "sbw-ref-clockbar");
-      var courtLbl = mk("span", "sbw-ref-court", "");
+      var courtLbl = mk("span", "sbw-ref-court", "라운드 타이머");
       var clockEl = mk("span", "sbw-ref-clock", formatMMSS(rem));
       var startBtn = mk("button", "sb-btn sb-btn-primary", "시작");
       startBtn.type = "button";
-      var rstClockBtn = mk("button", "sb-btn", "시간 리셋");
+      var rstClockBtn = mk("button", "sb-btn", "초기화");
       rstClockBtn.type = "button";
-      clockbar.append(courtLbl, clockEl, startBtn, rstClockBtn);
+      var numVoiceBtn = mk("button", "sb-btn", "");
+      numVoiceBtn.type = "button";
+      function syncNumVoice() {
+        numVoiceBtn.textContent = refSt.numVoice === false ? "🔇 숫자 음성 꺼짐" : "🔊 숫자 음성 켜짐";
+        numVoiceBtn.classList.toggle("is-active", refSt.numVoice !== false);
+        numVoiceBtn.setAttribute("aria-pressed", String(refSt.numVoice !== false));
+      }
+      numVoiceBtn.addEventListener("click", function () {
+        refSt.numVoice = refSt.numVoice === false;
+        saveRef(); syncNumVoice();
+      });
+      var secInput = document.createElement("input");
+      secInput.type = "number"; secInput.min = "1"; secInput.max = "999";
+      secInput.className = "sbw-ref-sec-input";
+      secInput.value = String(refSt.seconds);
+      secInput.setAttribute("aria-label", "라운드 시간 초");
+      var secApplyBtn = mk("button", "sb-btn", "적용");
+      secApplyBtn.type = "button";
+      secApplyBtn.addEventListener("click", function () {
+        refSt.seconds = Math.round(clampNum(secInput.value, 1, 999, 90));
+        secInput.value = String(refSt.seconds);
+        rem = refSt.seconds;
+        saveRef(); sync();
+      });
+      var secUnit = mk("span", "sbw-ref-sec-unit", "초");
+      clockbar.append(courtLbl, clockEl, startBtn, rstClockBtn, numVoiceBtn, secInput, secUnit, secApplyBtn);
+      syncNumVoice();
 
       /* 10경기장 한눈에: 점수가 보이는 버튼을 눌러 경기장 전환 */
       var courtStrip = mk("div", "sbw-ref-courts");
@@ -3432,7 +3459,29 @@
 
       var viewBtn = mk("button", "sb-btn", "한 경기장 크게");
       viewBtn.type = "button";
-      clockbar.appendChild(viewBtn);
+      /* 옛 전광판 제목 바: 실시간 심판 전광판 + 접속/기준/초기화 버튼 */
+      var titlebar = mk("div", "sbw-ref-titlebar");
+      var titleLbl = mk("span", "sbw-ref-title", "실시간 심판 전광판");
+      var wakeLbl = mk("span", "sbw-ref-wake", "화면 켜짐 유지 중");
+      var joinBtn = mk("button", "sb-btn sb-btn-primary", "📱 심판 접속");
+      joinBtn.type = "button";
+      joinBtn.addEventListener("click", function () { Core.toast(HW_REF); });
+      var rejoinBtn = mk("button", "sb-btn", "전체 심판 재접속");
+      rejoinBtn.type = "button";
+      rejoinBtn.addEventListener("click", function () { Core.toast(HW_REF); });
+      var stdBtn = mk("button", "sb-btn", "득점 기준");
+      stdBtn.type = "button";
+      stdBtn.addEventListener("click", function () { Core.toast("주먹 몸통 1 · 발 몸통 2 · 발 머리 3 · 몸통 회전 4 · 머리 회전 6"); });
+      var titleGuideBtn = mk("button", "sb-btn", "감점 사유 보기");
+      titleGuideBtn.type = "button";
+      var allResetBtn = mk("button", "sb-btn sb-btn-danger", "전체 심판 초기화");
+      allResetBtn.type = "button";
+      allResetBtn.addEventListener("click", function () {
+        pushHistory();
+        refSt.courts.forEach(function (cc) { cc.blue = 0; cc.red = 0; cc.bluePen = 0; cc.redPen = 0; });
+        saveRef(); sync();
+      });
+      titlebar.append(titleLbl, wakeLbl, joinBtn, rejoinBtn, stdBtn, titleGuideBtn, allResetBtn, viewBtn);
 
       /* 옛 전체 보기: 라운드 타이머 상단 + 경기장별 청·홍 점수 카드 5×2 */
       var allGrid = mk("div", "sbw-ref-all");
@@ -3440,10 +3489,23 @@
       var allCards = refSt.courts.map(function (_c, i) {
         var card = mk("button", "sbw-ref-card");
         card.type = "button";
-        var head = mk("div", "sbw-ref-card-head", "");
-        var blueRow = mk("div", "sbw-ref-card-row is-blue");
-        var redRow = mk("div", "sbw-ref-card-row is-red");
-        card.append(head, blueRow, redRow);
+        var head = mk("div", "sbw-ref-card-head");
+        var headName = mk("span", "sbw-ref-card-court", (i + 1) + "경기장");
+        var waitPill = mk("span", "sbw-ref-wait", "대기 0/1");
+        head.append(headName, waitPill);
+        var body = mk("div", "sbw-ref-card-body");
+        function half(cls, sideLbl) {
+          var h = mk("div", "sbw-ref-half " + cls);
+          var nm = mk("div", "sbw-ref-half-name", "");
+          var sc = mk("div", "sbw-ref-half-score", "0");
+          h.append(mk("div", "sbw-ref-half-side", sideLbl), nm, sc);
+          return { box: h, nm: nm, sc: sc };
+        }
+        var blueHalf = half("is-blue", "청");
+        var redHalf = half("is-red", "홍");
+        body.append(blueHalf.box, redHalf.box);
+        var foot = mk("div", "sbw-ref-card-foot", "▶ 선수·심판 설정");
+        card.append(head, body, foot);
         card.addEventListener("click", function () {
           courtIdx = i;
           refSt.court = i + 1;
@@ -3452,7 +3514,7 @@
           sync();
         });
         allGrid.appendChild(card);
-        return { card: card, head: head, blueRow: blueRow, redRow: redRow };
+        return { card: card, blueHalf: blueHalf, redHalf: redHalf };
       });
       viewBtn.addEventListener("click", function () {
         viewAll = !viewAll;
@@ -3535,8 +3597,7 @@
       });
       guide.appendChild(guideGrid);
 
-      var notice = hwNotice(HW_REF + " · 지금은 이 화면에서 10경기장을 오가며 직접 점수를 입력하세요");
-      wrap.append(clockbar, allGrid, courtStrip, boards, guide, notice);
+      wrap.append(clockbar, titlebar, allGrid, courtStrip, boards, guide);
 
       function sync() {
         var c = court();
@@ -3554,12 +3615,14 @@
         courtStrip.style.display = viewAll ? "none" : "grid";
         boards.style.display = viewAll ? "none" : "grid";
         viewBtn.textContent = viewAll ? "한 경기장 크게" : "10경기장 전체 보기";
-        courtLbl.textContent = viewAll ? "10경기장 전체 보기" : courtLbl.textContent;
+        courtLbl.textContent = viewAll ? "라운드 타이머" : (courtIdx + 1) + "경기장 · " + c.round + "라운드";
+        titlebar.style.display = viewAll ? "flex" : "none";
         allCards.forEach(function (ac, i) {
           var cc = refSt.courts[i];
-          ac.head.textContent = (i + 1) + "경기장 · " + cc.round + "라운드";
-          ac.blueRow.textContent = "청 " + cc.blueName + "  " + cc.blue + (cc.bluePen ? " (감점 " + cc.bluePen + ")" : "");
-          ac.redRow.textContent = "홍 " + cc.redName + "  " + cc.red + (cc.redPen ? " (감점 " + cc.redPen + ")" : "");
+          ac.blueHalf.nm.textContent = cc.blueName;
+          ac.redHalf.nm.textContent = cc.redName;
+          ac.blueHalf.sc.textContent = String(cc.blue);
+          ac.redHalf.sc.textContent = String(cc.red);
           ac.card.classList.toggle("is-active", i === courtIdx);
           ac.card.setAttribute("aria-label", (i + 1) + "경기장 크게 보기, 청 " + cc.blueName + " " + cc.blue + "점, 홍 " + cc.redName + " " + cc.red + "점");
         });
@@ -3604,6 +3667,7 @@
         timer = window.setInterval(function () {
           rem--;
           sync();
+          if (refSt.numVoice !== false && rem > 0 && (rem <= 10 || rem % 30 === 0)) Core.audio.speak(String(rem));
           if (rem <= 3 && rem > 0) Core.audio.warnTick();
           if (rem <= 0) {
             stopClock("시작");
@@ -3647,6 +3711,7 @@
       allRstBtn.type = "button";
       allRstBtn.addEventListener("click", function () { resetAll(); });
 
+      titleGuideBtn.addEventListener("click", function () { guideBtn.click(); });
       big.stage.appendChild(wrap);
       big.foot.append(undoBtn, guideBtn, allRstBtn);
       sync();

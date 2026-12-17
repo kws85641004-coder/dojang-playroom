@@ -6,9 +6,9 @@ const root = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
 test('v114 sb33, live if104 preserved', () => {
-  assert.match(read('index.html'), /sb-core\.js\?v=20261217-sb43/);
-  assert.match(read('index.html'), /arcade-bgm\.js\?v=20261217-sb43/);
-  assert.match(read('sb-core.js'), /새 스케치북 v124/);
+  assert.match(read('index.html'), /sb-core\.js\?v=20261217-sb44/);
+  assert.match(read('index.html'), /arcade-bgm\.js\?v=20261217-sb44/);
+  assert.match(read('sb-core.js'), /새 스케치북 v125/);
 });
 
 test('폭탄게임: 째깍 대신 레이스 테마, 펑 순간 정지', () => {
