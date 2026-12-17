@@ -3992,6 +3992,8 @@
       }
       function finishStrike() {
         stopClock("시작");
+        phaseText = "종료";
+        paintClock();
         Core.audio.fanfare();
         if (strikeSt.mode === "vs") {
           /* 옛 청·홍 파워전: 팀 파워 합계 대결, 동점은 무승부.
