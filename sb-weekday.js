@@ -388,7 +388,8 @@
                 title: "운동 완료!",
                 sub: (isCircuit ? "서킷" : "인터벌") + " " + st.repeats + "회 반복 완료",
                 singleLine: true,
-                onRetry: resetAll
+                // 결과 팝업 '다시' = 재시작으로 통일한다.
+                onRetry: function () { resetAll(); startRun(); }
               });
               return;
             }
@@ -407,17 +408,21 @@
         paint();
       }
 
+      function startRun() {
+        running = true;
+        paused = false;
+        toggleBtn.textContent = "일시정지";
+        toggleBtn.className = "sb-btn sb-btn-danger";
+        Core.audio.start();
+        if (st.countVoice) Core.audio.speak("시작");
+        paint();
+        window.clearInterval(timer);
+        timer = window.setInterval(stepSec, 1000);
+      }
+
       toggleBtn.addEventListener("click", function () {
         if (!running) {
-          running = true;
-          paused = false;
-          toggleBtn.textContent = "일시정지";
-          toggleBtn.className = "sb-btn sb-btn-danger";
-          Core.audio.start();
-          if (st.countVoice) Core.audio.speak("시작");
-          paint();
-          window.clearInterval(timer);
-          timer = window.setInterval(stepSec, 1000);
+          startRun();
         } else if (!paused) {
           paused = true;
           toggleBtn.textContent = "계속";
@@ -534,7 +539,8 @@
         window.clearTimeout(timer);
         remainMs = null;
         Core.audio.fanfare();
-        big.showResult({ title: title, sub: sub, singleLine: true, onRetry: resetAll });
+        // 결과 팝업 '다시' = 재시작으로 통일한다.
+        big.showResult({ title: title, sub: sub, singleLine: true, onRetry: function () { resetAll(); startSession(); } });
       }
 
       function startLeg() {
@@ -572,6 +578,17 @@
         startLeg();
       }
 
+      function startSession() {
+        /* 처음 시작: "준비" 표시·음성 뒤 출발 신호로 첫 구간을 시작한다. */
+        running = true;
+        paused = false;
+        phase = "prep";
+        setToggle("일시정지", "sb-btn-danger");
+        Core.audio.speak("준비하세요");
+        paint();
+        schedule(PREP_MS);
+      }
+
       toggleBtn.addEventListener("click", function () {
         if (running && !paused) {
           /* 일시정지: 남은 구간 시간을 ms 단위로 보존한다. */
@@ -589,14 +606,7 @@
           paint();
           schedule(remainMs == null ? 0 : remainMs);
         } else {
-          /* 처음 시작: "준비" 표시·음성 뒤 출발 신호로 첫 구간을 시작한다. */
-          running = true;
-          paused = false;
-          phase = "prep";
-          setToggle("일시정지", "sb-btn-danger");
-          Core.audio.speak("준비하세요");
-          paint();
-          schedule(PREP_MS);
+          startSession();
         }
       });
 
@@ -1045,10 +1055,20 @@
                 { min: 40, max: 220, singleLine: true, padX: 0.88, padY: 0.5 });
             });
           },
-          onRetry: resetAll
+          // 결과 팝업 '다시' = 재시작으로 통일한다.
+          onRetry: function () { resetAll(); startKing(); }
         });
         paint();
         paintPanel();
+      }
+
+      function startKing() {
+        /* 시작 시점에 랜덤 순서 토글이 켜져 있으면 동작 순서를 섞는다. */
+        if (kingSt.randomOrder) moves = shuffle(baseMoves);
+        running = true;
+        Core.audio.start();
+        resumeTimer();
+        paint();
       }
 
       toggleBtn.addEventListener("click", function () {
@@ -1063,12 +1083,7 @@
           Core.audio.click();
           resumeTimer();
         } else {
-          /* 시작 시점에 랜덤 순서 토글이 켜져 있으면 동작 순서를 섞는다. */
-          if (kingSt.randomOrder) moves = shuffle(baseMoves);
-          running = true;
-          Core.audio.start();
-          resumeTimer();
-          paint();
+          startKing();
         }
       });
 

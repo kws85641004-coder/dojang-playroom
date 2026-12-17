@@ -181,8 +181,15 @@
     }
 
     if (!useVoice) {
-      Core.audio.start();
-      if (typeof o.onStart === "function") o.onStart();
+      // 준비 음성이 꺼져 있어도 '준비' 단계는 그대로 유지한다 (화면 표시 + 간격).
+      if (typeof o.onPhase === "function") o.onPhase("ready");
+      Core.audio.tick();
+      timerB = window.setTimeout(function () {
+        if (cancelled) return;
+        if (typeof o.onPhase === "function") o.onPhase("start");
+        Core.audio.start();
+        if (typeof o.onStart === "function") o.onStart();
+      }, gapMs);
       return cancel;
     }
 
@@ -453,6 +460,7 @@
         var remMs = totalMs;
         var running = false;
         var preparing = false;
+        var started = false;
         var cancelPrep = null;
         var endAt = 0;
         var raf = null;
@@ -489,11 +497,13 @@
         }
 
         var big = Core.openBigScreen({
-          isRunning: function () { return running || preparing; },
+          // 일시정지 상태에서도 나가기는 2회 터치로 통일한다.
+          isRunning: function () { return running || preparing || started; },
           onExit: onExit,
           onCleanup: function () {
             running = false;
             preparing = false;
+            started = false;
             if (cancelPrep) { cancelPrep(); cancelPrep = null; }
             if (raf) cancelAnimationFrame(raf);
             document.removeEventListener("keydown", onKey);
@@ -519,6 +529,7 @@
         function resetAll() {
           running = false;
           preparing = false;
+          started = false;
           if (cancelPrep) { cancelPrep(); cancelPrep = null; }
           if (raf) cancelAnimationFrame(raf);
           raf = null;
@@ -545,7 +556,8 @@
             big.showResult({
               title: "시간 종료!",
               singleLine: true,
-              onRetry: resetAll
+              // 결과 팝업 '다시' = 재시작으로 통일한다.
+              onRetry: function () { resetAll(); toggleRun(); }
             });
             return;
           }
@@ -557,6 +569,7 @@
           cancelPrep = null;
           if (remMs <= 0) remMs = totalMs;
           running = true;
+          started = true;
           endAt = performance.now() + remMs;
           toggleBtn.textContent = "일시정지";
           toggleBtn.className = "sb-btn sb-btn-danger";
@@ -584,12 +597,12 @@
             return;
           }
           var isFresh = remMs >= totalMs;
-          if (isFresh && st.readyVoice) {
+          if (isFresh) {
             preparing = true;
             toggleBtn.textContent = "준비 취소";
             toggleBtn.className = "sb-btn sb-btn-warn";
             cancelPrep = prepareReadyStart({
-              useVoice: true,
+              useVoice: !!st.readyVoice,
               gapMs: 900,
               onPhase: function (ph) {
                 if (!preparing) return;
@@ -773,7 +786,8 @@
         }
 
         var big = Core.openBigScreen({
-          isRunning: function () { return running || preparing; },
+          // 일시정지 상태에서도 나가기는 2회 터치로 통일한다.
+          isRunning: function () { return running || preparing || elapsedMs > 0; },
           onExit: onExit,
           onCleanup: function () {
             running = false;
@@ -869,12 +883,12 @@
             sessionLaps = [];
             paintLaps();
           }
-          if (isFresh && st.readyVoice) {
+          if (isFresh) {
             preparing = true;
             toggleBtn.textContent = "준비 취소";
             toggleBtn.className = "sb-btn sb-btn-warn";
             cancelPrep = prepareReadyStart({
-              useVoice: true,
+              useVoice: !!st.readyVoice,
               gapMs: 1100,
               onPhase: function (ph) {
                 if (!preparing) return;
@@ -937,7 +951,8 @@
               });
             },
             retryLabel: "다시 시작",
-            onRetry: function () { resetAll(true); }
+            // 결과 팝업 '다시' = 재시작으로 통일한다.
+            onRetry: function () { resetAll(true); toggleRun(); }
           });
         }
 
@@ -1301,8 +1316,14 @@
       return typeof v === "string" && v.trim();
     }).map(function (v) { return v.trim(); })));
 
-    if (st.rosterText === SAMPLE_12.slice(0, 8).join("\n")) {
+    // 샘플 명단은 실제 명단으로 영구 저장하지 않는다.
+    // (예전에 저장된 샘플 명단도 불러올 때 정리한다.)
+    if (st.rosterIsSample ||
+        st.rosterText === SAMPLE_12.join(", ") ||
+        st.rosterText === SAMPLE_12.join("\n") ||
+        st.rosterText === SAMPLE_12.slice(0, 8).join("\n")) {
       st.rosterText = "";
+      st.rosterIsSample = false;
       writeStore(KEYS.draw, st);
     }
 
@@ -1386,6 +1407,7 @@
           });
           st.sourceFilter = filterKey;
           st.rosterText = matched.join("\n");
+          st.rosterIsSample = false;
           writeStore(KEYS.draw, st);
           Core.toast(matched.length ? (matched.length + "명을 불러왔어요.") : "해당 타임에 출석 체크된 인원이 아직 없어요.");
           if (typeof onDone === "function") onDone();
@@ -1477,6 +1499,7 @@
           Core.audio.click();
           st.sourceFilter = "";
           st.rosterText = SAMPLE_12.join(", ");
+          st.rosterIsSample = true;
           writeStore(KEYS.draw, st);
           rerender();
         });
@@ -1487,6 +1510,9 @@
           Core.audio.click();
           st.sourceFilter = "";
           st.rosterText = "";
+          st.rosterIsSample = false;
+          // 명단을 비우면 뽑힌 사람 기록도 함께 정리한다.
+          st.pickedNames = [];
           writeStore(KEYS.draw, st);
           rerender();
         });
@@ -1518,6 +1544,7 @@
         ta.addEventListener("input", function () {
           st.rosterText = ta.value;
           st.sourceFilter = "";
+          st.rosterIsSample = false;
           writeStore(KEYS.draw, st);
           countTitle.textContent = "참가자 명단 (현재 " + parseRoster(st.rosterText).length + "명 · 중복 자동 제거)";
         });
@@ -1610,7 +1637,8 @@
               big.showResult({
                 title: displayName(winner),
                 singleLine: true,
-                onRetry: resetIdle
+                // 결과 팝업 '다시' = 바로 다시 뽑기로 통일한다.
+                onRetry: function () { resetIdle(); doSingleDraw(); }
               });
             }
           }
@@ -1665,7 +1693,8 @@
               });
               resMain.appendChild(grid);
             },
-            onRetry: resetIdle
+            // 결과 팝업 '다시' = 바로 다시 편성으로 통일한다.
+            onRetry: function () { resetIdle(); doTeamDraw(); }
           });
         }
 
@@ -1918,7 +1947,8 @@
 
         var big = Core.openBigScreen({
           hasHud: true,
-          isRunning: function () { return state === "running" || state === "preparing"; },
+          // 일시정지 상태에서도 나가기는 2회 터치로 통일한다.
+          isRunning: function () { return state !== "idle"; },
           onExit: onExit,
           onCleanup: function () {
             state = "idle";
@@ -2029,7 +2059,8 @@
                 });
               });
             },
-            onRetry: resetGame
+            // 결과 팝업 '다시' = 재시작으로 통일한다.
+            onRetry: function () { resetGame(); startRun(); }
           });
         }
 
@@ -2066,6 +2097,23 @@
           raf = requestAnimationFrame(tick);
         }
 
+        function startRun() {
+          // 준비 음성이 꺼져 있어도 '준비' 단계는 유지한다.
+          state = "preparing";
+          toggleBtn.textContent = "준비 취소";
+          toggleBtn.className = "sb-btn sb-btn-warn";
+          stopBtn.disabled = false;
+          cancelPrep = prepareReadyStart({
+            useVoice: !!st.readyVoice,
+            gapMs: 900,
+            onPhase: function (ph) {
+              if (state !== "preparing") return;
+              if (ph === "ready") paintText("준비", false);
+            },
+            onStart: beginRun
+          });
+        }
+
         toggleBtn.addEventListener("click", function () {
           if (state === "preparing") {
             if (cancelPrep) { cancelPrep(); cancelPrep = null; }
@@ -2090,24 +2138,7 @@
             return;
           }
           // idle or paused -> prepare & start
-          if (st.readyVoice) {
-            state = "preparing";
-            toggleBtn.textContent = "준비 취소";
-            toggleBtn.className = "sb-btn sb-btn-warn";
-            stopBtn.disabled = false;
-            cancelPrep = prepareReadyStart({
-              useVoice: true,
-              gapMs: 900,
-              onPhase: function (ph) {
-                if (state !== "preparing") return;
-                if (ph === "ready") paintText("준비", false);
-              },
-              onStart: beginRun
-            });
-          } else {
-            Core.audio.start();
-            beginRun();
-          }
+          startRun();
         });
 
         resetBtn.addEventListener("click", function () {
@@ -2351,17 +2382,13 @@
               title: "펑!!",
               color: "#fb7185",
               singleLine: true,
-              onRetry: resetBomb
+              // 결과 팝업 '다시' = 재시작으로 통일한다.
+              onRetry: function () { resetBomb(); startBomb(); }
             });
           }, totalMs);
         }
 
-        toggleBtn.addEventListener("click", function () {
-          if (running || preparing) {
-            Core.audio.click();
-            resetBomb();
-            return;
-          }
+        function startBomb() {
           preparing = true;
           toggleBtn.textContent = "정지";
           toggleBtn.className = "sb-btn sb-btn-danger";
@@ -2375,8 +2402,17 @@
             },
             onStart: beginBomb
           });
-          // 음성이 꺼져 있으면 beginBomb이 이미 실행됐으므로 취소 핸들을 남기지 않는다.
-          cancelBombPrep = preparing ? cancelFn : null;
+          // 준비 음성이 꺼져 있어도 준비 단계가 유지되므로 취소 핸들을 항상 남긴다.
+          cancelBombPrep = cancelFn;
+        }
+
+        toggleBtn.addEventListener("click", function () {
+          if (running || preparing) {
+            Core.audio.click();
+            resetBomb();
+            return;
+          }
+          startBomb();
         });
 
         resetBtn.addEventListener("click", function () {
@@ -2393,7 +2429,8 @@
 
   /* ==========================================================================
    * 7. 차량 추적 (기존 vehicle-tracker.js 전체 핵심 기능 전면 이식)
-   *    - 무의존 Web Mercator 타일 지도 (일반/표준/다크) + 드래그/줌/축척
+   *    - 무의존 Web Mercator 타일 지도 (한글 지도/한글 위성/OSM 한글) + 드래그/줌/축척
+   *    - Traccar 앱용 QR(기본) / 웹 접속 QR + QR 사진 저장 + 주소 복사
    *    - SSE 실시간 스트림 + SVG 이동 경로 + GPS 정확도 원 + 방향 마커
    *    - 도장 위치 설정(GPS / 지도 클릭) + 차량 CRUD·색상·보안 QR 재발급
    *    - 속도·거리·ETA·공기계 배터리·저배터리 경고 + 실내 가상 주행 테스트
@@ -2401,20 +2438,20 @@
   function buildVehicle() {
     var V_COLORS = ["#38bdf8", "#fbbf24", "#34d399", "#f472b6", "#a78bfa", "#fb923c", "#f87171", "#2dd4bf"];
     var TILE_LAYERS = {
-      voyager: {
-        label: "일반 지도",
-        url: function (z, x, y) { return "https://basemaps.cartocdn.com/rastertiles/voyager/" + z + "/" + x + "/" + y + "@2x.png"; },
+      korean: {
+        label: "한글 지도",
+        url: function (z, x, y) { return "https://mt1.google.com/vt/lyrs=m&hl=ko&x=" + x + "&y=" + y + "&z=" + z; },
+        fallback: function (z, x, y) { return "https://tile.openstreetmap.org/" + z + "/" + x + "/" + y + ".png"; }
+      },
+      hybrid: {
+        label: "한글 위성",
+        url: function (z, x, y) { return "https://mt1.google.com/vt/lyrs=y&hl=ko&x=" + x + "&y=" + y + "&z=" + z; },
         fallback: function (z, x, y) { return "https://tile.openstreetmap.org/" + z + "/" + x + "/" + y + ".png"; }
       },
       osm: {
-        label: "표준 지도",
+        label: "OSM 한글",
         url: function (z, x, y) { return "https://tile.openstreetmap.org/" + z + "/" + x + "/" + y + ".png"; },
         fallback: null
-      },
-      dark: {
-        label: "다크 지도",
-        url: function (z, x, y) { return "https://basemaps.cartocdn.com/dark_all/" + z + "/" + x + "/" + y + "@2x.png"; },
-        fallback: function (z, x, y) { return "https://tile.openstreetmap.org/" + z + "/" + x + "/" + y + ".png"; }
       }
     };
 
@@ -2425,7 +2462,7 @@
     var selectedLaunchId = null;
     var selectedLaunchMode = "all"; // 'all' | 'single'
     var selectedPickHome = false;
-    var layerKey = "voyager";
+    var layerKey = "korean";
 
     function haversineMeters(lat1, lng1, lat2, lng2) {
       var R = 6371000;
@@ -2478,6 +2515,13 @@
       return u.href;
     }
 
+    // Traccar Client 앱 서버 URL (화면 꺼도·잠금화면에서도 추적 유지)
+    function traccarUrl(v) {
+      var u = new URL("/api/vehicles/" + encodeURIComponent(v.id) + "/webhook", window.location.origin);
+      if (v.token) u.searchParams.set("token", v.token);
+      return u.href;
+    }
+
     function apiFetch(path, options) {
       var opt = options || {};
       return fetch(path, {
@@ -2516,7 +2560,7 @@
       var o = options || {};
       var map = {
         stage: stageEl,
-        layerKey: o.layerKey || "voyager",
+        layerKey: o.layerKey || "korean",
         centerLat: isFinite(o.lat) ? o.lat : home.lat,
         centerLng: isFinite(o.lng) ? o.lng : home.lng,
         zoom: isFinite(o.zoom) ? o.zoom : 16,
@@ -2593,7 +2637,7 @@
         var maxTY = Math.min(maxIdx - 1, Math.floor((tlY + h) / 256) + 1);
 
         var needed = new Set();
-        var layer = TILE_LAYERS[map.layerKey] || TILE_LAYERS.voyager;
+        var layer = TILE_LAYERS[map.layerKey] || TILE_LAYERS.korean;
 
         for (var ty = minTY; ty <= maxTY; ty++) {
           for (var tx = minTX; tx <= maxTX; tx++) {
@@ -2864,12 +2908,17 @@
       var old = stageEl.querySelector(".sbe-veh-modal-inst");
       if (old) old.remove();
 
-      var url = transmitterUrl(vehicle);
+      var webUrl = transmitterUrl(vehicle);
+      var tracUrl = traccarUrl(vehicle);
+      var qrMode = "traccar"; // 기본: Traccar 앱용 QR (화면 꺼도 유지)
+      function currentUrl() { return qrMode === "traccar" ? tracUrl : webUrl; }
+
       var backdrop = mk("div", "sb-modal-backdrop sbe-veh-modal-inst");
       var card = mk("div", "sb-modal-card");
+      card.style.maxWidth = "620px";
 
       var head = mk("div", "sb-modal-head");
-      head.appendChild(mk("h3", "sb-modal-title", "📱 " + (vehicle.name || "차량") + " 공기계 QR 연결"));
+      head.appendChild(mk("h3", "sb-modal-title", "📱 " + (vehicle.name || "차량") + " GPS 연결 QR"));
       var closeBtn = mk("button", "sb-btn sb-btn-ghost", "닫기 ✕");
       closeBtn.type = "button";
       closeBtn.style.height = "38px";
@@ -2878,17 +2927,117 @@
 
       var body = mk("div", "sb-modal-body");
       var box = mk("div", "sb-qr-box");
-      var frame = mk("div", "sb-qr-frame");
-      renderQrInto(frame, url, 240);
 
-      var guide = mk("div", "sbe-hint", "1) 차량 공기계 카메라로 QR 스캔 → 2) [운행 시작] 터치 → 3) 홈 화면에 추가해 두면 매일 1터치로 실행됩니다.");
+      var modeRow = mk("div", "sbe-btn-group");
+      modeRow.style.justifyContent = "center";
+      var tracBtn = mk("button", "sb-btn", "🛰 Traccar 앱용 QR (화면 꺼도 유지)");
+      tracBtn.type = "button";
+      var webBtn = mk("button", "sb-btn", "📱 공기계 웹 바로접속 QR");
+      webBtn.type = "button";
+      modeRow.append(tracBtn, webBtn);
+
+      var frame = mk("div", "sb-qr-frame");
+      var urlBox = mk("div", "sbe-veh-url-box", "");
+      var guide = mk("div", "sbe-hint", "");
       guide.style.color = "#e2e8f0";
-      guide.style.lineHeight = "1.5";
+      guide.style.lineHeight = "1.55";
+      guide.style.textAlign = "left";
 
       var actRow = mk("div", "sbe-btn-group");
+      actRow.style.justifyContent = "center";
+      var dlBtn = mk("button", "sb-btn sb-btn-primary", "📥 QR 사진 저장 (카톡 전송용)");
+      dlBtn.type = "button";
+      dlBtn.style.height = "42px";
+      var copyBtn = mk("button", "sb-btn", "📋 주소 복사");
+      copyBtn.type = "button";
+      copyBtn.style.height = "42px";
       var regenBtn = mk("button", "sb-btn sb-btn-danger", "🔐 보안 QR 재발급");
       regenBtn.type = "button";
-      regenBtn.style.height = "40px";
+      regenBtn.style.height = "42px";
+      actRow.append(dlBtn, copyBtn, regenBtn);
+
+      function renderQrView() {
+        tracBtn.className = "sb-btn" + (qrMode === "traccar" ? " sb-btn-primary" : "");
+        webBtn.className = "sb-btn" + (qrMode === "web" ? " sb-btn-primary" : "");
+        tracBtn.setAttribute("aria-pressed", String(qrMode === "traccar"));
+        webBtn.setAttribute("aria-pressed", String(qrMode === "web"));
+        renderQrInto(frame, currentUrl(), 240);
+        urlBox.textContent = currentUrl();
+        guide.textContent = qrMode === "traccar"
+          ? "1) [QR 사진 저장]으로 이미지를 저장해 기사님께 카톡으로 보내거나, 공기계 카메라로 바로 촬영해 주소를 복사하세요. 2) 공기계 Traccar Client 앱의 서버 URL 칸에 복사한 주소를 그대로 붙여넣으세요. 3) 빈도 1~3초 · 위치 항상 허용 · 배터리 제한 없음으로 두면 화면을 꺼도 계속 추적돼요."
+          : "1) [QR 사진 저장]으로 이미지를 저장해 기사님께 카톡으로 보내고, 기사님 폰 화면에 띄운 QR을 공기계 카메라로 찍어도 바로 접속돼요. 2) 공기계로 QR을 스캔하면 1초 실시간 GPS가 자동 연결됩니다. 3) 웹 화면은 화면이 꺼지면 GPS가 멈추므로 충전선 연결 후 절전 화면 켜기를 유지해 주세요.";
+      }
+      tracBtn.addEventListener("click", function () { Core.audio.click(); qrMode = "traccar"; renderQrView(); });
+      webBtn.addEventListener("click", function () { Core.audio.click(); qrMode = "web"; renderQrView(); });
+
+      // QR 사진 저장: 제목·안내가 들어간 카드 이미지로 내려받는다 (카톡 전송용).
+      dlBtn.addEventListener("click", function () {
+        Core.audio.click();
+        var modeTitle = qrMode === "traccar" ? "Traccar Client 앱 연동 QR" : "공기계 웹 바로 접속 QR";
+        var footerNote = qrMode === "traccar"
+          ? "공기계 카메라로 촬영 → 주소 복사 → Traccar 앱 서버 URL 붙여넣기"
+          : "기사님 폰에 띄우고 공기계 카메라로 촬영하면 바로 연결됩니다";
+        function exportCard(qrImg) {
+          var out = document.createElement("canvas");
+          out.width = 640;
+          out.height = 780;
+          var ctx = out.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, out.width, out.height);
+          ctx.fillStyle = "#0f172a";
+          ctx.font = "bold 34px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText((vehicle.name || "차량") + " · 차량 위치 추적", out.width / 2, 68);
+          ctx.fillStyle = "#0284c7";
+          ctx.font = "bold 22px sans-serif";
+          ctx.fillText(modeTitle, out.width / 2, 108);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(qrImg, 80, 140, 480, 480);
+          ctx.fillStyle = "#334155";
+          ctx.font = "bold 19px sans-serif";
+          ctx.fillText(footerNote, out.width / 2, 676);
+          ctx.fillStyle = "#64748b";
+          ctx.font = "16px sans-serif";
+          ctx.fillText("아이퍼스트 태권도 플레이룸 · 재발급 전까지 계속 사용 가능", out.width / 2, 718);
+          var a = document.createElement("a");
+          var safeName = String(vehicle.name || "차량").replace(/[\\/:*?"<>|\s]+/g, "_");
+          a.download = safeName + "_" + (qrMode === "traccar" ? "Traccar" : "웹접속") + "_QR.png";
+          a.href = out.toDataURL("image/png");
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          Core.toast("QR 사진을 저장했어요. 카카오톡으로 기사님께 바로 전송해 주세요!");
+        }
+        var dataUrl = typeof Core.makeQrDataUrl === "function" ? Core.makeQrDataUrl(currentUrl()) : "";
+        if (dataUrl) {
+          var img = new Image();
+          img.onload = function () { exportCard(img); };
+          img.onerror = function () { Core.toast("QR 사진 생성에 실패했어요."); };
+          img.src = dataUrl;
+          return;
+        }
+        var existing = frame.querySelector("canvas, img");
+        if (existing) { exportCard(existing); return; }
+        Core.toast("QR 이미지를 준비하는 중이에요. 잠시 후 다시 눌러 주세요.");
+      });
+
+      copyBtn.addEventListener("click", function () {
+        Core.audio.click();
+        var target = currentUrl();
+        function done() {
+          Core.toast(qrMode === "traccar"
+            ? "Traccar 앱 서버 URL을 복사했어요. 앱의 서버 URL 칸에 붙여넣어 주세요."
+            : "공기계 웹 바로 접속 링크를 복사했어요.");
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(target).then(done).catch(function () {
+            Core.toast("위 주소 상자를 길게 눌러 복사해 주세요.");
+          });
+        } else {
+          Core.toast("위 주소 상자를 길게 눌러 복사해 주세요.");
+        }
+      });
+
       regenBtn.addEventListener("click", function () {
         if (!window.confirm("'" + vehicle.name + "'의 기존 공기계 연결을 끊고 새 QR을 발급할까요?")) return;
         Core.audio.click();
@@ -2910,9 +3059,8 @@
             regenBtn.disabled = false;
           });
       });
-      actRow.appendChild(regenBtn);
 
-      box.append(frame, guide, actRow);
+      box.append(modeRow, frame, urlBox, guide, actRow);
       body.appendChild(box);
       card.append(head, body);
       backdrop.appendChild(card);
@@ -2920,6 +3068,7 @@
         if (ev.target === backdrop) { Core.audio.click(); backdrop.remove(); }
       });
       stageEl.appendChild(backdrop);
+      renderQrView();
     }
 
     function openVehicleEditModal(existing, onSaved) {
@@ -3369,7 +3518,7 @@
         var scaleBar = mk("div", "sbe-map-scale");
         var scaleLine = mk("span", "sbe-map-scale-line");
         var scaleLbl = mk("span", "", "100m");
-        var attrLbl = mk("span", "", "· © OSM · CARTO");
+        var attrLbl = mk("span", "", "· 한글 지도 · © Google / OSM");
         attrLbl.style.opacity = "0.65";
         scaleBar.append(scaleLine, scaleLbl, attrLbl);
 
@@ -3381,7 +3530,7 @@
         followBtn.type = "button";
         var homeBtn = mk("button", "sb-btn", "🥋 도장 보기");
         homeBtn.type = "button";
-        var layerBtn = mk("button", "sb-btn", "🗺️ 일반 지도");
+        var layerBtn = mk("button", "sb-btn", "🗺️ 한글 지도");
         layerBtn.type = "button";
         var pickBtn = mk("button", "sb-btn", "📍 도장 찍기");
         pickBtn.type = "button";
@@ -3441,7 +3590,8 @@
         function updateControls() {
           followBtn.classList.toggle("is-active", autoFollow);
           followBtn.textContent = autoFollow ? "🎯 자동 추적 켬" : "🎯 내 차량 보기";
-          layerBtn.textContent = "🗺️ " + ((TILE_LAYERS[layerKey] && TILE_LAYERS[layerKey].label) || "일반 지도");
+          layerBtn.textContent = "🗺️ " + ((TILE_LAYERS[layerKey] && TILE_LAYERS[layerKey].label) || "한글 지도");
+          attrLbl.textContent = "· " + ((TILE_LAYERS[layerKey] && TILE_LAYERS[layerKey].label) || "한글 지도") + " · © Google / OSM";
           pickBtn.classList.toggle("is-active", pickingHome);
           pickBtn.textContent = pickingHome ? "📍 지도 클릭 대기…" : "📍 도장 찍기";
           mapWrap.classList.toggle("is-picking-home", pickingHome);

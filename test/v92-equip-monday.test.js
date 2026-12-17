@@ -8,7 +8,7 @@ const weekday = fs.readFileSync(path.join(root, 'sb-weekday.js'), 'utf8');
 const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
 test('v93 cache sb12 and existing live preserved', () => {
-  assert.match(index, /sb-equip\.js\?v=20261217-sb13/);
+  assert.match(index, /sb-equip\.js\?v=20261217-sb14/);
   assert.match(index, /if104/);
 });
 

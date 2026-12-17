@@ -1,11 +1,11 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 공통 코어 엔진 (sb-core.js)
- * 기준: RULES.md (v88 / 20261217-sb13)
+ * 기준: RULES.md (v88 / 20261217-sb14)
  * ========================================================================== */
 (function () {
   "use strict";
 
-  var VERSION = "20261217-sb13";
+  var VERSION = "20261217-sb14";
   var STAGE_W = 1280;
   var STAGE_H = 800;
   var PREF_KEY = "ifirst_sb_prefs_v2";
@@ -499,6 +499,9 @@
     } else if (name === "weekday") {
       loadCss("/sb-weekday.css");
       loadScript("/sb-weekday.js");
+    } else if (name === "records") {
+      loadCss("/sb-records.css");
+      loadScript("/sb-records.js");
     }
   }
 
@@ -947,11 +950,13 @@
       if (prefs.wakeLockEnabled) acquireWakeLock();
     }, { once: true, passive: true });
 
-    // 모듈 자동 프리로드 (장비실 + 요일별 수업)
+    // 모듈 자동 프리로드 (장비실 + 요일별 수업 + 줄넘기 기록실)
     loadCss("/sb-equip.css");
     loadScript("/sb-equip.js");
     loadCss("/sb-weekday.css");
     loadScript("/sb-weekday.js");
+    loadCss("/sb-records.css");
+    loadScript("/sb-records.js");
 
     return topbarRefs;
   }

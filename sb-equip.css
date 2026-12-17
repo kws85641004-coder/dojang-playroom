@@ -712,17 +712,39 @@
   padding: 68px 16px 12px;
 }
 
+/* 큰화면 HUD는 좌우 대칭(200px) 정중앙 안전 구역에 둔다 (RULES 제3 원칙). */
 .sbe-map-topbar-hud {
   position: absolute;
   top: 12px;
-  left: 16px;
-  right: 112px;
+  left: 200px;
+  right: 200px;
   z-index: 72;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 10px;
   pointer-events: none;
+}
+
+.sbe-map-switcher,
+.sbe-map-telemetry {
+  min-width: 0;
+}
+
+.sbe-veh-url-box {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #bae6fd;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.45;
+  word-break: break-all;
+  text-align: center;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .sbe-map-switcher,
