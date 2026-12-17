@@ -19,12 +19,12 @@ function section(from, to) {
 const thu = section('function buildThursday()', 'function buildFriday()');
 const fri = section('function buildFriday()', null);
 
-test('cache sb24, live if104 preserved, version label v100', () => {
-  assert.match(index, /sb-core\.js\?v=20261217-sb24/);
-  assert.match(index, /sb-weekday\.js\?v=20261217-sb24/);
+test('cache sb25, live if104 preserved, version label v100', () => {
+  assert.match(index, /sb-core\.js\?v=20261217-sb25/);
+  assert.match(index, /sb-weekday\.js\?v=20261217-sb25/);
   assert.match(index, /if104/);
-  assert.match(core, /VERSION = "20261217-sb24"/);
-  assert.match(core, /새 스케치북 v105/);
+  assert.match(core, /VERSION = "20261217-sb25"/);
+  assert.match(core, /새 스케치북 v106/);
 });
 
 test('kickcount: pause during prep keeps prep, skipped excluded from total, preset rename/delete/current', () => {

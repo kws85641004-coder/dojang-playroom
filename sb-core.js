@@ -1,11 +1,11 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 공통 코어 엔진 (sb-core.js)
- * 기준: RULES.md (v105 / 20261217-sb24)
+ * 기준: RULES.md (v106 / 20261217-sb25)
  * ========================================================================== */
 (function () {
   "use strict";
 
-  var VERSION = "20261217-sb24";
+  var VERSION = "20261217-sb25";
   var STAGE_W = 1280;
   var STAGE_H = 800;
   var PREF_KEY = "ifirst_sb_prefs_v2";
@@ -1122,7 +1122,9 @@
     var installBtn = document.createElement("button");
     installBtn.type = "button";
     installBtn.className = "sb-btn";
-    var standalone = (window.matchMedia && (window.matchMedia("(display-mode: standalone)").matches || window.matchMedia("(display-mode: fullscreen)").matches)) || window.navigator.standalone === true;
+    // 설치 판정은 standalone만: 스케치북은 브라우저에서도 무조건 전체화면이라
+    // display-mode: fullscreen으로 판정하면 설치 안 된 브라우저도 "설치됨"으로 오판한다.
+    var standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
     installBtn.textContent = standalone ? "설치됨" : "새 웹앱 설치";
     installBtn.disabled = !!standalone;
     installBtn.addEventListener("click", function () {
@@ -1161,7 +1163,7 @@
     verNote.style.fontWeight = "800";
     verNote.style.color = "#64748b";
     verNote.style.marginTop = "4px";
-    verNote.textContent = "새 스케치북 v105 (" + VERSION + ") · 1280×800 고정 무대";
+    verNote.textContent = "새 스케치북 v106 (" + VERSION + ") · 1280×800 고정 무대";
     body.appendChild(verNote);
 
     card.append(head, body);
