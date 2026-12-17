@@ -1,6 +1,6 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 장비실 8종 모듈 (sb-equip.js)
- * 기준: RULES.md (v89 / 20261217-sb8 · 1단계 장비실 8종 기존 핵심 기능 전면 계승)
+ * 기준: RULES.md (v90 / 20261217-sb9 · 1단계 장비실 8종 기존 핵심 기능 전면 계승)
  * ========================================================================== */
 (function () {
   "use strict";
@@ -30,6 +30,28 @@
 
   function writeStore(key, obj) {
     try { window.localStorage.setItem(key, JSON.stringify(obj)); } catch (_e) {}
+    // 옛 화면과 같은 설정을 보도록 옛 저장 키에도 함께 쓴다.
+    try {
+      if (key === KEYS.dice && obj.missions) {
+        var items = [];
+        for (var n = 1; n <= 12; n++) items.push(String(obj.missions[n] || ""));
+        if (items.every(function (v) { return v.trim(); })) {
+          window.localStorage.setItem("dojang-monday-strength-dice-v1", JSON.stringify({ version: 1, items: items }));
+        }
+        window.localStorage.setItem("dojang-monday-dice-count", obj.count === 2 ? "2" : "1");
+      } else if (key === KEYS.reaction && Array.isArray(obj.moves)) {
+        window.localStorage.setItem("dojang-playroom.signal-movements.v1", JSON.stringify(obj.moves));
+      } else if (key === KEYS.wifi) {
+        window.localStorage.setItem("dojang_elem_wifi_qr_v1", JSON.stringify({ ssid: obj.ssid || "", password: obj.password || "", security: obj.security || "WPA" }));
+      }
+    } catch (_e2) {}
+  }
+
+  function readLegacy(key) {
+    try {
+      var raw = window.localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_e) { return null; }
   }
 
   function formatMMSS(sec) {
@@ -893,6 +915,20 @@
     };
     var st = readStore(KEYS.dice, { count: 2, missions: Object.assign({}, DEFAULT_MISSIONS) });
     if (!st.missions) st.missions = Object.assign({}, DEFAULT_MISSIONS);
+    if (!st.legacyMigrated) {
+      var legacyDice = readLegacy("dojang-monday-strength-dice-v1");
+      if (legacyDice && Array.isArray(legacyDice.items) && legacyDice.items.length === 12 &&
+          legacyDice.items.every(function (v) { return typeof v === "string" && v.trim(); })) {
+        st.missions = {};
+        legacyDice.items.forEach(function (v, i) { st.missions[i + 1] = v; });
+      }
+      try {
+        var legacyCount = window.localStorage.getItem("dojang-monday-dice-count");
+        if (legacyCount === "1" || legacyCount === "2") st.count = Number(legacyCount);
+      } catch (_e) {}
+      st.legacyMigrated = true;
+      writeStore(KEYS.dice, st);
+    }
 
     var PIP_MAP = {
       1: [4],
@@ -1013,6 +1049,7 @@
           stage3d.appendChild(ln.lane);
         }
 
+        var resultBar = mk("div", "sbe-dice-result", "주사위를 굴려 시작해요");
         var rollBtn = mk("button", "sb-btn sb-btn-primary", "🎲 굴리기");
         rollBtn.type = "button";
         rollBtn.style.minWidth = "168px";
@@ -1029,6 +1066,7 @@
         });
 
         function resetDicePose() {
+          resultBar.textContent = "주사위를 굴려 시작해요";
           rolling = false;
           window.clearTimeout(popupTimer);
           rollBtn.disabled = false;
@@ -1126,12 +1164,9 @@
                   rolling = false;
                   rollBtn.disabled = false;
                   Core.audio.fanfare();
-                  big.showResult({
-                    sub: eqText,
-                    title: mission,
-                    singleLine: true,
-                    onRetry: resetDicePose
-                  });
+                  // RULES 예외: 팝업으로 덮지 않고 주사위 눈과 결과를 함께 유지한다.
+                  resultBar.textContent = eqText + " · " + mission;
+                  Core.fitTextInBox(resultBar, big.stage, { min: 28, max: 72, singleLine: true, padX: 0.92, padY: 0.9 });
                 }, 1600);
               }
             });
@@ -1139,7 +1174,9 @@
         }
 
         rollBtn.addEventListener("click", doRoll);
-        big.stage.appendChild(stage3d);
+        var diceWrap = mk("div", "sbe-dice-wrap");
+        diceWrap.append(stage3d, resultBar);
+        big.stage.appendChild(diceWrap);
         big.foot.appendChild(rollBtn);
       }
     };
@@ -1155,8 +1192,13 @@
       teamCount: 2,
       excludePicked: false,
       sourceFilter: "",
-      rosterText: SAMPLE_12.slice(0, 8).join("\n")
+      rosterText: ""
     });
+
+    if (st.rosterText === SAMPLE_12.slice(0, 8).join("\n")) {
+      st.rosterText = "";
+      writeStore(KEYS.draw, st);
+    }
 
     function parseRoster(txt) {
       var arr = String(txt || "")
@@ -1348,13 +1390,12 @@
 
       mountBig: function (onExit) {
         var pool = parseRoster(st.rosterText);
-        if (!pool.length) pool = SAMPLE_12.slice(0, 8);
         var remaining = pool.slice();
         var spinning = false;
         var spinTimer = null;
 
         var hudPill = mk("div", "sb-big-hud-pill", "참여 " + remaining.length + "명");
-        var display = mk("div", "sb-big-display", st.mode === "single" ? "?" : (st.teamCount + "팀 편성"));
+        var display = mk("div", "sb-big-display", !pool.length ? "명단이 없어요" : (st.mode === "single" ? "?" : (st.teamCount + "팀 편성")));
         var actionBtn = mk("button", "sb-btn sb-btn-primary", st.mode === "single" ? "뽑기" : "조 편성");
         actionBtn.type = "button";
         actionBtn.style.minWidth = "140px";
@@ -1377,7 +1418,7 @@
           spinning = false;
           window.clearTimeout(spinTimer);
           syncHud();
-          display.textContent = st.mode === "single" ? "?" : (st.teamCount + "팀 편성");
+          display.textContent = !pool.length ? "명단이 없어요" : (st.mode === "single" ? "?" : (st.teamCount + "팀 편성"));
           Core.fitTextInBox(display, big.stage, { min: 64, max: 360, singleLine: true, padX: 0.86, padY: 0.82 });
         }
 
@@ -1469,7 +1510,12 @@
           });
         }
 
+        if (!pool.length) {
+          actionBtn.disabled = true;
+          actionBtn.textContent = "설정에서 명단을 넣어 주세요";
+        }
         actionBtn.addEventListener("click", function () {
+          if (!pool.length) { Core.toast("명단이 없어요. 설정에서 명단을 넣어 주세요."); return; }
           if (st.mode === "single") doSingleDraw();
           else doTeamDraw();
         });
@@ -1503,6 +1549,15 @@
       moves: DEFAULT_MOVES.slice()
     });
     if (!Array.isArray(st.moves) || !st.moves.length) st.moves = DEFAULT_MOVES.slice();
+    if (!st.legacyMigrated) {
+      var legacyMoves = readLegacy("dojang-playroom.signal-movements.v1");
+      if (Array.isArray(legacyMoves) && legacyMoves.length &&
+          legacyMoves.every(function (v) { return typeof v === "string" && v.trim() && v.trim().length <= 40; })) {
+        st.moves = Array.from(new Set(legacyMoves.map(function (v) { return v.trim(); })));
+      }
+      st.legacyMigrated = true;
+      writeStore(KEYS.reaction, st);
+    }
     var editingIdx = -1;
 
     function getSpeedCfg() {
@@ -3323,7 +3378,20 @@
    * 8. 와이파이 QR (4종 QR 폴백 + 큰화면 비밀번호 토글)
    * ======================================================================== */
   function buildWifi() {
-    var st = readStore(KEYS.wifi, { ssid: "iFirst_Dojang", password: "", security: "WPA", showPw: true });
+    var st = readStore(KEYS.wifi, { ssid: "", password: "", security: "WPA", showPw: false });
+    if (!st.legacyMigrated) {
+      var legacyWifi = readLegacy("dojang_elem_wifi_qr_v1");
+      if (legacyWifi && typeof legacyWifi === "object") {
+        st.ssid = String(legacyWifi.ssid || "");
+        st.password = String(legacyWifi.password || "");
+        st.security = ["WPA", "WEP", "nopass"].indexOf(legacyWifi.security) !== -1 ? legacyWifi.security : "WPA";
+      } else if (st.ssid === "iFirst_Dojang" && !st.password) {
+        st.ssid = "";
+      }
+      st.showPw = false;
+      st.legacyMigrated = true;
+      writeStore(KEYS.wifi, st);
+    }
 
     function wifiPayload() {
       var escW = function (s) { return String(s || "").replace(/([\\;,:"])/g, "\\$1"); };
