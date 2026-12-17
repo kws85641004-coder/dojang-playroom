@@ -6,12 +6,12 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('cache sb29, live if104 preserved, version label v110', () => {
+test('cache sb30, live if104 preserved, version label v111', () => {
   const index = read('index.html'), core = read('sb-core.js');
-  assert.match(index, /sb-equip\.js\?v=20261217-sb29/);
+  assert.match(index, /sb-equip\.js\?v=20261217-sb30/);
   assert.match(index, /app\.js\?v=20261216-if104/);
-  assert.match(core, /VERSION = "20261217-sb29"/);
-  assert.match(core, /새 스케치북 v110/);
+  assert.match(core, /VERSION = "20261217-sb30"/);
+  assert.match(core, /새 스케치북 v111/);
 });
 
 test('주사위 아래 인라인 결과 텍스트가 없다 — 결과는 전체화면 팝업만', () => {

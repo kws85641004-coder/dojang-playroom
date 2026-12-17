@@ -341,6 +341,7 @@
       var timer = null;
       var prep = createPrep();
       var preparing = false;
+      var started = false;
 
       var wrap = mk("div", "sbw-interval-stage");
       var badge = mk("div", "sbw-phase-badge is-work", isCircuit ? "서킷 운동" : "운동");
@@ -397,7 +398,7 @@
           + " · 전체 남은 " + formatMMSS(totalRemainSec());
         badge.className = "sbw-phase-badge " + (phase === "work" ? "is-work" : "is-rest");
         badge.textContent = preparing ? "준비" : (phase === "work" ? (isCircuit ? "서킷 운동" : "운동") : (counting ? "준비하세요" : "휴식"));
-        nameEl.textContent = preparing ? "준비" : (phase === "work" ? cur.name : ("다음: " + nxt.name));
+        nameEl.textContent = (preparing || !started) ? "준비" : (phase === "work" ? cur.name : ("다음: " + nxt.name));
         goalEl.textContent = isCircuit
           ? (phase === "work"
             ? (cur.goal ? "목표 " + cur.goal : "")
@@ -417,6 +418,7 @@
         running = false;
         paused = false;
         preparing = false;
+        started = false;
         prep.reset();
         window.clearInterval(timer);
         phase = "work";
@@ -487,6 +489,7 @@
         }
         running = true;
         paused = false;
+        started = true;
         toggleBtn.textContent = "일시정지";
         toggleBtn.className = "sb-btn sb-btn-danger";
         paint();
@@ -575,7 +578,7 @@
           + (shuttleSt.goal > 0 ? (" · 목표 " + shuttleSt.goal) : "");
         hudSpeed.textContent = "배속 " + shuttleSt.speedMult.toFixed(2) + "×"
           + (phase === "prep" ? " · 준비" : (paused ? " · 일시정지" : ""));
-        display.textContent = phase === "prep" ? "준비" : String(shownCount());
+        display.textContent = (phase === "prep" || phase === "idle") ? "준비" : String(shownCount());
         display.style.color = "#facc15";
         Core.fitTextInBox(display, big.stage, { min: 90, max: 580, singleLine: true, padX: 0.94, padY: 0.94 });
       }
@@ -692,7 +695,9 @@
       var curAngle = 0;
       var raf = null;
 
+      var layout = mk("div", "sbw-wheel-layout");
       var wrap = mk("div", "sbw-wheel-wrap");
+      var listEl = mk("div", "sbw-wheel-list");
       var pointer = mk("div", "sbw-wheel-pointer");
       var svgNS = "http://www.w3.org/2000/svg";
       var svg = document.createElementNS(svgNS, "svg");
@@ -703,6 +708,28 @@
       spinBtn.type = "button";
 
       wrap.append(pointer, svg, spinBtn);
+      layout.append(wrap, listEl);
+      var listRows = [];
+      function paintWheelList(items, activeIdx) {
+        listEl.innerHTML = "";
+        listRows = [];
+        var fontPx = items.length <= 6 ? 40 : (items.length <= 9 ? 34 : 29);
+        items.forEach(function (txt, i) {
+          var row = mk("div", "sbw-wheel-list-row" + (i === activeIdx ? " is-active" : ""));
+          row.style.setProperty("--w-accent", COLORS[i % COLORS.length]);
+          var dot = mk("span", "sbw-wheel-list-dot");
+          var label = mk("span", "sbw-wheel-list-label", txt);
+          label.style.fontSize = fontPx + "px";
+          row.append(dot, label);
+          listEl.appendChild(row);
+          listRows.push(row);
+        });
+      }
+      function highlightWheelList(idx) {
+        listRows.forEach(function (row, i) {
+          row.classList.toggle("is-active", i === idx);
+        });
+      }
 
       var big = Core.openBigScreen({
         tight: true,
@@ -735,6 +762,7 @@
         }
         spinBtn.disabled = false;
         spinBtn.textContent = "돌리기";
+        paintWheelList(items, -1);
 
         var count = items.length;
         var step = 360 / count;
@@ -758,9 +786,9 @@
           var midDeg = i * step;
           var radDeg = midDeg - 90;
           var txt = String(items[i] || "").trim();
-          var label = txt.length > 13 ? (txt.slice(0, 12) + "…") : txt;
-          var fSize = label.length <= 7 ? 21 : (label.length <= 10 ? 18 : 16);
-          if (count >= 10) fSize = Math.min(fSize, 15);
+          var label = txt.length > 8 ? (txt.slice(0, 7) + "…") : txt;
+          var fSize = label.length <= 5 ? 26 : (label.length <= 7 ? 23 : 20);
+          if (count >= 10) fSize = Math.min(fSize, 19);
 
           var text = document.createElementNS(svgNS, "text");
           text.setAttribute("x", String(cx + 158));
@@ -807,6 +835,7 @@
           var sliceNow = Math.floor((((360 - (curAngle % 360)) % 360) + step / 2) / step) % items.length;
           if (sliceNow !== lastTickSlice) {
             lastTickSlice = sliceNow;
+            highlightWheelList(sliceNow);
             Core.audio.tick();
           }
           if (p < 1) {
@@ -814,6 +843,7 @@
           } else {
             spinning = false;
             spinBtn.disabled = false;
+            highlightWheelList(winIdx);
             Core.audio.fanfare();
             var winText = String(items[winIdx] || "").trim();
             var winParts = winText.match(/^(.*?)\s*(\d+\s*(?:회|초|분|개))$/);
@@ -842,7 +872,7 @@
       }
 
       spinBtn.addEventListener("click", spin);
-      big.stage.appendChild(wrap);
+      big.stage.appendChild(layout);
 
       ["run", "strength", "flex"].forEach(function (pk) {
         var b = mk("button", "sb-btn" + (wheelSt.preset === pk ? " is-active" : ""), WHEEL_PRESETS[pk].name);
@@ -874,6 +904,7 @@
       var timer = null;
       var prep = createPrep();
       var preparing = false;
+      var started = false;
 
       var hudElapsed = mk("div", "sb-big-hud-pill", "경과 00:00");
       var hudNext = mk("div", "sb-big-hud-pill", "다음 동작까지 " + kingSt.stepSec + "초");
@@ -890,7 +921,7 @@
       wrap.style.alignItems = "center";
       wrap.style.gap = "10px";
 
-      var display = mk("div", "sb-big-display", moves[0]);
+      var display = mk("div", "sb-big-display", "준비");
       display.style.flex = "1 1 0";
       display.style.height = "auto";
       display.style.minHeight = "0";
@@ -994,9 +1025,11 @@
         hudNext.textContent = "다음 동작까지 " + rem + "초";
         hudAlive.textContent = roster.length ? ("생존 " + alive.length + "명") : "";
         hudAlive.style.display = roster.length ? "" : "none";
-        display.textContent = preparing ? "준비" : (pickingWinner ? "우승자를 선택하세요" : moves[idx]);
+        display.textContent = (preparing || !started) ? "준비" : (pickingWinner ? "우승자를 선택하세요" : moves[idx]);
         display.style.color = "#facc15";
-        Core.fitTextInBox(display, display, { min: 48, max: 320, singleLine: true, padX: 0.92, padY: 0.9 });
+        Core.fitTextInBox(display, display, { min: 48, max: 250, singleLine: true, padX: 0.9, padY: 0.9, letterSpacing: "0" });
+        winBtn.style.display = (started && !finished) ? "" : "none";
+        panel.style.display = (started && roster.length) ? "flex" : "none";
       }
 
       function paintPanel() {
@@ -1098,6 +1131,7 @@
         prep.reset();
         pickingWinner = false;
         finished = false;
+        started = false;
         stopTimer();
         elapsed = 0;
         moves = baseMoves.slice();
@@ -1171,6 +1205,7 @@
         }
         /* 시작 시점에 랜덤 순서 토글이 켜져 있으면 동작 순서를 섞는다. */
         if (kingSt.randomOrder) moves = shuffle(baseMoves);
+        started = true;
         running = true;
         resumeTimer();
         paint();
