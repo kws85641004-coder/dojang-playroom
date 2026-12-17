@@ -1,6 +1,6 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 장비실 8종 전용 스타일 (sb-equip.css)
- * 기준: RULES.md (v88 / 20261217-sb7)
+ * 기준: RULES.md (v89 / 20261217-sb8 · 1단계 장비실 8종 기존 핵심 기능 전면 계승)
  * ========================================================================== */
 
 .sbe-btn-group {
@@ -13,19 +13,19 @@
 }
 
 .sbe-chip-btn {
-  min-width: 100px;
-  height: 46px;
-  padding: 0 18px;
-  font-size: 17px;
+  min-width: 96px;
+  height: 44px;
+  padding: 0 16px;
+  font-size: 16px;
   font-weight: 800;
   border-radius: 11px;
 }
 
 .sbe-mode-btn {
-  min-width: 156px;
-  height: 46px;
-  padding: 0 22px;
-  font-size: 17px;
+  min-width: 146px;
+  height: 44px;
+  padding: 0 18px;
+  font-size: 16px;
   font-weight: 800;
   border-radius: 11px;
 }
@@ -49,6 +49,14 @@
 .sbe-textarea:focus {
   outline: none;
   border-color: #60a5fa;
+}
+
+.sbe-hint {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #94a3b8;
+  text-align: center;
 }
 
 /* ── 1. 수업 타이머 ────────────────────────────────────────────────────────── */
@@ -99,8 +107,13 @@
 .sb-big-display.is-timer-rest { color: #38bdf8; }
 .sb-big-display.is-timer-warn { color: #facc15; }
 .sb-big-display.is-timer-urgent { color: #fb7185; }
+.sb-big-display.is-preparing { color: #facc15; }
 
-/* ── 2. 스톱워치 (가로 4열 그리드 + 1·2·3등 고정 하단 바) ─────────────────── */
+/* ── 2. 스톱워치 (가로 4열 그리드 + 1등과의 차이 + 78px 하단 안전 여백) ────── */
+.sb-big-stage.sbe-sw-stage {
+  padding-bottom: 84px;
+}
+
 .sbe-lap-grid {
   width: 100%;
   display: grid;
@@ -112,11 +125,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 11px 14px;
+  gap: 8px;
+  padding: 10px 12px;
   border-radius: 11px;
   background: #0d1323;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -125,13 +139,17 @@
 .sbe-lap-row.is-top2 { border-color: rgba(203, 213, 225, 0.45); }
 .sbe-lap-row.is-top3 { border-color: rgba(251, 146, 60, 0.5); }
 
-.sbe-lap-rank {
-  color: #38bdf8;
-}
-
+.sbe-lap-rank { color: #38bdf8; white-space: nowrap; }
 .sbe-lap-row.is-top1 .sbe-lap-rank { color: #facc15; }
 .sbe-lap-row.is-top2 .sbe-lap-rank { color: #e2e8f0; }
 .sbe-lap-row.is-top3 .sbe-lap-rank { color: #fb923c; }
+
+.sbe-lap-diff {
+  font-size: 13px;
+  font-weight: 800;
+  color: #94a3b8;
+  white-space: nowrap;
+}
 
 .sbe-big-lap-strip {
   position: absolute;
@@ -151,29 +169,18 @@
   border-radius: 999px;
   background: #141d33;
   border: 1.5px solid rgba(96, 165, 250, 0.4);
-  font-size: 21px;
+  font-size: 20px;
   font-weight: 800;
   color: #ffffff;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.sbe-big-lap-pill.is-gold {
-  border-color: #facc15;
-  color: #fde047;
-}
+.sbe-big-lap-pill.is-gold { border-color: #facc15; color: #fde047; }
+.sbe-big-lap-pill.is-silver { border-color: #cbd5e1; color: #f1f5f9; }
+.sbe-big-lap-pill.is-bronze { border-color: #fb923c; color: #fdba74; }
 
-.sbe-big-lap-pill.is-silver {
-  border-color: #cbd5e1;
-  color: #f1f5f9;
-}
-
-.sbe-big-lap-pill.is-bronze {
-  border-color: #fb923c;
-  color: #fdba74;
-}
-
-/* ── 3. 운동 주사위 (3D 입체 주사위 + 한 화면 결과 유지) ──────────────────── */
+/* ── 3. 운동 주사위 (3D 정육면체 · 바운스 115px · 중앙 단독 배치) ─────────── */
 .sbe-dice-grid {
   width: 100%;
   display: grid;
@@ -213,32 +220,21 @@
   font-size: 15px;
 }
 
-.sbe-dice-arena {
+.sbe-dice-stage3d {
   width: 100%;
   height: 100%;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.sbe-dice-stage3d {
-  flex: 1 1 0;
-  min-height: 0;
-  width: 100%;
-  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 110px;
+  gap: 136px;
   position: relative;
 }
 
 .sbe-dice-lane {
   position: relative;
-  width: 240px;
-  height: 280px;
-  perspective: 900px;
+  width: 280px;
+  height: 360px;
+  perspective: 1000px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -246,24 +242,29 @@
 
 .sbe-dice-shadow {
   position: absolute;
-  bottom: 18px;
+  bottom: 24px;
   left: 50%;
-  width: 170px;
-  height: 34px;
-  margin-left: -85px;
+  width: 210px;
+  height: 38px;
+  margin-left: -105px;
   border-radius: 50%;
   background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0) 72%);
   transform: scale(1);
 }
 
 .sbe-dice-body {
-  --d-size: 164px;
-  --d-half: 82px;
+  --d-size: 204px;
+  --d-half: 102px;
   position: relative;
   width: var(--d-size);
   height: var(--d-size);
   transform-style: preserve-3d;
   will-change: transform;
+}
+
+.sbe-dice-stage3d.is-single .sbe-dice-body {
+  --d-size: 236px;
+  --d-half: 118px;
 }
 
 .sbe-dice-cube {
@@ -276,14 +277,14 @@
 .sbe-dice-face {
   position: absolute;
   inset: 0;
-  border-radius: 22px;
+  border-radius: 16px;
   border: 2px solid #ffffff;
   background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 55%, #cbd5e1 100%);
   box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.65), inset 0 -10px 18px rgba(15, 23, 42, 0.16);
   display: grid;
   grid-template: repeat(3, 1fr) / repeat(3, 1fr);
-  padding: 24px;
-  gap: 10px;
+  padding: 28px;
+  gap: 12px;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
@@ -314,43 +315,27 @@
   transform: scale(1.22);
 }
 
-.sbe-dice-result-bar {
-  flex: 0 0 auto;
+/* ── 4. 추첨·조 편성 (출석부 타임별 불러오기 + 대형 팀 카드) ───────────────── */
+.sbe-att-row {
   width: 100%;
-  min-height: 144px;
-  padding: 16px 28px;
-  border-radius: 20px;
-  background: #121a2f;
-  border: 1.5px solid rgba(250, 204, 21, 0.35);
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  text-align: center;
 }
 
-.sbe-dice-eq {
-  font-size: 28px;
+.sbe-att-btn {
+  height: 38px;
+  padding: 0 14px;
+  font-size: 14px;
   font-weight: 800;
-  color: #38bdf8;
-  font-variant-numeric: tabular-nums;
+  border-radius: 10px;
 }
 
-.sbe-dice-mission {
-  width: 100%;
-  font-size: 62px;
-  font-weight: 800;
-  line-height: 1.12;
-  color: #facc15;
-  word-break: keep-all;
-}
-
-/* ── 4. 추첨·조 편성 (넓은 명단 + 대형 팀 결과 카드) ─────────────────────── */
 .sbe-roster-area {
   width: 100%;
-  min-height: 104px;
-  height: 108px;
+  min-height: 120px;
   resize: none;
   line-height: 1.5;
 }
@@ -446,14 +431,38 @@
 .sbe-tag-item {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
+  gap: 6px;
+  padding: 6px 12px;
   border-radius: 11px;
   background: #0d1323;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   font-size: 16px;
   font-weight: 800;
   color: #f8fafc;
+}
+
+.sbe-tag-name {
+  background: transparent;
+  border: 0;
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+
+.sbe-tag-name:hover {
+  background: rgba(96, 165, 250, 0.18);
+  color: #fde047;
+}
+
+.sbe-tag-edit-input {
+  width: 140px;
+  height: 32px;
+  padding: 2px 8px;
+  font-size: 15px;
 }
 
 .sbe-tag-del {
@@ -463,18 +472,67 @@
   font-size: 17px;
   font-weight: 800;
   cursor: pointer;
-  padding: 0 2px;
+  padding: 0 3px;
 }
 
 .sbe-bomb-range {
-  font-size: 42px;
+  font-size: 38px;
   font-weight: 800;
   color: #facc15;
   font-variant-numeric: tabular-nums;
-  padding: 0 14px;
+  padding: 0 10px;
 }
 
-/* ── 7. 차량 추적 (QR 연결 + 중앙 균형 배치) ──────────────────────────────── */
+.sbe-bomb-direct {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 11px;
+  background: #0d1323;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.sbe-bomb-direct input {
+  width: 78px;
+  height: 38px;
+  text-align: center;
+  font-size: 18px;
+  padding: 0 6px;
+}
+
+/* ── 7. 차량 추적 (실제 인터랙티브 지도 엔진 + SSE + 경로 + 도장핀) ───────── */
+.sbe-veh-topbar {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sbe-veh-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #cbd5e1;
+}
+
+.sbe-veh-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 10px #34d399;
+}
+
+.sbe-veh-dot.is-offline {
+  background: #64748b;
+  box-shadow: none;
+}
+
 .sbe-veh-grid {
   width: 100%;
   display: flex;
@@ -484,16 +542,17 @@
 }
 
 .sbe-veh-card {
+  --v-accent: #38bdf8;
   position: relative;
   overflow: hidden;
-  width: min(460px, 100%);
-  padding: 20px 18px 16px;
+  width: min(390px, 100%);
+  padding: 18px 16px 14px;
   border-radius: 16px;
   background: #0d1323;
   border: 1.5px solid rgba(255, 255, 255, 0.16);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .sbe-veh-card::before {
@@ -503,57 +562,456 @@
   left: 0;
   right: 0;
   height: 6px;
-  background: #38bdf8;
+  background: var(--v-accent);
 }
 
 .sbe-veh-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .sbe-veh-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 22px;
   font-weight: 800;
   color: #ffffff;
 }
 
+.sbe-veh-color-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--v-accent);
+  box-shadow: 0 0 8px var(--v-accent);
+}
+
 .sbe-veh-status {
-  padding: 5px 12px;
+  padding: 4px 11px;
   border-radius: 999px;
-  background: rgba(56, 189, 248, 0.16);
-  border: 1px solid rgba(56, 189, 248, 0.45);
-  color: #7dd3fc;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.sbe-veh-status.is-live { background: rgba(16, 185, 129, 0.22); border: 1px solid #34d399; color: #a7f3d0; }
+.sbe-veh-status.is-stopped { background: rgba(250, 204, 21, 0.2); border: 1px solid #facc15; color: #fde68a; }
+.sbe-veh-status.is-delayed { background: rgba(249, 115, 22, 0.22); border: 1px solid #fb923c; color: #fed7aa; }
+.sbe-veh-status.is-offline { background: rgba(148, 163, 184, 0.16); border: 1px solid #64748b; color: #cbd5e1; }
+
+.sbe-veh-memo {
+  font-size: 14px;
+  font-weight: 700;
+  color: #94a3b8;
+  min-height: 18px;
+}
+
+.sbe-veh-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sbe-veh-stat {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #141d33;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sbe-veh-stat span {
+  font-size: 11px;
+  font-weight: 800;
+  color: #94a3b8;
+}
+
+.sbe-veh-stat strong {
+  font-size: 15px;
+  font-weight: 800;
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+}
+
+.sbe-veh-stat.is-low-bat {
+  border-color: #ef4444;
+  background: rgba(185, 28, 28, 0.25);
+}
+
+.sbe-veh-stat.is-low-bat strong {
+  color: #fca5a5;
+}
+
+.sbe-veh-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.sbe-veh-actions .sb-btn {
+  flex: 1 1 auto;
+  height: 38px;
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.sbe-color-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+
+.sbe-color-swatch {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  cursor: pointer;
+}
+
+.sbe-color-swatch.is-active {
+  border-color: #ffffff;
+  transform: scale(1.14);
+  box-shadow: 0 0 0 2px #60a5fa;
+}
+
+/* 차량 큰화면 지도 전용 */
+.sb-big-stage.sbe-map-big-stage {
+  padding: 68px 16px 12px;
+}
+
+.sbe-map-topbar-hud {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  right: 112px;
+  z-index: 72;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.sbe-map-switcher,
+.sbe-map-telemetry {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  pointer-events: auto;
+}
+
+.sbe-map-switcher::-webkit-scrollbar,
+.sbe-map-telemetry::-webkit-scrollbar {
+  display: none;
+}
+
+.sbe-map-pill {
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  background: rgba(16, 23, 40, 0.94);
+  color: #f1f5f9;
+  font-family: inherit;
   font-size: 14px;
   font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.sbe-map-pill.is-active {
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  border-color: #60a5fa;
+  color: #ffffff;
+}
+
+.sbe-map-tele-chip {
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 10px;
+  background: rgba(16, 23, 40, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #f8fafc;
+  font-size: 14px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.sbe-map-tele-chip.is-alert {
+  background: rgba(185, 28, 28, 0.45);
+  border-color: #fb7185;
+  color: #fecaca;
 }
 
 .sbe-veh-map-wrap {
   position: relative;
   width: 100%;
   height: 100%;
-  border-radius: 18px;
+  border-radius: 16px;
   overflow: hidden;
-  border: 1.5px solid rgba(255, 255, 255, 0.16);
-  background: #0f172a;
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  background: #121826;
+  touch-action: none;
+  cursor: grab;
 }
 
-.sbe-veh-map-canvas {
-  position: relative;
+.sbe-veh-map-wrap.is-dragging { cursor: grabbing; }
+.sbe-veh-map-wrap.is-picking-home { cursor: crosshair; }
+
+.sbe-map-grid-fallback {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 64px 64px;
+  pointer-events: none;
+}
+
+.sbe-map-tile-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sbe-map-tile {
+  position: absolute;
+  width: 256px;
+  height: 256px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.sbe-map-tile.is-loaded { opacity: 1; }
+
+.sbe-map-svg-layer {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.sbe-map-marker-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.sbe-home-marker {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: auto;
+}
+
+.sbe-home-pin {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  border: 2px solid #ffffff;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+}
+
+.sbe-home-stem {
+  width: 3px;
+  height: 10px;
+  background: #ffffff;
+  border-radius: 2px;
+}
+
+.sbe-bus-marker {
+  --mk-color: #38bdf8;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.sbe-bus-pulse {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: var(--mk-color);
+  opacity: 0.25;
+  animation: sbeBusPulse 2s ease-out infinite;
+}
+
+.sbe-bus-marker.is-offline .sbe-bus-pulse { display: none; }
+
+.sbe-bus-heading {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-bottom: 13px solid #ffffff;
+  transform-origin: 50% 34px;
+  z-index: 1;
+}
+
+.sbe-bus-core {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--mk-color);
+  border: 3px solid #ffffff;
+  color: #0b0f1a;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  font-weight: 800;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+  z-index: 2;
+}
+
+.sbe-bus-label {
+  position: absolute;
+  top: 48px;
+  padding: 5px 11px;
+  border-radius: 10px;
+  background: rgba(11, 15, 26, 0.94);
+  border: 1.5px solid var(--mk-color);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+}
+
+.sbe-bus-label small {
+  color: #fde047;
+  font-weight: 800;
+}
+
+.sbe-map-banner {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 16;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: rgba(11, 15, 26, 0.94);
+  border: 1.5px solid #60a5fa;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+  max-width: calc(100% - 140px);
   overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
 }
 
 .sbe-veh-zoom {
   position: absolute;
-  right: 16px;
-  bottom: 16px;
-  z-index: 20;
+  right: 14px;
+  top: 14px;
+  z-index: 18;
   display: flex;
   flex-direction: column;
+  gap: 6px;
+}
+
+.sbe-veh-zoom button {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  background: rgba(14, 20, 36, 0.94);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.sbe-veh-zoom button:hover {
+  border-color: #60a5fa;
+  background: #1e2a45;
+}
+
+.sbe-map-scale {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  z-index: 16;
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(11, 15, 26, 0.86);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+.sbe-map-scale-line {
+  height: 5px;
+  border: 2px solid #ffffff;
+  border-top: 0;
+  min-width: 40px;
+}
+
+.sb-big-foot.sbe-map-foot {
+  gap: 8px;
+  padding: 0 14px;
+}
+
+.sb-big-foot.sbe-map-foot .sb-btn {
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  font-size: 15px;
+}
+
+@keyframes sbeBusPulse {
+  0% { transform: translate(-50%, -50%) scale(0.7); opacity: 0.42; }
+  100% { transform: translate(-50%, -50%) scale(1.75); opacity: 0; }
 }
 
 /* ── 8. 와이파이 QR ────────────────────────────────────────────────────────── */
@@ -564,19 +1022,23 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 22px;
+  gap: 20px;
 }
 
 .sbe-wifi-qr-card {
-  padding: 22px;
+  padding: 20px;
   border-radius: 26px;
   background: #ffffff;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.sbe-wifi-qr-card img {
-  width: 350px;
-  height: 350px;
+.sbe-wifi-qr-card img,
+.sbe-wifi-qr-card canvas {
+  width: 340px;
+  height: 340px;
   display: block;
 }
 
