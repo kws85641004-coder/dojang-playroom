@@ -16,8 +16,8 @@ test('sketchbook restores legacy dice, reaction, and wifi settings', () => {
 
 test('dice result uses the fullscreen result popup, big single line', () => {
   const dice = equip.slice(equip.indexOf('function buildDice()'), equip.indexOf('function buildDraw()'));
-  assert.match(dice, /big\.showResult\(\{\s*sub: eqText,\s*title: mission,\s*singleLine: true/);
-  assert.match(dice, /sbe-dice-result/);
+  assert.match(dice, /big\.showResult\(\{\s*render: function \(resMain\)/); assert.match(dice, /sbe-dice-mission/);
+  assert.doesNotMatch(dice, /resultBar/);
 });
 
 test('draw never substitutes sample names for an empty roster', () => {

@@ -235,19 +235,24 @@
   min-height: 0;
 }
 
-.sbe-dice-result {
-  flex: 0 0 96px;
+.sbe-dice-mission {
   width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   text-align: center;
-  font-size: 44px;
   font-weight: 800;
   line-height: 1.1;
-  white-space: nowrap;
-  overflow: hidden;
+  letter-spacing: -0.025em;
   color: #facc15;
+  white-space: nowrap;
+}
+
+.sbe-dice-count {
+  width: 100%;
+  text-align: center;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .sbe-dice-stage3d {
@@ -431,16 +436,17 @@
   flex: 1 1 0;
   min-height: 0;
   width: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  align-content: center;
-  justify-content: center;
+  display: grid;
   gap: 12px;
 }
 
 .sbe-member-pill {
-  padding: 12px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px 10px;
   border-radius: 14px;
   background: #1d2842;
   border: 1.5px solid rgba(255, 255, 255, 0.22);

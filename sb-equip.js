@@ -1095,7 +1095,6 @@
           stage3d.appendChild(ln.lane);
         }
 
-        var resultBar = mk("div", "sbe-dice-result", "주사위를 굴려 시작해요");
         var rollBtn = mk("button", "sb-btn sb-btn-primary", "🎲 굴리기");
         rollBtn.type = "button";
         rollBtn.style.minWidth = "168px";
@@ -1112,7 +1111,6 @@
         });
 
         function resetDicePose() {
-          resultBar.textContent = "주사위를 굴려 시작해요";
           rolling = false;
           window.clearTimeout(popupTimer);
           rollBtn.disabled = false;
@@ -1210,13 +1208,26 @@
                   rolling = false;
                   rollBtn.disabled = false;
                   Core.audio.fanfare();
-                  resultBar.textContent = eqText + " · " + mission;
                   /* 결과 팝업은 전체화면으로 크게 (주사위를 가려도 된다).
                      뒤 아이들도 보이게 핵심 문구 1줄 자동 축소, '다시'=다시 굴리기. */
+                  var missionParts = mission.match(/^(.*?)\s*(\d+\s*(?:회|초|분|개))$/);
+                  var missionName = missionParts ? missionParts[1].trim() : mission;
+                  var missionCount = missionParts ? missionParts[2].replace(/\s+/g, "") : "";
                   big.showResult({
-                    sub: eqText,
-                    title: mission,
-                    singleLine: true,
+                    render: function (resMain) {
+                      var sub = mk("div", "sb-result-sub", eqText);
+                      var nameEl = mk("div", "sbe-dice-mission", missionName);
+                      resMain.append(sub, nameEl);
+                      var countEl = null;
+                      if (missionCount) {
+                        countEl = mk("div", "sbe-dice-count", missionCount);
+                        resMain.appendChild(countEl);
+                      }
+                      window.requestAnimationFrame(function () {
+                        Core.fitTextInBox(nameEl, resMain, { min: 48, max: 300, singleLine: true, padX: 0.9, padY: missionCount ? 0.42 : 0.62 });
+                        if (countEl) Core.fitTextInBox(countEl, resMain, { min: 40, max: 170, singleLine: true, padX: 0.9, padY: 0.26 });
+                      });
+                    },
                     onRetry: function () { doRoll(); }
                   });
                 }, 1600);
@@ -1227,7 +1238,7 @@
 
         rollBtn.addEventListener("click", doRoll);
         var diceWrap = mk("div", "sbe-dice-wrap");
-        diceWrap.append(stage3d, resultBar);
+        diceWrap.append(stage3d);
         big.stage.appendChild(diceWrap);
         big.foot.appendChild(rollBtn);
       }
@@ -1620,19 +1631,21 @@
               grid.style.gridTemplateRows = "repeat(" + rows + ", minmax(0, 1fr))";
 
               var maxPerTeam = Math.max.apply(null, teams.map(function (arr) { return arr.length; }));
-              var fontPx = 46;
-              if (tCnt <= 2 && maxPerTeam <= 4) fontPx = 46;
-              else if (tCnt <= 2 && maxPerTeam <= 8) fontPx = 36;
-              else if (tCnt <= 3 && maxPerTeam <= 4) fontPx = 38;
-              else if (tCnt >= 4 && maxPerTeam <= 2) fontPx = 44;
-              else if (tCnt >= 4 && maxPerTeam <= 4) fontPx = 32;
-              else fontPx = 26;
+              /* 제6 원칙 카드형 결과 자동 확대: 이름 카드가 팀 박스를 채우게
+                 인원수에 맞춰 열·행을 나누고 글자를 키운다. */
+              var memberCols = maxPerTeam <= 2 ? 1 : (maxPerTeam <= 6 ? 2 : 3);
+              var memberRows = Math.max(1, Math.ceil(maxPerTeam / memberCols));
+              var cardW = 1152 / cols, cardH = 560 / rows;
+              var cellW = (cardW - 60) / memberCols, cellH = (cardH - 110) / memberRows;
+              var fontPx = Math.max(24, Math.min(76, Math.floor(Math.min(cellH * 0.44, cellW / 3.3))));
 
               teams.forEach(function (members, tIdx) {
                 var card = mk("div", "sbe-team-card");
                 card.style.setProperty("--t-accent", TEAM_COLORS[tIdx % TEAM_COLORS.length]);
                 card.appendChild(mk("div", "sbe-team-head", (tIdx + 1) + "팀 (" + members.length + "명)"));
                 var mWrap = mk("div", "sbe-team-members");
+                mWrap.style.gridTemplateColumns = "repeat(" + memberCols + ", minmax(0, 1fr))";
+                mWrap.style.gridTemplateRows = "repeat(" + memberRows + ", minmax(0, 1fr))";
                 members.forEach(function (name) {
                   var pill = mk("span", "sbe-member-pill", displayName(name));
                   pill.style.fontSize = fontPx + "px";

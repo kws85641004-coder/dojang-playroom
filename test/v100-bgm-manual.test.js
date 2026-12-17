@@ -5,13 +5,13 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('cache sb26, live if104 preserved, version label v106', () => {
+test('cache sb27, live if104 preserved, version label v106', () => {
   const index = read('index.html');
   const core = read('sb-core.js');
-  assert.match(index, /sb-core\.js\?v=20261217-sb26/);
+  assert.match(index, /sb-core\.js\?v=20261217-sb27/);
   assert.match(index, /if104/);
-  assert.match(core, /VERSION = "20261217-sb26"/);
-  assert.match(core, /새 스케치북 v107/);
+  assert.match(core, /VERSION = "20261217-sb27"/);
+  assert.match(core, /새 스케치북 v108/);
 });
 
 test('BGM 자동 재생 금지: 큰화면 전환만으로 재생·정지하지 않는다', () => {
@@ -38,7 +38,7 @@ test('주사위 결과 팝업: 전체화면 일반 결과 팝업, 크게 1줄', 
   const core = read('sb-core.js');
   const css = read('sb-core.css');
   const rules = read('RULES.md');
-  assert.match(equip, /big\.showResult\(\{\s*sub: eqText,\s*title: mission,\s*singleLine: true/);
+  assert.match(equip, /big\.showResult\(\{\s*render: function \(resMain\)/); assert.match(equip, /sbe-dice-mission/);
   assert.doesNotMatch(equip, /is-popup/);
   // 결과 팝업 전체화면 (inset 0, 불투명)
   const overlay = css.slice(css.indexOf('.sb-result-overlay'), css.indexOf('.sb-result-main'));
