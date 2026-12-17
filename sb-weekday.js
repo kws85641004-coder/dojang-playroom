@@ -40,7 +40,7 @@
     return min + Math.floor(Math.random() * (max - min + 1));
   }
 
-  /* 준비 단계 통일: 처음 시작할 때만 '준비 → 시작!'을 거치고, 일시정지 후 계속은 바로 잇는다.
+  /* 준비 단계 통일: 처음 시작할 때만 '준비 음성·텍스트 → 큰 휘슬 1초 → 바로 진행'을 거치고, 일시정지 후 계속은 바로 잇는다.
      gate()가 true를 돌려주면 준비 중/취소로 처리된 것이니 호출 쪽은 시작하지 않는다. */
   function createPrep() {
     var preparing = false;
@@ -340,6 +340,8 @@
       var roundIdx = 0;
       var remSec = list[0].seconds;
       var timer = null;
+      var prep = createPrep();
+      var preparing = false;
 
       var wrap = mk("div", "sbw-interval-stage");
       var badge = mk("div", "sbw-phase-badge is-work", isCircuit ? "서킷 운동" : "운동");
@@ -395,8 +397,8 @@
         hudPill.textContent = (exIdx + 1) + "/" + list.length + "번째 · " + (roundIdx + 1) + "/" + st.repeats + "반복"
           + " · 전체 남은 " + formatMMSS(totalRemainSec());
         badge.className = "sbw-phase-badge " + (phase === "work" ? "is-work" : "is-rest");
-        badge.textContent = phase === "work" ? (isCircuit ? "서킷 운동" : "운동") : (counting ? "준비하세요" : "휴식");
-        nameEl.textContent = phase === "work" ? cur.name : ("다음: " + nxt.name);
+        badge.textContent = preparing ? "준비" : (phase === "work" ? (isCircuit ? "서킷 운동" : "운동") : (counting ? "준비하세요" : "휴식"));
+        nameEl.textContent = preparing ? "준비" : (phase === "work" ? cur.name : ("다음: " + nxt.name));
         goalEl.textContent = isCircuit
           ? (phase === "work"
             ? (cur.goal ? "목표 " + cur.goal : "")
@@ -414,6 +416,8 @@
       function resetAll() {
         running = false;
         paused = false;
+        preparing = false;
+        prep.reset();
         window.clearInterval(timer);
         phase = "work";
         exIdx = 0;
@@ -430,7 +434,7 @@
         roundIdx = n.round;
         phase = "work";
         remSec = list[exIdx].seconds;
-        Core.audio.start();
+        Core.audio.whistle();
       }
 
       function stepSec() {
@@ -474,13 +478,17 @@
         paint();
       }
 
-      function startRun() {
+      function startRun(fromPrep) {
+        if (!fromPrep) {
+          /* 제3 원칙 4번: 준비 음성·텍스트 → 큰 휘슬 1초 → 바로 진행 */
+          if (prep.gate(toggleBtn, function () { preparing = true; paint(); },
+            function () { preparing = false; startRun(true); })) return;
+          preparing = false;
+        }
         running = true;
         paused = false;
         toggleBtn.textContent = "일시정지";
         toggleBtn.className = "sb-btn sb-btn-danger";
-        Core.audio.start();
-        if (st.countVoice) Core.audio.speak("시작");
         paint();
         window.clearInterval(timer);
         timer = window.setInterval(stepSec, 1000);
@@ -498,7 +506,7 @@
           paused = false;
           toggleBtn.textContent = "일시정지";
           toggleBtn.className = "sb-btn sb-btn-danger";
-          Core.audio.start();
+          Core.audio.click();
         }
       });
 
@@ -623,19 +631,16 @@
       function onPhaseEnd() {
         if (!running || paused) return;
         if (phase === "prep") {
-          /* 출발 신호: 긴 신호음 + "출발" 음성 뒤에 첫 구간을 센다. */
+          /* 큰 휘슬 1초가 울리면 바로 첫 구간을 진행한다. */
           Core.audio.whistleLong();
-          Core.audio.speak("출발");
           startLeg();
           return;
         }
         if (phase !== "leg") return;
         completed++;
         var cnt = shownCount();
-        Core.audio.whistle();
-        if (shuttleSt.voiceMode === "leg" || completed % 2 === 0) {
-          Core.audio.speak(String(cnt));
-        }
+        /* 셔틀런은 음성으로 숫자를 읽지 않고 큰 휘슬 1초 신호만 준다. */
+        Core.audio.whistleLong();
         paint();
         if (shuttleSt.goal > 0 && cnt >= shuttleSt.goal) {
           finish("목표 달성!", cnt + "회 완료!");
@@ -645,12 +650,12 @@
       }
 
       function startSession() {
-        /* 처음 시작: "준비" 표시·음성 뒤 출발 신호로 첫 구간을 시작한다. */
+        /* 처음 시작: 준비 텍스트·음성 뒤 큰 휘슬 1초가 울리면 바로 첫 구간을 진행한다. */
         running = true;
         paused = false;
         phase = "prep";
         setToggle("일시정지", "sb-btn-danger");
-        Core.audio.speak("준비하세요");
+        Core.audio.speak("준비");
         paint();
         schedule(PREP_MS);
       }
@@ -859,6 +864,8 @@
       var finished = false;
       var elapsed = 0;
       var timer = null;
+      var prep = createPrep();
+      var preparing = false;
 
       var hudElapsed = mk("div", "sb-big-hud-pill", "경과 00:00");
       var hudNext = mk("div", "sb-big-hud-pill", "다음 동작까지 " + kingSt.stepSec + "초");
@@ -937,6 +944,7 @@
         onCleanup: function () {
           running = false;
           paused = false;
+          prep.cancel();
           window.clearInterval(timer);
         }
       });
@@ -978,7 +986,7 @@
         hudNext.textContent = "다음 동작까지 " + rem + "초";
         hudAlive.textContent = roster.length ? ("생존 " + alive.length + "명") : "";
         hudAlive.style.display = roster.length ? "" : "none";
-        display.textContent = pickingWinner ? "우승자를 선택하세요" : moves[idx];
+        display.textContent = preparing ? "준비" : (pickingWinner ? "우승자를 선택하세요" : moves[idx]);
         display.style.color = "#facc15";
         Core.fitTextInBox(display, display, { min: 48, max: 320, singleLine: true, padX: 0.92, padY: 0.9 });
       }
@@ -1081,6 +1089,8 @@
       function resetAll() {
         running = false;
         paused = false;
+        preparing = false;
+        prep.reset();
         pickingWinner = false;
         finished = false;
         stopTimer();
@@ -1147,11 +1157,16 @@
         paintPanel();
       }
 
-      function startKing() {
+      function startKing(fromPrep) {
+        if (!fromPrep) {
+          /* 제3 원칙 4번: 준비 음성·텍스트 → 큰 휘슬 1초 → 바로 진행 */
+          if (prep.gate(toggleBtn, function () { preparing = true; paint(); },
+            function () { preparing = false; startKing(true); })) return;
+          preparing = false;
+        }
         /* 시작 시점에 랜덤 순서 토글이 켜져 있으면 동작 순서를 섞는다. */
         if (kingSt.randomOrder) moves = shuffle(baseMoves);
         running = true;
-        Core.audio.start();
         resumeTimer();
         paint();
       }
@@ -2293,7 +2308,7 @@
         };
         if (!started) {
           /* 처음 시작은 준비 단계를 거친다 */
-          if (prep.gate(startBtn, function () { hud.textContent = "준비하세요!"; }, beginListen)) return;
+          if (prep.gate(startBtn, function () { hud.textContent = "준비"; }, beginListen)) return;
         }
         Core.audio.click();
         beginListen();
@@ -2315,7 +2330,7 @@
       nextBtn.addEventListener("click", function () {
         prep.reset();
         loadRound(false);
-        if (prep.gate(startBtn, function () { hud.textContent = "준비하세요!"; }, function () {
+        if (prep.gate(startBtn, function () { hud.textContent = "준비"; }, function () {
           started = true;
           syncButtons();
           speakSeq();
@@ -3265,7 +3280,6 @@
         running = true;
         startBtn.textContent = "일시정지";
         startBtn.className = "sb-btn sb-btn-danger";
-        Core.audio.start();
         sync();
         window.clearInterval(timer);
         timer = window.setInterval(function () {
@@ -3582,12 +3596,11 @@
       rstBtn.type = "button";
       startBtn.addEventListener("click", function () {
         if (running) { stopClock("계속"); Core.audio.click(); return; }
-        if (prep.gate(startBtn, function () { hudTime.textContent = "준비하세요!"; }, function () { startBtn.click(); })) return;
+        if (prep.gate(startBtn, function () { hudTime.textContent = "준비"; }, function () { startBtn.click(); })) return;
         if (!unlimited && rem <= 0) rem = strikeSt.seconds;
         running = true;
         startBtn.textContent = "일시정지";
         startBtn.className = "sb-btn sb-btn-danger";
-        Core.audio.start();
         hudTime.textContent = strikeClockText();
         window.clearInterval(timer);
         timer = window.setInterval(function () {
@@ -3805,12 +3818,11 @@
 
       startBtn.addEventListener("click", function () {
         if (running) { stopClock("계속"); Core.audio.click(); return; }
-        if (prep.gate(startBtn, function () { hudTime.textContent = "준비하세요!"; }, function () { startBtn.click(); })) return;
+        if (prep.gate(startBtn, function () { hudTime.textContent = "준비"; }, function () { startBtn.click(); })) return;
         if (rem <= 0 || hp <= 0) { resetAll(); prep.markStarted(); }
         running = true;
         startBtn.textContent = "일시정지";
         startBtn.className = "sb-btn sb-btn-danger";
-        Core.audio.start();
         window.clearInterval(timer);
         timer = window.setInterval(function () {
           rem--;
@@ -3958,13 +3970,12 @@
       rstBtn.type = "button";
       startBtn.addEventListener("click", function () {
         if (running) { stopClock("계속"); Core.audio.click(); sync(); return; }
-        if (prep.gate(startBtn, function () { hudTime.textContent = "준비하세요!"; }, function () { startBtn.click(); })) return;
+        if (prep.gate(startBtn, function () { hudTime.textContent = "준비"; }, function () { startBtn.click(); })) return;
         if (finished || (!unlimited && remainSec() <= 0)) { resetAll(); prep.markStarted(); }
         running = true;
         startedAt = Date.now();
         startBtn.textContent = "일시정지";
         startBtn.className = "sb-btn sb-btn-danger";
-        Core.audio.start();
         sync();
         window.clearInterval(timer);
         timer = window.setInterval(function () {
@@ -4078,7 +4089,7 @@
         if (status !== "preparing" || token !== prepToken) return;
         status = "running";
         deadline = performance.now();
-        Core.audio.start();
+        Core.audio.whistleLong();
         beat();
       }
       function start() {
@@ -4921,7 +4932,6 @@
         rerollBtn.addEventListener("click", function () { Core.audio.cardFlip(); showPickStage(); });
         startBtn.addEventListener("click", function () {
           if (!chosen) return;
-          Core.audio.start();
           showMatchStage();
         });
         big.foot.append(rerollBtn, startBtn);
@@ -5034,7 +5044,6 @@
             running = true;
             toggleBtn.textContent = "일시정지";
             toggleBtn.className = "sb-btn sb-btn-danger";
-            Core.audio.start();
             /* setInterval 누적 오차를 막기 위해 종료 시각 기준으로 센다 */
             endAt = Date.now() + remMs;
             window.clearInterval(timer);
@@ -5310,21 +5319,11 @@
         requestMotion();
         phase = "countdown";
         startBtn.style.display = "none";
-        var step = 3;
-        function paintStep() {
-          if (phase !== "countdown") return;
-          if (step > 0) {
-            showWord(String(step), "#ffffff");
-            Core.audio.warnTick();
-            step--;
-            cdTimer = window.setTimeout(paintStep, 800);
-          } else {
-            showWord("출발!", "#34d399");
-            Core.audio.start();
-            cdTimer = window.setTimeout(beginPlay, 500);
-          }
-        }
-        paintStep();
+        showWord("준비", "#ffffff");
+        Core.prepareReadyStart({
+          onPhase: function (ph) { if (ph === "ready") showWord("준비", "#ffffff"); },
+          onStart: function () { if (phase === "countdown") beginPlay(); }
+        });
       });
       pauseBtn.addEventListener("click", function () {
         if (phase === "playing") {

@@ -562,7 +562,7 @@
               onStart: beginCountdown
             });
           } else {
-            Core.audio.start();
+            Core.audio.click();
             beginCountdown();
           }
         }
@@ -848,7 +848,7 @@
               onStart: beginMeasure
             });
           } else {
-            Core.audio.start();
+            Core.audio.click();
             beginMeasure();
           }
         }

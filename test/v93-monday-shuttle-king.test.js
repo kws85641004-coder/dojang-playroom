@@ -39,12 +39,12 @@ test('shuttle start level 1-21 control, persisted and used', () => {
   assert.match(shuttleBig, /for \(var lv = shuttleSt\.startLevel; lv <= 21; lv\+\+\)/);
 });
 
-test('shuttle ready then departure signal sound and voice', () => {
+test('shuttle ready voice then big whistle only, no number voice', () => {
   assert.match(shuttleBig, /phase = "prep"/);
   assert.match(shuttleBig, /"준비"/);
-  assert.match(shuttleBig, /Core\.audio\.speak\("준비하세요"\)/);
+  assert.match(shuttleBig, /Core\.audio\.speak\("준비"\)/);
+  assert.doesNotMatch(shuttleBig, /speak\("출발"\)|speak\(String\(cnt\)\)/);
   assert.match(shuttleBig, /Core\.audio\.whistleLong\(\)/);
-  assert.match(shuttleBig, /Core\.audio\.speak\("출발"\)/);
   assert.match(shuttleBig, /singleLine: true/);
 });
 

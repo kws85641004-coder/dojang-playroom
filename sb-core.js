@@ -1,11 +1,11 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 공통 코어 엔진 (sb-core.js)
- * 기준: RULES.md (v100 / 20261217-sb19)
+ * 기준: RULES.md (v101 / 20261217-sb20)
  * ========================================================================== */
 (function () {
   "use strict";
 
-  var VERSION = "20261217-sb19";
+  var VERSION = "20261217-sb20";
   var STAGE_W = 1280;
   var STAGE_H = 800;
   var PREF_KEY = "ifirst_sb_prefs_v2";
@@ -831,7 +831,8 @@
     return inst;
   }
 
-  /* ── 공통 준비 단계: '준비 → 시작!' (음성 꺼져도 단계 유지) ── */
+  /* ── 공통 준비 단계 (제3 원칙 4번): 준비 음성·텍스트 → 큰 휘슬 1초 → 바로 활동 진행.
+        음성이 꺼져 있어도 준비 텍스트 단계는 유지한다. */
   function prepareReadyStart(opts) {
     var o = opts || {};
     var gapMs = o.gapMs != null ? o.gapMs : 900;
@@ -847,12 +848,11 @@
       SB_Audio.stopSpeech();
     }
     if (typeof o.onPhase === "function") o.onPhase("ready");
-    SB_Audio.tick();
     if (!useVoice) {
       timerB = window.setTimeout(function () {
         if (cancelled) return;
+        SB_Audio.whistleLong();
         if (typeof o.onPhase === "function") o.onPhase("start");
-        SB_Audio.start();
         if (typeof o.onStart === "function") o.onStart();
       }, gapMs);
       return cancel;
@@ -865,9 +865,8 @@
       if (typeof o.onPhase === "function") o.onPhase("gap");
       timerB = window.setTimeout(function () {
         if (cancelled) return;
+        SB_Audio.whistleLong();
         if (typeof o.onPhase === "function") o.onPhase("start");
-        SB_Audio.start();
-        SB_Audio.speak("시작");
         if (typeof o.onStart === "function") o.onStart();
       }, gapMs);
     }
@@ -1175,7 +1174,7 @@
     verNote.style.fontWeight = "800";
     verNote.style.color = "#64748b";
     verNote.style.marginTop = "4px";
-    verNote.textContent = "새 스케치북 v100 (" + VERSION + ") · 1280×800 고정 무대";
+    verNote.textContent = "새 스케치북 v101 (" + VERSION + ") · 1280×800 고정 무대";
     body.appendChild(verNote);
 
     card.append(head, body);
