@@ -453,7 +453,7 @@
           if (overrideText) {
             display.textContent = overrideText;
             display.className = "sb-big-display is-preparing";
-            Core.fitTextInBox(display, big.stage, { min: 64, max: 360, singleLine: true, padX: 0.9, padY: 0.84 });
+            Core.fitTextInBox(display, big.stage, { min: 64, max: 480, singleLine: true, padX: 0.96, padY: 0.94 });
             return;
           }
           var secLeft = Math.ceil(remMs / 1000);
@@ -462,7 +462,7 @@
           if (secLeft <= 3 && secLeft > 0) display.classList.add("is-timer-urgent");
           else if (secLeft <= 10 && secLeft > 0) display.classList.add("is-timer-warn");
           else display.classList.add(st.mode === "rest" ? "is-timer-rest" : "is-timer-work");
-          Core.fitTextInBox(display, big.stage, { min: 64, max: 420, singleLine: true, padX: 0.9, padY: 0.84 });
+          Core.fitTextInBox(display, big.stage, { min: 64, max: 540, singleLine: true, padX: 0.96, padY: 0.94 });
         }
 
         function resetAll() {
@@ -761,12 +761,12 @@
           if (overrideText) {
             display.textContent = overrideText;
             display.className = "sb-big-display is-preparing";
-            Core.fitTextInBox(display, big.stage, { min: 64, max: 360, singleLine: true, padX: 0.9, padY: 0.78 });
+            Core.fitTextInBox(display, big.stage, { min: 64, max: 480, singleLine: true, padX: 0.96, padY: 0.92 });
             return;
           }
           display.textContent = formatElapsed(elapsedMs, st.showDecimals);
           display.className = "sb-big-display";
-          Core.fitTextInBox(display, big.stage, { min: 64, max: 400, singleLine: true, padX: 0.9, padY: 0.78 });
+          Core.fitTextInBox(display, big.stage, { min: 64, max: 520, singleLine: true, padX: 0.96, padY: 0.92 });
         }
 
         function tick() {

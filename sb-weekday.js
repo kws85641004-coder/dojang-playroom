@@ -406,12 +406,12 @@
           : "";
         clockEl.textContent = formatMMSS(remSec);
         clockEl.classList.toggle("is-countdown", counting);
-        Core.fitTextInBox(nameEl, nameEl, { min: 44, max: 195, singleLine: "auto", padX: 0.94, padY: 0.88 });
+        Core.fitTextInBox(nameEl, nameEl, { min: 44, max: 275, singleLine: "auto", padX: 0.97, padY: 0.96 });
         goalEl.style.display = goalEl.textContent ? "flex" : "none";
         if (goalEl.textContent) {
           Core.fitTextInBox(goalEl, goalEl, { min: 22, max: 46, singleLine: true, padX: 0.94, padY: 0.9 });
         }
-        Core.fitTextInBox(clockEl, clockEl, { min: 96, max: 430, singleLine: true, padX: 0.92, padY: 0.9, lineHeight: 1.02 });
+        Core.fitTextInBox(clockEl, clockEl, { min: 96, max: 540, singleLine: true, padX: 0.97, padY: 0.97, lineHeight: 1.0 });
       }
 
       function resetAll() {

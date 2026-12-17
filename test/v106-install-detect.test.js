@@ -6,12 +6,12 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('cache sb34, live if104 preserved, version label v112', () => {
+test('cache sb35, live if104 preserved, version label v112', () => {
   const index = read('index.html'), core = read('sb-core.js');
-  assert.match(index, /sb-core\.js\?v=20261217-sb34/);
+  assert.match(index, /sb-core\.js\?v=20261217-sb35/);
   assert.match(index, /app\.js\?v=20261216-if104/);
-  assert.match(core, /VERSION = "20261217-sb34"/);
-  assert.match(core, /새 스케치북 v115/);
+  assert.match(core, /VERSION = "20261217-sb35"/);
+  assert.match(core, /새 스케치북 v116/);
 });
 
 test('설치 판정은 standalone만 — 브라우저 전체화면을 설치됨으로 오판하지 않는다', () => {

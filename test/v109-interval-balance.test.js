@@ -6,20 +6,20 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('cache sb34, live if104 preserved, version label v112', () => {
+test('cache sb35, live if104 preserved, version label v112', () => {
   const index = read('index.html'), core = read('sb-core.js');
-  assert.match(index, /sb-weekday\.js\?v=20261217-sb34/);
+  assert.match(index, /sb-weekday\.js\?v=20261217-sb35/);
   assert.match(index, /app\.js\?v=20261216-if104/);
-  assert.match(core, /VERSION = "20261217-sb34"/);
-  assert.match(core, /새 스케치북 v115/);
+  assert.match(core, /VERSION = "20261217-sb35"/);
+  assert.match(core, /새 스케치북 v116/);
 });
 
 test('인터벌·서킷: 이름·타이머 확대, 빈 목표 줄 접힘', () => {
   const js = read('sb-weekday.js'), css = read('sb-weekday.css');
-  assert.match(js, /fitTextInBox\(nameEl, nameEl, \{ min: 44, max: 195/);
-  assert.match(js, /fitTextInBox\(clockEl, clockEl, \{ min: 96, max: 430/);
+  assert.match(js, /fitTextInBox\(nameEl, nameEl, \{ min: 44, max: 275/);
+  assert.match(js, /fitTextInBox\(clockEl, clockEl, \{ min: 96, max: 540/);
   assert.match(js, /goalEl\.style\.display = goalEl\.textContent \? "flex" : "none"/);
-  assert.match(css, /\.sbw-interval-name \{\s*flex: 0 0 235px/);
+  assert.match(css, /\.sbw-interval-name \{\s*flex: 0 0 310px/);
 });
 
 test('셔틀런 숫자 확대 + 상단 단계 정보 가독성', () => {

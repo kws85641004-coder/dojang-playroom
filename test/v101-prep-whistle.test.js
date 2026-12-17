@@ -5,10 +5,10 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('v101 sb34, live if104 preserved', () => {
-  assert.match(read('index.html'), /sb-core\.js\?v=20261217-sb34/);
+test('v101 sb35, live if104 preserved', () => {
+  assert.match(read('index.html'), /sb-core\.js\?v=20261217-sb35/);
   assert.match(read('index.html'), /if104/);
-  assert.match(read('sb-core.js'), /새 스케치북 v115/);
+  assert.match(read('sb-core.js'), /새 스케치북 v116/);
 });
 
 test('제3 원칙 4번: 준비 음성·텍스트 → 큰 휘슬 1초 → 바로 진행', () => {
@@ -20,7 +20,7 @@ test('제3 원칙 4번: 준비 음성·텍스트 → 큰 휘슬 1초 → 바로 
   assert.match(rules, /준비 음성·텍스트와 휘슬 신호 사이에는 어떤 텍스트도 금지/);
   const core = read('sb-core.js');
   const prep = core.slice(core.indexOf('function prepareReadyStart'), core.indexOf('function openSettingsModal'));
-  assert.match(prep, /speak\("준비"/);
+  assert.match(prep, /playReadyVoice\(enterGap\)/);
   assert.match(prep, /whistleLong\(\)/);
   assert.doesNotMatch(prep, /speak\("시작"\)|audio\.start|SB_Audio\.start/);
 });
