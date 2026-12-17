@@ -1317,3 +1317,11 @@
 
 .sbw-ref-wrap.is-guide-open .sbw-ref-score{font-size:92px}
 .sbw-ref-wrap.is-guide-open .sbw-ref-pts .sb-btn{height:40px;font-size:17px}
+
+/* 학생 폰 실연결 바: 상태 · 참가 QR · 참가자 초기화 */
+.sbw-phone-bar{flex:0 0 auto;width:100%;display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:14px;background:rgba(56,189,248,.10);border:1.5px solid rgba(56,189,248,.45)}
+.sb-setting-card .sbw-phone-bar{margin-top:12px}
+.sbw-phone-status{flex:1 1 auto;min-width:0;font-size:19px;font-weight:800;color:#bae6fd;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.sbw-phone-bar .sb-btn{flex:0 0 auto;height:48px;padding:0 18px;font-size:19px}
+.sbw-strike-card.is-connected{border-color:rgba(74,222,128,.65)}
+.sbw-strike-card.is-connected .sbw-strike-sub{color:#86efac}

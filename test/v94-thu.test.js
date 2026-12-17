@@ -25,12 +25,14 @@ test('cache/live preserved: index if104 untouched marker', () => {
   assert.match(index, /if104/);
 });
 
-test('no fake phone behaviour in Thursday: no QR modal, no /join, no touch random power', () => {
-  assert.doesNotMatch(thu, /showQrModal/);
-  assert.doesNotMatch(thu, /\/join/);
+test('student phones really connect in Thursday (v102): QR modal, /join token, no fake power', () => {
+  assert.match(thu, /Core\.showQrModal\(title, phoneJoinUrl\(\)/);
+  assert.match(thu, /"\/join\?code="/);
+  assert.match(thu, /"&jt=" \+ encodeURIComponent\(phone\.joinToken\)/);
   assert.doesNotMatch(thu, /randInt\(45, 99\)/);
   assert.doesNotMatch(thu, /터치 테스트/);
-  assert.match(thu, /학생 폰 실시간 연결은 준비 중이에요 \(제미나이 숙제\)/);
+  assert.doesNotMatch(thu, /학생 폰 실시간 연결은 준비 중/);
+  assert.match(thu, /심판 폰 실시간 연결은 준비 중이에요 \(제미나이 숙제\)/);
   assert.match(thu, /QR 대기 중/);
 });
 
@@ -99,14 +101,15 @@ test('strike: sensor settings old key/bounds, team count 1-10, odd blue even red
   assert.doesNotMatch(strike, /addEventListener\("click"[\s\S]{0,120}count\+\+/);
 });
 
-test('relay: time setting incl unlimited, target presets, draw handling, QR assignment homework', () => {
+test('relay: time setting incl unlimited, target presets, draw handling, QR team assignment live', () => {
   assert.match(thu, /\[20, 30, 50, 100\]/);
   assert.match(thu, /\[\[0, "무제한"\], \[30, "30초"\], \[60, "60초"\], \[90, "90초"\]\]/);
   const relay = sub('mountRelayBig', 'mountKickCountBig');
   assert.match(relay, /unlimited = relaySt\.seconds <= 0/);
   assert.match(relay, /경과 시간/);
   assert.match(relay, /동점 무승부/);
-  assert.match(relay, /QR 팀배정\(홀수 청 · 짝수 홍\)도 함께 준비 중/);
+  assert.match(relay, /릴레이 참가 QR \(홀수 팀 청 · 짝수 팀 홍\)/);
+  assert.match(relay, /% 2 === 1 \? \"blue\" : \"red\"/);
 });
 
 test('vs result draw is explicit and one-line head', () => {

@@ -2835,7 +2835,8 @@
   /* ==========================================================================
    * 4. 목요일 (겨루기) — 심판 전광판 · 발차기 콤보 · 타격/파워 · 보스 · 릴레이
    * 옛 화면 규칙 계승: app.js(전광판·콤보·센서) · boss-raid.js · power-battle.js · relay-race.js
-   * 학생 폰 실연결(QR 참여코드·초기화 차단·배터리)은 제미나이 숙제 — 가짜 동작 없이 대기/안내만 표시한다.
+   * 학생 폰 실연결: 타격·파워·보스·릴레이는 기존 세션 API/SSE에 연결해 QR 참여코드·
+ * 초기화 차단·배터리 표시·릴레이 QR 팀배정이 실동작한다 (심판 폰만 별도 숙제).
    * ======================================================================== */
   function buildThursday() {
     var activeSub = "referee";
@@ -2871,7 +2872,7 @@
       });
       return inp;
     }
-    var HW_PHONE = "📱 학생 폰 실시간 연결은 준비 중이에요 (제미나이 숙제)";
+    var HW_REF = "📱 심판 폰 실시간 연결은 준비 중이에요 (제미나이 숙제)";
 
     /* ── 심판 전광판 설정: 경기장 1~10 (옛 전광판 10경기장)
        10경기장 점수·선수명·라운드를 함께 보관해 큰화면에서 오가며 동시 채점한다.
@@ -3021,6 +3022,235 @@
     var relaySt = readStore("ifirst_sb_thu_relay_v1", { target: 30, seconds: 60 });
     relaySt.target = Math.round(clampNum(relaySt.target, 5, 999, 30));
     relaySt.seconds = Math.round(clampNum(relaySt.seconds, 0, 600, 60));
+
+    /* ── 학생 폰 실연결 (타격·파워·보스·릴레이 공통) ──────────────────────
+       서버와 학생 폰(/join)은 옛 화면 완성본을 그대로 재사용한다:
+       회전 토큰 QR, 참가자 초기화 시 옛 QR·재접속·새 ID 차단, 나가기/뒤로가기
+       잠금, 검은 배터리 대기 화면, 배터리 20% 이하 표시가 이미 실동작한다.
+       스케치북은 사범님 화면 쪽만 기존 세션 API/SSE에 연결한다.
+       세션은 스케치북 전용으로 따로 만든다: ?new=1에서도 옛 app.js가
+       백그라운드 세션을 만들지만 그 UI는 숨겨져 있고, 옛 화면으로 돌아가면
+       새로고침되며 새 세션을 만들므로 학생 폰이 갈라질 일이 없다. ── */
+    var phone = {
+      code: "", coachToken: "", joinToken: "", people: {}, kickState: null,
+      es: null, starting: null, status: "idle", listeners: []
+    };
+    function phonePeople() {
+      return Object.keys(phone.people || {}).map(function (k) { return phone.people[k]; })
+        .sort(function (a, b) { return (a.team || 0) - (b.team || 0); });
+    }
+    function phoneNotify(evt) {
+      phone.listeners = phone.listeners.filter(function (fn) {
+        try { return fn(evt) !== false; } catch (_e) { return false; }
+      });
+    }
+    function phoneSubscribe(fn) {
+      phone.listeners.push(fn);
+      return function () {
+        phone.listeners = phone.listeners.filter(function (f) { return f !== fn; });
+      };
+    }
+    function phoneApi(path, body) {
+      var headers = { "Content-Type": "application/json" };
+      if (phone.coachToken) headers["X-Coach-Token"] = phone.coachToken;
+      return fetch(path, {
+        method: "POST", headers: headers, body: JSON.stringify(body || {})
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (data) {
+          if (!r.ok) throw new Error((data && data.error) || ("http_" + r.status));
+          return data;
+        });
+      });
+    }
+    function phoneJoinUrl() {
+      return window.location.origin + "/join?code=" + encodeURIComponent(phone.code)
+        + "&mode=kick" + (phone.joinToken ? "&jt=" + encodeURIComponent(phone.joinToken) : "");
+    }
+    function phoneLowBattery() {
+      return phonePeople().filter(function (p) {
+        return typeof p.battery === "number" && p.battery <= 20 && !p.batteryCharging;
+      });
+    }
+    function phoneStatusText() {
+      if (phone.status === "error") return "📱 학생 폰 연결 실패 · 인터넷을 확인하고 QR 버튼을 다시 눌러 주세요";
+      if (!phone.code) return "📱 학생 폰 연결 준비 중…";
+      var text = "📱 학생 폰 연결 " + phonePeople().length + "팀 · 연결 코드 " + phone.code;
+      var low = phoneLowBattery();
+      if (low.length) {
+        text += " · 🪫 배터리 낮음: " + low.map(function (p) {
+          return (p.name || p.team + "팀") + " " + p.battery + "%";
+        }).join(" · ");
+      }
+      return text;
+    }
+    function phoneApplyEvent(d) {
+      if (!d || typeof d !== "object") return;
+      if (d.people) phone.people = d.people;
+      if (d.type === "kick" && d.person && d.person.id) phone.people[d.person.id] = d.person;
+      if (d.kickState) phone.kickState = d.kickState;
+      phoneApplyTeamSensors();
+      phoneNotify(d);
+    }
+    function phoneOpenEvents() {
+      if (phone.es || !phone.code || typeof window.EventSource === "undefined") return;
+      var es = new window.EventSource("/api/session/" + encodeURIComponent(phone.code) + "/events");
+      phone.es = es;
+      es.onmessage = function (e) {
+        try { phoneApplyEvent(JSON.parse(e.data)); } catch (_e) {}
+      };
+      es.onerror = function () { /* EventSource가 자동 재연결한다 */ };
+    }
+    function ensurePhone() {
+      if (phone.code) return Promise.resolve(phone);
+      if (phone.starting) return phone.starting;
+      phone.status = "starting";
+      phoneNotify(null);
+      phone.starting = phoneApi("/api/session", {
+        kickDefaults: {
+          threshold: sensorSt.threshold, cooldown: sensorSt.cooldown, powerScale: sensorSt.powerScale
+        }
+      }).then(function (x) {
+        phone.code = x.code || "";
+        phone.coachToken = x.coachToken || "";
+        phone.joinToken = x.joinToken || "";
+        phone.kickState = x.kickState || null;
+        phone.status = "ready";
+        phoneOpenEvents();
+        phoneNotify(null);
+        return phone;
+      }).catch(function (err) {
+        phone.status = "error";
+        phone.starting = null;
+        phoneNotify(null);
+        throw err;
+      });
+      return phone.starting;
+    }
+    /* 팀 수·측정 중 상태를 서버에 맞춘다. 학생 폰은 kickState.running일 때만
+       센서 측정을 하므로 시작/일시정지/종료/나가기마다 반드시 동기화한다. */
+    function phoneSync(patch) {
+      return ensurePhone().then(function () {
+        return phoneApi("/api/session/" + encodeURIComponent(phone.code) + "/kick-sync", patch || {});
+      }).then(function (x) {
+        if (x && x.people) phone.people = x.people;
+        if (x && x.kickState) phone.kickState = x.kickState;
+        phoneNotify(null);
+        return x;
+      }).catch(function () { return null; });
+    }
+    function phoneSetRunning(running, teamCount) {
+      var patch = { running: !!running };
+      if (teamCount) patch.teamCount = teamCount;
+      return phoneSync(patch);
+    }
+    /* 라운드 점수 초기화: 서버 기록을 비우고 roundId를 올려 옛 기록이
+       새 라운드에 섞이지 않게 한다 (참가자 연결은 유지). */
+    function phoneResetScores() {
+      return ensurePhone().then(function () {
+        return phoneApi("/api/session/" + encodeURIComponent(phone.code) + "/kick-reset", {});
+      }).then(function (x) {
+        if (x && x.people) phone.people = x.people;
+        if (x && x.kickState) phone.kickState = x.kickState;
+        phoneNotify(null);
+        return x;
+      }).catch(function () { return null; });
+    }
+    /* 전체 센서 설정을 서버에 적용한다. 전역 적용은 서버가 개인 설정을
+       지우므로, 이어서 팀별 개별 설정을 다시 입힌다. */
+    function phoneSyncSensor() {
+      if (!phone.code) return Promise.resolve(null);
+      return phoneApi("/api/session/" + encodeURIComponent(phone.code) + "/kick-settings", {
+        scope: "global",
+        threshold: sensorSt.threshold, cooldown: sensorSt.cooldown, powerScale: sensorSt.powerScale
+      }).then(function (x) {
+        if (x && x.people) phone.people = x.people;
+        if (x && x.kickState) phone.kickState = x.kickState;
+        phoneApplyTeamSensors(true);
+        phoneNotify(null);
+        return x;
+      }).catch(function () { return null; });
+    }
+    var phoneSensorApplying = false;
+    function phoneApplyTeamSensors(force) {
+      if (!phone.code || phoneSensorApplying) return;
+      var jobs = phonePeople().filter(function (p) {
+        var own = teamSensor(p.team);
+        if (!own) return false;
+        if (force) return true;
+        var cur = p.sensorOverride;
+        return !cur || cur.threshold !== own.threshold
+          || cur.cooldown !== own.cooldown || cur.powerScale !== own.powerScale;
+      });
+      if (!jobs.length) return;
+      phoneSensorApplying = true;
+      var chain = Promise.resolve();
+      jobs.forEach(function (p) {
+        var own = teamSensor(p.team);
+        chain = chain.then(function () {
+          return phoneApi("/api/session/" + encodeURIComponent(phone.code) + "/kick-settings", {
+            scope: "participant", participantId: p.id,
+            threshold: own.threshold, cooldown: own.cooldown, powerScale: own.powerScale
+          });
+        });
+      });
+      chain.then(function () { phoneSensorApplying = false; },
+        function () { phoneSensorApplying = false; });
+    }
+    function phoneShowQr(title, subtitle) {
+      return ensurePhone().then(function () {
+        Core.showQrModal(title, phoneJoinUrl(),
+          (subtitle || "스마트폰 카메라로 QR을 스캔하면 바로 참가해요")
+          + " · 연결 코드 " + phone.code);
+      }).catch(function () {
+        Core.toast("학생 폰 연결을 준비하지 못했어요. 인터넷 연결을 확인해 주세요.");
+      });
+    }
+    /* 참가자 초기화: 서버가 토큰을 회전시켜 옛 QR·재접속·새 ID를 모두 막고,
+       새 QR로만 다시 들어올 수 있다. 초기화 뒤 새 QR을 바로 보여 준다. */
+    function phoneResetParticipants(title) {
+      if (!window.confirm("모든 학생 폰 연결과 참가 기록을 지울까요? 초기화하면 기존 QR로는 다시 들어올 수 없고, 새 QR을 보여줘야 다시 참가할 수 있어요.")) {
+        return Promise.resolve(null);
+      }
+      return ensurePhone().then(function () {
+        return phoneApi("/api/session/" + encodeURIComponent(phone.code) + "/participants-reset", {});
+      }).then(function (x) {
+        phone.people = (x && x.people) || {};
+        if (x && x.joinToken) phone.joinToken = x.joinToken;
+        if (x && x.kickState) phone.kickState = x.kickState;
+        phoneNotify({ type: "participants-reset" });
+        Core.toast("참가자를 초기화했어요. 새 QR을 보여 주세요.");
+        return phoneShowQr(title, "새 QR을 스캔해야 다시 참가할 수 있어요");
+      }).catch(function () {
+        Core.toast("참가자 초기화에 실패했어요. 연결을 확인해 주세요.");
+        return null;
+      });
+    }
+    /* 연결 상태 + QR + 참가자 초기화 바. 설정 카드와 큰화면 공용. */
+    function makePhoneBar(title, teamCount) {
+      var bar = mk("div", "sbw-phone-bar");
+      var status = mk("span", "sbw-phone-status", phoneStatusText());
+      var qrBtn = mk("button", "sb-btn sb-btn-primary", "📱 참가 QR 보기");
+      qrBtn.type = "button";
+      qrBtn.setAttribute("aria-haspopup", "dialog");
+      var resetBtn = mk("button", "sb-btn sb-btn-danger", "참가자 초기화");
+      resetBtn.type = "button";
+      qrBtn.addEventListener("click", function () { Core.audio.click(); phoneShowQr(title); });
+      resetBtn.addEventListener("click", function () { Core.audio.click(); phoneResetParticipants(title); });
+      bar.append(status, qrBtn, resetBtn);
+      var barSeen = false;
+      phoneSubscribe(function () {
+        /* 바가 화면에 붙기 전 첫 알림에 리스너가 지워지지 않게 한다 */
+        if (bar.isConnected) barSeen = true;
+        else if (barSeen) return false;
+        status.textContent = phoneStatusText();
+        return true;
+      });
+      ensurePhone().then(function () {
+        if (teamCount) phoneSync({ teamCount: teamCount });
+        status.textContent = phoneStatusText();
+      }).catch(function () { status.textContent = phoneStatusText(); });
+      return bar;
+    }
 
     /* 발차기 카운트: 옛 설정(ifirst_kick_count_v1)·프리셋을 그대로 계승하고 같은 키에 저장해 옛 화면과 동기화 */
     var KICK_BUILTIN = [
@@ -3229,7 +3459,7 @@
       });
       guide.appendChild(guideGrid);
 
-      var notice = hwNotice(HW_PHONE + " · 지금은 이 화면에서 10경기장을 오가며 직접 점수를 입력하세요");
+      var notice = hwNotice(HW_REF + " · 지금은 이 화면에서 10경기장을 오가며 직접 점수를 입력하세요");
       wrap.append(clockbar, courtStrip, boards, guide, notice);
 
       function sync() {
@@ -3477,11 +3707,16 @@
       }
       var hudTime = mk("div", "sb-big-hud-pill", strikeClockText());
 
+      var unsubPhone = null;
       var big = Core.openBigScreen({
         hasHud: true,
         isRunning: function () { return running; },
         onExit: onExit,
-        onCleanup: function () { prep.cancel(); running = false; window.clearInterval(timer); }
+        onCleanup: function () {
+          prep.cancel(); running = false; window.clearInterval(timer);
+          if (unsubPhone) unsubPhone();
+          phoneSetRunning(false);
+        }
       });
 
       var wrap = mk("div", "sbw-strike-wrap");
@@ -3489,40 +3724,75 @@
       var cols = Math.min(5, tCount);
       grid.style.gridTemplateColumns = "repeat(" + cols + ", minmax(0, 1fr))";
       grid.style.gridTemplateRows = "repeat(" + Math.ceil(tCount / cols) + ", minmax(0, 1fr))";
-      var notice = hwNotice(HW_PHONE + " · 센서 설정(" + sensorSummary() + ")은 연결되면 그대로 적용돼요");
+      var notice = makePhoneBar("📱 타격·파워 참가 QR", tCount);
       wrap.append(grid, notice);
 
-      /* 터치 랜덤 가짜 파워 없음: 실연결 전에는 전 팀 QR 대기 상태 */
+      /* 학생 폰 기록 반영: 횟수·최고·최근 파워는 서버 people에서 읽고,
+         파워 합계만 킥 이벤트로 쌓는다 (옛 파워 대결 방식). */
+      function syncScoresFromPhone() {
+        var byTeam = {};
+        phonePeople().forEach(function (p) { byTeam[p.team] = p; });
+        scores.forEach(function (t) {
+          var p = byTeam[t.id];
+          t.connected = !!p;
+          t.battery = p && typeof p.battery === "number" ? p.battery : null;
+          t.batteryCharging = !!(p && p.batteryCharging);
+          if (p) {
+            t.count = Math.max(0, (p.hits || 0) - (t.baseHits || 0));
+            t.maxPower = Math.max(t.maxPower, p.best || 0);
+            t.lastPower = p.power || 0;
+          }
+        });
+      }
       function paintGrid() {
+        syncScoresFromPhone();
         grid.innerHTML = "";
         scores.forEach(function (t) {
           var isRed = strikeSt.mode === "vs" && t.side === "red";
-          var card = mk("div", "sbw-strike-card is-waiting" + (isRed ? " is-red" : ""));
+          var card = mk("div", "sbw-strike-card" + (t.connected ? " is-connected" : " is-waiting") + (isRed ? " is-red" : ""));
           var mainVal = strikeSt.mode === "count" ? String(t.count) : String(t.maxPower);
           var ownSensor = teamSensor(t.id);
+          var sub = t.connected
+            ? "● 연결됨 · 최근 파워 " + t.lastPower + " · 최고 " + t.maxPower
+              + (t.battery !== null && t.battery <= 20 && !t.batteryCharging ? " · 🪫 " + t.battery + "%" : "")
+            : "QR 대기 중 · " + (ownSensor ? "개별 센서 " + sensorSummaryOf(ownSensor) : "전체 센서 적용");
           card.append(
             mk("div", "sbw-strike-name", (strikeSt.mode === "vs" ? (isRed ? "🔴 홍 " : "🔵 청 ") : "") + t.name),
             mk("div", "sbw-strike-val", mainVal),
-            mk("div", "sbw-strike-sub", "QR 대기 중 · " + (ownSensor ? "개별 센서 " + sensorSummaryOf(ownSensor) : "전체 센서 적용"))
+            mk("div", "sbw-strike-sub", sub)
           );
           grid.appendChild(card);
         });
       }
+      unsubPhone = phoneSubscribe(function (evt) {
+        if (evt && evt.type === "kick" && evt.person) {
+          var t = scores[evt.person.team - 1];
+          if (t && running) t.totalPower += Math.max(0, evt.person.power || 0);
+        }
+        if (evt && evt.type === "participants-reset") {
+          scores.forEach(function (x) { x.baseHits = 0; x.count = 0; x.maxPower = 0; x.totalPower = 0; x.lastPower = 0; });
+        }
+        paintGrid();
+        return true;
+      });
       function stopClock(label) {
         running = false;
         window.clearInterval(timer);
         timer = null;
         startBtn.textContent = label;
         startBtn.className = "sb-btn sb-btn-primary";
+        phoneSetRunning(false, tCount);
       }
       function resetAll() {
         prep.reset();
         stopClock("시작");
         rem = strikeSt.seconds;
         elapsed = 0;
-        scores.forEach(function (t) { t.count = 0; t.maxPower = 0; t.totalPower = 0; t.lastPower = 0; });
+        scores.forEach(function (t) { t.baseHits = 0; t.count = 0; t.maxPower = 0; t.totalPower = 0; t.lastPower = 0; });
         hudTime.textContent = strikeClockText();
         paintGrid();
+        /* 서버 기록도 비워 학생 폰 누적 횟수와 맞춘다 (연결은 유지) */
+        phoneResetScores().then(paintGrid);
       }
       function finishStrike() {
         stopClock("시작");
@@ -3541,7 +3811,7 @@
             return;
           }
           vsResult(big, "청팀 (홀수 팀)", bSum, "홍팀 (짝수 팀)", rSum,
-            bSum === 0 && rSum === 0 ? "연결된 기록이 없어요 · " + HW_PHONE : "파워 합계 대결",
+            bSum === 0 && rSum === 0 ? "연결된 기록이 없어요 · 참가 QR로 학생 폰을 연결해 주세요" : "파워 합계 대결",
             function () { resetAll(); startBtn.click(); });
           return;
         }
@@ -3552,7 +3822,7 @@
             box.appendChild(mk("div", "sbw-rank-head", "🏆 최종 순위표 (" + modeTitle + ")"));
             if (!hasRecord) {
               box.appendChild(mk("div", "sbw-rank-empty", "측정된 기록이 없어요"));
-              box.appendChild(hwNotice(HW_PHONE));
+              box.appendChild(hwNotice("참가 QR로 학생 폰을 연결한 뒤 시작을 눌러 주세요"));
             } else {
               var sorted = scores.slice().sort(function (a, b) {
                 return strikeSt.mode === "count"
@@ -3599,6 +3869,7 @@
         if (prep.gate(startBtn, function () { hudTime.textContent = "준비"; }, function () { startBtn.click(); })) return;
         if (!unlimited && rem <= 0) rem = strikeSt.seconds;
         running = true;
+        phoneSetRunning(true, tCount);
         startBtn.textContent = "일시정지";
         startBtn.className = "sb-btn sb-btn-danger";
         hudTime.textContent = strikeClockText();
@@ -3639,11 +3910,16 @@
       hudMode.style.color = "#facc15";
       var hudTime = mk("div", "sb-big-hud-pill", "남은 시간 " + formatMMSS(rem));
 
+      var unsubPhone = null;
       var big = Core.openBigScreen({
         hasHud: true,
         isRunning: function () { return running; },
         onExit: onExit,
-        onCleanup: function () { prep.cancel(); running = false; window.clearInterval(timer); }
+        onCleanup: function () {
+          prep.cancel(); running = false; window.clearInterval(timer);
+          if (unsubPhone) unsubPhone();
+          phoneSetRunning(false);
+        }
       });
 
       var wrap = mk("div", "sbw-boss-wrap");
@@ -3681,8 +3957,15 @@
       side.append(descEl, statsEl, quickRow, logEl);
       mid.append(avatar, side);
 
-      var notice = hwNotice(HW_PHONE + " · 지금은 사범님이 파워를 입력해 적용하세요");
+      var notice = makePhoneBar("📱 보스 격파 참가 QR", 10);
       wrap.append(hpWrap, mid, notice);
+      /* 학생 폰 타격이 그대로 보스 데미지가 된다 */
+      unsubPhone = phoneSubscribe(function (evt) {
+        if (evt && evt.type === "kick" && evt.person && running) {
+          applyPower(evt.person.power, evt.person.team + "팀");
+        }
+        return true;
+      });
 
       function phaseText() {
         var pct = maxHp > 0 ? (hp / maxHp) * 100 : 0;
@@ -3722,6 +4005,7 @@
         timer = null;
         startBtn.textContent = label;
         startBtn.className = "sb-btn sb-btn-primary";
+        phoneSetRunning(false, 10);
       }
       function resetAll() {
         prep.reset();
@@ -3768,14 +4052,14 @@
       }
       /* 옛 데미지 규칙: 일반 = max(40, 파워×0.65), 데미지 180+ 크리티컬.
          파워 모드 = 방어막 미만 튕겨냄, 260+ 1.5배 크리티컬, 350+ 2.2배 필살기 */
-      function applyPower(power) {
+      function applyPower(power, actor) {
         if (!running) { pushFeed("시작을 먼저 눌러 주세요", "is-blocked"); syncBoss(); return; }
         /* 파워 최대값 제한: 입력이 커도 BOSS_POWER_MAX까지만 적용한다 */
         var p = Math.min(BOSS_POWER_MAX, Math.max(0, Math.round(Number(power) || 0)));
         if (p <= 0) return;
         if (bossSt.mode === "power" && p < bossSt.minPower) {
           blockedHits++;
-          pushFeed("🛡️ 튕겨냄! (파워 " + p + " < " + bossSt.minPower + ")", "is-blocked");
+          pushFeed("🛡️ 튕겨냄! (" + (actor ? actor + " · " : "") + "파워 " + p + " < " + bossSt.minPower + ")", "is-blocked");
           Core.audio.warnTick();
           bossHitFx("🛡️ 막힘! (" + p + ")", "blocked");
           syncBoss();
@@ -3795,7 +4079,7 @@
         totalHits++;
         totalDamage += dmg;
         if (p > bestShot) bestShot = p;
-        pushFeed(label + " -" + dmg.toLocaleString(), cls);
+        pushFeed((actor ? actor + " " : "") + label + " -" + dmg.toLocaleString(), cls);
         Core.audio.hit();
         bossHitFx((cls === "is-super" ? "🐉 필살기 -" : cls === "is-crit" ? "💥 -" : "-") + dmg.toLocaleString(),
           cls === "is-super" ? "super" : cls === "is-crit" ? "crit" : "");
@@ -3821,6 +4105,7 @@
         if (prep.gate(startBtn, function () { hudTime.textContent = "준비"; }, function () { startBtn.click(); })) return;
         if (rem <= 0 || hp <= 0) { resetAll(); prep.markStarted(); }
         running = true;
+        phoneSetRunning(true, 10);
         startBtn.textContent = "일시정지";
         startBtn.className = "sb-btn sb-btn-danger";
         window.clearInterval(timer);
@@ -3862,11 +4147,16 @@
       var lastWarnSec = -1;
       var prep = createPrep();
 
+      var unsubPhone = null;
       var big = Core.openBigScreen({
         hasHud: true,
         isRunning: function () { return running; },
         onExit: onExit,
-        onCleanup: function () { prep.cancel(); running = false; window.clearInterval(timer); }
+        onCleanup: function () {
+          prep.cancel(); running = false; window.clearInterval(timer);
+          if (unsubPhone) unsubPhone();
+          phoneSetRunning(false);
+        }
       });
 
       function nowElapsedMs() {
@@ -3906,8 +4196,15 @@
       var bSide = makeRelaySide("is-blue", "🔵 청팀 릴레이 (홀수 팀)", "blue");
       var rSide = makeRelaySide("is-red", "🔴 홍팀 릴레이 (짝수 팀)", "red");
       boards.append(bSide.box, rSide.box);
-      var notice = hwNotice(HW_PHONE + " · QR 팀배정(홀수 청 · 짝수 홍)도 함께 준비 중이에요 · 지금은 청·홍 버튼으로 진행하세요");
+      var notice = makePhoneBar("📱 릴레이 참가 QR (홀수 팀 청 · 짝수 팀 홍)", 10);
       wrap.append(boards, notice);
+      /* QR 팀배정: 홀수 팀은 청, 짝수 팀은 홍으로 한 칸씩 전진한다 */
+      unsubPhone = phoneSubscribe(function (evt) {
+        if (evt && evt.type === "kick" && evt.person && running && !finished) {
+          advance((Number(evt.person.team) || 1) % 2 === 1 ? "blue" : "red");
+        }
+        return true;
+      });
 
       function sync() {
         bSide.sc.textContent = String(bCnt);
@@ -3929,6 +4226,7 @@
         timer = null;
         startBtn.textContent = label;
         startBtn.className = "sb-btn sb-btn-primary";
+        phoneSetRunning(false, 10);
       }
       function resetAll() {
         prep.reset();
@@ -3973,6 +4271,7 @@
         if (prep.gate(startBtn, function () { hudTime.textContent = "준비"; }, function () { startBtn.click(); })) return;
         if (finished || (!unlimited && remainSec() <= 0)) { resetAll(); prep.markStarted(); }
         running = true;
+        phoneSetRunning(true, 10);
         startedAt = Date.now();
         startBtn.textContent = "일시정지";
         startBtn.className = "sb-btn sb-btn-danger";
@@ -4227,7 +4526,7 @@
           });
           guideBox.appendChild(gGrid);
           c.append(rc, r1, rRound, r2, guideBox,
-            hwNotice(HW_PHONE + " · 득점 +1/+2/+3/+4/+6, 감점은 짧게 상대 +1 · 길게 상대 +2 · 큰화면에서 10경기장을 오가며 채점해요"));
+            hwNotice(HW_REF + " · 득점 +1/+2/+3/+4/+6, 감점은 짧게 상대 +1 · 길게 상대 +2 · 큰화면에서 10경기장을 오가며 채점해요"));
         } else if (activeSub === "kickcount") {
           c.appendChild(mk("h3", "sb-setting-card-title", "발차기 카운트 프리셋 · 신호 간격 · 종목"));
           var kp = mk("div", "sbe-btn-group sbw-preset-group");
@@ -4501,7 +4800,7 @@
             return row;
           }
           var rs = setRow("전체 센서 설정");
-          rs.appendChild(sensorFields(function () { return sensorSt; }, function () { saveSensor(); }));
+          rs.appendChild(sensorFields(function () { return sensorSt; }, function () { saveSensor(); phoneSyncSensor(); }));
           c.appendChild(rs);
           /* 개인(팀)별 센서 설정: 팀을 골라 개별 값을 저장하거나 전체 설정으로 되돌린다 */
           var sensorTeam = Math.min(strikeSt.teams, Math.max(1, Number(strikeSt.sensorTeam) || 1));
@@ -4521,10 +4820,11 @@
             rOwn.appendChild(sensorFields(function () { return teamSensor(sensorTeam); }, function (st) {
               strikeSt.sensorByTeam[String(sensorTeam)] = st;
               saveStrike();
+              phoneApplyTeamSensors(true);
             }));
             var clearOwn = chip("전체 설정 따르기", false, function () {
               delete strikeSt.sensorByTeam[String(sensorTeam)];
-              saveStrike(); rerender();
+              saveStrike(); phoneSyncSensor(); rerender();
             });
             rOwn.appendChild(clearOwn);
           } else {
@@ -4533,11 +4833,12 @@
               strikeSt.sensorByTeam[String(sensorTeam)] = {
                 threshold: sensorSt.threshold, cooldown: sensorSt.cooldown, powerScale: sensorSt.powerScale
               };
-              saveStrike(); rerender();
+              saveStrike(); phoneApplyTeamSensors(true); rerender();
             }));
           }
           c.appendChild(rOwn);
-          c.appendChild(hwNotice(HW_PHONE + " · 전체 센서 설정은 옛 화면과 같은 키에, 팀별 개별 설정은 이 화면에 저장돼 연결 시 팀별로 적용돼요"));
+          c.appendChild(makePhoneBar("📱 타격·파워 참가 QR", strikeSt.teams));
+          c.appendChild(hwNotice("센서 설정은 학생 폰에 바로 적용돼요 · 전체 설정은 옛 화면과 같은 키에 저장돼요"));
         } else if (activeSub === "boss") {
           c.appendChild(mk("h3", "sb-setting-card-title", "보스 선택 · 전투 방식 · HP · 제한 시간"));
           var rBoss = setRow("보스");
@@ -4589,7 +4890,8 @@
             bossSt.seconds = v; writeStore("ifirst_sb_thu_boss_v1", bossSt); rerender();
           }), mk("span", "sbw-set-label", "초 직접 입력"));
           c.appendChild(rHp);
-          c.appendChild(hwNotice(HW_PHONE + " · 지금은 큰화면에서 사범님이 파워를 입력해 데미지·방어막·크리티컬을 적용하세요"));
+          c.appendChild(makePhoneBar("📱 보스 격파 참가 QR", 10));
+          c.appendChild(hwNotice("학생 폰 타격이 보스 데미지가 돼요 · 수동 파워 입력도 함께 쓸 수 있어요"));
         } else {
           c.appendChild(mk("h3", "sb-setting-card-title", "릴레이 목표 · 제한 시간"));
           var rr = setRow("결승선 목표");
@@ -4611,7 +4913,8 @@
             relaySt.seconds = v; writeStore("ifirst_sb_thu_relay_v1", relaySt); rerender();
           }), mk("span", "sbw-set-label", "초 직접 입력 (0=무제한)"));
           c.append(rr, rTime);
-          c.appendChild(hwNotice(HW_PHONE + " · QR 팀배정(홀수 팀 청 · 짝수 팀 홍)도 함께 준비 중이에요 · 시간 종료 동점은 무승부예요"));
+          c.appendChild(makePhoneBar("📱 릴레이 참가 QR (홀수 팀 청 · 짝수 팀 홍)", 10));
+          c.appendChild(hwNotice("QR로 참가하면 홀수 팀 청 · 짝수 팀 홍으로 자동 배정돼요 · 시간 종료 동점은 무승부예요"));
         }
         host.appendChild(c);
         return null;
