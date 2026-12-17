@@ -786,8 +786,793 @@
     if (state.mode === "unknown") syncSheetData();
   }
 
+
+
+  /* ==========================================================================
+   * 스펙쌓기 (새 스케치북 ?new=1) — spec-records.js 및 기존 서버 API 계승
+   *  - GET    /api/spec/status
+   *  - POST   /api/spec/auth
+   *  - GET    /api/spec/roster
+   *  - GET    /api/spec/records
+   *  - POST   /api/spec/records/batch
+   *  - PUT    /api/spec/records/:id
+   *  - DELETE /api/spec/records/:id
+   * ========================================================================== */
+  var SPEC_RANK_MIN_KEY = "dojo-spec-ranking-min-stickers-v2";
+  var SPEC_KINDS = ["심사", "행사", "기타", "스펙"]; /* 서버 normalizeRecord 허용 분류와 일치 */
+  var specState = {
+    names: [],
+    records: [],
+    loading: false,
+    saving: false,
+    configured: true,
+    year: 0,
+    unavailableYears: [],
+    needsLogin: false,
+    loginError: "",
+    statusText: "동기화 대기 중",
+    statusError: false,
+    filterName: "",
+    filterKind: "",
+    rosterQuery: "",
+    viewMode: "ranking", // "ranking" | "detail"
+    rankMin: (function () {
+      try {
+        var v = Number(window.localStorage.getItem(SPEC_RANK_MIN_KEY));
+        return Number.isInteger(v) && v >= 1 && v <= 100 ? v : 1;
+      } catch (_e) { return 1; }
+    })(),
+    editing: null,
+    selectedNames: {},
+    draft: { date: todayStr().slice(0, 7) + "-01", kind: "심사", title: "", result: "" },
+    bigKind: "",
+    bigPaint: null
+  };
+  var specHostEl = null;
+
+  function specSaveRankMin(v) {
+    var n = Number(v);
+    if (!Number.isInteger(n) || n < 1) n = 1;
+    if (n > 100) n = 100;
+    specState.rankMin = n;
+    try { window.localStorage.setItem(SPEC_RANK_MIN_KEY, String(n)); } catch (_e) {}
+  }
+
+  function specRequest(path, options) {
+    options = options || {};
+    var token = readSpecToken();
+    var headers = {};
+    if (options.body) headers["Content-Type"] = "application/json";
+    if (token) headers["X-Spec-Session"] = token;
+    if (options.headers) {
+      Object.keys(options.headers).forEach(function (k) { headers[k] = options.headers[k]; });
+    }
+    return fetch(path, {
+      method: options.method || "GET",
+      headers: headers,
+      body: options.body
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (payload) {
+        if (!res.ok) {
+          var err = new Error(payload.error || "요청을 처리하지 못했어요.");
+          err.status = res.status;
+          err.payload = payload;
+          throw err;
+        }
+        return payload;
+      });
+    });
+  }
+
+  function specClearSession() {
+    writeSpecToken("");
+    specState.needsLogin = true;
+    specState.records = [];
+    specState.names = [];
+    specState.editing = null;
+    specState.selectedNames = {};
+  }
+
+  function specParticipation(kindFilter, nameFilter, minStickers) {
+    var map = {};
+    var kFilter = kindFilter != null ? kindFilter : specState.filterKind;
+    var nFilter = (nameFilter != null ? nameFilter : specState.filterName).trim().toLowerCase();
+    var minVal = minStickers != null ? minStickers : specState.rankMin;
+
+    specState.records.forEach(function (r) {
+      if (!r || !r.studentName) return;
+      if (kFilter && r.kind !== kFilter) return;
+      if (nFilter && String(r.studentName).toLowerCase().indexOf(nFilter) === -1) return;
+      if (!map[r.studentName]) {
+        map[r.studentName] = { name: r.studentName, count: 0, records: [], latestDate: "" };
+      }
+      map[r.studentName].count += 1;
+      map[r.studentName].records.push(r);
+      if (!map[r.studentName].latestDate || String(r.date) > map[r.studentName].latestDate) {
+        map[r.studentName].latestDate = String(r.date || "");
+      }
+    });
+
+    var list = Object.keys(map).map(function (k) { return map[k]; }).filter(function (item) {
+      return item.count >= minVal;
+    });
+
+    list.sort(function (a, b) {
+      if (b.count !== a.count) return b.count - a.count;
+      return a.name.localeCompare(b.name, "ko");
+    });
+
+    // Assign standard competition rank (1, 1, 3...)
+    var lastCount = -1;
+    var lastRank = 0;
+    list.forEach(function (item, idx) {
+      if (item.count !== lastCount) {
+        lastRank = idx + 1;
+        lastCount = item.count;
+      }
+      item.rank = lastRank;
+    });
+
+    return list;
+  }
+
+  function specLoadData() {
+    specState.loading = true;
+    specState.statusText = "서버 동기화 중...";
+    specState.statusError = false;
+    specRender();
+    if (typeof specState.bigPaint === "function") specState.bigPaint();
+
+    return specRequest("/api/spec/status").then(function (status) {
+      specState.configured = status.configured !== false;
+      specState.year = Number(status.year || 0);
+      specState.unavailableYears = Array.isArray(status.unavailableYears) ? status.unavailableYears : [];
+      if (!specState.configured) {
+        specState.loading = false;
+        specState.statusText = "시트 연동 설정이 필요합니다 (SPEC_SETUP.md)";
+        specState.statusError = true;
+        specRender();
+        return;
+      }
+      if (!readSpecToken()) {
+        specState.loading = false;
+        specState.needsLogin = true;
+        specState.statusText = "코치 PIN 잠금을 풀어 주세요";
+        specRender();
+        return;
+      }
+      return Promise.all([
+        specRequest("/api/spec/roster").catch(function (err) {
+          if (err && err.status === 401) throw err;
+          return { names: [] };
+        }),
+        specRequest("/api/spec/records")
+      ]).then(function (results) {
+        var rosterRes = results[0] || {};
+        var recRes = results[1] || {};
+        specState.names = Array.isArray(rosterRes.names) ? rosterRes.names.filter(Boolean) : [];
+        specState.records = Array.isArray(recRes.records) ? recRes.records : [];
+        specState.needsLogin = false;
+        specState.loginError = "";
+        specState.loading = false;
+        specState.statusText = (specState.year ? specState.year + "년 · " : "") + "기록 " + specState.records.length + "건 · 명단 " + specState.names.length + "명";
+        specState.statusError = false;
+        specRender();
+        if (typeof specState.bigPaint === "function") specState.bigPaint();
+      });
+    }).catch(function (err) {
+      specState.loading = false;
+      if (err && err.status === 401) {
+        specClearSession();
+        specState.loginError = "세션이 만료되었습니다. PIN을 다시 입력해 주세요.";
+        specState.statusText = "PIN 재입력 필요";
+      } else {
+        specState.statusText = (err && err.message) || "데이터를 불러오지 못했습니다.";
+        specState.statusError = true;
+      }
+      specRender();
+      if (typeof specState.bigPaint === "function") specState.bigPaint();
+    });
+  }
+
+  function specDoLogin(pin) {
+    if (!pin) {
+      specState.loginError = "코치 PIN 번호를 입력해 주세요.";
+      specRender();
+      return;
+    }
+    specState.loading = true;
+    specState.loginError = "";
+    specRender();
+    specRequest("/api/spec/auth", {
+      method: "POST",
+      body: JSON.stringify({ pin: pin })
+    }).then(function (res) {
+      writeSpecToken(res.token || "");
+      specState.needsLogin = false;
+      specState.loginError = "";
+      specLoadData();
+    }).catch(function (err) {
+      specState.loading = false;
+      specState.loginError = (err && err.message) || "PIN이 일치하지 않습니다.";
+      specRender();
+    });
+  }
+
+  function specSubmitForm() {
+    var d = specState.draft;
+    var title = String(d.title || "").trim();
+    var date = String(d.date || "").trim();
+    var kind = SPEC_KINDS.indexOf(d.kind) >= 0 ? d.kind : "심사";
+    var result = String(d.result || "").trim();
+
+    if (!date) {
+      specState.statusText = "날짜를 입력해 주세요.";
+      specState.statusError = true;
+      specRender();
+      return;
+    }
+    if (!title) {
+      specState.statusText = "행사/심사 제목을 입력해 주세요.";
+      specState.statusError = true;
+      specRender();
+      return;
+    }
+
+    specState.saving = true;
+    specRender();
+
+    if (specState.editing) {
+      var editId = specState.editing.id;
+      var editName = specState.editing.studentName;
+      specRequest("/api/spec/records/" + encodeURIComponent(editId), {
+        method: "PUT",
+        body: JSON.stringify({ date: date, studentName: editName, memo: specState.editing.memo || "", kind: kind, title: title, result: result })
+      }).then(function () {
+        specState.saving = false;
+        specState.editing = null;
+        specState.draft = { date: date, kind: kind, title: "", result: "" };
+        specState.statusText = editName + " 기록이 수정되었습니다.";
+        specState.statusError = false;
+        specLoadData();
+      }).catch(function (err) {
+        specState.saving = false;
+        specState.statusText = (err && err.message) || "수정에 실패했습니다.";
+        specState.statusError = true;
+        specRender();
+      });
+      return;
+    }
+
+    var selected = Object.keys(specState.selectedNames).filter(function (k) { return specState.selectedNames[k]; });
+    if (!selected.length) {
+      specState.saving = false;
+      specState.statusText = "등록할 학생을 1명 이상 선택해 주세요.";
+      specState.statusError = true;
+      specRender();
+      return;
+    }
+
+    /* 서버 batch 형식: {batchId, year, records:[{studentName,date,kind,title,result}]}
+       batchId는 재시도해도 중복 등록되지 않게 같은 내용이면 유지한다(옛 화면 계승). */
+    if (!specState.batchId) {
+      specState.batchId = (window.crypto && typeof window.crypto.randomUUID === "function")
+        ? window.crypto.randomUUID()
+        : "batch_" + Date.now() + "_" + Math.random().toString(36).slice(2);
+    }
+    specRequest("/api/spec/records/batch", {
+      method: "POST",
+      body: JSON.stringify({
+        batchId: specState.batchId,
+        year: specState.year || undefined,
+        records: selected.map(function (studentName) {
+          return { studentName: studentName, date: date, kind: kind, title: title, result: result };
+        })
+      })
+    }).then(function (res) {
+      specState.saving = false;
+      specState.batchId = "";
+      specState.selectedNames = {};
+      specState.draft = { date: date, kind: kind, title: "", result: "" };
+      var saved = (res && Array.isArray(res.records)) ? res.records : [];
+      var count = saved.length || selected.length;
+      specState.statusText = count + "명의 스펙 기록을 등록했습니다.";
+      specState.statusError = false;
+      specLoadData();
+    }).catch(function (err) {
+      specState.saving = false;
+      specState.statusText = (err && err.message) || "일괄 등록에 실패했습니다.";
+      specState.statusError = true;
+      specRender();
+    });
+  }
+
+  function specDeleteRecord(rec) {
+    if (!rec || !rec.id) return;
+    specState.saving = true;
+    specRender();
+    specRequest("/api/spec/records/" + encodeURIComponent(rec.id), {
+      method: "DELETE"
+    }).then(function () {
+      specState.saving = false;
+      specState.statusText = rec.studentName + " · " + rec.title + " 기록이 삭제되었습니다.";
+      specState.statusError = false;
+      specLoadData();
+    }).catch(function (err) {
+      specState.saving = false;
+      specState.statusText = (err && err.message) || "삭제에 실패했습니다.";
+      specState.statusError = true;
+      specRender();
+    });
+  }
+
+  function specRender() {
+    if (!specHostEl || !specHostEl.isConnected) return;
+    specHostEl.innerHTML = "";
+
+    var wrap = mk("div", "sbs-wrap");
+
+    // 1. Not configured
+    if (!specState.configured) {
+      var setupCard = mk("div", "sbs-center-card");
+      setupCard.append(
+        mk("div", "sbs-center-icon", "🏆"),
+        mk("div", "sbs-center-title", "스펙쌓기 시트 설정이 필요합니다"),
+        mk("div", "sbs-center-desc", "서버 환경 변수 및 SPEC_SETUP.md 설정을 완료한 뒤 다시 열어 주세요.")
+      );
+      wrap.appendChild(setupCard);
+      specHostEl.appendChild(wrap);
+      return;
+    }
+
+    // 2. PIN Login
+    if (specState.needsLogin || !readSpecToken()) {
+      var loginCard = mk("div", "sbs-center-card");
+      var pinInput = document.createElement("input");
+      pinInput.type = "password";
+      pinInput.inputMode = "numeric";
+      pinInput.className = "sbs-input sbs-pin-input";
+      pinInput.placeholder = "코치 PIN 번호";
+      pinInput.autocomplete = "off";
+
+      var loginBtn = mk("button", "sb-btn sbs-btn-primary sbs-pin-btn", specState.loading ? "확인 중..." : "스펙쌓기 열기");
+      loginBtn.type = "button";
+      loginBtn.disabled = specState.loading;
+
+      var errEl = mk("div", "sbs-error-msg", specState.loginError || "");
+
+      function tryLogin() {
+        Core.audio.click();
+        specDoLogin(pinInput.value.trim());
+      }
+      loginBtn.addEventListener("click", tryLogin);
+      pinInput.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter") tryLogin();
+      });
+
+      loginCard.append(
+        mk("div", "sbs-center-icon", "🔒"),
+        mk("div", "sbs-center-title", "스펙쌓기 코치 인증"),
+        mk("div", "sbs-center-desc", "코치 PIN 번호를 입력하면 행사·심사 순위표와 기록 관리가 열립니다."),
+        pinInput,
+        loginBtn,
+        errEl
+      );
+      wrap.appendChild(loginCard);
+      specHostEl.appendChild(wrap);
+      return;
+    }
+
+    // 3. Logged in — Top status strip + 2-column grid
+    var bar = mk("div", "sbs-topbar");
+    var statusBadge = mk("div", "sbs-status" + (specState.statusError ? " is-error" : ""), specState.statusText);
+    var barBtns = mk("div", "sbs-topbar-actions");
+
+    var syncBtn = mk("button", "sb-btn sbs-chip-btn", specState.loading ? "동기화 중..." : "🔄 새로고침");
+    syncBtn.type = "button";
+    syncBtn.disabled = specState.loading;
+    syncBtn.addEventListener("click", function () {
+      Core.audio.click();
+      specLoadData();
+    });
+
+    var lockBtn = mk("button", "sb-btn sbs-chip-btn sbs-lock-btn", "🔒 잠그기");
+    lockBtn.type = "button";
+    lockBtn.addEventListener("click", function () {
+      Core.audio.click();
+      specClearSession();
+      specState.statusText = "잠금되었습니다";
+      specRender();
+    });
+
+    barBtns.append(syncBtn, lockBtn);
+    bar.append(statusBadge, barBtns);
+    wrap.appendChild(bar);
+
+    var grid = mk("div", "sbs-grid");
+
+    // Left column: Entry / Batch form
+    var left = mk("section", "sbs-panel sbs-panel-left");
+    var leftTitle = mk("div", "sbs-panel-title", specState.editing ? "✏️ 기록 수정 (" + specState.editing.studentName + ")" : "➕ 스펙 일괄 등록");
+    left.appendChild(leftTitle);
+
+    var formRow1 = mk("div", "sbs-form-row");
+    var dateInput = document.createElement("input");
+    dateInput.type = "date";
+    dateInput.className = "sbs-input";
+    dateInput.value = specState.draft.date || todayStr();
+    dateInput.addEventListener("change", function () { specState.draft.date = dateInput.value; });
+
+    var kindRow = mk("div", "sbs-kind-row");
+    SPEC_KINDS.forEach(function (k) {
+      var kb = mk("button", "sbs-preset-btn" + (specState.draft.kind === k ? " is-active" : ""), k);
+      kb.type = "button";
+      kb.addEventListener("click", function () {
+        Core.audio.click();
+        specState.draft.kind = k;
+        specRender();
+      });
+      kindRow.appendChild(kb);
+    });
+    formRow1.append(dateInput, kindRow);
+
+    var titleInput = document.createElement("input");
+    titleInput.type = "text";
+    titleInput.className = "sbs-input";
+    titleInput.placeholder = "행사·심사 이름 (예: 제1회 품새 대회)";
+    titleInput.value = specState.draft.title || "";
+    titleInput.addEventListener("input", function () { specState.draft.title = titleInput.value; });
+
+    var resultInput = document.createElement("input");
+    resultInput.type = "text";
+    resultInput.className = "sbs-input";
+    resultInput.placeholder = "결과/비고 (예: 금메달, 합격, 참가)";
+    resultInput.value = specState.draft.result || "";
+    resultInput.addEventListener("input", function () { specState.draft.result = resultInput.value; });
+
+    left.append(formRow1, titleInput, resultInput);
+
+    if (!specState.editing) {
+      var rosterHead = mk("div", "sbs-roster-head");
+      var rosterQuery = document.createElement("input");
+      rosterQuery.type = "text";
+      rosterQuery.className = "sbs-input sbs-roster-search";
+      rosterQuery.placeholder = "이름 검색...";
+      rosterQuery.value = specState.rosterQuery;
+
+      var selAllBtn = mk("button", "sbs-chip-btn", "전체 선택");
+      selAllBtn.type = "button";
+      var clrSelBtn = mk("button", "sbs-chip-btn", "해제");
+      clrSelBtn.type = "button";
+
+      var rosterBox = mk("div", "sbs-roster-grid");
+      function drawRosterChips() {
+        rosterBox.innerHTML = "";
+        var q = specState.rosterQuery.trim().toLowerCase();
+        var filtered = specState.names.filter(function (nm) {
+          return !q || nm.toLowerCase().indexOf(q) >= 0;
+        });
+        if (!filtered.length) {
+          rosterBox.appendChild(mk("div", "sbs-empty-small", "명단이 비어 있습니다"));
+          return;
+        }
+        filtered.forEach(function (nm) {
+          var active = !!specState.selectedNames[nm];
+          var chip = mk("button", "sbs-name-chip" + (active ? " is-active" : ""), nm);
+          chip.type = "button";
+          chip.addEventListener("click", function () {
+            Core.audio.click();
+            if (specState.selectedNames[nm]) delete specState.selectedNames[nm];
+            else specState.selectedNames[nm] = true;
+            drawRosterChips();
+            updateSubmitText();
+          });
+          rosterBox.appendChild(chip);
+        });
+      }
+
+      rosterQuery.addEventListener("input", function () {
+        specState.rosterQuery = rosterQuery.value;
+        drawRosterChips();
+      });
+      selAllBtn.addEventListener("click", function () {
+        Core.audio.click();
+        var q = specState.rosterQuery.trim().toLowerCase();
+        specState.names.forEach(function (nm) {
+          if (!q || nm.toLowerCase().indexOf(q) >= 0) specState.selectedNames[nm] = true;
+        });
+        drawRosterChips();
+        updateSubmitText();
+      });
+      clrSelBtn.addEventListener("click", function () {
+        Core.audio.click();
+        specState.selectedNames = {};
+        drawRosterChips();
+        updateSubmitText();
+      });
+
+      rosterHead.append(rosterQuery, selAllBtn, clrSelBtn);
+      left.append(rosterHead, rosterBox);
+      drawRosterChips();
+    }
+
+    var submitRow = mk("div", "sbs-submit-row");
+    var submitBtn = mk("button", "sb-btn sbs-btn-primary sbs-submit-btn", "");
+    submitBtn.type = "button";
+    submitBtn.disabled = specState.saving;
+    function updateSubmitText() {
+      if (specState.saving) {
+        submitBtn.textContent = "저장 중...";
+        return;
+      }
+      if (specState.editing) {
+        submitBtn.textContent = "수정 저장";
+      } else {
+        var n = Object.keys(specState.selectedNames).filter(function (k) { return specState.selectedNames[k]; }).length;
+        submitBtn.textContent = n > 0 ? n + "명 일괄 등록" : "학생 선택 후 등록";
+      }
+    }
+    updateSubmitText();
+    submitBtn.addEventListener("click", function () {
+      Core.audio.click();
+      specSubmitForm();
+    });
+    submitRow.appendChild(submitBtn);
+
+    if (specState.editing) {
+      var cancelBtn = mk("button", "sb-btn sbs-chip-btn", "취소");
+      cancelBtn.type = "button";
+      cancelBtn.addEventListener("click", function () {
+        Core.audio.click();
+        specState.editing = null;
+        specState.draft = { date: todayStr().slice(0, 7) + "-01", kind: "심사", title: "", result: "" };
+        specRender();
+      });
+      submitRow.appendChild(cancelBtn);
+    }
+    left.appendChild(submitRow);
+
+    // Right column: Ranking / Detail view
+    var right = mk("section", "sbs-panel sbs-panel-right");
+    var rightHead = mk("div", "sbs-right-head");
+    var modeTabs = mk("div", "sbs-mode-tabs");
+    var rankTab = mk("button", "sbs-preset-btn" + (specState.viewMode === "ranking" ? " is-active" : ""), "🏆 순위표");
+    rankTab.type = "button";
+    rankTab.addEventListener("click", function () {
+      Core.audio.click();
+      specState.viewMode = "ranking";
+      specRender();
+    });
+    var detailTab = mk("button", "sbs-preset-btn" + (specState.viewMode === "detail" ? " is-active" : ""), "📄 상세 기록");
+    detailTab.type = "button";
+    detailTab.addEventListener("click", function () {
+      Core.audio.click();
+      specState.viewMode = "detail";
+      specRender();
+    });
+    modeTabs.append(rankTab, detailTab);
+
+    var minWrap = mk("label", "sbs-min-wrap");
+    minWrap.appendChild(document.createTextNode("최소 "));
+    var minInput = document.createElement("input");
+    minInput.type = "number";
+    minInput.min = "1";
+    minInput.max = "100";
+    minInput.className = "sbs-input sbs-min-input";
+    minInput.value = String(specState.rankMin);
+    minInput.addEventListener("change", function () {
+      specSaveRankMin(minInput.value);
+      specRender();
+    });
+    minWrap.appendChild(minInput);
+    minWrap.appendChild(document.createTextNode("개 이상"));
+
+    rightHead.append(modeTabs, minWrap);
+
+    var filterBar = mk("div", "sbs-filter-bar");
+    var nameFilter = document.createElement("input");
+    nameFilter.type = "text";
+    nameFilter.className = "sbs-input sbs-filter-input";
+    nameFilter.placeholder = "학생 이름 필터...";
+    nameFilter.value = specState.filterName;
+    nameFilter.addEventListener("input", function () {
+      specState.filterName = nameFilter.value;
+      drawRightList();
+    });
+
+    var kindFilterRow = mk("div", "sbs-kind-filter-row");
+    [""].concat(SPEC_KINDS).forEach(function (k) {
+      var label = k || "전체";
+      var fb = mk("button", "sbs-preset-btn sbs-filter-chip" + (specState.filterKind === k ? " is-active" : ""), label);
+      fb.type = "button";
+      fb.addEventListener("click", function () {
+        Core.audio.click();
+        specState.filterKind = k;
+        specRender();
+      });
+      kindFilterRow.appendChild(fb);
+    });
+    filterBar.append(nameFilter, kindFilterRow);
+
+    var rightList = mk("div", "sbs-right-list");
+    function drawRightList() {
+      rightList.innerHTML = "";
+      if (specState.viewMode === "ranking") {
+        var ranked = specParticipation();
+        if (!ranked.length) {
+          rightList.appendChild(mk("div", "sbs-empty-small", "조건에 맞는 순위 기록이 없습니다."));
+          return;
+        }
+        ranked.slice(0, 60).forEach(function (item) {
+          var row = mk("div", "sbs-rank-row" + (item.rank <= 3 ? " is-top" + item.rank : ""));
+          row.append(
+            mk("span", "sbs-rank-place", item.rank + "위"),
+            mk("span", "sbs-rank-name", item.name),
+            mk("span", "sbs-rank-date", item.latestDate || ""),
+            mk("span", "sbs-rank-count", item.count + "개")
+          );
+          rightList.appendChild(row);
+        });
+      } else {
+        var kf = specState.filterKind;
+        var nf = specState.filterName.trim().toLowerCase();
+        var filtered = specState.records.filter(function (r) {
+          if (kf && r.kind !== kf) return false;
+          if (nf && String(r.studentName || "").toLowerCase().indexOf(nf) === -1) return false;
+          return true;
+        });
+        if (!filtered.length) {
+          rightList.appendChild(mk("div", "sbs-empty-small", "표시할 상세 기록이 없습니다."));
+          return;
+        }
+        filtered.slice(0, 80).forEach(function (r) {
+          var row = mk("div", "sbs-detail-row");
+          var info = mk("div", "sbs-detail-info");
+          info.append(
+            mk("div", "sbs-detail-main", r.studentName + " · " + r.title),
+            mk("div", "sbs-detail-sub", (r.date || "") + " · " + (r.kind || "") + (r.result ? " · " + r.result : ""))
+          );
+          var actions = mk("div", "sbs-detail-actions");
+          if (r.sourceYear) {
+            /* 지난 연도 파일 기록은 조회 전용 (옛 화면 규칙) */
+            actions.appendChild(mk("span", "sbs-empty-small", r.sourceYear + "년 · 조회 전용"));
+            row.append(info, actions);
+            rightList.appendChild(row);
+            return;
+          }
+          var editBtn = mk("button", "sbs-chip-btn", "수정");
+          editBtn.type = "button";
+          editBtn.addEventListener("click", function () {
+            Core.audio.click();
+            specState.editing = r;
+            specState.draft = {
+              date: r.date || todayStr(),
+              kind: r.kind || "심사",
+              title: r.title || "",
+              result: r.result || ""
+            };
+            specRender();
+          });
+          var delBtn = mk("button", "sbs-chip-btn sbs-del-btn", "삭제");
+          delBtn.type = "button";
+          delBtn.addEventListener("click", function () {
+            Core.audio.click();
+            specDeleteRecord(r);
+          });
+          actions.append(editBtn, delBtn);
+          row.append(info, actions);
+          rightList.appendChild(row);
+        });
+      }
+    }
+
+    right.append(rightHead, filterBar, rightList);
+    drawRightList();
+
+    grid.append(left, right);
+    wrap.appendChild(grid);
+    specHostEl.appendChild(wrap);
+  }
+
+  function specMountBig(onExitToSetting) {
+    var big = Core.openBigScreen({
+      title: "스펙쌓기 순위표",
+      confirmExit: function () { return false; },
+      onExit: function () {
+        specState.bigPaint = null;
+        if (typeof onExitToSetting === "function") onExitToSetting();
+      }
+    });
+
+    big.stage.innerHTML = "";
+    big.controls.innerHTML = "";
+
+    var wrap = mk("div", "sbr-big-wrap");
+    var title = mk("div", "sbr-big-title", "");
+    var listEl = mk("div", "sbr-big-list");
+    wrap.append(title, listEl);
+    big.stage.appendChild(wrap);
+
+    var kindBtn = mk("button", "sb-btn sbr-ctrl-btn", "");
+    kindBtn.type = "button";
+    var minBtn = mk("button", "sb-btn sbr-ctrl-btn", "");
+    minBtn.type = "button";
+    var syncBtn = mk("button", "sb-btn sbr-ctrl-btn", "🔄 새로고침");
+    syncBtn.type = "button";
+    big.controls.append(kindBtn, minBtn, syncBtn);
+
+    function paint() {
+      var kList = [""].concat(SPEC_KINDS);
+      var kLabel = specState.bigKind || "전체";
+      title.textContent = "🏆 스펙쌓기 · " + kLabel;
+      kindBtn.textContent = "구분: " + kLabel;
+      minBtn.textContent = "최소: " + specState.rankMin + "개";
+      listEl.innerHTML = "";
+
+      window.requestAnimationFrame(function () {
+        Core.fitTextInBox(title, wrap, { min: 36, max: 72, singleLine: true, padX: 0.9, padY: 0.14 });
+      });
+
+      if (specState.needsLogin || !readSpecToken()) {
+        listEl.appendChild(mk("div", "sbr-big-empty", "설정 화면에서 코치 PIN으로 먼저 로그인해 주세요"));
+        return;
+      }
+
+      var bestList = specParticipation(specState.bigKind, "", specState.rankMin);
+      var shown = bestList.slice(0, 10);
+      listEl.className = "sbr-big-list" + (shown.length > 6 ? " is-dense" : "");
+      listEl.style.gridTemplateRows = "repeat(" + Math.max(1, shown.length) + ", minmax(0, 1fr))";
+      if (!bestList.length) {
+        listEl.appendChild(mk("div", "sbr-big-empty", "아직 스펙 기록이 없어요"));
+        return;
+      }
+      shown.forEach(function (item) {
+        var row = mk("div", "sbr-big-row" + (item.rank <= 3 ? " is-top" + item.rank : ""));
+        row.append(
+          mk("span", "sbr-big-place", item.rank + "위"),
+          mk("span", "sbr-big-name", item.name),
+          mk("span", "sbr-big-meta", item.latestDate || ""),
+          mk("span", "sbr-big-score", item.count + "개")
+        );
+        listEl.appendChild(row);
+      });
+    }
+
+    specState.bigPaint = paint;
+
+    kindBtn.addEventListener("click", function () {
+      Core.audio.click();
+      var kList = [""].concat(SPEC_KINDS);
+      specState.bigKind = kList[(kList.indexOf(specState.bigKind) + 1) % kList.length];
+      paint();
+    });
+    minBtn.addEventListener("click", function () {
+      Core.audio.click();
+      var nextMin = specState.rankMin >= 5 ? 1 : specState.rankMin + 1;
+      specSaveRankMin(nextMin);
+      paint();
+      specRender();
+    });
+    syncBtn.addEventListener("click", function () {
+      Core.audio.click();
+      specLoadData();
+    });
+
+    paint();
+    if (!specState.records.length && readSpecToken()) specLoadData();
+  }
+
   Core.registerModule("records", {
     mountSetting: function (host, opts) {
+      if (opts && opts.toolId === "spec") {
+        specHostEl = host;
+        if (typeof opts.setLaunchLabel === "function") opts.setLaunchLabel("큰화면 순위표");
+        specRender();
+        specLoadData();
+        return function () {
+          if (specHostEl === host) specHostEl = null;
+        };
+      }
       hostEl = host;
       if (opts && typeof opts.setLaunchLabel === "function") opts.setLaunchLabel("화면 전환");
       render();
@@ -799,6 +1584,10 @@
       };
     },
     mountBig: function (opts) {
+      if (opts && opts.toolId === "spec") {
+        specMountBig(opts.onExitToSetting);
+        return;
+      }
       mountBig(opts.onExitToSetting);
     }
   });

@@ -60,7 +60,7 @@
       items: [
         { id: "attendance", short: "출석체크", title: "출석 체크", desc: "월별 출석 확인", icon: "✅", accent: "#34d399", ready: false },
         { id: "face", short: "얼굴출석", title: "얼굴 출석", desc: "키오스크 도착 대기", icon: "📷", accent: "#38bdf8", ready: false },
-        { id: "spec", short: "스펙쌓기", title: "스펙쌓기", desc: "행사·심사 순위표", icon: "🏆", accent: "#facc15", ready: false },
+        { id: "spec", short: "스펙쌓기", title: "스펙쌓기", desc: "행사·심사 순위표", icon: "🏆", accent: "#facc15", ready: true },
         { id: "jump", short: "줄넘기", title: "줄넘기 기록실", desc: "종목별 최고 기록", icon: "🪢", accent: "#a78bfa", ready: true },
         { id: "timeline", short: "타임라인", title: "연간 타임라인", desc: "월별 행사 일정", icon: "🗓️", accent: "#f472b6", ready: false }
       ]

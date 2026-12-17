@@ -5,10 +5,10 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('v101 sb21, live if104 preserved', () => {
-  assert.match(read('index.html'), /sb-core\.js\?v=20261217-sb21/);
+test('v101 sb22, live if104 preserved', () => {
+  assert.match(read('index.html'), /sb-core\.js\?v=20261217-sb22/);
   assert.match(read('index.html'), /if104/);
-  assert.match(read('sb-core.js'), /새 스케치북 v102/);
+  assert.match(read('sb-core.js'), /새 스케치북 v103/);
 });
 
 test('제3 원칙 4번: 준비 음성·텍스트 → 큰 휘슬 1초 → 바로 진행', () => {
