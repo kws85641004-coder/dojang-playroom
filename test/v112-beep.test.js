@@ -6,9 +6,9 @@ const root = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
 test('v112 sb31, live if104 preserved', () => {
-  assert.match(read('index.html'), /sb-core\.js\?v=20261217-sb40/);
+  assert.match(read('index.html'), /sb-core\.js\?v=20261217-sb41/);
   assert.match(read('index.html'), /if104/);
-  assert.match(read('sb-core.js'), /새 스케치북 v121/);
+  assert.match(read('sb-core.js'), /새 스케치북 v122/);
 });
 
 test('신호음은 928Hz 홀수 배음 삐 소리, 음량 10배 + 리미터', () => {

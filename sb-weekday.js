@@ -3382,6 +3382,8 @@
       var timer = null;
       var prep = createPrep();
       var guideOpen = false;
+      /* 옛 전광판 전체 보기(10경기장 5×2)가 기본, 카드 누르면 한 경기장 상세 */
+      var viewAll = true;
 
       var big = Core.openBigScreen({
         isRunning: function () { return running; },
@@ -3416,6 +3418,35 @@
         });
         courtStrip.appendChild(b);
         return b;
+      });
+
+      var viewBtn = mk("button", "sb-btn", "한 경기장 크게");
+      viewBtn.type = "button";
+      clockbar.appendChild(viewBtn);
+
+      /* 옛 전체 보기: 라운드 타이머 상단 + 경기장별 청·홍 점수 카드 5×2 */
+      var allGrid = mk("div", "sbw-ref-all");
+      allGrid.setAttribute("aria-label", "10경기장 전체 보기");
+      var allCards = refSt.courts.map(function (_c, i) {
+        var card = mk("button", "sbw-ref-card");
+        card.type = "button";
+        var head = mk("div", "sbw-ref-card-head", "");
+        var blueRow = mk("div", "sbw-ref-card-row is-blue");
+        var redRow = mk("div", "sbw-ref-card-row is-red");
+        card.append(head, blueRow, redRow);
+        card.addEventListener("click", function () {
+          courtIdx = i;
+          refSt.court = i + 1;
+          saveRef();
+          viewAll = false;
+          sync();
+        });
+        allGrid.appendChild(card);
+        return { card: card, head: head, blueRow: blueRow, redRow: redRow };
+      });
+      viewBtn.addEventListener("click", function () {
+        viewAll = !viewAll;
+        sync();
       });
 
       var boards = mk("div", "sbw-ref-boards");
@@ -3495,7 +3526,7 @@
       guide.appendChild(guideGrid);
 
       var notice = hwNotice(HW_REF + " · 지금은 이 화면에서 10경기장을 오가며 직접 점수를 입력하세요");
-      wrap.append(clockbar, courtStrip, boards, guide, notice);
+      wrap.append(clockbar, allGrid, courtStrip, boards, guide, notice);
 
       function sync() {
         var c = court();
@@ -3509,6 +3540,19 @@
         bSide.penBtn.setAttribute("aria-label", c.blueName + " 감점, 짧게 누르면 상대 1점, 길게 누르면 상대 2점");
         rSide.penBtn.setAttribute("aria-label", c.redName + " 감점, 짧게 누르면 상대 1점, 길게 누르면 상대 2점");
         clockEl.textContent = formatMMSS(rem);
+        allGrid.style.display = viewAll ? "grid" : "none";
+        courtStrip.style.display = viewAll ? "none" : "grid";
+        boards.style.display = viewAll ? "none" : "grid";
+        viewBtn.textContent = viewAll ? "한 경기장 크게" : "10경기장 전체 보기";
+        courtLbl.textContent = viewAll ? "10경기장 전체 보기" : courtLbl.textContent;
+        allCards.forEach(function (ac, i) {
+          var cc = refSt.courts[i];
+          ac.head.textContent = (i + 1) + "경기장 · " + cc.round + "라운드";
+          ac.blueRow.textContent = "청 " + cc.blueName + "  " + cc.blue + (cc.bluePen ? " (감점 " + cc.bluePen + ")" : "");
+          ac.redRow.textContent = "홍 " + cc.redName + "  " + cc.red + (cc.redPen ? " (감점 " + cc.redPen + ")" : "");
+          ac.card.classList.toggle("is-active", i === courtIdx);
+          ac.card.setAttribute("aria-label", (i + 1) + "경기장 크게 보기, 청 " + cc.blueName + " " + cc.blue + "점, 홍 " + cc.redName + " " + cc.red + "점");
+        });
         courtBtns.forEach(function (b, i) {
           var cc = refSt.courts[i];
           b.textContent = (i + 1) + "경기장 " + cc.blue + ":" + cc.red;

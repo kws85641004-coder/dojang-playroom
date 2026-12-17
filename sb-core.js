@@ -1,11 +1,11 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 공통 코어 엔진 (sb-core.js)
- * 기준: RULES.md (v121 / 20261217-sb40)
+ * 기준: RULES.md (v122 / 20261217-sb41)
  * ========================================================================== */
 (function () {
   "use strict";
 
-  var VERSION = "20261217-sb40";
+  var VERSION = "20261217-sb41";
   var STAGE_W = 1280;
   var STAGE_H = 800;
   var PREF_KEY = "ifirst_sb_prefs_v2";
@@ -2147,7 +2147,7 @@
     verNote.style.fontWeight = "800";
     verNote.style.color = "#64748b";
     verNote.style.marginTop = "4px";
-    verNote.textContent = "새 스케치북 v121 (" + VERSION + ") · 1280×800 고정 무대";
+    verNote.textContent = "새 스케치북 v122 (" + VERSION + ") · 1280×800 고정 무대";
     body.appendChild(verNote);
 
     card.append(head, body);

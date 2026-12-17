@@ -743,6 +743,57 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 옛 전광판 전체 보기: 10경기장 5×2 청·홍 점수 카드 */
+.sbw-ref-all {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.sbw-ref-card {
+  min-width: 0;
+  min-height: 0;
+  border-radius: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  background: #121a2e;
+  color: #ffffff;
+  font-family: inherit;
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  overflow: hidden;
+}
+.sbw-ref-card.is-active {
+  border-color: #facc15;
+}
+.sbw-ref-card-head {
+  font-size: 21px;
+  font-weight: 800;
+  color: #facc15;
+  white-space: nowrap;
+}
+.sbw-ref-card-row {
+  border-radius: 12px;
+  padding: 10px 8px;
+  font-size: 24px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sbw-ref-card-row.is-blue {
+  background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%);
+}
+.sbw-ref-card-row.is-red {
+  background: linear-gradient(180deg, #be123c 0%, #881337 100%);
+}
+
 .sbw-ref-boards {
   flex: 1 1 0;
   min-height: 0;
