@@ -1943,7 +1943,8 @@
           moveCount++;
           moveCounts[curMove] = (moveCounts[curMove] || 0) + 1;
           nextChangeAt = currentElapsed() + speedCfg.minMs + Math.random() * speedCfg.rangeMs;
-          Core.audio.tick();
+          /* 반응 도전: 출발음 없음, 텍스트가 바뀌는 소리(5배)가 시작 신호 */
+          Core.audio.reactionTick();
           paintText(curMove, true);
         }
 
@@ -2047,6 +2048,7 @@
           if (!curMove) pickNextMove();
           else {
             nextChangeAt = currentElapsed() + speedCfg.minMs + Math.random() * speedCfg.rangeMs;
+            Core.audio.reactionTick();
             paintText(curMove, true);
           }
           raf = requestAnimationFrame(tick);
@@ -2060,6 +2062,7 @@
           stopBtn.disabled = false;
           cancelPrep = prepareReadyStart({
             useVoice: !!st.readyVoice,
+            noStartSound: true,
             gapMs: 900,
             onPhase: function (ph) {
               if (state !== "preparing") return;

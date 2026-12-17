@@ -18,11 +18,11 @@ function thuSection() {
 }
 const thu = thuSection();
 
-test('cache sb38, live if104 preserved, version label v106', () => {
-  assert.match(index, /sb-weekday\.js\?v=20261217-sb38/);
+test('cache sb39, live if104 preserved, version label v106', () => {
+  assert.match(index, /sb-weekday\.js\?v=20261217-sb39/);
   assert.match(index, /20261216-if104/);
-  assert.match(core, /VERSION = "20261217-sb38"/);
-  assert.match(core, /새 스케치북 v119/);
+  assert.match(core, /VERSION = "20261217-sb39"/);
+  assert.match(core, /새 스케치북 v120/);
 });
 
 test('sketchbook Thursday wires student phones to the real session API', () => {

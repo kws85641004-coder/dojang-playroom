@@ -59,6 +59,11 @@
 }
 
 /* ── 월요일: 인터벌·서킷·룰렛·왕중왕전 ────────────────────────────────────── */
+/* 인터벌·서킷 큰화면: 이름 한 줄 + 타이머 최대한 크게, 사이 여백 최소 */
+.sb-big-stage.sbw-interval-big {
+  padding: 64px 24px 10px;
+}
+
 .sbw-interval-stage {
   width: 100%;
   height: 100%;
@@ -94,9 +99,9 @@
 }
 
 .sbw-interval-name {
-  flex: 0 0 310px;
+  flex: 0 0 190px;
   width: 100%;
-  height: 310px;
+  height: 190px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1218,9 +1223,9 @@
 
 /* 월요일 보강: 인터벌·서킷 분리 설정 / 룰렛 항목 편집 */
 .sbw-interval-goal {
-  flex: 0 0 48px;
+  flex: 0 0 40px;
   width: 100%;
-  height: 48px;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;

@@ -365,6 +365,7 @@
           window.clearInterval(timer);
         }
       });
+      big.stage.classList.add("sbw-interval-big");
 
       function nextPos() {
         var nIdx = exIdx + 1;
@@ -406,12 +407,12 @@
           : "";
         clockEl.textContent = formatMMSS(remSec);
         clockEl.classList.toggle("is-countdown", counting);
-        Core.fitTextInBox(nameEl, nameEl, { min: 44, max: 275, singleLine: "auto", padX: 0.97, padY: 0.96 });
+        Core.fitTextInBox(nameEl, nameEl, { min: 44, max: 180, singleLine: true, padX: 0.98, padY: 0.98 });
         goalEl.style.display = goalEl.textContent ? "flex" : "none";
         if (goalEl.textContent) {
           Core.fitTextInBox(goalEl, goalEl, { min: 22, max: 46, singleLine: true, padX: 0.94, padY: 0.9 });
         }
-        Core.fitTextInBox(clockEl, clockEl, { min: 96, max: 540, singleLine: true, padX: 0.97, padY: 0.97, lineHeight: 1.0 });
+        Core.fitTextInBox(clockEl, clockEl, { min: 96, max: 560, singleLine: true, padX: 0.98, padY: 0.98, lineHeight: 1.0 });
       }
 
       function resetAll() {
