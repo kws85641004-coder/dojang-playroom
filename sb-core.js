@@ -1,11 +1,11 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 공통 코어 엔진 (sb-core.js)
- * 기준: RULES.md (v122 / 20261217-sb42)
+ * 기준: RULES.md (v122 / 20261217-sb43)
  * ========================================================================== */
 (function () {
   "use strict";
 
-  var VERSION = "20261217-sb42";
+  var VERSION = "20261217-sb43";
   var STAGE_W = 1280;
   var STAGE_H = 800;
   var PREF_KEY = "ifirst_sb_prefs_v2";
@@ -77,7 +77,7 @@
     try {
       var audio = JSON.parse(window.localStorage.getItem("dojang-audio-settings-v1") || "null");
       if (audio && typeof audio === "object") {
-        if (audio.effectVolume != null) out.effectVolume = clampNum(audio.effectVolume, 0, 500, 100);
+        if (audio.effectVolume != null) out.effectVolume = clampNum(clampNum(audio.effectVolume, 0, 500, 10) * 10, 0, 200, 100); /* 옛 기준 10% = 새 기준 100% */
         if (audio.speechVolume != null) out.speechVolume = clampNum(audio.speechVolume, 0, 100, 100);
         if (audio.speechRate != null) out.speechRate = clampNum(audio.speechRate, 0.6, 1.4, 1);
         if (typeof audio.voiceURI === "string") out.voiceURI = audio.voiceURI;
@@ -100,10 +100,16 @@
     var legacy = loadLegacyPrefs();
     try {
       var raw = window.localStorage.getItem(PREF_KEY);
-      if (!raw) return Object.assign({}, DEFAULT_PREFS, legacy);
+      if (!raw) return Object.assign({}, DEFAULT_PREFS, legacy, { effectVolumeV2: true });
       var saved = JSON.parse(raw) || {};
       /* 스케치북에 아직 없던 항목은 옛 설정에서 복원하고, 있던 항목은 스케치북 값을 유지 */
       var merged = Object.assign({}, DEFAULT_PREFS, legacy, saved);
+      /* 효과음 음량 기준 변경: 옛 10% 크기가 새 100%. 기존 저장값을 환산해 갑자기 커지지 않게 한다 */
+      if (saved.effectVolumeV2 !== true && saved.effectVolume != null) {
+        merged.effectVolume = clampNum(clampNum(merged.effectVolume, 0, 500, 10) * 10, 0, 200, 100);
+      }
+      merged.effectVolume = clampNum(merged.effectVolume, 0, 200, 100);
+      merged.effectVolumeV2 = true;
       if (saved.bgmManual !== true) merged.bgmEnabled = false;
       ["speechVolume", "speechRate", "voiceURI", "bgmEnabled", "bgmVolume", "bgmPreset", "textScale"].forEach(function (k) {
         if (!(k in saved) && k in legacy) merged[k] = legacy[k];
@@ -129,7 +135,7 @@
     try {
       var audio = {};
       try { audio = JSON.parse(window.localStorage.getItem("dojang-audio-settings-v1") || "{}") || {}; } catch (_e2) {}
-      audio.effectVolume = clampNum(prefs.effectVolume, 0, 500, 100);
+      audio.effectVolume = clampNum(prefs.effectVolume, 0, 200, 100) / 10; /* 옛 화면 기준값으로 되돌려 저장 */
       audio.speechVolume = clampNum(prefs.speechVolume, 0, 100, 100);
       audio.speechRate = clampNum(prefs.speechRate, 0.6, 1.4, 1);
       audio.voiceURI = String(prefs.voiceURI || "");
@@ -170,7 +176,7 @@
     if (audioCtx.state === "suspended" || audioCtx.state === "interrupted") {
       audioCtx.resume().catch(function () {});
     }
-    var vol = prefs.soundEnabled ? clampNum(prefs.effectVolume, 0, 500, 100) / 100 : 0;
+    var vol = prefs.soundEnabled ? clampNum(prefs.effectVolume, 0, 200, 100) / 1000 : 0; /* 새 100% = 옛 10% 크기 */
     masterGain.gain.setTargetAtTime(vol * 0.9, audioCtx.currentTime, 0.015);
     return audioCtx;
   }
@@ -209,6 +215,7 @@
         }
         if (window.speechSynthesis && window.speechSynthesis.paused) window.speechSynthesis.resume();
       } catch (_e) {}
+      if (SB_Audio.preloadPrepSounds) SB_Audio.preloadPrepSounds();
     },
     tone: tone,
     click: function () { tone(740, 0.055, "triangle", 0, 0.22); },
@@ -278,10 +285,10 @@
     },
     whistle: function () { SB_Audio.beep(0.25); },
     /* 출발음 파일 재생 (0.5초, 음량 10배+리미터). 실패하면 같은 음색 합성으로 폴백. */
-    playStartSound: function () {
-      if (!prefs.soundEnabled) return;
+    playStartSound: function (preloadOnly) {
+      if (!prefs.soundEnabled && !preloadOnly) return;
       try {
-        var c = ensureAudio(); if (!c) { SB_Audio.beep(0.5); return; }
+        var c = ensureAudio(); if (!c) { if (!preloadOnly) SB_Audio.beep(0.5); return; }
         var playBuf = function (buf) {
           var src = c.createBufferSource(); src.buffer = buf;
           var limiter = c.createDynamicsCompressor();
@@ -290,7 +297,7 @@
           limiter.release.setValueAtTime(0.08, c.currentTime);
           src.connect(limiter); limiter.connect(masterGain); src.start();
         };
-        if (SB_Audio._startBuf) { playBuf(SB_Audio._startBuf); return; }
+        if (SB_Audio._startBuf) { if (!preloadOnly) playBuf(SB_Audio._startBuf); return; }
         var b64 = "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYyLjEyLjEwMgAAAAAAAAAAAAAA//twwAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8A" +
         "AAAVAAAa8AAXFxcXIiIiIiIuLi4uLjo6Ojo6RUVFRVFRUVFRXV1dXV1oaGhoaHR0dHSAgICAgIuLi4uLl5eXl5eioqKirq6urq66" +
         "urq6usXFxcXF0dHR0d3d3d3d6Ojo6Oj09PT09P////8AAAAATGF2YzYyLjI4AAAAAAAAAAAAAAAAJAYeAAAAAAAAGvD1xQx5AAAA" +
@@ -386,9 +393,9 @@
         "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqo=";
         var bin = window.atob(b64); var bytes = new Uint8Array(bin.length);
         for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        c.decodeAudioData(bytes.buffer.slice(0), function (buf) { SB_Audio._startBuf = buf; playBuf(buf); },
-          function () { SB_Audio.beep(0.5); });
-      } catch (_e) { SB_Audio.beep(0.5); }
+        c.decodeAudioData(bytes.buffer.slice(0), function (buf) { SB_Audio._startBuf = buf; if (!preloadOnly) playBuf(buf); },
+          function () { if (!preloadOnly) SB_Audio.beep(0.5); });
+      } catch (_e) { if (!preloadOnly) SB_Audio.beep(0.5); }
     },
     whistleLong: function () { SB_Audio.playStartSound(); },
     /* 종료음: 사용자가 고른 0.5초 파일(음량 10배+리미터, 출발음과 비슷한 크기)을 내장해
@@ -1140,10 +1147,10 @@
     },
     /* 준비 음성: 사용자가 고른 고정 파일(낮은 여성 목소리, 음량 50배+리미터, v116).
        기기 TTS 대신 이 파일을 재생하고, 실패하면 TTS로 폴백한다. */
-    playReadyVoice: function (onEnd) {
+    playReadyVoice: function (onEnd, preloadOnly) {
       var done=false;
       var finish=function(){ if(done) return; done=true; if(typeof onEnd==="function") onEnd(); };
-      if (!prefs.soundEnabled || !prefs.speechEnabled || clampNum(prefs.speechVolume,0,100,100)<=0) { window.setTimeout(finish,10); return; }
+      if (!preloadOnly && (!prefs.soundEnabled || !prefs.speechEnabled || clampNum(prefs.speechVolume,0,100,100)<=0)) { window.setTimeout(finish,10); return; }
       try {
         var c=ensureAudio();
         if(!c) throw new Error("no audio");
@@ -1160,7 +1167,7 @@
           src.start();
           window.setTimeout(finish,2000);
         };
-        if (SB_Audio._readyBuf) { playBuf(SB_Audio._readyBuf); return; }
+        if (SB_Audio._readyBuf) { if (!preloadOnly) playBuf(SB_Audio._readyBuf); else finish(); return; }
         var b64="SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYyLjEyLjEwMgAAAAAAAAAAAAAA//tUwAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8A" +
         "AAAmAAAdQAANDRMTExoaICAgJycnLS00NDQ7OztBQUhISE5OVVVVW1tbYmJpaWlvb292dnx8fIODiYmJkJCQlpadnZ2kpKSqqrGx" +
         "sbe3t76+xMTEy8vS0tLY2Njf3+Xl5ezs7PLy+fn5//8AAAAATGF2YzYyLjI4AAAAAAAAAAAAAAAAJAZQAAAAAAAAHUAxLo/4AAAA" +
@@ -1264,9 +1271,15 @@
         "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq";
         var bin=window.atob(b64); var bytes=new Uint8Array(bin.length);
         for(var i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
-        c.decodeAudioData(bytes.buffer.slice(0),function(buf){ SB_Audio._readyBuf=buf; playBuf(buf); },
-          function(){ SB_Audio.speak("준비",finish); });
-      } catch(_e) { SB_Audio.speak("준비",finish); }
+        c.decodeAudioData(bytes.buffer.slice(0),function(buf){ SB_Audio._readyBuf=buf; if (!preloadOnly) playBuf(buf); else finish(); },
+          function(){ if (!preloadOnly) SB_Audio.speak("준비",finish); else finish(); });
+      } catch(_e) { if (!preloadOnly) SB_Audio.speak("준비",finish); else finish(); }
+    },
+    /* 준비음·출발음 파일을 미리 디코딩해 둔다. 시작 버튼 직후 준비 음성이
+       바로 나오고, 출발음과 타이머 시작 시점이 어긋나지 않게 하기 위함. */
+    preloadPrepSounds: function () {
+      try { SB_Audio.playReadyVoice(null, true); } catch (_e) {}
+      try { SB_Audio.playStartSound(true); } catch (_e) {}
     },
     stopReadyVoice: function () {
       try { if (SB_Audio._readySrc) { SB_Audio._readySrc.onended=null; SB_Audio._readySrc.stop(); SB_Audio._readySrc=null; } } catch(_e) {}
@@ -1826,14 +1839,22 @@
       SB_Audio.stopSpeech();
       if (SB_Audio.stopReadyVoice) SB_Audio.stopReadyVoice();
     }
+    /* 출발음 파일을 미리 디코딩해 둬서 출발음과 타이머 시작이 같은 순간에 맞는다.
+       준비 단계 동안 onStart(타이머 시작)는 절대 먼저 부르지 않는다. */
+    SB_Audio.preloadPrepSounds();
+    function fireStart() {
+      if (cancelled) return;
+      if (!o.noStartSound) SB_Audio.whistleLong();
+      if (typeof o.onPhase === "function") o.onPhase("start");
+      if (typeof o.onStart === "function") o.onStart();
+    }
+    function scheduleGap() {
+      var target = performance.now() + gapMs;
+      timerB = window.setTimeout(fireStart, Math.max(0, target - performance.now()));
+    }
     if (typeof o.onPhase === "function") o.onPhase("ready");
     if (!useVoice) {
-      timerB = window.setTimeout(function () {
-        if (cancelled) return;
-        if (!o.noStartSound) SB_Audio.whistleLong();
-        if (typeof o.onPhase === "function") o.onPhase("start");
-        if (typeof o.onStart === "function") o.onStart();
-      }, gapMs);
+      scheduleGap();
       return cancel;
     }
     var startedGap = false;
@@ -1842,13 +1863,9 @@
       startedGap = true;
       window.clearTimeout(timerA);
       if (typeof o.onPhase === "function") o.onPhase("gap");
-      timerB = window.setTimeout(function () {
-        if (cancelled) return;
-        if (!o.noStartSound) SB_Audio.whistleLong();
-        if (typeof o.onPhase === "function") o.onPhase("start");
-        if (typeof o.onStart === "function") o.onStart();
-      }, gapMs);
+      scheduleGap();
     }
+    /* 시작 버튼 직후 바로 준비 음성 재생 (미리 디코딩된 버퍼 사용) */
     SB_Audio.playReadyVoice(enterGap);
     timerA = window.setTimeout(enterGap, 1400);
     return cancel;
@@ -1896,7 +1913,7 @@
       body.appendChild(row);
     }
 
-    // 1. 효과음 볼륨 (0~500%)
+    // 1. 효과음 볼륨 (0~200%, 100% = 옛 10% 크기)
     var volWrap = document.createElement("div");
     volWrap.style.display = "flex";
     volWrap.style.alignItems = "center";
@@ -1909,7 +1926,7 @@
     var volInput = document.createElement("input");
     volInput.type = "range";
     volInput.min = "0";
-    volInput.max = "500";
+    volInput.max = "200";
     volInput.step = "10";
     volInput.value = String(prefs.effectVolume);
     volInput.style.width = "160px";
@@ -1926,7 +1943,7 @@
     testBtn.textContent = "테스트";
     testBtn.addEventListener("click", function () { SB_Audio.endChime(); });
     volWrap.append(volInput, volVal, testBtn);
-    addRow("효과음 음량 (최대 500%)", "Web Audio 리미터로 외부 음악을 끊지 않고 믹싱합니다.", volWrap);
+    addRow("효과음 음량 (최대 200%)", "Web Audio 리미터로 외부 음악을 끊지 않고 믹싱합니다.", volWrap);
 
     // 2. 음성 안내
     var spBtn = document.createElement("button");
@@ -2147,7 +2164,7 @@
     verNote.style.fontWeight = "800";
     verNote.style.color = "#64748b";
     verNote.style.marginTop = "4px";
-    verNote.textContent = "새 스케치북 v123 (" + VERSION + ") · 1280×800 고정 무대";
+    verNote.textContent = "새 스케치북 v124 (" + VERSION + ") · 1280×800 고정 무대";
     body.appendChild(verNote);
 
     card.append(head, body);
@@ -2425,4 +2442,7 @@
   };
 
   window.SB_Core = SB_Core;
+
+  /* 첫 터치에서 오디오를 열고 준비음·출발음을 미리 디코딩해 둔다 */
+  document.addEventListener("pointerdown", function () { SB_Audio.unlock(); }, { once: true, capture: true });
 })();
