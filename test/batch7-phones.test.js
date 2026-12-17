@@ -17,7 +17,7 @@ const extract = name => {
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 function orientationHarness({ pathname = '/join', search = '', installed = false, lock, full = false, request } = {}) {
-  const handlers = {}, rootManifest = { rel: 'alternate' }, phoneManifest = { rel: 'alternate' };
+  const handlers = {}, rootManifest = { rel: 'alternate' }, phoneManifest = { rel: 'alternate' }, sbManifest = { rel: 'alternate' };
   const status = { textContent: '' }, calls = { locks: [], unlocks: 0, exits: 0, requests: 0 };
   const orientation = {
     lock: async value => { calls.locks.push(value); if (lock) await lock(value); },
@@ -27,20 +27,20 @@ function orientationHarness({ pathname = '/join', search = '', installed = false
     visibilityState: 'visible', fullscreenElement: full ? {} : null,
     documentElement: { requestFullscreen: async () => { calls.requests++; if (request) await request(); document.fullscreenElement = {}; } },
     exitFullscreen: async () => { calls.exits++; document.fullscreenElement = null; },
-    querySelector: selector => selector === '[data-room-manifest]' ? rootManifest : phoneManifest,
+    querySelector: selector => selector === '[data-room-manifest]' ? rootManifest : selector === '[data-sb-manifest]' ? sbManifest : phoneManifest,
     querySelectorAll: () => [status],
     addEventListener: (type, fn) => handlers[type] = fn
   };
   const window = { screen: { orientation }, matchMedia: () => ({ matches: installed }), addEventListener: (type, fn) => handlers[type] = fn };
   const context = vm.createContext({ window, document, navigator: {}, location: { pathname, search }, URLSearchParams });
   vm.runInContext(read('phone-orientation.js'), context);
-  return { api: window.DojangPhoneOrientation, handlers, calls, document, status, rootManifest, phoneManifest, orientation };
+  return { api: window.DojangPhoneOrientation, handlers, calls, document, status, rootManifest, phoneManifest, sbManifest, orientation };
 }
 
 test('early head manifest selection covers every QR phone and leaves tablet/TV landscape unchanged', () => {
   const html = read('index.html');
   assert.match(html, /<link rel="alternate" data-phone-manifest href="\/phone\.webmanifest\?v=20261216-if104"/);
-  assert.ok(html.indexOf('<script src="/phone-orientation.js?v=20261216-if104"></script>') < html.indexOf('/styles.css'));
+  assert.ok(html.indexOf('<script src="/phone-orientation.js?v=20261217-sb23"></script>') < html.indexOf('/styles.css'));
   for (const route of [{ pathname: '/join', search: '?mode=kick' }, { pathname: '/join', search: '?mode=referee' }, { pathname: '/', search: '?poomsaeJudge=test&slot=1' }]) {
     const h = orientationHarness(route);
     assert.equal(h.rootManifest.rel, 'alternate'); assert.equal(h.phoneManifest.rel, 'manifest'); assert.ok(h.api);

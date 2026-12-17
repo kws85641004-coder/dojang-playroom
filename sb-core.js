@@ -1,11 +1,11 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 공통 코어 엔진 (sb-core.js)
- * 기준: RULES.md (v103 / 20261217-sb22)
+ * 기준: RULES.md (v104 / 20261217-sb23)
  * ========================================================================== */
 (function () {
   "use strict";
 
-  var VERSION = "20261217-sb22";
+  var VERSION = "20261217-sb23";
   var STAGE_W = 1280;
   var STAGE_H = 800;
   var PREF_KEY = "ifirst_sb_prefs_v2";
@@ -1129,12 +1129,12 @@
     });
     addRow("화면 꺼짐 방지 (WakeLock)", "수업 중 태블릿·TV가 절전되지 않게 유지합니다.", wkBtn);
 
-    // 3-1. 앱 설치 (옛 홈 앱 설치 버튼 계승)
+    // 3-1. 새 웹앱 설치 (스케치북 전용 manifest로 설치돼 ?new=1로 바로 열린다)
     var installBtn = document.createElement("button");
     installBtn.type = "button";
     installBtn.className = "sb-btn";
-    var standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
-    installBtn.textContent = standalone ? "설치됨" : "앱 설치";
+    var standalone = (window.matchMedia && (window.matchMedia("(display-mode: standalone)").matches || window.matchMedia("(display-mode: fullscreen)").matches)) || window.navigator.standalone === true;
+    installBtn.textContent = standalone ? "설치됨" : "새 웹앱 설치";
     installBtn.disabled = !!standalone;
     installBtn.addEventListener("click", function () {
       SB_Audio.click();
@@ -1153,7 +1153,7 @@
         toast("브라우저 메뉴에서 홈 화면에 추가해 주세요.");
       }
     });
-    addRow("앱 설치", "홈 화면에 추가하면 전체화면으로 바로 열립니다.", installBtn);
+    addRow("새 웹앱 설치", "홈 화면에 추가하면 새 스케치북으로 바로 열립니다.", installBtn);
 
     // 4. 기존 라이브 화면 복귀
     var legacyBtn = document.createElement("button");
@@ -1174,7 +1174,7 @@
     verNote.style.fontWeight = "800";
     verNote.style.color = "#64748b";
     verNote.style.marginTop = "4px";
-    verNote.textContent = "새 스케치북 v103 (" + VERSION + ") · 1280×800 고정 무대";
+    verNote.textContent = "새 스케치북 v104 (" + VERSION + ") · 1280×800 고정 무대";
     body.appendChild(verNote);
 
     card.append(head, body);

@@ -5,8 +5,14 @@
     || (location.pathname === '/' && new URLSearchParams(location.search).has('poomsaeJudge'));
   const rootManifest = document.querySelector('[data-room-manifest]');
   const phoneManifest = document.querySelector('[data-phone-manifest]');
-  if (rootManifest) rootManifest.rel = phone ? 'alternate' : 'manifest';
+  const sbManifest = document.querySelector('[data-sb-manifest]');
+  // 새 스케치북(?new=1)에서 설치하면 설치 앱이 새 웹앱으로 바로 열리게
+  // 스케치북 전용 manifest(start_url /?new=1)를 고른다. 옛 화면은 기존 manifest 유지.
+  const sketchbook = !phone && location.pathname === '/'
+    && new URLSearchParams(location.search).get('new') === '1';
+  if (rootManifest) rootManifest.rel = (phone || sketchbook) ? 'alternate' : 'manifest';
   if (phoneManifest) phoneManifest.rel = phone ? 'manifest' : 'alternate';
+  if (sbManifest) sbManifest.rel = sketchbook ? 'manifest' : 'alternate';
   if (!phone) return;
 
   let active = true, generation = 0, pending = false, message = '';
