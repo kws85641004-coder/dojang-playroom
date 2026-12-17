@@ -164,58 +164,8 @@
     container.appendChild(fb);
   }
 
-  /* ── 공통: '준비 → 시작!' 음성 즉시 출발 (startOnSpeechBegin 계승) ─────── */
-  function prepareReadyStart(opts) {
-    var o = opts || {};
-    var gapMs = o.gapMs != null ? o.gapMs : 900;
-    var useVoice = !!o.useVoice && Core.prefs && Core.prefs.soundEnabled && Core.prefs.speechEnabled && !!window.speechSynthesis;
-    var cancelled = false;
-    var timerA = null;
-    var timerB = null;
-
-    function cancel() {
-      cancelled = true;
-      window.clearTimeout(timerA);
-      window.clearTimeout(timerB);
-      Core.audio.stopSpeech();
-    }
-
-    if (!useVoice) {
-      // 준비 음성이 꺼져 있어도 '준비' 단계는 그대로 유지한다 (화면 표시 + 간격).
-      if (typeof o.onPhase === "function") o.onPhase("ready");
-      Core.audio.tick();
-      timerB = window.setTimeout(function () {
-        if (cancelled) return;
-        if (typeof o.onPhase === "function") o.onPhase("start");
-        Core.audio.start();
-        if (typeof o.onStart === "function") o.onStart();
-      }, gapMs);
-      return cancel;
-    }
-
-    if (typeof o.onPhase === "function") o.onPhase("ready");
-    Core.audio.tick();
-
-    var startedGap = false;
-    function enterGap() {
-      if (cancelled || startedGap) return;
-      startedGap = true;
-      window.clearTimeout(timerA);
-      if (typeof o.onPhase === "function") o.onPhase("gap");
-      timerB = window.setTimeout(function () {
-        if (cancelled) return;
-        if (typeof o.onPhase === "function") o.onPhase("start");
-        Core.audio.start();
-        // 시작 음성 재생과 동시에 시계·동작 즉시 출발 (startOnSpeechBegin)
-        Core.audio.speak("시작");
-        if (typeof o.onStart === "function") o.onStart();
-      }, gapMs);
-    }
-
-    Core.audio.speak("준비", enterGap);
-    timerA = window.setTimeout(enterGap, 1400);
-    return cancel;
-  }
+  /* ── 공통 준비 단계는 Core.prepareReadyStart 사용 (전 화면 통일) ── */
+  function prepareReadyStart(opts) { return Core.prepareReadyStart(opts); }
 
   /* ── 공통: 코치 PIN 인증 모달 (출석부 연동용, 1280×800 무대 내 표시) ─────── */
   function openCoachPinModal(title, subtitle, onUnlocked) {
@@ -596,7 +546,8 @@
             Core.audio.click();
             return;
           }
-          var isFresh = remMs >= totalMs;
+          /* ±30초 조절과 무관하게, 처음 시작할 때만 준비 단계를 거친다 */
+          var isFresh = !started;
           if (isFresh) {
             preparing = true;
             toggleBtn.textContent = "준비 취소";
@@ -950,7 +901,6 @@
                 Core.fitTextInBox(title, resMain, { min: 48, max: 300, singleLine: true, padX: 0.88, padY: 0.5 });
               });
             },
-            retryLabel: "다시 시작",
             // 결과 팝업 '다시' = 재시작으로 통일한다.
             onRetry: function () { resetAll(true); toggleRun(); }
           });
@@ -3823,6 +3773,8 @@
    * ======================================================================== */
   function buildWifi() {
     var st = readStore(KEYS.wifi, { ssid: "", password: "", security: "WPA", showPw: false });
+    /* 비밀번호 표시는 저장하지 않는다: 큰화면을 열 때마다 기본 숨김 */
+    if (st.showPw) { st.showPw = false; writeStore(KEYS.wifi, st); }
     if (!st.legacyMigrated) {
       var legacyWifi = readLegacy("dojang_elem_wifi_qr_v1");
       if (legacyWifi && typeof legacyWifi === "object") {
@@ -3860,6 +3812,8 @@
         });
 
         var pwIn = mk("input", "sbe-input");
+        pwIn.type = "password";
+        pwIn.autocomplete = "off";
         pwIn.value = st.password;
         pwIn.placeholder = "비밀번호";
         pwIn.style.width = "260px";
@@ -3883,22 +3837,13 @@
           r2.appendChild(b);
         });
 
-        var showBtn = mk("button", "sb-btn sbe-mode-btn" + (st.showPw ? " is-active" : ""), st.showPw ? "큰화면 비밀번호 표시" : "큰화면 비밀번호 숨김");
-        showBtn.type = "button";
-        showBtn.addEventListener("click", function () {
-          Core.audio.click();
-          st.showPw = !st.showPw;
-          writeStore(KEYS.wifi, st);
-          rerender();
-        });
-        r2.appendChild(showBtn);
-
         c1.append(r1, r2);
         host.appendChild(c1);
         return null;
       },
 
       mountBig: function (onExit) {
+        var showPwNow = false; /* 열 때마다 기본 숨김, 저장하지 않음 */
         var big = Core.openBigScreen({ onExit: onExit });
         var wrap = mk("div", "sbe-wifi-big");
         var qrCard = mk("div", "sbe-wifi-qr-card");
@@ -3912,19 +3857,18 @@
 
         function syncPw() {
           var canShow = st.security !== "nopass" && !!st.password;
-          pwEl.textContent = (canShow && st.showPw)
+          pwEl.textContent = (canShow && showPwNow)
             ? ("비밀번호: " + st.password)
             : "카메라로 QR을 스캔해 바로 접속하세요";
           togglePwBtn.style.display = canShow ? "inline-flex" : "none";
-          togglePwBtn.textContent = st.showPw ? "🙈 비밀번호 숨기기" : "👁️ 비밀번호 보이기";
-          togglePwBtn.classList.toggle("is-active", !st.showPw);
+          togglePwBtn.textContent = showPwNow ? "🙈 비밀번호 숨기기" : "👁️ 비밀번호 보이기";
+          togglePwBtn.classList.toggle("is-active", !showPwNow);
         }
         syncPw();
 
         togglePwBtn.addEventListener("click", function () {
           Core.audio.click();
-          st.showPw = !st.showPw;
-          writeStore(KEYS.wifi, st);
+          showPwNow = !showPwNow;
           syncPw();
         });
 

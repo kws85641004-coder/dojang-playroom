@@ -12,11 +12,11 @@ const core = fs.readFileSync(path.join(root, 'sb-core.js'), 'utf8');
 const home = fs.readFileSync(path.join(root, 'sb-home.js'), 'utf8');
 const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
-test('cache sb14, live if104 preserved, records assets wired', () => {
-  assert.match(index, /sb-records\.js\?v=20261217-sb14/);
-  assert.match(index, /sb-records\.css\?v=20261217-sb14/);
+test('cache sb15, live if104 preserved, records assets wired', () => {
+  assert.match(index, /sb-records\.js\?v=20261217-sb15/);
+  assert.match(index, /sb-records\.css\?v=20261217-sb15/);
   assert.match(index, /if104/);
-  assert.match(core, /VERSION = "20261217-sb14"/);
+  assert.match(core, /VERSION = "20261217-sb15"/);
   assert.match(core, /name === "records"/);
   assert.match(home, /id: "jump"[^}]*ready: true/);
 });
@@ -28,7 +28,7 @@ test('common: paused big-screen exit needs 2 touches (equipment)', () => {
 });
 
 test('common: ready phase kept even when ready voice is off', () => {
-  assert.match(equip, /준비 음성이 꺼져 있어도 '준비' 단계는 그대로 유지한다/);
+  assert.match(core, /음성 꺼져도 단계 유지/); // 준비 단계는 Core 공통으로 이동 (v96)
   assert.doesNotMatch(equip, /isFresh && st\.readyVoice/);
   assert.doesNotMatch(equip, /if \(st\.readyVoice\) \{\s*\n\s*state = "preparing"/);
   assert.match(equip, /useVoice: !!st\.readyVoice/);

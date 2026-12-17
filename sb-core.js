@@ -1,11 +1,11 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 공통 코어 엔진 (sb-core.js)
- * 기준: RULES.md (v88 / 20261217-sb14)
+ * 기준: RULES.md (v96 / 20261217-sb15)
  * ========================================================================== */
 (function () {
   "use strict";
 
-  var VERSION = "20261217-sb14";
+  var VERSION = "20261217-sb15";
   var STAGE_W = 1280;
   var STAGE_H = 800;
   var PREF_KEY = "ifirst_sb_prefs_v2";
@@ -46,23 +46,87 @@
     soundEnabled: true,
     effectVolume: 100,
     speechEnabled: true,
+    speechVolume: 100,
+    speechRate: 1,
+    voiceURI: "",
+    bgmEnabled: true,
+    bgmVolume: 45,
+    bgmPreset: "auto",
+    textScale: 100,
     tvMargin: false,
     wakeLockEnabled: true
   };
 
+  /* 옛 라이브 설정 키와 동기화: dojang-audio-settings-v1(효과음·음성 볼륨/목소리/속도),
+     dojang_arcade_bgm_v1(BGM 켜짐/볼륨/스타일), dojang-text-scale(글씨 크기), dojang-sound */
+  function clampNum(v, min, max, fallback) {
+    if (v == null || v === "") return fallback;
+    var n = Number(v);
+    return isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+  }
+  function loadLegacyPrefs() {
+    var out = {};
+    try {
+      var audio = JSON.parse(window.localStorage.getItem("dojang-audio-settings-v1") || "null");
+      if (audio && typeof audio === "object") {
+        if (audio.effectVolume != null) out.effectVolume = clampNum(audio.effectVolume, 0, 500, 100);
+        if (audio.speechVolume != null) out.speechVolume = clampNum(audio.speechVolume, 0, 100, 100);
+        if (audio.speechRate != null) out.speechRate = clampNum(audio.speechRate, 0.6, 1.4, 1);
+        if (typeof audio.voiceURI === "string") out.voiceURI = audio.voiceURI;
+      }
+      var bgm = JSON.parse(window.localStorage.getItem("dojang_arcade_bgm_v1") || "null");
+      if (bgm && typeof bgm === "object") {
+        out.bgmEnabled = bgm.enabled !== false;
+        if (bgm.volume != null) out.bgmVolume = clampNum(bgm.volume, 0, 400, 45);
+        if (typeof bgm.preset === "string") out.bgmPreset = bgm.preset;
+      }
+      var ts = window.localStorage.getItem("dojang-text-scale");
+      if (ts != null) out.textScale = clampNum(ts, 85, 125, 100);
+      var snd = window.localStorage.getItem("dojang-sound");
+      if (snd != null) out.soundEnabled = snd !== "off";
+    } catch (_e) {}
+    return out;
+  }
+
   function loadPrefs() {
+    var legacy = loadLegacyPrefs();
     try {
       var raw = window.localStorage.getItem(PREF_KEY);
-      if (!raw) return Object.assign({}, DEFAULT_PREFS);
-      return Object.assign({}, DEFAULT_PREFS, JSON.parse(raw) || {});
+      if (!raw) return Object.assign({}, DEFAULT_PREFS, legacy);
+      var saved = JSON.parse(raw) || {};
+      /* 스케치북에 아직 없던 항목은 옛 설정에서 복원하고, 있던 항목은 스케치북 값을 유지 */
+      var merged = Object.assign({}, DEFAULT_PREFS, legacy, saved);
+      ["speechVolume", "speechRate", "voiceURI", "bgmEnabled", "bgmVolume", "bgmPreset", "textScale"].forEach(function (k) {
+        if (!(k in saved) && k in legacy) merged[k] = legacy[k];
+      });
+      return merged;
     } catch (_e) {
-      return Object.assign({}, DEFAULT_PREFS);
+      return Object.assign({}, DEFAULT_PREFS, legacy);
     }
   }
 
   var prefs = loadPrefs();
   function savePrefs() {
     try { window.localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch (_e) {}
+    try {
+      var audio = {};
+      try { audio = JSON.parse(window.localStorage.getItem("dojang-audio-settings-v1") || "{}") || {}; } catch (_e2) {}
+      audio.effectVolume = clampNum(prefs.effectVolume, 0, 500, 100);
+      audio.speechVolume = clampNum(prefs.speechVolume, 0, 100, 100);
+      audio.speechRate = clampNum(prefs.speechRate, 0.6, 1.4, 1);
+      audio.voiceURI = String(prefs.voiceURI || "");
+      if (audio.timerCountVoice == null) audio.timerCountVoice = true;
+      audio.version = 4;
+      window.localStorage.setItem("dojang-audio-settings-v1", JSON.stringify(audio));
+      window.localStorage.setItem("dojang_arcade_bgm_v1", JSON.stringify({
+        enabled: !!prefs.bgmEnabled,
+        volume: clampNum(prefs.bgmVolume, 0, 400, 45),
+        preset: String(prefs.bgmPreset || "auto"),
+        version: 2
+      }));
+      window.localStorage.setItem("dojang-text-scale", String(clampNum(prefs.textScale, 85, 125, 100)));
+      window.localStorage.setItem("dojang-sound", prefs.soundEnabled ? "on" : "off");
+    } catch (_e) {}
   }
 
   /* ── Web Audio API 믹싱 사운드 엔진 (제5 원칙, 외부 음악 보호) ─────────── */
@@ -88,7 +152,7 @@
     if (audioCtx.state === "suspended") {
       audioCtx.resume().catch(function () {});
     }
-    var vol = prefs.soundEnabled ? Math.max(0, Math.min(500, Number(prefs.effectVolume) || 100)) / 100 : 0;
+    var vol = prefs.soundEnabled ? clampNum(prefs.effectVolume, 0, 500, 100) / 100 : 0;
     masterGain.gain.setTargetAtTime(vol * 0.9, audioCtx.currentTime, 0.015);
     return audioCtx;
   }
@@ -187,7 +251,7 @@
       } catch (_e) {}
     },
     speak: function (text, onEnd) {
-      if (!prefs.soundEnabled || !prefs.speechEnabled || !window.speechSynthesis || !text) {
+      if (!prefs.soundEnabled || !prefs.speechEnabled || clampNum(prefs.speechVolume, 0, 100, 100) <= 0 || !window.speechSynthesis || !text) {
         if (typeof onEnd === "function") window.setTimeout(onEnd, 10);
         return;
       }
@@ -195,8 +259,13 @@
         window.speechSynthesis.cancel();
         var u = new SpeechSynthesisUtterance(String(text));
         u.lang = "ko-KR";
-        u.rate = 1.02;
+        u.rate = clampNum(prefs.speechRate, 0.6, 1.4, 1);
+        u.volume = clampNum(prefs.speechVolume, 0, 100, 100) / 100;
         u.pitch = 1.0;
+        if (prefs.voiceURI && window.speechSynthesis.getVoices) {
+          var chosen = window.speechSynthesis.getVoices().filter(function (v) { return v.voiceURI === prefs.voiceURI; })[0];
+          if (chosen) { u.voice = chosen; u.lang = chosen.lang || "ko-KR"; }
+        }
         var done = false;
         var finish = function () {
           if (done) return;
@@ -341,6 +410,7 @@
     var vw = vv ? vv.width : window.innerWidth;
     var vh = vv ? vv.height : window.innerHeight;
     var ratio = Math.min(vw / STAGE_W, vh / STAGE_H);
+    ratio *= clampNum(prefs.textScale, 85, 125, 100) / 100;
     if (prefs.tvMargin) ratio *= 0.93;
     stageEl.style.transform = "scale(" + ratio.toFixed(5) + ")";
   }
@@ -535,8 +605,8 @@
 
     exitBtn.addEventListener("click", function () {
       SB_Audio.click();
-      var running = typeof o.isRunning === "function" && o.isRunning();
-      if (running && !exitConfirm) {
+      /* 나가기는 전 화면 2회 터치로 통일한다 (진행 중·일시정지·대기 모두). */
+      if (!exitConfirm) {
         exitConfirm = true;
         exitBtn.classList.add("is-confirm");
         exitBtn.textContent = "한 번 더 누르면 나가기";
@@ -591,6 +661,8 @@
         titleEl.textContent = r.title || "완료!";
         resMain.appendChild(titleEl);
         window.requestAnimationFrame(function () {
+          var subEl2 = resMain.querySelector(".sb-result-sub");
+          if (subEl2) fitTextInBox(subEl2, resMain, { min: 18, max: 40, singleLine: true, padX: 0.94, padY: 0.16 });
           fitTextInBox(titleEl, resMain, {
             min: 48,
             max: 340,
@@ -607,7 +679,7 @@
       var retryBtn = document.createElement("button");
       retryBtn.type = "button";
       retryBtn.className = "sb-btn sb-btn-primary";
-      retryBtn.textContent = r.retryLabel || "다시";
+      retryBtn.textContent = "다시";
       retryBtn.addEventListener("click", function () {
         SB_Audio.click();
         resWrap.remove();
@@ -641,6 +713,51 @@
     };
     activeBig = inst;
     return inst;
+  }
+
+  /* ── 공통 준비 단계: '준비 → 시작!' (음성 꺼져도 단계 유지) ── */
+  function prepareReadyStart(opts) {
+    var o = opts || {};
+    var gapMs = o.gapMs != null ? o.gapMs : 900;
+    var useVoice = o.useVoice !== false && prefs.soundEnabled && prefs.speechEnabled &&
+      clampNum(prefs.speechVolume, 0, 100, 100) > 0 && !!window.speechSynthesis;
+    var cancelled = false;
+    var timerA = null;
+    var timerB = null;
+    function cancel() {
+      cancelled = true;
+      window.clearTimeout(timerA);
+      window.clearTimeout(timerB);
+      SB_Audio.stopSpeech();
+    }
+    if (typeof o.onPhase === "function") o.onPhase("ready");
+    SB_Audio.tick();
+    if (!useVoice) {
+      timerB = window.setTimeout(function () {
+        if (cancelled) return;
+        if (typeof o.onPhase === "function") o.onPhase("start");
+        SB_Audio.start();
+        if (typeof o.onStart === "function") o.onStart();
+      }, gapMs);
+      return cancel;
+    }
+    var startedGap = false;
+    function enterGap() {
+      if (cancelled || startedGap) return;
+      startedGap = true;
+      window.clearTimeout(timerA);
+      if (typeof o.onPhase === "function") o.onPhase("gap");
+      timerB = window.setTimeout(function () {
+        if (cancelled) return;
+        if (typeof o.onPhase === "function") o.onPhase("start");
+        SB_Audio.start();
+        SB_Audio.speak("시작");
+        if (typeof o.onStart === "function") o.onStart();
+      }, gapMs);
+    }
+    SB_Audio.speak("준비", enterGap);
+    timerA = window.setTimeout(enterGap, 1400);
+    return cancel;
   }
 
   /* ── 설정 모달 ─────────────────────────────────────────────────────────── */
@@ -732,6 +849,115 @@
     });
     addRow("음성 안내 (TTS)", "구령·품새·카운트다운 음성을 읽어줍니다.", spBtn);
 
+    // 공통 슬라이더 행 (옛 설정 복원: BGM·음성 볼륨/속도·글씨 크기)
+    function sliderRow(title, desc, key, min, max, step, fmt, onChange) {
+      var wrap = document.createElement("div");
+      wrap.style.display = "flex";
+      wrap.style.alignItems = "center";
+      wrap.style.gap = "10px";
+      var val = document.createElement("span");
+      val.style.fontWeight = "800";
+      val.style.minWidth = "54px";
+      val.style.textAlign = "right";
+      val.textContent = fmt(prefs[key]);
+      var input = document.createElement("input");
+      input.type = "range";
+      input.min = String(min); input.max = String(max); input.step = String(step);
+      input.value = String(prefs[key]);
+      input.style.width = "160px";
+      input.setAttribute("aria-label", title);
+      input.addEventListener("input", function () {
+        prefs[key] = Number(input.value);
+        val.textContent = fmt(prefs[key]);
+        savePrefs();
+        if (typeof onChange === "function") onChange();
+      });
+      wrap.append(input, val);
+      addRow(title, desc, wrap);
+      return wrap;
+    }
+    function pctFmt(v) { return Math.round(Number(v) || 0) + "%"; }
+
+    // 2-1. BGM 켜짐/꺼짐 + 스타일 + 볼륨 (옛 dojang_arcade_bgm_v1 동기화)
+    var bgmBtn = document.createElement("button");
+    bgmBtn.type = "button";
+    bgmBtn.className = "sb-btn" + (prefs.bgmEnabled ? " is-active" : "");
+    bgmBtn.textContent = prefs.bgmEnabled ? "켜짐" : "꺼짐";
+    bgmBtn.addEventListener("click", function () {
+      prefs.bgmEnabled = !prefs.bgmEnabled;
+      savePrefs();
+      bgmBtn.textContent = prefs.bgmEnabled ? "켜짐" : "꺼짐";
+      bgmBtn.classList.toggle("is-active", prefs.bgmEnabled);
+      if (!prefs.bgmEnabled && window.DojangBGM && window.DojangBGM.stop) window.DojangBGM.stop();
+      SB_Audio.click();
+    });
+    addRow("게임 배경음악 (BGM)", "옛 화면과 같은 설정을 씁니다. 게임 시작 시 자동 재생돼요.", bgmBtn);
+
+    var bgmSel = document.createElement("select");
+    bgmSel.className = "sbe-input";
+    bgmSel.style.width = "220px";
+    bgmSel.setAttribute("aria-label", "배경음악 스타일");
+    [["auto", "게임별 자동 (추천)"], ["synth-race", "내장 신스 · 레이스"], ["synth-boss", "내장 신스 · 보스 배틀"],
+     ["synth-dodge", "내장 신스 · 아케이드 스포츠"], ["mp3-1", "업로드 음원 · 무한계단 1"], ["mp3-2", "업로드 음원 · 무한계단 2"]
+    ].forEach(function (opt) {
+      var o = document.createElement("option");
+      o.value = opt[0]; o.textContent = opt[1];
+      bgmSel.appendChild(o);
+    });
+    bgmSel.value = prefs.bgmPreset || "auto";
+    bgmSel.addEventListener("change", function () {
+      prefs.bgmPreset = bgmSel.value;
+      savePrefs();
+      SB_Audio.click();
+    });
+    addRow("배경음악 스타일", "옛 화면의 BGM 스타일과 동기화됩니다.", bgmSel);
+
+    sliderRow("배경음악 볼륨", "기본 45%, 최대 400%까지 조절할 수 있어요.", "bgmVolume", 0, 400, 5, pctFmt);
+
+    // 2-2. 음성 볼륨 · 목소리 · 속도 (옛 dojang-audio-settings-v1 동기화)
+    sliderRow("음성 안내 볼륨", "구령·품새 음성 크기예요. 0%면 음성이 나오지 않아요.", "speechVolume", 0, 100, 5, pctFmt);
+
+    var voiceSel = document.createElement("select");
+    voiceSel.className = "sbe-input";
+    voiceSel.style.width = "220px";
+    voiceSel.setAttribute("aria-label", "안내 목소리");
+    function fillVoices() {
+      var cur = prefs.voiceURI || "";
+      voiceSel.innerHTML = "";
+      var def = document.createElement("option");
+      def.value = ""; def.textContent = "기기 기본 한국어 음성";
+      voiceSel.appendChild(def);
+      var voices = [];
+      try {
+        voices = (window.speechSynthesis && window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [])
+          .filter(function (v) { return /^ko/i.test(v.lang || ""); });
+      } catch (_e) {}
+      voices.forEach(function (v) {
+        var o = document.createElement("option");
+        o.value = v.voiceURI;
+        o.textContent = v.name + " · " + v.lang;
+        voiceSel.appendChild(o);
+      });
+      voiceSel.value = voices.some(function (v) { return v.voiceURI === cur; }) ? cur : "";
+    }
+    fillVoices();
+    if (window.speechSynthesis && window.speechSynthesis.addEventListener) {
+      window.speechSynthesis.addEventListener("voiceschanged", fillVoices);
+    }
+    voiceSel.addEventListener("change", function () {
+      prefs.voiceURI = voiceSel.value;
+      savePrefs();
+      SB_Audio.speak("안녕하세요. 음성 안내 테스트입니다.");
+    });
+    addRow("안내 목소리", "기기·브라우저에 따라 목록이 달라요. 고르면 바로 들려줘요.", voiceSel);
+
+    sliderRow("말하기 속도", "음성 안내 속도를 60~140%로 조절해요.", "speechRate", 0.6, 1.4, 0.05,
+      function (v) { return Math.round((Number(v) || 1) * 100) + "%"; });
+
+    // 2-3. 글씨·화면 크기 (옛 dojang-text-scale 동기화)
+    sliderRow("글씨·화면 크기", "글자와 버튼이 함께 커지거나 작아져요 (85~125%).", "textScale", 85, 125, 5, pctFmt,
+      function () { updateStageScale(); });
+
     // 3. 화면 꺼짐 방지
     var wkBtn = document.createElement("button");
     wkBtn.type = "button";
@@ -766,7 +992,7 @@
     verNote.style.fontWeight = "700";
     verNote.style.color = "#64748b";
     verNote.style.marginTop = "4px";
-    verNote.textContent = "새 스케치북 v88 (" + VERSION + ") · 1280×800 고정 무대";
+    verNote.textContent = "새 스케치북 v96 (" + VERSION + ") · 1280×800 고정 무대";
     body.appendChild(verNote);
 
     card.append(head, body);
@@ -974,6 +1200,7 @@
     makeQrDataUrl: makeQrDataUrl,
     showQrModal: showQrModal,
     openBigScreen: openBigScreen,
+    prepareReadyStart: prepareReadyStart,
     closeBigScreen: closeBigScreen,
     registerModule: registerModule,
     getModule: getModule,
