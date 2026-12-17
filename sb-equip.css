@@ -165,15 +165,21 @@
 }
 
 .sbe-big-lap-pill {
-  padding: 8px 18px;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 340px;
+  padding: 8px 10px;
   border-radius: 999px;
   background: #141d33;
   border: 1.5px solid rgba(96, 165, 250, 0.4);
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 800;
   color: #ffffff;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  overflow: hidden;
+  text-align: center;
+  letter-spacing: -0.5px;
 }
 
 .sbe-big-lap-pill.is-gold { border-color: #facc15; color: #fde047; }

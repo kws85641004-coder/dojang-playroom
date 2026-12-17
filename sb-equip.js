@@ -745,6 +745,16 @@
             var label = rank + "등 " + formatElapsed(sessionLaps[idx], true) + (rank > 1 ? (" (+" + formatElapsed(diff, true) + ")") : "");
             lapStrip.appendChild(mk("span", cls, label));
           });
+          // 칩이 줄 밖으로 넘치지 않게 글자를 자동 축소한다 (한 줄 유지).
+          window.requestAnimationFrame(function () {
+            Array.prototype.forEach.call(lapStrip.children, function (pill) {
+              var size = 18;
+              while (pill.scrollWidth > pill.clientWidth && size > 11) {
+                size -= 1;
+                pill.style.fontSize = size + "px";
+              }
+            });
+          });
         }
 
         function paintClock(overrideText) {
