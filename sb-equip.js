@@ -1283,6 +1283,8 @@
 
   /* ==========================================================================
    * 4. 추첨·조 편성 (출석부 타임별 불러오기 + 코치 PIN 인증 + 중복 제거 + 대형 팀 카드)
+   *    뽑힌 사람 제외는 localStorage에 저장돼 세션·새로고침을 넘어 유지된다.
+   *    이름 괄호 표기(예: "김도아 (금2)")는 표시에서 괄호 부분을 떼고 보여 준다.
    * ======================================================================== */
   function buildDraw() {
     var SAMPLE_12 = ["김민준", "이서연", "박도윤", "최지우", "정하준", "강서윤", "조예준", "윤하은", "장시우", "임지아", "한유준", "오채원"];
@@ -1290,13 +1292,28 @@
       mode: "single",
       teamCount: 2,
       excludePicked: false,
+      pickedNames: [],
       sourceFilter: "",
       rosterText: ""
     });
+    if (!Array.isArray(st.pickedNames)) st.pickedNames = [];
+    st.pickedNames = Array.from(new Set(st.pickedNames.filter(function (v) {
+      return typeof v === "string" && v.trim();
+    }).map(function (v) { return v.trim(); })));
 
     if (st.rosterText === SAMPLE_12.slice(0, 8).join("\n")) {
       st.rosterText = "";
       writeStore(KEYS.draw, st);
+    }
+
+    // 출석부 괄호 표기(다른 요일 타임 등)는 화면 표시에서 제거한다.
+    function displayName(name) {
+      var raw = String(name || "").trim();
+      var cleaned = raw
+        .replace(/\s*[（(][^）)]*[）)]/g, "")
+        .replace(/\s*[（(][^）)]*$/, "")
+        .trim();
+      return cleaned || raw;
     }
 
     function parseRoster(txt) {
@@ -1304,7 +1321,21 @@
         .split(/[\n,]+/)
         .map(function (s) { return s.trim(); })
         .filter(Boolean);
-      return Array.from(new Set(arr));
+      // 괄호 표기만 다른 같은 이름은 한 번만 참여한다.
+      var seen = {};
+      return arr.filter(function (nm) {
+        var key = displayName(nm);
+        if (seen[key]) return false;
+        seen[key] = true;
+        return true;
+      });
+    }
+
+    // 현재 명단 안에 실제로 들어 있는 뽑힌 사람 수 (명단이 바뀌어도 기록은 유지)
+    function pickedInRoster(names) {
+      return names.filter(function (nm) {
+        return st.pickedNames.indexOf(displayName(nm)) !== -1;
+      }).length;
     }
 
     var TEAM_COLORS = ["#38bdf8", "#fb7185", "#facc15", "#34d399", "#a78bfa", "#fb923c"];
@@ -1403,6 +1434,20 @@
             rerender();
           });
           r1.appendChild(bEx);
+          // 뽑힌 기록은 새로고침·재입장 뒤에도 남으므로, 여기서 직접 초기화할 수 있게 한다.
+          var pickedCnt = pickedInRoster(names);
+          if (st.excludePicked && pickedCnt > 0) {
+            var bPickedReset = mk("button", "sb-btn sb-btn-ghost sbe-mode-btn", "뽑힌 " + pickedCnt + "명 기록 초기화");
+            bPickedReset.type = "button";
+            bPickedReset.addEventListener("click", function () {
+              Core.audio.click();
+              st.pickedNames = [];
+              writeStore(KEYS.draw, st);
+              Core.toast("뽑힌 사람 기록을 초기화했어요.");
+              rerender();
+            });
+            r1.appendChild(bPickedReset);
+          }
         } else {
           [2, 3, 4, 5, 6].forEach(function (cnt) {
             var bt = mk("button", "sb-btn sbe-chip-btn" + (st.teamCount === cnt ? " is-active" : ""), cnt + "팀");
@@ -1479,7 +1524,9 @@
 
         var chips = mk("div", "sbe-roster-chips");
         names.slice(0, 28).forEach(function (nm) {
-          chips.appendChild(mk("span", "sbe-roster-chip", nm));
+          var label = displayName(nm);
+          if (st.excludePicked && st.pickedNames.indexOf(label) !== -1) label += " · 뽑힘";
+          chips.appendChild(mk("span", "sbe-roster-chip", label));
         });
 
         c2.append(head2, attRow, ta, chips);
@@ -1489,7 +1536,10 @@
 
       mountBig: function (onExit) {
         var pool = parseRoster(st.rosterText);
-        var remaining = pool.slice();
+        // 지난 세션에서 뽑힌 사람은 제외 기록(localStorage)을 이어받아 빼고 시작한다.
+        var remaining = st.excludePicked
+          ? pool.filter(function (nm) { return st.pickedNames.indexOf(displayName(nm)) === -1; })
+          : pool.slice();
         var spinning = false;
         var spinTimer = null;
 
@@ -1525,6 +1575,10 @@
           if (spinning) return;
           if (!remaining.length) {
             remaining = pool.slice();
+            if (st.excludePicked && st.pickedNames.length) {
+              st.pickedNames = [];
+              writeStore(KEYS.draw, st);
+            }
             Core.toast("모든 친구가 뽑혀 명단을 초기화했어요.");
           }
           spinning = true;
@@ -1534,7 +1588,7 @@
           function step() {
             if (!spinning) return;
             var pick = remaining[randInt(0, remaining.length - 1)];
-            display.textContent = pick;
+            display.textContent = displayName(pick);
             Core.fitTextInBox(display, big.stage, { min: 64, max: 340, singleLine: true, padX: 0.84, padY: 0.8 });
             Core.audio.tick();
             idx++;
@@ -1544,11 +1598,17 @@
               spinning = false;
               var winIdx = randInt(0, remaining.length - 1);
               var winner = remaining[winIdx];
-              if (st.excludePicked) remaining.splice(winIdx, 1);
+              if (st.excludePicked) {
+                remaining.splice(winIdx, 1);
+                // 괄호 표기가 바뀌어도 같은 사람으로 이어지도록 표시 이름으로 저장한다.
+                var winnerKey = displayName(winner);
+                if (st.pickedNames.indexOf(winnerKey) === -1) st.pickedNames.push(winnerKey);
+                writeStore(KEYS.draw, st);
+              }
               syncHud();
               Core.audio.fanfare();
               big.showResult({
-                title: winner,
+                title: displayName(winner),
                 singleLine: true,
                 onRetry: resetIdle
               });
@@ -1596,7 +1656,7 @@
                 card.appendChild(mk("div", "sbe-team-head", (tIdx + 1) + "팀 (" + members.length + "명)"));
                 var mWrap = mk("div", "sbe-team-members");
                 members.forEach(function (name) {
-                  var pill = mk("span", "sbe-member-pill", name);
+                  var pill = mk("span", "sbe-member-pill", displayName(name));
                   pill.style.fontSize = fontPx + "px";
                   mWrap.appendChild(pill);
                 });
@@ -1628,7 +1688,8 @@
   }
 
   /* ==========================================================================
-   * 5. 반응 도전 (무작위 3속도 + 고정간격 · 준비→시작 음성 · 일시정지/계속 · 인라인 수정)
+   * 5. 반응 도전 (무작위 3속도 + 고정간격 · 준비→시작 음성 · 일시정지/계속 · 인라인 수정
+   *    · 제한 시간 직접 입력 · 정지/종료 시 수행 횟수·동작별 결과 팝업)
    * ======================================================================== */
   function buildReaction() {
     var DEFAULT_MOVES = ["앞차기", "돌려차기", "제자리 점프", "앉았다 일어나기", "만세", "버피", "왼손 들기", "오른손 들기"];
@@ -1648,6 +1709,7 @@
       moves: DEFAULT_MOVES.slice()
     });
     if (!Array.isArray(st.moves) || !st.moves.length) st.moves = DEFAULT_MOVES.slice();
+    st.duration = Math.max(10, Math.min(600, Math.round(Number(st.duration) || 60)));
     if (!st.legacyMigrated) {
       var legacyMoves = readLegacy("dojang-playroom.signal-movements.v1");
       if (Array.isArray(legacyMoves) && legacyMoves.length &&
@@ -1668,7 +1730,7 @@
         host.innerHTML = "";
 
         var c1 = mk("div", "sb-setting-card");
-        c1.appendChild(mk("h3", "sb-setting-card-title", "제한 시간 (10초 단위)"));
+        c1.appendChild(mk("h3", "sb-setting-card-title", "제한 시간 (10~600초 · 직접 입력 가능)"));
         var r1 = mk("div", "sbe-btn-group");
         var bMinus = mk("button", "sb-btn sbe-chip-btn", "- 10초");
         bMinus.type = "button";
@@ -1687,6 +1749,26 @@
           writeStore(KEYS.reaction, st);
           rerender();
         });
+        // 폭탄 게임과 같은 직접 입력 방식 (초 단위, 변경 시 적용)
+        var directBox = mk("div", "sbe-bomb-direct");
+        var durIn = mk("input", "sbe-input");
+        durIn.type = "number";
+        durIn.min = "10";
+        durIn.max = "600";
+        durIn.step = "1";
+        durIn.value = String(st.duration);
+        durIn.setAttribute("aria-label", "제한 시간 직접 입력 (초)");
+        function syncDirect() {
+          var v = parseInt(durIn.value, 10);
+          if (isFinite(v)) st.duration = Math.max(10, Math.min(600, v));
+          writeStore(KEYS.reaction, st);
+          rerender();
+        }
+        durIn.addEventListener("change", syncDirect);
+        durIn.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter") syncDirect();
+        });
+        directBox.append(mk("span", "sbe-timer-unit", "직접"), durIn, mk("span", "sbe-timer-unit", "초"));
         var readyBtn = mk("button", "sb-btn sbe-mode-btn" + (st.readyVoice ? " is-active" : ""), st.readyVoice ? "🗣️ 준비·시작 음성 켜짐" : "🔇 준비·시작 음성 꺼짐");
         readyBtn.type = "button";
         readyBtn.addEventListener("click", function () {
@@ -1695,7 +1777,7 @@
           writeStore(KEYS.reaction, st);
           rerender();
         });
-        r1.append(bMinus, dig, bPlus, readyBtn);
+        r1.append(bMinus, dig, bPlus, directBox, readyBtn);
         c1.appendChild(r1);
 
         var c2 = mk("div", "sb-setting-card");
@@ -1818,6 +1900,8 @@
         var lastBeepSec = -1;
         var lastMove = "";
         var curMove = "";
+        var moveCount = 0;
+        var moveCounts = {};
         var raf = null;
         var cancelPrep = null;
 
@@ -1861,7 +1945,9 @@
 
         function updateHud() {
           var remSec = Math.ceil(Math.max(0, totalMs - currentElapsed()) / 1000);
-          hudPill.textContent = "남은 시간 " + formatMMSS(remSec) + (state === "paused" ? " · 일시정지" : "");
+          hudPill.textContent = "남은 시간 " + formatMMSS(remSec)
+            + (moveCount > 0 ? " · " + moveCount + "회" : "")
+            + (state === "paused" ? " · 일시정지" : "");
           return remSec;
         }
 
@@ -1869,6 +1955,8 @@
           var pool = st.moves.length > 1 ? st.moves.filter(function (m) { return m !== lastMove; }) : st.moves;
           curMove = pool[randInt(0, pool.length - 1)] || "앞차기";
           lastMove = curMove;
+          moveCount++;
+          moveCounts[curMove] = (moveCounts[curMove] || 0) + 1;
           nextChangeAt = currentElapsed() + speedCfg.minMs + Math.random() * speedCfg.rangeMs;
           Core.audio.tick();
           paintText(curMove, true);
@@ -1883,11 +1971,66 @@
           nextChangeAt = 0;
           lastBeepSec = -1;
           curMove = "";
+          lastMove = "";
+          moveCount = 0;
+          moveCounts = {};
           updateHud();
           toggleBtn.textContent = "시작";
           toggleBtn.className = "sb-btn sb-btn-primary";
           stopBtn.disabled = true;
           paintText("준비", false);
+        }
+
+        // 정지·시간 종료 공통 결과 팝업: 총 수행 횟수·수행 시간·동작별 횟수 (핵심 문구 1줄)
+        function finishWithResult(titleText, boostChime) {
+          if (state === "running") elapsedMs = Math.min(totalMs, currentElapsed());
+          state = "idle";
+          if (cancelPrep) { cancelPrep(); cancelPrep = null; }
+          if (raf) cancelAnimationFrame(raf);
+          raf = null;
+          toggleBtn.textContent = "시작";
+          toggleBtn.className = "sb-btn sb-btn-primary";
+          stopBtn.disabled = true;
+          updateHud();
+          Core.audio.endChime(!!boostChime);
+          var totalCount = moveCount;
+          var doneSec = Math.round(elapsedMs / 1000);
+          var breakdown = Object.keys(moveCounts).map(function (mv) {
+            return { move: mv, count: moveCounts[mv] };
+          }).sort(function (a, b) { return b.count - a.count; });
+          big.showResult({
+            render: function (resMain) {
+              var sub = mk("div", "sb-result-sub",
+                "총 " + totalCount + "회 · " + formatKoreanElapsed(doneSec) + " 수행");
+              var title = mk("div", "sb-result-title", titleText);
+              resMain.append(sub, title);
+              if (breakdown.length) {
+                var grid = mk("div", "sbe-lap-grid");
+                breakdown.slice(0, 8).forEach(function (row) {
+                  var cell = mk("div", "sbe-lap-row");
+                  cell.append(
+                    mk("span", "", row.move),
+                    mk("span", "sbe-lap-rank", row.count + "회")
+                  );
+                  grid.appendChild(cell);
+                });
+                resMain.appendChild(grid);
+                if (breakdown.length > 8) {
+                  resMain.appendChild(mk("div", "sb-result-sub", "외 " + (breakdown.length - 8) + "개 동작"));
+                }
+              }
+              window.requestAnimationFrame(function () {
+                Core.fitTextInBox(title, resMain, {
+                  min: 48,
+                  max: 300,
+                  singleLine: true,
+                  padX: 0.88,
+                  padY: breakdown.length ? 0.5 : 0.78
+                });
+              });
+            },
+            onRetry: resetGame
+          });
         }
 
         function tick() {
@@ -1899,14 +2042,7 @@
             Core.audio.warnTick();
           }
           if (elap >= totalMs) {
-            state = "idle";
-            raf = null;
-            Core.audio.endChime(true);
-            big.showResult({
-              title: "시간 종료!",
-              singleLine: true,
-              onRetry: resetGame
-            });
+            finishWithResult("시간 종료!", true);
             return;
           }
           if (elap >= nextChangeAt) {
@@ -1980,8 +2116,13 @@
         });
 
         stopBtn.addEventListener("click", function () {
-          Core.audio.click();
-          resetGame();
+          // 수행한 동작이 있으면 결과 팝업으로 마무리하고, 준비 단계면 그냥 리셋한다.
+          if (moveCount > 0 && state !== "idle") {
+            finishWithResult("수고했어요!", false);
+          } else {
+            Core.audio.click();
+            resetGame();
+          }
         });
 
         big.hud.appendChild(hudPill);
@@ -1993,10 +2134,12 @@
   }
 
   /* ==========================================================================
-   * 6. 폭탄 게임 (1~600초 직접 입력 + ±5초 양방향 · window.clearTimeout 완전 안전)
+   * 6. 폭탄 게임 (1~600초 직접 입력 + ±5초 양방향 · 준비→시작 음성 단계
+   *    · 째깍 간격/음량/높이 무작위 + 가끔 건너뛰어 폭발 시점 역산 방지
+   *    · window.clearTimeout / cancelBombPrep 완전 안전)
    * ======================================================================== */
   function buildBomb() {
-    var st = readStore(KEYS.bomb, { minSec: 8, maxSec: 35, tickSound: true });
+    var st = readStore(KEYS.bomb, { minSec: 8, maxSec: 35, tickSound: true, readyVoice: true });
 
     function normalizeRange() {
       st.minSec = Math.max(1, Math.min(599, Math.round(Number(st.minSec) || 8)));
@@ -2095,7 +2238,15 @@
         var testBtn = mk("button", "sb-btn sb-btn-danger sbe-mode-btn", "💥 폭발음 테스트");
         testBtn.type = "button";
         testBtn.addEventListener("click", function () { Core.audio.explosion(); });
-        r2.append(tickBtn, testBtn);
+        var readyBtn = mk("button", "sb-btn sbe-mode-btn" + (st.readyVoice ? " is-active" : ""), st.readyVoice ? "🗣️ 준비·시작 음성 켜짐" : "🔇 준비·시작 음성 꺼짐");
+        readyBtn.type = "button";
+        readyBtn.addEventListener("click", function () {
+          Core.audio.click();
+          st.readyVoice = !st.readyVoice;
+          writeStore(KEYS.bomb, st);
+          rerender();
+        });
+        r2.append(tickBtn, readyBtn, testBtn);
         c2.appendChild(r2);
 
         host.append(c1, c2);
@@ -2104,8 +2255,10 @@
 
       mountBig: function (onExit) {
         var running = false;
+        var preparing = false;
         var boomTimer = null;
         var tickTimer = null;
+        var cancelBombPrep = null;
 
         var display = mk("div", "sb-big-display", "폭탄 게임");
         var toggleBtn = mk("button", "sb-btn sb-btn-primary", "시작");
@@ -2120,12 +2273,19 @@
           tickTimer = null;
         }
 
+        // 준비 음성 단계까지 포함해 모든 타이머·음성을 안전하게 정리한다.
+        function stopBombAll() {
+          running = false;
+          preparing = false;
+          if (cancelBombPrep) { cancelBombPrep(); cancelBombPrep = null; }
+          cancelBombTimers();
+        }
+
         var big = Core.openBigScreen({
-          isRunning: function () { return running; },
+          isRunning: function () { return running || preparing; },
           onExit: onExit,
           onCleanup: function () {
-            running = false;
-            cancelBombTimers();
+            stopBombAll();
           }
         });
 
@@ -2136,39 +2296,51 @@
         }
 
         function resetBomb() {
-          running = false;
-          cancelBombTimers();
+          stopBombAll();
           toggleBtn.textContent = "시작";
           toggleBtn.className = "sb-btn sb-btn-primary";
           paintMain("폭탄 게임", "#ffffff");
         }
 
-        toggleBtn.addEventListener("click", function () {
-          if (running) {
-            Core.audio.click();
-            resetBomb();
-            return;
-          }
+        // '시작' 음성이 나오는 순간부터 폭발 시간을 잰다 (준비 단계는 포함하지 않음).
+        function beginBomb() {
+          preparing = false;
+          cancelBombPrep = null;
           normalizeRange();
           running = true;
           toggleBtn.textContent = "정지";
           toggleBtn.className = "sb-btn sb-btn-danger";
-          Core.audio.start();
           paintMain("넘기세요!", "#facc15");
 
           var totalMs = randInt(st.minSec * 1000, st.maxSec * 1000);
-          var endAt = performance.now() + totalMs;
+          var startedAt = performance.now();
 
+          // 째깍 소리로 남은 시간을 역산할 수 없게 한다:
+          // 간격은 남은 비율이 아니라 지난 시간만으로 서서히 좁아지고,
+          // 매번 무작위 흔들림·음량·높이를 섞으며 가끔 한 번 건너뛴다.
+          function nextTickDelay() {
+            var elapsedSec = (performance.now() - startedAt) / 1000;
+            var mean = Math.max(240, 580 - elapsedSec * 14);
+            return Math.round(mean * (0.55 + Math.random() * 0.9));
+          }
           function scheduleTick() {
             if (!running) return;
-            var rem = endAt - performance.now();
-            if (rem <= 0) return;
-            if (st.tickSound) Core.audio.tick();
-            var ratio = Math.max(0, Math.min(1, rem / totalMs));
-            var delay = Math.max(110, Math.round(110 + ratio * 480));
-            tickTimer = window.setTimeout(scheduleTick, delay);
+            if (st.tickSound && Math.random() > 0.12) {
+              if (typeof Core.audio.tone === "function") {
+                Core.audio.tone(
+                  760 + Math.random() * 240,
+                  0.07,
+                  "sine",
+                  0,
+                  0.1 + Math.random() * 0.2
+                );
+              } else {
+                Core.audio.tick();
+              }
+            }
+            tickTimer = window.setTimeout(scheduleTick, nextTickDelay());
           }
-          scheduleTick();
+          tickTimer = window.setTimeout(scheduleTick, nextTickDelay());
 
           boomTimer = window.setTimeout(function () {
             if (!running) return;
@@ -2182,6 +2354,29 @@
               onRetry: resetBomb
             });
           }, totalMs);
+        }
+
+        toggleBtn.addEventListener("click", function () {
+          if (running || preparing) {
+            Core.audio.click();
+            resetBomb();
+            return;
+          }
+          preparing = true;
+          toggleBtn.textContent = "정지";
+          toggleBtn.className = "sb-btn sb-btn-danger";
+          paintMain("준비", "#ffffff");
+          var cancelFn = prepareReadyStart({
+            useVoice: !!st.readyVoice,
+            gapMs: 900,
+            onPhase: function (ph) {
+              if (!preparing) return;
+              if (ph === "ready") paintMain("준비", "#ffffff");
+            },
+            onStart: beginBomb
+          });
+          // 음성이 꺼져 있으면 beginBomb이 이미 실행됐으므로 취소 핸들을 남기지 않는다.
+          cancelBombPrep = preparing ? cancelFn : null;
         });
 
         resetBtn.addEventListener("click", function () {

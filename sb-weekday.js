@@ -55,13 +55,104 @@
   function buildMonday() {
     var activeSub = "interval";
 
-    var intSt = readStore("ifirst_sb_mon_int_v1", {
-      workSec: 30,
-      restSec: 15,
-      rounds: 2,
-      countVoice: true,
-      exercises: ["버피 테스트", "스쿼트", "팔벌려뛰기", "마운틴 클라이머"]
-    });
+    /* 인터벌·서킷 설정 분리 (옛 monday-interval.js 기준 계승)
+       인터벌: 운동별 시간, 휴식 없이 바로 다음 운동, 반복 1~30회.
+       서킷: 운동별 시간·목표(선택), 운동 후 휴식(0~300초), 반복 1~30회. */
+    var INT_MAX_EX = 12;
+    function clampNum(v, min, max, fb) {
+      var n = Math.round(Number(v));
+      return isFinite(n) ? Math.max(min, Math.min(max, n)) : fb;
+    }
+    function normEx(raw, fbSec) {
+      if (raw && typeof raw === "object") {
+        return {
+          name: String(raw.name || "").trim().slice(0, 40),
+          seconds: clampNum(raw.seconds != null ? raw.seconds : raw.work, 5, 600, fbSec || 30),
+          goal: String(raw.goal != null ? raw.goal : (raw.reps ? raw.reps + "회" : "")).trim().slice(0, 40)
+        };
+      }
+      var text = String(raw || "").trim();
+      var m = text.match(/^(.*?)[\s·,]*(\d{1,3})\s*초$/);
+      if (m) return { name: m[1].trim(), seconds: clampNum(m[2], 5, 600, 30), goal: "" };
+      m = text.match(/^(.*?)\s*(\d{1,3})\s*회$/);
+      if (m) return { name: m[1].trim(), seconds: fbSec || 30, goal: m[2] + "회" };
+      return { name: text, seconds: fbSec || 30, goal: "" };
+    }
+    function normModeCfg(raw, def) {
+      var r = raw && typeof raw === "object" ? raw : {};
+      var fbSec = clampNum(r.workSec != null ? r.workSec : r.work, 5, 600, 30);
+      var list = Array.isArray(r.exercises) && r.exercises.length
+        ? r.exercises.slice(0, INT_MAX_EX).map(function (x) { return normEx(x, fbSec); })
+        : def.exercises.map(function (x) { return normEx(x, 30); });
+      if (!list.length) list = def.exercises.map(function (x) { return normEx(x, 30); });
+      return {
+        repeats: clampNum(r.repeats != null ? r.repeats : r.rounds, 1, 30, def.repeats),
+        restSec: clampNum(r.restSec != null ? r.restSec : r.rest, 0, 300, def.restSec),
+        countVoice: r.countVoice !== false,
+        presetId: typeof r.presetId === "string" ? r.presetId : "",
+        exercises: list
+      };
+    }
+    function normModeState(raw, def) {
+      var st = normModeCfg(raw, def);
+      st.customPresets = (raw && Array.isArray(raw.customPresets) ? raw.customPresets : [])
+        .filter(function (x) { return x && x.id && x.name && x.cfg; }).slice(0, 8)
+        .map(function (x) {
+          return { id: String(x.id), name: String(x.name).slice(0, 24), cfg: normModeCfg(x.cfg, def) };
+        });
+      return st;
+    }
+    var INT_DEFAULTS = {
+      interval: { repeats: 4, restSec: 0, countVoice: true, presetId: "", exercises: [
+        { name: "천천히 달리기", seconds: 30, goal: "" },
+        { name: "빠른 달리기", seconds: 20, goal: "" }
+      ] },
+      circuit: { repeats: 2, restSec: 15, countVoice: true, presetId: "", exercises: [
+        { name: "작은 스쿼트", seconds: 30, goal: "" },
+        { name: "줄 없이 리듬 점프", seconds: 30, goal: "" },
+        { name: "한 발 균형", seconds: 30, goal: "" },
+        { name: "가볍게 제자리 걷기", seconds: 30, goal: "" }
+      ] }
+    };
+    var INT_PRESETS = {
+      interval: [
+        { id: "builtin-run", name: "달리기 인터벌", cfg: { repeats: 4, restSec: 0, exercises: [
+          { name: "천천히 달리기", seconds: 30, goal: "" }, { name: "빠른 달리기", seconds: 20, goal: "" } ] } },
+        { id: "builtin-fit", name: "체력 인터벌", cfg: { repeats: 3, restSec: 0, exercises: [
+          { name: "작은 스쿼트", seconds: 30, goal: "" }, { name: "줄 없이 리듬 점프", seconds: 20, goal: "" },
+          { name: "한 발 균형", seconds: 20, goal: "" } ] } }
+      ],
+      circuit: [
+        { id: "builtin-circuit", name: "기본 서킷", cfg: { repeats: 2, restSec: 15, exercises: [
+          { name: "작은 스쿼트", seconds: 30, goal: "" }, { name: "줄 없이 리듬 점프", seconds: 30, goal: "" },
+          { name: "한 발 균형", seconds: 30, goal: "" }, { name: "가볍게 제자리 걷기", seconds: 30, goal: "" } ] } },
+        { id: "builtin-circuit-high", name: "고학년 서킷", cfg: { repeats: 3, restSec: 20, exercises: [
+          { name: "버피 테스트", seconds: 30, goal: "" }, { name: "점핑잭", seconds: 30, goal: "" },
+          { name: "마운틴 클라이머", seconds: 30, goal: "" }, { name: "스쿼트 점프", seconds: 30, goal: "" },
+          { name: "플랭크 버티기", seconds: 30, goal: "" } ] } }
+      ]
+    };
+    function loadModeState(mode) {
+      var def = INT_DEFAULTS[mode];
+      try {
+        var raw = window.localStorage.getItem("ifirst_sb_mon_" + mode + "_v2");
+        if (raw) return normModeState(JSON.parse(raw), def);
+        /* 옛 공유 설정(v1)은 양쪽으로 각각 복사해 이관하고, 이후에는 따로 저장된다. */
+        var legacy = window.localStorage.getItem("ifirst_sb_mon_int_v1");
+        if (legacy) return normModeState(JSON.parse(legacy), def);
+      } catch (_e) {}
+      return normModeState(null, def);
+    }
+    var intervalSt = loadModeState("interval");
+    var circuitSt = loadModeState("circuit");
+    function modeSt(isCircuit) { return isCircuit ? circuitSt : intervalSt; }
+    function saveMode(isCircuit) {
+      writeStore("ifirst_sb_mon_" + (isCircuit ? "circuit" : "interval") + "_v2", modeSt(isCircuit));
+    }
+    function modeExercises(isCircuit) {
+      var list = modeSt(isCircuit).exercises.filter(function (x) { return x && x.name && x.name.trim(); });
+      return list.length ? list : [{ name: "제자리 뛰기", seconds: 30, goal: "" }];
+    }
 
     var shuttleSt = readStore("ifirst_sb_mon_shuttle_v1", {
       distance: 10,
@@ -87,10 +178,42 @@
         items: ["앞으로 굽히기 20초", "나비 자세 20초", "다리 찢기 20초", "어깨 스트레칭 20초", "허리 비틀기 좌우", "발목 돌리기 20초"]
       }
     };
-    var wheelSt = readStore("ifirst_sb_mon_wheel_v1", {
-      preset: "run",
-      items: WHEEL_PRESETS.run.items.slice()
-    });
+    /* 룰렛 편집 보존: 프리셋마다 항목을 따로 저장해, 프리셋을 바꿔도 편집분이 덮이지 않는다.
+       옛 저장값(preset+items)은 해당 프리셋의 편집분으로 이관한다. */
+    var WHEEL_MIN = 2;
+    var WHEEL_MAX = 12;
+    function normWheelItems(raw, pk) {
+      var list = Array.isArray(raw)
+        ? raw.map(function (x) { return String(x == null ? "" : x).slice(0, 40); }).slice(0, WHEEL_MAX)
+        : [];
+      return list.length >= WHEEL_MIN ? list : WHEEL_PRESETS[pk].items.slice();
+    }
+    var wheelSt = (function () {
+      var raw = null;
+      try { raw = JSON.parse(window.localStorage.getItem("ifirst_sb_mon_wheel_v1") || "null"); } catch (_e) {}
+      var preset = raw && WHEEL_PRESETS[raw.preset] ? raw.preset : "run";
+      var byPreset = {};
+      ["run", "strength", "flex"].forEach(function (pk) {
+        byPreset[pk] = normWheelItems(raw && raw.byPreset ? raw.byPreset[pk] : null, pk);
+      });
+      if (raw && !raw.byPreset && Array.isArray(raw.items)) {
+        byPreset[preset] = normWheelItems(raw.items, preset);
+      }
+      return { preset: preset, byPreset: byPreset, items: byPreset[preset] };
+    })();
+    function saveWheel() {
+      wheelSt.items = wheelSt.byPreset[wheelSt.preset];
+      writeStore("ifirst_sb_mon_wheel_v1", wheelSt);
+    }
+    function switchWheelPreset(pk) {
+      if (!WHEEL_PRESETS[pk]) return;
+      wheelSt.preset = pk;
+      wheelSt.items = wheelSt.byPreset[pk];
+      saveWheel();
+    }
+    function wheelEdited(pk) {
+      return JSON.stringify(wheelSt.byPreset[pk]) !== JSON.stringify(WHEEL_PRESETS[pk].items);
+    }
 
     var kingSt = readStore("ifirst_sb_mon_king_v1", {
       stepSec: 30,
@@ -106,23 +229,24 @@
     ];
 
     function mountIntervalBig(isCircuit, onExit) {
-      var list = intSt.exercises.filter(Boolean);
-      if (!list.length) list = ["제자리 뛰기"];
+      var st = modeSt(isCircuit);
+      var list = modeExercises(isCircuit);
       var running = false;
       var paused = false;
-      var phase = "work"; // work | rest
+      var phase = "work"; // work | rest (rest는 서킷에서만)
       var exIdx = 0;
       var roundIdx = 0;
-      var remSec = intSt.workSec;
+      var remSec = list[0].seconds;
       var timer = null;
 
       var wrap = mk("div", "sbw-interval-stage");
       var badge = mk("div", "sbw-phase-badge is-work", isCircuit ? "서킷 운동" : "운동");
-      var nameEl = mk("div", "sbw-interval-name", list[0]);
+      var nameEl = mk("div", "sbw-interval-name", list[0].name);
+      var goalEl = mk("div", "sbw-interval-goal", "");
       var clockEl = mk("div", "sbw-interval-clock", formatMMSS(remSec));
-      wrap.append(nameEl, clockEl);
+      wrap.append(nameEl, goalEl, clockEl);
 
-      var hudPill = mk("div", "sb-big-hud-pill", "1/" + list.length + "번째 · 1/" + intSt.rounds + "세트");
+      var hudPill = mk("div", "sb-big-hud-pill", "");
       var toggleBtn = mk("button", "sb-btn sb-btn-primary", "시작");
       toggleBtn.type = "button";
       var resetBtn = mk("button", "sb-btn", "처음부터");
@@ -138,14 +262,35 @@
         }
       });
 
+      function nextPos() {
+        var nIdx = exIdx + 1;
+        var nRound = roundIdx;
+        if (nIdx >= list.length) { nIdx = 0; nRound++; }
+        return { idx: nIdx, round: nRound };
+      }
+      function isLastPos() {
+        return exIdx === list.length - 1 && roundIdx === st.repeats - 1;
+      }
+
       function paint() {
-        var curEx = list[exIdx] || list[0];
-        hudPill.textContent = (exIdx + 1) + "/" + list.length + "번째 · " + (roundIdx + 1) + "/" + intSt.rounds + "세트";
+        var cur = list[exIdx] || list[0];
+        var nxt = list[nextPos().idx] || list[0];
+        var counting = isCircuit && phase === "rest" && remSec <= 5 && remSec >= 1;
+        hudPill.textContent = (exIdx + 1) + "/" + list.length + "번째 · " + (roundIdx + 1) + "/" + st.repeats + "반복";
         badge.className = "sbw-phase-badge " + (phase === "work" ? "is-work" : "is-rest");
-        badge.textContent = phase === "work" ? (isCircuit ? "서킷 운동" : "운동") : "휴식";
-        nameEl.textContent = phase === "work" ? curEx : ("다음: " + (list[(exIdx + 1) % list.length] || list[0]));
+        badge.textContent = phase === "work" ? (isCircuit ? "서킷 운동" : "운동") : (counting ? "준비하세요" : "휴식");
+        nameEl.textContent = phase === "work" ? cur.name : ("다음: " + nxt.name);
+        goalEl.textContent = isCircuit
+          ? (phase === "work"
+            ? (cur.goal ? "목표 " + cur.goal : "")
+            : (nxt.goal ? "목표 " + nxt.goal : ""))
+          : "";
         clockEl.textContent = formatMMSS(remSec);
+        clockEl.classList.toggle("is-countdown", counting);
         Core.fitTextInBox(nameEl, nameEl, { min: 44, max: 155, singleLine: "auto", padX: 0.94, padY: 0.88 });
+        if (goalEl.textContent) {
+          Core.fitTextInBox(goalEl, goalEl, { min: 22, max: 46, singleLine: true, padX: 0.94, padY: 0.9 });
+        }
         Core.fitTextInBox(clockEl, clockEl, { min: 96, max: 350, singleLine: true, padX: 0.92, padY: 0.9, lineHeight: 1.02 });
       }
 
@@ -156,45 +301,56 @@
         phase = "work";
         exIdx = 0;
         roundIdx = 0;
-        remSec = intSt.workSec;
+        remSec = list[0].seconds;
         toggleBtn.textContent = "시작";
         toggleBtn.className = "sb-btn sb-btn-primary";
         paint();
       }
 
+      function advance() {
+        var n = nextPos();
+        exIdx = n.idx;
+        roundIdx = n.round;
+        phase = "work";
+        remSec = list[exIdx].seconds;
+        Core.audio.start();
+      }
+
       function stepSec() {
         if (!running || paused) return;
         remSec--;
-        if (remSec <= 3 && remSec >= 1) {
+        /* 서킷 휴식은 끝나기 5초 전부터, 운동은 3초 전부터 카운트한다. */
+        var countFrom = isCircuit && phase === "rest" ? 5 : 3;
+        if (remSec <= countFrom && remSec >= 1) {
           Core.audio.warnTick();
-          if (intSt.countVoice) Core.audio.speak(String(remSec));
+          if (st.countVoice) Core.audio.speak(String(remSec));
         }
         if (remSec <= 0) {
           if (phase === "work") {
-            var isLast = exIdx === list.length - 1 && roundIdx === intSt.rounds - 1;
-            if (isLast) {
+            if (isLastPos()) {
               running = false;
               window.clearInterval(timer);
+              remSec = 0;
+              paint();
               Core.audio.fanfare();
-              big.showResult({ title: "운동 완료!", singleLine: true, onRetry: resetAll });
+              big.showResult({
+                title: "운동 완료!",
+                sub: (isCircuit ? "서킷" : "인터벌") + " " + st.repeats + "회 반복 완료",
+                singleLine: true,
+                onRetry: resetAll
+              });
               return;
             }
-            if (intSt.restSec > 0) {
+            if (isCircuit && st.restSec > 0) {
               phase = "rest";
-              remSec = intSt.restSec;
-              if (isCircuit) Core.audio.whistleLong(); else Core.audio.whistle();
+              remSec = st.restSec;
+              Core.audio.whistleLong();
+              if (st.restSec <= 5 && st.countVoice) Core.audio.speak(String(remSec));
             } else {
-              exIdx++;
-              if (exIdx >= list.length) { exIdx = 0; roundIdx++; }
-              remSec = intSt.workSec;
-              Core.audio.start();
+              advance(); /* 인터벌은 휴식 없이 바로 다음 운동 */
             }
           } else {
-            phase = "work";
-            exIdx++;
-            if (exIdx >= list.length) { exIdx = 0; roundIdx++; }
-            remSec = intSt.workSec;
-            Core.audio.start();
+            advance();
           }
         }
         paint();
@@ -207,8 +363,9 @@
           toggleBtn.textContent = "일시정지";
           toggleBtn.className = "sb-btn sb-btn-danger";
           Core.audio.start();
-          if (intSt.countVoice) Core.audio.speak("시작");
+          if (st.countVoice) Core.audio.speak("시작");
           paint();
+          window.clearInterval(timer);
           timer = window.setInterval(stepSec, 1000);
         } else if (!paused) {
           paused = true;
@@ -419,7 +576,7 @@
 
       drawWheel();
 
-      spinBtn.addEventListener("click", function () {
+      function spin() {
         if (spinning) return;
         var items = wheelSt.items.filter(Boolean);
         if (items.length < 2) items = WHEEL_PRESETS.run.items.slice();
@@ -457,13 +614,15 @@
               sub: WHEEL_PRESETS[wheelSt.preset] ? WHEEL_PRESETS[wheelSt.preset].name : "운동 룰렛",
               title: items[winIdx],
               singleLine: "auto",
-              onRetry: function () {}
+              retryLabel: "다시 돌리기",
+              onRetry: spin
             });
           }
         }
         raf = requestAnimationFrame(anim);
-      });
+      }
 
+      spinBtn.addEventListener("click", spin);
       big.stage.appendChild(wrap);
 
       ["run", "strength", "flex"].forEach(function (pk) {
@@ -472,9 +631,7 @@
         b.addEventListener("click", function () {
           if (spinning) return;
           Core.audio.click();
-          wheelSt.preset = pk;
-          wheelSt.items = WHEEL_PRESETS[pk].items.slice();
-          writeStore("ifirst_sb_mon_wheel_v1", wheelSt);
+          switchWheelPreset(pk); /* 편집분 보존: 프리셋별 저장 항목을 불러온다 */
           big.foot.querySelectorAll(".sb-btn").forEach(function (x) { x.classList.remove("is-active"); });
           b.classList.add("is-active");
           drawWheel();
@@ -595,69 +752,160 @@
         host.appendChild(subCard);
 
         if (activeSub === "interval" || activeSub === "circuit") {
+          var isCir = activeSub === "circuit";
+          var st = modeSt(isCir);
+          function touch() { st.presetId = ""; saveMode(isCir); }
           var c1 = mk("div", "sb-setting-card");
-          c1.appendChild(mk("h3", "sb-setting-card-title", (activeSub === "circuit" ? "서킷" : "인터벌") + " 시간 · 세트 설정"));
+          c1.appendChild(mk("h3", "sb-setting-card-title",
+            isCir ? "서킷 설정 · 운동 후 휴식, 휴식 끝나기 5초 전부터 카운트"
+                  : "인터벌 설정 · 휴식 없이 바로 다음 운동"));
           var r1 = mk("div", "sbe-btn-group");
-          function mkSpin(label, val, step, min, max, fn) {
+          function mkSpin(label, val, unit, step, min, max, fn) {
             var box = mk("div", "sbe-timer-direct");
             var bm = mk("button", "sb-btn", "-");
             bm.type = "button"; bm.style.height = "38px";
-            var sp = mk("span", "", label + " " + val);
-            sp.style.fontWeight = "800"; sp.style.color = "#facc15"; sp.style.padding = "0 8px";
+            var lab = mk("span", "sbw-spin-label", label);
+            var inp = mk("input", "sbe-input sbw-spin-input");
+            inp.type = "number"; inp.min = String(min); inp.max = String(max);
+            inp.step = String(step); inp.value = String(val);
+            inp.setAttribute("aria-label", label);
+            var un = mk("span", "sbw-spin-label", unit);
             var bp = mk("button", "sb-btn", "+");
             bp.type = "button"; bp.style.height = "38px";
-            bm.addEventListener("click", function () { Core.audio.click(); fn(Math.max(min, val - step)); writeStore("ifirst_sb_mon_int_v1", intSt); rerender(); });
-            bp.addEventListener("click", function () { Core.audio.click(); fn(Math.min(max, val + step)); writeStore("ifirst_sb_mon_int_v1", intSt); rerender(); });
-            box.append(bm, sp, bp);
+            bm.addEventListener("click", function () { Core.audio.click(); fn(clampNum(val - step, min, max, val)); touch(); rerender(); });
+            bp.addEventListener("click", function () { Core.audio.click(); fn(clampNum(val + step, min, max, val)); touch(); rerender(); });
+            inp.addEventListener("change", function () { fn(clampNum(inp.value, min, max, val)); touch(); rerender(); });
+            box.append(bm, lab, inp, un, bp);
             return box;
           }
-          r1.append(
-            mkSpin("운동", intSt.workSec + "초", 5, 5, 180, function (v) { intSt.workSec = v; }),
-            mkSpin("휴식", intSt.restSec + "초", 5, 0, 120, function (v) { intSt.restSec = v; }),
-            mkSpin("세트", intSt.rounds + "회", 1, 1, 10, function (v) { intSt.rounds = v; })
-          );
-          var vBtn = mk("button", "sb-btn" + (intSt.countVoice ? " is-active" : ""), intSt.countVoice ? "🔊 숫자 음성 켜짐" : "🔇 숫자 음성 꺼짐");
+          r1.appendChild(mkSpin("반복", st.repeats, "회", 1, 1, 30, function (v) { st.repeats = v; }));
+          if (isCir) {
+            r1.appendChild(mkSpin("휴식", st.restSec, "초", 5, 0, 300, function (v) { st.restSec = v; }));
+          }
+          var vBtn = mk("button", "sb-btn" + (st.countVoice ? " is-active" : ""), st.countVoice ? "🔊 숫자 음성 켜짐" : "🔇 숫자 음성 꺼짐");
           vBtn.type = "button";
           vBtn.addEventListener("click", function () {
             Core.audio.click();
-            intSt.countVoice = !intSt.countVoice;
-            writeStore("ifirst_sb_mon_int_v1", intSt);
+            st.countVoice = !st.countVoice;
+            saveMode(isCir);
             rerender();
           });
           r1.appendChild(vBtn);
           c1.appendChild(r1);
 
-          var c2 = mk("div", "sb-setting-card");
-          c2.appendChild(mk("h3", "sb-setting-card-title", "운동 순서 목록"));
-          var g2 = mk("div", "sbw-grid-4");
-          intSt.exercises.forEach(function (ex, i) {
-            var cell = mk("div", "sbw-ex-cell");
-            var inp = mk("input", "sbe-input");
-            inp.value = ex;
-            inp.addEventListener("input", function () {
-              intSt.exercises[i] = inp.value;
-              writeStore("ifirst_sb_mon_int_v1", intSt);
-            });
-            cell.appendChild(inp);
-            if (intSt.exercises.length > 1) {
-              var delB = mk("button", "sbw-ex-del", "✕");
-              delB.type = "button";
-              delB.addEventListener("click", function () {
+          /* 프리셋: 기본 + 내가 저장한 프리셋 (모드별로 따로) */
+          var rp = mk("div", "sbe-btn-group");
+          function applyPreset(preset) {
+            var cfg = normModeCfg(preset.cfg, INT_DEFAULTS[isCir ? "circuit" : "interval"]);
+            st.repeats = cfg.repeats;
+            st.restSec = isCir ? cfg.restSec : 0;
+            st.exercises = cfg.exercises;
+            st.presetId = preset.id;
+            saveMode(isCir);
+            rerender();
+          }
+          INT_PRESETS[isCir ? "circuit" : "interval"].concat(st.customPresets).forEach(function (preset) {
+            var chip = mk("span", "sbw-preset-chip");
+            var b = mk("button", "sb-btn sbe-chip-btn" + (st.presetId === preset.id ? " is-active" : ""), preset.name);
+            b.type = "button";
+            b.addEventListener("click", function () { Core.audio.click(); applyPreset(preset); });
+            chip.appendChild(b);
+            if (preset.id.indexOf("custom-") === 0) {
+              var del = mk("button", "sbw-preset-del", "✕");
+              del.type = "button";
+              del.setAttribute("aria-label", preset.name + " 프리셋 삭제");
+              del.addEventListener("click", function () {
                 Core.audio.click();
-                intSt.exercises.splice(i, 1);
-                writeStore("ifirst_sb_mon_int_v1", intSt);
+                st.customPresets = st.customPresets.filter(function (x) { return x.id !== preset.id; });
+                if (st.presetId === preset.id) st.presetId = "";
+                saveMode(isCir);
                 rerender();
               });
-              cell.appendChild(delB);
+              chip.appendChild(del);
             }
-            g2.appendChild(cell);
+            rp.appendChild(chip);
           });
-          var addEx = mk("button", "sb-btn sb-btn-primary", "+ 운동 추가");
+          var saveRow = mk("div", "sbe-btn-group");
+          var presetNameInp = mk("input", "sbe-input sbw-preset-name");
+          presetNameInp.placeholder = "프리셋 이름 (예: 월요 5시부 루틴)";
+          presetNameInp.maxLength = 24;
+          var savePresetBtn = mk("button", "sb-btn", "현재 설정 저장");
+          savePresetBtn.type = "button";
+          savePresetBtn.addEventListener("click", function () {
+            Core.audio.click();
+            var name = presetNameInp.value.trim() || ("내 프리셋 " + (st.customPresets.length + 1));
+            var id = "custom-" + Date.now();
+            st.customPresets.push({
+              id: id,
+              name: name,
+              cfg: normModeCfg(JSON.parse(JSON.stringify(st)), INT_DEFAULTS[isCir ? "circuit" : "interval"])
+            });
+            st.customPresets = st.customPresets.slice(-8);
+            st.presetId = id;
+            saveMode(isCir);
+            rerender();
+          });
+          saveRow.append(presetNameInp, savePresetBtn);
+          var totalSec = modeExercises(isCir).reduce(function (a, x) { return a + x.seconds; }, 0) * st.repeats
+            + (isCir ? st.restSec * Math.max(0, modeExercises(isCir).length * st.repeats - 1) : 0);
+          var hint = mk("p", "sbe-hint",
+            "운동 " + modeExercises(isCir).length + "개 × " + st.repeats + "회 반복 · 총 약 " + formatMMSS(totalSec)
+            + (isCir ? " (휴식 포함)" : " (휴식 없음)"));
+          c1.append(rp, saveRow, hint);
+
+          var c2 = mk("div", "sb-setting-card");
+          c2.appendChild(mk("h3", "sb-setting-card-title",
+            isCir ? "운동 순서 · 이름과 시간 · 목표(선택)" : "운동 순서 · 이름과 시간"));
+          var g2 = mk("div", "sbw-grid-2");
+          st.exercises.forEach(function (ex, i) {
+            var row = mk("div", "sbw-ex-row");
+            row.appendChild(mk("span", "sbw-ex-order", String(i + 1)));
+            var inp = mk("input", "sbe-input");
+            inp.value = ex.name;
+            inp.placeholder = "운동 이름";
+            inp.maxLength = 40;
+            inp.setAttribute("aria-label", (i + 1) + "번째 운동 이름");
+            inp.addEventListener("input", function () { ex.name = inp.value; touch(); });
+            var secInp = mk("input", "sbe-input sbw-ex-sec");
+            secInp.type = "number"; secInp.min = "5"; secInp.max = "600"; secInp.step = "5";
+            secInp.value = String(ex.seconds);
+            secInp.setAttribute("aria-label", (i + 1) + "번째 운동 시간(초)");
+            secInp.addEventListener("change", function () {
+              ex.seconds = clampNum(secInp.value, 5, 600, 30);
+              touch();
+              rerender();
+            });
+            row.append(inp, secInp, mk("span", "sbw-spin-label", "초"));
+            if (isCir) {
+              var goalInp = mk("input", "sbe-input sbw-ex-goal");
+              goalInp.value = ex.goal || "";
+              goalInp.placeholder = "목표(선택)";
+              goalInp.maxLength = 40;
+              goalInp.setAttribute("aria-label", (i + 1) + "번째 운동 목표");
+              goalInp.addEventListener("input", function () { ex.goal = goalInp.value; touch(); });
+              row.appendChild(goalInp);
+            }
+            var delB = mk("button", "sbw-ex-del", "✕");
+            delB.type = "button";
+            delB.disabled = st.exercises.length <= 1;
+            delB.setAttribute("aria-label", (i + 1) + "번째 운동 삭제");
+            delB.addEventListener("click", function () {
+              Core.audio.click();
+              st.exercises.splice(i, 1);
+              touch();
+              rerender();
+            });
+            row.appendChild(delB);
+            g2.appendChild(row);
+          });
+          var addEx = mk("button", "sb-btn sb-btn-primary",
+            st.exercises.length >= INT_MAX_EX ? "최대 " + INT_MAX_EX + "개예요" : "+ 운동 추가");
           addEx.type = "button";
+          addEx.disabled = st.exercises.length >= INT_MAX_EX;
           addEx.addEventListener("click", function () {
             Core.audio.click();
-            intSt.exercises.push("새 운동 " + (intSt.exercises.length + 1));
-            writeStore("ifirst_sb_mon_int_v1", intSt);
+            st.exercises.push({ name: "새 운동 " + (st.exercises.length + 1), seconds: 30, goal: "" });
+            touch();
             rerender();
           });
           c2.append(g2, addEx);
@@ -693,28 +941,71 @@
           cw.appendChild(mk("h3", "sb-setting-card-title", "운동 룰렛 프리셋 및 항목 편집"));
           var rp = mk("div", "sbe-btn-group");
           ["run", "strength", "flex"].forEach(function (pk) {
-            var b = mk("button", "sb-btn sbe-mode-btn" + (wheelSt.preset === pk ? " is-active" : ""), WHEEL_PRESETS[pk].name);
+            var b = mk("button", "sb-btn sbe-mode-btn" + (wheelSt.preset === pk ? " is-active" : ""),
+              WHEEL_PRESETS[pk].name + (wheelEdited(pk) ? " · 편집됨" : ""));
             b.type = "button";
             b.addEventListener("click", function () {
               Core.audio.click();
-              wheelSt.preset = pk;
-              wheelSt.items = WHEEL_PRESETS[pk].items.slice();
-              writeStore("ifirst_sb_mon_wheel_v1", wheelSt);
+              switchWheelPreset(pk); /* 편집분 보존: 덮어쓰지 않고 프리셋별 저장 항목으로 전환 */
               rerender();
             });
             rp.appendChild(b);
           });
           var gw = mk("div", "sbw-grid-3");
-          wheelSt.items.forEach(function (txt, idx) {
+          wheelSt.byPreset[wheelSt.preset].forEach(function (txt, idx) {
+            var cell = mk("div", "sbw-ex-cell");
             var inp = mk("input", "sbe-input");
             inp.value = txt;
+            inp.maxLength = 40;
+            inp.setAttribute("aria-label", (idx + 1) + "번째 룰렛 항목");
             inp.addEventListener("input", function () {
-              wheelSt.items[idx] = inp.value;
-              writeStore("ifirst_sb_mon_wheel_v1", wheelSt);
+              wheelSt.byPreset[wheelSt.preset][idx] = inp.value;
+              saveWheel();
             });
-            gw.appendChild(inp);
+            var delB = mk("button", "sbw-ex-del", "✕");
+            delB.type = "button";
+            delB.disabled = wheelSt.byPreset[wheelSt.preset].length <= WHEEL_MIN;
+            delB.setAttribute("aria-label", (idx + 1) + "번째 룰렛 항목 삭제");
+            delB.addEventListener("click", function () {
+              Core.audio.click();
+              wheelSt.byPreset[wheelSt.preset].splice(idx, 1);
+              saveWheel();
+              rerender();
+            });
+            cell.append(inp, delB);
+            gw.appendChild(cell);
           });
-          cw.append(rp, gw);
+          var wheelBtns = mk("div", "sbe-btn-group");
+          var addItem = mk("button", "sb-btn sb-btn-primary",
+            wheelSt.byPreset[wheelSt.preset].length >= WHEEL_MAX ? "최대 " + WHEEL_MAX + "칸이에요" : "+ 항목 추가");
+          addItem.type = "button";
+          addItem.disabled = wheelSt.byPreset[wheelSt.preset].length >= WHEEL_MAX;
+          addItem.addEventListener("click", function () {
+            Core.audio.click();
+            wheelSt.byPreset[wheelSt.preset].push("새 운동 " + (wheelSt.byPreset[wheelSt.preset].length + 1));
+            saveWheel();
+            rerender();
+          });
+          var resetPreset = mk("button", "sb-btn", "프리셋 원래대로");
+          resetPreset.type = "button";
+          var resetArmed = false;
+          resetPreset.addEventListener("click", function () {
+            Core.audio.click();
+            if (!wheelEdited(wheelSt.preset)) return;
+            if (!resetArmed) {
+              resetArmed = true;
+              resetPreset.textContent = "편집분이 사라져요 · 한 번 더 누르면 원래대로";
+              resetPreset.classList.add("sb-btn-danger");
+              return;
+            }
+            wheelSt.byPreset[wheelSt.preset] = WHEEL_PRESETS[wheelSt.preset].items.slice();
+            saveWheel();
+            rerender();
+          });
+          wheelBtns.append(addItem, resetPreset);
+          var wheelHint = mk("p", "sbe-hint",
+            "프리셋을 바꿔도 편집한 항목은 그대로 남아요. 항목은 " + WHEEL_MIN + "~" + WHEEL_MAX + "칸까지예요.");
+          cw.append(rp, gw, wheelBtns, wheelHint);
           host.appendChild(cw);
         } else {
           var ck = mk("div", "sb-setting-card");
