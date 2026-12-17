@@ -41,6 +41,8 @@
         window.localStorage.setItem("dojang-monday-dice-count", obj.count === 2 ? "2" : "1");
       } else if (key === KEYS.reaction && Array.isArray(obj.moves)) {
         window.localStorage.setItem("dojang-playroom.signal-movements.v1", JSON.stringify(obj.moves));
+      } else if (key === KEYS.sw) {
+        window.localStorage.setItem("dojang-playroom.stopwatch-decimals.v1", obj.showDecimals ? "1" : "0");
       } else if (key === KEYS.wifi) {
         window.localStorage.setItem("dojang_elem_wifi_qr_v1", JSON.stringify({ ssid: obj.ssid || "", password: obj.password || "", security: obj.security || "WPA" }));
       }
@@ -386,7 +388,7 @@
         var c2 = mk("div", "sb-setting-card");
         c2.appendChild(mk("h3", "sb-setting-card-title", "빠른 시간 선택"));
         var preRow = mk("div", "sbe-btn-group");
-        [[10, "10초"], [30, "30초"], [60, "1분"], [120, "2분"], [180, "3분"], [300, "5분"]].forEach(function (p) {
+        [[10, "10초"], [30, "30초"], [60, "1분"], [90, "1분 30초"], [120, "2분"], [180, "3분"], [300, "5분"]].forEach(function (p) {
           var b = mk("button", "sb-btn sbe-chip-btn" + (st.seconds === p[0] ? " is-active" : ""), p[1]);
           b.type = "button";
           b.addEventListener("click", function () {
@@ -457,10 +459,27 @@
         var lastBeepSec = -1;
 
         var display = mk("div", "sb-big-display");
+        var modeLabel = mk("div", "sb-big-hud-pill", st.mode === "rest" ? "💧 휴식" : "🔥 운동");
         var toggleBtn = mk("button", "sb-btn sb-btn-primary", "시작");
         toggleBtn.type = "button";
+        var minusBtn = mk("button", "sb-btn", "-30초");
+        minusBtn.type = "button";
+        var plusBtn = mk("button", "sb-btn", "+30초");
+        plusBtn.type = "button";
         var resetBtn = mk("button", "sb-btn", "리셋");
         resetBtn.type = "button";
+
+        function adjustSeconds(delta) {
+          Core.audio.click();
+          var next = Math.max(1000, Math.min(5999000, remMs + delta * 1000));
+          remMs = next;
+          if (running) endAt = performance.now() + remMs;
+          if (!running && !preparing) totalMs = Math.max(totalMs, remMs);
+          lastBeepSec = -1;
+          paintClock();
+        }
+        minusBtn.addEventListener("click", function () { adjustSeconds(-30); });
+        plusBtn.addEventListener("click", function () { adjustSeconds(30); });
 
         function onKey(ev) {
           if (ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) return;
@@ -591,8 +610,9 @@
         });
 
         document.addEventListener("keydown", onKey);
+        big.hud.appendChild(modeLabel);
         big.stage.appendChild(display);
-        big.foot.append(toggleBtn, resetBtn);
+        big.foot.append(toggleBtn, minusBtn, plusBtn, resetBtn);
         window.requestAnimationFrame(function () { paintClock(); });
       }
     };
@@ -604,6 +624,14 @@
   function buildStopwatch() {
     var st = readStore(KEYS.sw, { showDecimals: false, tenSecVoice: true, readyVoice: true, laps: [] });
     if (!Array.isArray(st.laps)) st.laps = [];
+    if (!st.decimalsMigrated) {
+      try {
+        var legacyDec = window.localStorage.getItem("dojang-playroom.stopwatch-decimals.v1");
+        if (legacyDec === "1" || legacyDec === "0") st.showDecimals = legacyDec === "1";
+      } catch (_e) {}
+      st.decimalsMigrated = true;
+      writeStore(KEYS.sw, st);
+    }
 
     return {
       mountSetting: function (host, rerender) {
@@ -661,8 +689,18 @@
           clearBtn.style.height = "38px";
           clearBtn.style.padding = "0 14px";
           clearBtn.style.fontSize = "14px";
+          var clearArmed = false;
           clearBtn.addEventListener("click", function () {
             Core.audio.click();
+            if (!clearArmed) {
+              clearArmed = true;
+              clearBtn.textContent = "한 번 더 누르면 삭제";
+              window.setTimeout(function () {
+                clearArmed = false;
+                clearBtn.textContent = "기록 전체 비우기";
+              }, 3000);
+              return;
+            }
             st.laps = [];
             writeStore(KEYS.sw, st);
             rerender();
@@ -719,6 +757,9 @@
         lapBtn.disabled = true;
         var decBtn = mk("button", "sb-btn" + (st.showDecimals ? " is-active" : ""), st.showDecimals ? "소수점 ON" : "소수점 OFF");
         decBtn.type = "button";
+        var finishBtn = mk("button", "sb-btn sb-btn-warn", "종료");
+        finishBtn.type = "button";
+        finishBtn.disabled = true;
         var resetBtn = mk("button", "sb-btn", "리셋");
         resetBtn.type = "button";
 
@@ -797,6 +838,7 @@
           toggleBtn.textContent = "일시정지";
           toggleBtn.className = "sb-btn sb-btn-danger";
           lapBtn.disabled = false;
+          finishBtn.disabled = false;
           paintClock();
           raf = requestAnimationFrame(tick);
         }
@@ -823,9 +865,8 @@
           }
           var isFresh = elapsedMs === 0;
           if (isFresh) {
+            // 저장된 도착 기록은 지우지 않는다. 새 기록이 들어올 때만 교체한다.
             sessionLaps = [];
-            st.laps = [];
-            writeStore(KEYS.sw, st);
             paintLaps();
           }
           if (isFresh && st.readyVoice) {
@@ -856,7 +897,64 @@
           paintLaps();
         }
 
-        function resetAll() {
+        function finishMeasure() {
+          if (!running && elapsedMs <= 0) return;
+          if (running) elapsedMs = performance.now() - startedAt;
+          running = false;
+          preparing = false;
+          if (cancelPrep) { cancelPrep(); cancelPrep = null; }
+          if (raf) cancelAnimationFrame(raf);
+          raf = null;
+          toggleBtn.textContent = "계속";
+          toggleBtn.className = "sb-btn sb-btn-primary";
+          lapBtn.disabled = true;
+          finishBtn.disabled = true;
+          paintClock();
+          Core.audio.endChime(true);
+          var finalMs = Math.round(elapsedMs);
+          var lapsCopy = sessionLaps.slice();
+          big.showResult({
+            render: function (resMain) {
+              var sub = mk("div", "sb-result-sub", lapsCopy.length ? "도착 기록 " + lapsCopy.length + "명" : "스톱워치 측정 완료");
+              var title = mk("div", "sb-result-title", formatElapsed(finalMs, st.showDecimals));
+              resMain.append(sub, title);
+              if (lapsCopy.length) {
+                var firstMs = lapsCopy[0] || 0;
+                var list = mk("div", "sbe-lap-grid");
+                lapsCopy.slice(0, 8).forEach(function (ms, idx) {
+                  var row = mk("div", "sbe-lap-row");
+                  row.append(
+                    mk("span", "sbe-lap-rank", (idx + 1) + "등"),
+                    mk("span", "", formatElapsed(ms, true)),
+                    mk("span", "sbe-lap-diff", idx === 0 ? "기준 기록" : ("+" + formatElapsed(Math.max(0, ms - firstMs), true)))
+                  );
+                  list.appendChild(row);
+                });
+                resMain.appendChild(list);
+              }
+              window.requestAnimationFrame(function () {
+                Core.fitTextInBox(title, resMain, { min: 48, max: 300, singleLine: true, padX: 0.88, padY: 0.5 });
+              });
+            },
+            retryLabel: "다시 시작",
+            onRetry: function () { resetAll(true); }
+          });
+        }
+
+        var resetArmed = false;
+        function resetAll(force) {
+          if (!force && (sessionLaps.length || st.laps.length) && !resetArmed) {
+            resetArmed = true;
+            resetBtn.textContent = "한 번 더 누르면 리셋";
+            Core.audio.warnTick();
+            window.setTimeout(function () {
+              resetArmed = false;
+              resetBtn.textContent = "리셋";
+            }, 3000);
+            return;
+          }
+          resetArmed = false;
+          resetBtn.textContent = "리셋";
           Core.audio.click();
           running = false;
           preparing = false;
@@ -866,11 +964,11 @@
           elapsedMs = 0;
           lastTenSec = 0;
           sessionLaps = [];
-          st.laps = [];
-          writeStore(KEYS.sw, st);
+          // 저장된 도착 기록은 리셋으로 지우지 않는다 (설정에서 2회 확인 후 삭제).
           toggleBtn.textContent = "시작";
           toggleBtn.className = "sb-btn sb-btn-primary";
           lapBtn.disabled = true;
+          finishBtn.disabled = true;
           paintLaps();
           paintClock();
         }
@@ -885,11 +983,12 @@
           decBtn.classList.toggle("is-active", st.showDecimals);
           paintClock();
         });
-        resetBtn.addEventListener("click", resetAll);
+        finishBtn.addEventListener("click", finishMeasure);
+        resetBtn.addEventListener("click", function () { resetAll(false); });
 
         document.addEventListener("keydown", onKey);
         big.stage.append(display, lapStrip);
-        big.foot.append(toggleBtn, lapBtn, decBtn, resetBtn);
+        big.foot.append(toggleBtn, lapBtn, finishBtn, decBtn, resetBtn);
         window.requestAnimationFrame(function () { paintClock(); });
       }
     };
