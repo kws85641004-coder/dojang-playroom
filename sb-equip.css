@@ -262,14 +262,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 136px;
+  gap: 88px;
   position: relative;
 }
 
 .sbe-dice-lane {
   position: relative;
-  width: 280px;
-  height: 360px;
+  width: 380px;
+  height: 470px;
   perspective: 1000px;
   display: flex;
   align-items: center;
@@ -280,17 +280,17 @@
   position: absolute;
   bottom: 24px;
   left: 50%;
-  width: 210px;
-  height: 38px;
-  margin-left: -105px;
+  width: 300px;
+  height: 48px;
+  margin-left: -150px;
   border-radius: 50%;
   background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0) 72%);
   transform: scale(1);
 }
 
 .sbe-dice-body {
-  --d-size: 204px;
-  --d-half: 102px;
+  --d-size: 300px;
+  --d-half: 150px;
   position: relative;
   width: var(--d-size);
   height: var(--d-size);
@@ -299,8 +299,8 @@
 }
 
 .sbe-dice-stage3d.is-single .sbe-dice-body {
-  --d-size: 236px;
-  --d-half: 118px;
+  --d-size: 400px;
+  --d-half: 200px;
 }
 
 .sbe-dice-cube {

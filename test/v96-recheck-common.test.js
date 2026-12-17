@@ -8,11 +8,11 @@ const equip = fs.readFileSync(path.join(root, 'sb-equip.js'), 'utf8');
 const weekday = fs.readFileSync(path.join(root, 'sb-weekday.js'), 'utf8');
 const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
-test('cache sb31, live if104 preserved, version label v100', () => {
-  assert.match(index, /sb-core\.js\?v=20261217-sb31/);
+test('cache sb32, live if104 preserved, version label v100', () => {
+  assert.match(index, /sb-core\.js\?v=20261217-sb32/);
   assert.match(index, /if104/);
-  assert.match(core, /VERSION = "20261217-sb31"/);
-  assert.match(core, /새 스케치북 v112/);
+  assert.match(core, /VERSION = "20261217-sb32"/);
+  assert.match(core, /새 스케치북 v113/);
   assert.doesNotMatch(core, /새 스케치북 v88/);
 });
 
@@ -25,8 +25,8 @@ test('result popup retry label unified to 다시, subtitle auto-fits', () => {
   assert.match(core, /retryBtn\.textContent = "다시";/);
   assert.doesNotMatch(equip + weekday, /retryLabel/);
   assert.match(core, /sb-result-sub"\)[\s\S]{0,200}fitTextInBox\(subEl2/);
-  // 목요일·금요일 다시 = 초기화만이 아니라 재시작
-  assert.ok((weekday.match(/resetAll\(\); startBtn\.click\(\)/g) || []).length >= 7);
+  // 목요일·금요일 다시 = 준비 상태 복귀, 즉시 재시작 금지 (v113)
+  assert.equal((weekday.match(/resetAll\(\); startBtn\.click\(\)/g) || []).length, 0);
   assert.match(weekday, /onRetry: function \(\) \{ qCount = 0; lastKey = ""; nextQ\(\); \}/); // 품새 퀴즈 처음부터
 });
 

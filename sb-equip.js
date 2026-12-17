@@ -496,7 +496,7 @@
               title: "시간 종료!",
               singleLine: true,
               // 결과 팝업 '다시' = 재시작으로 통일한다.
-              onRetry: function () { resetAll(); toggleRun(); }
+              onRetry: function () { resetAll(); }
             });
             return;
           }
@@ -889,7 +889,7 @@
               });
             },
             // 결과 팝업 '다시' = 재시작으로 통일한다.
-            onRetry: function () { resetAll(true); toggleRun(); }
+            onRetry: function () { resetAll(true); }
           });
         }
 
@@ -1209,7 +1209,7 @@
                   rollBtn.disabled = false;
                   Core.audio.fanfare();
                   /* 결과 팝업은 전체화면으로 크게 (주사위를 가려도 된다).
-                     뒤 아이들도 보이게 핵심 문구 1줄 자동 축소, '다시'=다시 굴리기. */
+                     뒤 아이들도 보이게 핵심 문구 1줄 자동 축소, '다시'=준비 상태 복귀. */
                   var missionParts = mission.match(/^(.*?)\s*(\d+\s*(?:회|초|분|개))$/);
                   var missionName = missionParts ? missionParts[1].trim() : mission;
                   var missionCount = missionParts ? missionParts[2].replace(/\s+/g, "") : "";
@@ -1228,7 +1228,7 @@
                         if (countEl) Core.fitTextInBox(countEl, resMain, { min: 40, max: 170, singleLine: true, padX: 0.9, padY: 0.26 });
                       });
                     },
-                    onRetry: function () { doRoll(); }
+                    onRetry: function () { resetDicePose(); }
                   });
                 }, 1600);
               }
@@ -1599,7 +1599,7 @@
                 title: displayName(winner),
                 singleLine: true,
                 // 결과 팝업 '다시' = 바로 다시 뽑기로 통일한다.
-                onRetry: function () { resetIdle(); doSingleDraw(); }
+                onRetry: function () { resetIdle(); }
               });
             }
           }
@@ -1657,7 +1657,7 @@
               resMain.appendChild(grid);
             },
             // 결과 팝업 '다시' = 바로 다시 편성으로 통일한다.
-            onRetry: function () { resetIdle(); doTeamDraw(); }
+            onRetry: function () { resetIdle(); }
           });
         }
 

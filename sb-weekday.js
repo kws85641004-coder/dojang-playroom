@@ -461,7 +461,7 @@
                 sub: (isCircuit ? "서킷" : "인터벌") + " " + st.repeats + "회 반복 완료",
                 singleLine: true,
                 // 결과 팝업 '다시' = 재시작으로 통일한다.
-                onRetry: function () { resetAll(); startRun(); }
+                onRetry: function () { resetAll(); }
               });
               return;
             }
@@ -614,7 +614,7 @@
         remainMs = null;
         Core.audio.fanfare();
         // 결과 팝업 '다시' = 재시작으로 통일한다.
-        big.showResult({ title: title, sub: sub, singleLine: true, onRetry: function () { resetAll(); startSession(); } });
+        big.showResult({ title: title, sub: sub, singleLine: true, onRetry: function () { resetAll(); } });
       }
 
       function startLeg() {
@@ -864,7 +864,7 @@
                   if (countEl) Core.fitTextInBox(countEl, resMain, { min: 40, max: 170, singleLine: true, padX: 0.9, padY: 0.26 });
                 });
               },
-              onRetry: spin
+              onRetry: function () { spinBtn.disabled = false; paintWheelList(items, -1); }
             });
           }
         }
@@ -1190,7 +1190,7 @@
             });
           },
           // 결과 팝업 '다시' = 재시작으로 통일한다.
-          onRetry: function () { resetAll(); startKing(); }
+          onRetry: function () { resetAll(); }
         });
         paint();
         paintPanel();
@@ -3524,7 +3524,7 @@
             var c = court();
             vsResult(big, c.blueName, c.blue, c.redName, c.red,
               (courtIdx + 1) + "경기장 " + c.round + "라운드 · 감점 청 " + c.bluePen + " : 홍 " + c.redPen,
-              function () { resetAll(); startBtn.click(); });
+              function () { resetAll(); });
           }
         }, 1000);
       });
@@ -3809,7 +3809,7 @@
           }
           vsResult(big, "청팀 (홀수 팀)", bSum, "홍팀 (짝수 팀)", rSum,
             bSum === 0 && rSum === 0 ? "연결된 기록이 없어요 · 참가 QR로 학생 폰을 연결해 주세요" : "파워 합계 대결",
-            function () { resetAll(); startBtn.click(); });
+            function () { resetAll(); });
           return;
         }
         big.showResult({
@@ -3851,7 +3851,7 @@
             }
             resMain.appendChild(box);
           },
-          onRetry: function () { resetAll(); startBtn.click(); }
+          onRetry: function () { resetAll(); }
         });
       }
 
@@ -4020,7 +4020,7 @@
           sub: boss.name + " 클리어! · 타격 " + totalHits + "회 · 총 데미지 " + totalDamage.toLocaleString(),
           title: "보스 격파 성공!",
           singleLine: true,
-          onRetry: function () { resetAll(); startBtn.click(); }
+          onRetry: function () { resetAll(); }
         });
       }
       function finishDefeat() {
@@ -4032,7 +4032,7 @@
             + (bossSt.mode === "power" ? " · 튕겨냄 " + blockedHits + "회" : ""),
           title: "😈 " + boss.name + " 승리!",
           singleLine: true,
-          onRetry: function () { resetAll(); startBtn.click(); }
+          onRetry: function () { resetAll(); }
         });
       }
       /* 피격 반응: 옛 화면처럼 데미지 숫자가 떠오르고 보스가 흔들린다 (막힘은 다른 색) */
@@ -4240,7 +4240,7 @@
         var sub = reason === "goal"
           ? "결승선 통과 · 달성 기록 " + (elapsedMs / 1000).toFixed(1) + "초"
           : "제한 시간 " + relaySt.seconds + "초 종료" + (bCnt === rCnt ? " · 동점 무승부" : " · 판정승");
-        vsResult(big, "청팀", bCnt, "홍팀", rCnt, sub, function () { resetAll(); startBtn.click(); });
+        vsResult(big, "청팀", bCnt, "홍팀", rCnt, sub, function () { resetAll(); });
       }
       function advance(side) {
         if (!running || finished) return;
@@ -4365,7 +4365,7 @@
           paint();
           big.showResult({ title: "목표 달성!",
             sub: "총 " + performedTotal + "회 완료" + (skippedCount ? " (건너뛴 종목 " + skippedCount + "개 제외)" : ""),
-            singleLine: true, onRetry: function () { resetAll(); start(); } });
+            singleLine: true, onRetry: function () { resetAll(); } });
         }
       }
       function beat() {
@@ -5534,7 +5534,7 @@
         } catch (_e) {}
         Core.audio.fanfare();
         big.showResult({
-          onRetry: function () { resetAll(); startBtn.click(); },
+          onRetry: function () { resetAll(); },
           render: function (main) {
             main.classList.add("sbw-fri-result");
             var title = mk("div", "sb-result-title", correctWords.length + "개 맞췄어요!");

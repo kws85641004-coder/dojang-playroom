@@ -12,11 +12,11 @@ const core = fs.readFileSync(path.join(root, 'sb-core.js'), 'utf8');
 const home = fs.readFileSync(path.join(root, 'sb-home.js'), 'utf8');
 const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
-test('cache sb31, live if104 preserved, records assets wired', () => {
-  assert.match(index, /sb-records\.js\?v=20261217-sb31/);
-  assert.match(index, /sb-records\.css\?v=20261217-sb31/);
+test('cache sb32, live if104 preserved, records assets wired', () => {
+  assert.match(index, /sb-records\.js\?v=20261217-sb32/);
+  assert.match(index, /sb-records\.css\?v=20261217-sb32/);
   assert.match(index, /if104/);
-  assert.match(core, /VERSION = "20261217-sb31"/);
+  assert.match(core, /VERSION = "20261217-sb32"/);
   assert.match(core, /name === "records"/);
   assert.match(home, /id: "jump"[^}]*ready: true/);
 });
@@ -34,16 +34,16 @@ test('common: ready phase kept even when ready voice is off', () => {
   assert.match(equip, /useVoice: !!st\.readyVoice/);
 });
 
-test('common: result popup retry restarts instead of only resetting', () => {
-  assert.match(equip, /onRetry: function \(\) \{ resetAll\(\); toggleRun\(\); \}/); // 타이머
-  assert.match(equip, /onRetry: function \(\) \{ resetAll\(true\); toggleRun\(\); \}/); // 스톱워치
-  assert.match(equip, /onRetry: function \(\) \{ resetIdle\(\); doSingleDraw\(\); \}/);
-  assert.match(equip, /onRetry: function \(\) \{ resetIdle\(\); doTeamDraw\(\); \}/);
+test('common: result popup retry returns to ready state (v113)', () => {
+  assert.match(equip, /onRetry: function \(\) \{ resetAll\(\); \}/); // 타이머
+  assert.match(equip, /onRetry: function \(\) \{ resetAll\(true\); \}/); // 스톱워치
+  assert.match(equip, /onRetry: function \(\) \{ resetIdle\(\); \}/);
+  assert.doesNotMatch(equip, /onRetry: function \(\) \{ resetIdle\(\); doTeamDraw\(\); \}/);
   assert.match(equip, /onRetry: function \(\) \{ resetGame\(\); startRun\(\); \}/); // 반응도전
   assert.match(equip, /onRetry: function \(\) \{ resetBomb\(\); startBomb\(\); \}/); // 폭탄
-  assert.match(weekday, /onRetry: function \(\) \{ resetAll\(\); startRun\(\); \}/); // 인터벌/서킷
-  assert.match(weekday, /onRetry: function \(\) \{ resetAll\(\); startSession\(\); \}/); // 셔틀런
-  assert.match(weekday, /onRetry: function \(\) \{ resetAll\(\); startKing\(\); \}/); // 왕중왕전
+  assert.match(weekday, /onRetry: function \(\) \{ resetAll\(\); \}/); // 인터벌/서킷
+  assert.doesNotMatch(weekday, /onRetry: function \(\) \{ resetAll\(\); startSession\(\); \}/); // 셔틀런
+  assert.doesNotMatch(weekday, /onRetry: function \(\) \{ resetAll\(\); startKing\(\); \}/); // 왕중왕전
 });
 
 test('draw: sample roster is not persisted as a real roster', () => {
