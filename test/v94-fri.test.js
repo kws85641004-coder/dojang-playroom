@@ -17,7 +17,7 @@ function fridaySection() {
 const fri = fridaySection();
 
 test('cache version unchanged and live preserved', () => {
-  assert.match(index, /sb-weekday\.js\?v=20261217-sb32/);
+  assert.match(index, /sb-weekday\.js\?v=20261217-sb33/);
   assert.match(index, /if104/);
 });
 

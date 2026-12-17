@@ -6,12 +6,12 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('cache sb32, live if104 preserved, version label v112', () => {
+test('cache sb33, live if104 preserved, version label v112', () => {
   const index = read('index.html'), core = read('sb-core.js');
-  assert.match(index, /sb-weekday\.js\?v=20261217-sb32/);
+  assert.match(index, /sb-weekday\.js\?v=20261217-sb33/);
   assert.match(index, /app\.js\?v=20261216-if104/);
-  assert.match(core, /VERSION = "20261217-sb32"/);
-  assert.match(core, /새 스케치북 v113/);
+  assert.match(core, /VERSION = "20261217-sb33"/);
+  assert.match(core, /새 스케치북 v114/);
 });
 
 test('인터벌·서킷: 이름·타이머 확대, 빈 목표 줄 접힘', () => {

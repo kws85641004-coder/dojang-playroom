@@ -147,6 +147,7 @@
   let pendingTheme = null; // synth play requested before audio activation
   let mutedTheme = null; // theme to restart when global sound comes back on
   let lastSynthGain = null;
+  let gameMode = false; // 폭탄게임 등 진행 중에만: BGM 꺼짐 설정과 무관하게 재생
 
   function setupAudioGraph(c) {
     const comp = c.createDynamicsCompressor();
@@ -218,7 +219,9 @@
   }
 
   function computeSynthGain() {
-    if (!cfg.enabled || isAppMuted()) return 0;
+    if (isAppMuted()) return 0;
+    if (gameMode) return (Math.max(cfg.volume, 45) / 100) * 0.52;
+    if (!cfg.enabled) return 0;
     return (cfg.volume / 100) * 0.52;
   }
 
@@ -364,7 +367,7 @@
     if (stepTimer) clearInterval(stepTimer);
     stepTimer = setInterval(() => {
       if (!playing || activeMode !== 'synth' || !audioCtx) return;
-      if (!cfg.enabled || isAppMuted()) return;
+      if ((!cfg.enabled && !gameMode) || isAppMuted()) return;
       // gamefx may have replaced a stuck context: rebuild the graph on the
       // new one instead of scheduling into the closed/suspended old one.
       const sharedNow = typeof window.dojangPeekSharedAudioContext === 'function'
@@ -428,6 +431,7 @@
 
   function stopInternal() {
     playing = false;
+    gameMode = false;
     activeMode = null;
     tempoBoost = 1;
     if (stepTimer) { clearInterval(stepTimer); stepTimer = null; }
@@ -458,6 +462,21 @@
     } else {
       pendingTheme = null;
     }
+  }
+
+  // 게임 진행 중에만 재생하는 배경 노래 (BGM 자동재생 금지와 충돌 없음:
+  // 사용자가 게임을 시작했을 때만 켜고, 종료·폭발 순간 끈다)
+  function playGame(theme = 'race') {
+    if (isAppMuted()) return;
+    previewing = false;
+    stopInternal();
+    gameMode = true;
+    if (!startSynth(SYNTH_THEMES[theme] ? theme : 'race')) gameMode = false;
+  }
+
+  function stopGame() {
+    if (!gameMode) return;
+    stopInternal();
   }
 
   function stop() {
@@ -654,6 +673,8 @@
 
   window.DojangBGM = {
     play,
+    playGame,
+    stopGame,
     stop,
     setTempoBoost,
     isPlaying() { return playing; },

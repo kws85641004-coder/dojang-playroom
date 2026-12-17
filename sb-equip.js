@@ -2207,7 +2207,7 @@
         var c2 = mk("div", "sb-setting-card");
         c2.appendChild(mk("h3", "sb-setting-card-title", "소리 설정"));
         var r2 = mk("div", "sbe-btn-group");
-        var tickBtn = mk("button", "sb-btn sbe-mode-btn" + (st.tickSound ? " is-active" : ""), st.tickSound ? "🔔 째깍 소리 켜짐" : "🔕 째깍 소리 꺼짐");
+        var tickBtn = mk("button", "sb-btn sbe-mode-btn" + (st.tickSound ? " is-active" : ""), st.tickSound ? "🎵 배경음악 ON" : "🔕 배경음악 OFF");
         tickBtn.type = "button";
         tickBtn.addEventListener("click", function () {
           st.tickSound = !st.tickSound;
@@ -2268,6 +2268,7 @@
 
         // 준비 음성 단계까지 포함해 모든 타이머·음성을 안전하게 정리한다.
         function stopBombAll() {
+          if (window.DojangBGM && window.DojangBGM.stopGame) window.DojangBGM.stopGame();
           running = false;
           preparing = false;
           if (cancelBombPrep) { cancelBombPrep(); cancelBombPrep = null; }
@@ -2306,39 +2307,16 @@
           paintMain("넘기세요!", "#facc15");
 
           var totalMs = randInt(st.minSec * 1000, st.maxSec * 1000);
-          var startedAt = performance.now();
-
-          // 째깍 소리로 남은 시간을 역산할 수 없게 한다:
-          // 간격은 남은 비율이 아니라 지난 시간만으로 서서히 좁아지고,
-          // 매번 무작위 흔들림·음량·높이를 섞으며 가끔 한 번 건너뛴다.
-          function nextTickDelay() {
-            var elapsedSec = (performance.now() - startedAt) / 1000;
-            var mean = Math.max(240, 580 - elapsedSec * 14);
-            return Math.round(mean * (0.55 + Math.random() * 0.9));
+          // 째깍 소리 대신 무한계단풍 레이스 테마 노래가 터지기 전까지 재생된다.
+          if (st.tickSound && window.DojangBGM && window.DojangBGM.playGame) {
+            window.DojangBGM.playGame("race");
           }
-          function scheduleTick() {
-            if (!running) return;
-            if (st.tickSound && Math.random() > 0.12) {
-              if (typeof Core.audio.tone === "function") {
-                Core.audio.tone(
-                  760 + Math.random() * 240,
-                  0.07,
-                  "sine",
-                  0,
-                  0.1 + Math.random() * 0.2
-                );
-              } else {
-                Core.audio.tick();
-              }
-            }
-            tickTimer = window.setTimeout(scheduleTick, nextTickDelay());
-          }
-          tickTimer = window.setTimeout(scheduleTick, nextTickDelay());
 
           boomTimer = window.setTimeout(function () {
             if (!running) return;
             running = false;
             cancelBombTimers();
+            if (window.DojangBGM && window.DojangBGM.stopGame) window.DojangBGM.stopGame();
             Core.audio.explosion();
             big.showResult({
               title: "펑!!",
