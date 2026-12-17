@@ -14,11 +14,11 @@ const records = read('sb-records.js');
 const recordsCss = read('sb-records.css');
 const index = read('index.html');
 
-test('cache sb28, live if104 preserved, version label v100', () => {
-  assert.match(index, /sb-core\.js\?v=20261217-sb28/);
+test('cache sb29, live if104 preserved, version label v100', () => {
+  assert.match(index, /sb-core\.js\?v=20261217-sb29/);
   assert.match(index, /if104/);
-  assert.match(core, /VERSION = "20261217-sb28"/);
-  assert.match(core, /새 스케치북 v109/);
+  assert.match(core, /VERSION = "20261217-sb29"/);
+  assert.match(core, /새 스케치북 v110/);
 });
 
 test('font weight 800 everywhere in sketchbook, big stage symmetric padding', () => {
@@ -26,7 +26,7 @@ test('font weight 800 everywhere in sketchbook, big stage symmetric padding', ()
     assert.doesNotMatch(src, /font-weight: 700;|fontWeight = "700"/);
   }
   assert.match(coreCss, /padding: 56px 36px 56px;/);
-  assert.match(coreCss, /\.sb-big-stage\.has-hud \{\n  padding-top: 64px;\n  padding-bottom: 64px;/);
+  assert.match(coreCss, /\.sb-big-stage\.has-hud \{\n  padding-top: 72px;\n  padding-bottom: 72px;/);
 });
 
 test('refresh keeps position, big screen entry cleans setting connections', () => {

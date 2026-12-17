@@ -815,10 +815,25 @@
             spinning = false;
             spinBtn.disabled = false;
             Core.audio.fanfare();
+            var winText = String(items[winIdx] || "").trim();
+            var winParts = winText.match(/^(.*?)\s*(\d+\s*(?:회|초|분|개))$/);
+            var winName = winParts ? winParts[1].trim() : winText;
+            var winCount = winParts ? winParts[2].replace(/\s+/g, "") : "";
             big.showResult({
-              sub: WHEEL_PRESETS[wheelSt.preset] ? WHEEL_PRESETS[wheelSt.preset].name : "운동 룰렛",
-              title: items[winIdx],
-              singleLine: "auto",
+              render: function (resMain) {
+                var sub = mk("div", "sb-result-sub", WHEEL_PRESETS[wheelSt.preset] ? WHEEL_PRESETS[wheelSt.preset].name : "운동 룰렛");
+                var nameEl = mk("div", "sbe-dice-mission", winName);
+                resMain.append(sub, nameEl);
+                var countEl = null;
+                if (winCount) {
+                  countEl = mk("div", "sbe-dice-count", winCount);
+                  resMain.appendChild(countEl);
+                }
+                window.requestAnimationFrame(function () {
+                  Core.fitTextInBox(nameEl, resMain, { min: 48, max: 300, singleLine: true, padX: 0.9, padY: winCount ? 0.42 : 0.62 });
+                  if (countEl) Core.fitTextInBox(countEl, resMain, { min: 40, max: 170, singleLine: true, padX: 0.9, padY: 0.26 });
+                });
+              },
               onRetry: spin
             });
           }
