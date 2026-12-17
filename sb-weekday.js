@@ -1911,6 +1911,16 @@
     function speakPoomsae(text, cb) {
       Core.audio.speak(String(text).replace(/\d+/g, function (m) { return sinoNum(m); }), cb);
     }
+    /* 연결 동작(사진 여러 장) 구령: 서기를 몰아서 읽지 않고 사진 순서대로
+       각 사진의 서기+동작을 읽는다. 예: 앞 굽이 앞 차기, 앞 굽이 얼굴 반대 지르기 */
+    function entrySpeechText(e) {
+      if (e && Array.isArray(e.cards) && e.cards.length) {
+        return e.cards.map(function (c) {
+          return ((c && c.stance) ? (c.stance + " ") : "") + ((c && c.label) || "");
+        }).filter(Boolean).join(", ");
+      }
+      return ((e && e.stance) ? (e.stance + ", ") : "") + String((e && e.label) || "").replace(/→/g, ", ");
+    }
 
     /* 수요일 슬라이드 공통 (기본동작·품새배우기·유급자·띠묶기·도복정리):
        상단(번호·구령 읽기·나가기) / 중앙(이름·사진만) / 하단(이전·사진들·다음)
@@ -2072,8 +2082,8 @@
         readBtn.blur();
         var e = entries[idx];
         if (!e) return;
-        speakPoomsae((e.num ? (e.num + (opts.unitLabel || "동작") + ". ") : "") + (e.stance ? (e.stance + ", ") : "") +
-          e.label.replace(/→/g, ", ") + (e.desc ? (". " + e.desc) : ""));
+        speakPoomsae((e.num ? (e.num + (opts.unitLabel || "동작") + ". ") : "") +
+          entrySpeechText(e) + (e.desc ? (". " + e.desc) : ""));
       });
       paint();
     }
@@ -2145,7 +2155,7 @@
       function reveal() {
         if (!cur) return;
         Core.audio.fanfare();
-        speakPoomsae("정답은 " + cur.entry.label.replace(/→/g, ", ") + "입니다.");
+        speakPoomsae("정답은 " + entrySpeechText(cur.entry) + "입니다.");
         big.showResult({
           /* 결과 팝업 '다시' = 재시작으로 통일 (문제 수 처음부터) */
           onRetry: function () { qCount = 0; lastKey = ""; nextQ(); },
@@ -2262,7 +2272,7 @@
           }, Math.max(listenGapMs, 1200));
           return;
         }
-        speakPoomsae(e.num + "동작. " + (e.stance ? (e.stance + ", ") : "") + e.label.replace(/→/g, ", "), function () {
+        speakPoomsae(e.num + "동작. " + entrySpeechText(e), function () {
           if (gen !== speakGen || answered || paused) return;
           cueIdx++;
           if (cueIdx < cueTotal()) {

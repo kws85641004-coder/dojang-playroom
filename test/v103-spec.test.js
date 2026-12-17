@@ -5,14 +5,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
-test('cache sb41, live if104 preserved, version label v106', () => {
+test('cache sb42, live if104 preserved, version label v106', () => {
   const index = read('index.html');
   const core = read('sb-core.js');
-  assert.match(index, /sb-records\.js\?v=20261217-sb41/);
-  assert.match(index, /sb-records\.css\?v=20261217-sb41/);
+  assert.match(index, /sb-records\.js\?v=20261217-sb42/);
+  assert.match(index, /sb-records\.css\?v=20261217-sb42/);
   assert.match(index, /app\.js\?v=20261216-if104/);
-  assert.match(core, /VERSION = "20261217-sb41"/);
-  assert.match(core, /새 스케치북 v122/);
+  assert.match(core, /VERSION = "20261217-sb42"/);
+  assert.match(core, /새 스케치북 v123/);
 });
 
 test('스펙쌓기 홈 항목이 실동작(ready)이고 records 모듈이 spec 도구로 라우팅된다', () => {
