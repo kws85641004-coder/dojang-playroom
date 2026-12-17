@@ -1,18 +1,21 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 장비실 8종 모듈 (sb-equip.js)
- * 기준: RULES.md (v85 / 20261216-sb4)
+ * 기준: RULES.md (v86 / 20261217-sb5)
  * ========================================================================== */
 (function () {
   "use strict";
 
+  var Core = window.SB_Core;
+  if (!Core || !Core.isActive) return;
+
   var KEYS = {
-    timer: "ifirst_sb_eq_timer_v1",
-    sw: "ifirst_sb_eq_sw_v1",
-    dice: "ifirst_sb_eq_dice_v1",
-    draw: "ifirst_sb_eq_draw_v1",
-    reaction: "ifirst_sb_eq_reaction_v1",
-    bomb: "ifirst_sb_eq_bomb_v1",
-    wifi: "ifirst_sb_eq_wifi_v1"
+    timer: "ifirst_sb_eq_timer_v2",
+    sw: "ifirst_sb_eq_sw_v2",
+    dice: "ifirst_sb_eq_dice_v2",
+    draw: "ifirst_sb_eq_draw_v2",
+    reaction: "ifirst_sb_eq_reaction_v2",
+    bomb: "ifirst_sb_eq_bomb_v2",
+    wifi: "ifirst_sb_eq_wifi_v2"
   };
 
   function readStore(key, fallback) {
@@ -26,24 +29,14 @@
   }
 
   function writeStore(key, obj) {
-    try {
-      window.localStorage.setItem(key, JSON.stringify(obj));
-    } catch (_e) {
-      // ignore
-    }
+    try { window.localStorage.setItem(key, JSON.stringify(obj)); } catch (_e) {}
   }
 
-  function esc(v) {
-    return String(v == null ? "" : v).replace(/[\x26\x3C\x3E\x22\x27]/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-    });
-  }
-
-  function formatMMSS(totalSec) {
-    var clamped = Math.max(0, Math.ceil(totalSec));
-    var m = Math.floor(clamped / 60);
-    var s = clamped % 60;
-    return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  function formatMMSS(sec) {
+    var s = Math.max(0, Math.ceil(sec));
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return String(m).padStart(2, "0") + ":" + String(r).padStart(2, "0");
   }
 
   function formatElapsed(ms, showDecimals) {
@@ -57,2021 +50,1597 @@
     return base + "." + String(cs).padStart(2, "0");
   }
 
-  function randomInt(min, max) {
+  function randInt(min, max) {
     var span = max - min + 1;
     if (window.crypto && window.crypto.getRandomValues) {
       var buf = new Uint32Array(1);
-      window.crypto.getRandomValues(buf);
+      var lim = Math.floor(4294967296 / span) * span;
+      do { window.crypto.getRandomValues(buf); } while (buf[0] >= lim);
       return min + (buf[0] % span);
     }
     return min + Math.floor(Math.random() * span);
   }
 
-  function shuffleArray(arr) {
-    var copy = arr.slice();
-    for (var i = copy.length - 1; i > 0; i--) {
-      var j = randomInt(0, i);
-      var tmp = copy[i];
-      copy[i] = copy[j];
-      copy[j] = tmp;
-    }
-    return copy;
+  function mk(tag, cls, text) {
+    var el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text != null) el.textContent = String(text);
+    return el;
   }
 
-  var DEFAULT_DICE_SINGLE = {
-    1: "팔벌려뛰기 15회",
-    2: "스쿼트 10회",
-    3: "버피 테스트 5회",
-    4: "앞차기 10회",
-    5: "제자리 높이뛰기 10회",
-    6: "플랭크 20초"
-  };
-
-  var DEFAULT_DICE_DOUBLE = {
-    2: "버피 테스트 10회",
-    3: "팔굽혀펴기 10회",
-    4: "스쿼트 15회",
-    5: "앞차기 좌우 10회",
-    6: "돌려차기 좌우 10회",
-    7: "팔벌려뛰기 20회",
-    8: "런지 좌우 10회",
-    9: "제자리 전력달리기 15초",
-    10: "윗몸일으키기 15회",
-    11: "플랭크 30초",
-    12: "사범님과 하이파이브!"
-  };
-
-  var DEFAULT_REACTION_MOVES = [
-    "앞차기",
-    "돌려차기",
-    "제자리 점프",
-    "앉았다 일어나기",
-    "만세",
-    "버피",
-    "왼손 들기",
-    "오른손 들기"
-  ];
-
-  var cfg = {
-    timer: readStore(KEYS.timer, { mode: "work", seconds: 10, countdownBeep: true }),
-    sw: readStore(KEYS.sw, { decimals: false, tenSecBeep: false, laps: [] }),
-    dice: readStore(KEYS.dice, {
-      count: 1,
-      single: Object.assign({}, DEFAULT_DICE_SINGLE),
-      double: Object.assign({}, DEFAULT_DICE_DOUBLE)
-    }),
-    draw: readStore(KEYS.draw, {
-      mode: "one",
-      teamCount: 2,
-      removePicked: false,
-      rosterText: "김민준\n이서연\n박도윤\n최지우\n정하준\n강서윤\n조예준\n윤하은"
-    }),
-    reaction: readStore(KEYS.reaction, {
-      durationSec: 60,
-      intervalSec: 3,
-      moves: DEFAULT_REACTION_MOVES.slice()
-    }),
-    bomb: readStore(KEYS.bomb, {
-      minSec: 8,
-      maxSec: 35,
-      tickSound: true
-    }),
-    wifi: readStore(KEYS.wifi, {
-      ssid: "iFirst_Taekwondo",
-      password: "",
-      auth: "WPA"
-    })
-  };
-
-  function createExitGuard() {
-    var armedUntil = 0;
-    return {
-      isArmed: function () {
-        return Date.now() < armedUntil;
-      },
-      arm: function (onExpire) {
-        armedUntil = Date.now() + 2500;
-        window.setTimeout(function () {
-          if (Date.now() >= armedUntil && typeof onExpire === "function") {
-            onExpire();
-          }
-        }, 2600);
-      },
-      reset: function () {
-        armedUntil = 0;
-      }
-    };
-  }
-
-  /* 1. 수업 타이머 */
+  /* ==========================================================================
+   * 1. 수업 타이머 (즉시 반영 입력 · 진한 파랑 선택 · 1줄 종료 팝업)
+   * ======================================================================== */
   function buildTimer() {
-    var PRESETS = [
-      { label: "10초", sec: 10 },
-      { label: "30초", sec: 30 },
-      { label: "1분", sec: 60 },
-      { label: "2분", sec: 120 },
-      { label: "3분", sec: 180 },
-      { label: "5분", sec: 300 }
-    ];
+    var st = readStore(KEYS.timer, { seconds: 60, mode: "work", countSound: true });
 
     return {
       mountSetting: function (host, rerender) {
-        var curMin = Math.floor(cfg.timer.seconds / 60);
-        var curSec = cfg.timer.seconds % 60;
-        var presetHtml = PRESETS.map(function (p) {
-          var active = cfg.timer.seconds === p.sec ? "sb-btn--active" : "";
-          return '<button type="button" class="sb-btn sbe-chip-btn ' + active + '" data-t-preset="' + p.sec + '">' + p.label + "</button>";
-        }).join("");
+        host.innerHTML = "";
+        var curMin = Math.floor(st.seconds / 60);
+        var curSec = st.seconds % 60;
 
-        host.innerHTML =
-          '<div class="sb-setting-section">' +
-          '  <h3 class="sb-setting-section-title">설정된 시간</h3>' +
-          '  <div class="sbe-timer-preview">' +
-          '    <span class="sbe-timer-digits">' + formatMMSS(cfg.timer.seconds) + '</span>' +
-          '    <div class="sbe-timer-direct">' +
-          '      <input type="number" class="sbe-input sbe-timer-num" id="sbeTMin" min="0" max="60" value="' + curMin + '" aria-label="분">' +
-          '      <span class="sbe-timer-unit">분</span>' +
-          '      <input type="number" class="sbe-input sbe-timer-num" id="sbeTSec" min="0" max="59" value="' + curSec + '" aria-label="초">' +
-          '      <span class="sbe-timer-unit">초</span>' +
-          '      <button type="button" class="sb-btn sb-btn--accent" data-t-apply>적용</button>' +
-          '    </div>' +
-          '  </div>' +
-          '  <div class="sbe-btn-group">' +
-          '    <button type="button" class="sb-btn sbe-chip-btn" data-t-step="-60">− 1분</button>' +
-          '    <button type="button" class="sb-btn sbe-chip-btn" data-t-step="-10">− 10초</button>' +
-          '    <button type="button" class="sb-btn sbe-chip-btn" data-t-step="10">+ 10초</button>' +
-          '    <button type="button" class="sb-btn sbe-chip-btn" data-t-step="60">+ 1분</button>' +
-          '  </div>' +
-          '</div>' +
-          '<div class="sb-setting-section">' +
-          '  <h3 class="sb-setting-section-title">빠른 시간 선택</h3>' +
-          '  <div class="sbe-btn-group">' + presetHtml + '</div>' +
-          '</div>' +
-          '<div class="sb-setting-section">' +
-          '  <h3 class="sb-setting-section-title">수업 모드 및 알림</h3>' +
-          '  <div class="sbe-btn-group">' +
-          '    <button type="button" class="sb-btn sbe-mode-btn ' + (cfg.timer.mode === "work" ? "sb-btn--accent" : "") + '" data-t-mode="work">🔥 운동 타이머</button>' +
-          '    <button type="button" class="sb-btn sbe-mode-btn ' + (cfg.timer.mode === "rest" ? "sb-btn--accent" : "") + '" data-t-mode="rest">💧 휴식 타이머</button>' +
-          '    <button type="button" class="sb-btn sbe-mode-btn ' + (cfg.timer.countdownBeep ? "sb-btn--active" : "") + '" data-t-beep>' +
-               (cfg.timer.countdownBeep ? "🔔 3초 카운트음 켜짐" : "🔕 3초 카운트음 꺼짐") +
-          '    </button>' +
-          '  </div>' +
-          '</div>';
+        // 카드 1: 설정된 시간
+        var c1 = mk("div", "sb-setting-card");
+        c1.appendChild(mk("h3", "sb-setting-card-title", "설정된 시간"));
 
-        var onClick = function (ev) {
-          var preset = ev.target.closest("[data-t-preset]");
-          if (preset) {
-            window.SB_Core.audio.playClick();
-            cfg.timer.seconds = Number(preset.getAttribute("data-t-preset")) || 10;
-            writeStore(KEYS.timer, cfg.timer);
+        var preview = mk("div", "sbe-timer-preview");
+        var digits = mk("div", "sbe-timer-digits", formatMMSS(st.seconds));
+
+        var direct = mk("div", "sbe-timer-direct");
+        var minIn = mk("input", "sbe-input sbe-timer-num");
+        minIn.type = "number";
+        minIn.min = "0";
+        minIn.max = "99";
+        minIn.value = String(curMin);
+        var secIn = mk("input", "sbe-input sbe-timer-num");
+        secIn.type = "number";
+        secIn.min = "0";
+        secIn.max = "59";
+        secIn.value = String(curSec);
+
+        function applyInputs() {
+          var m = Math.max(0, Math.min(99, parseInt(minIn.value, 10) || 0));
+          var s = Math.max(0, Math.min(59, parseInt(secIn.value, 10) || 0));
+          st.seconds = Math.max(5, m * 60 + s);
+          writeStore(KEYS.timer, st);
+          digits.textContent = formatMMSS(st.seconds);
+        }
+
+        minIn.addEventListener("input", applyInputs);
+        secIn.addEventListener("input", applyInputs);
+
+        var applyBtn = mk("button", "sb-btn sb-btn-primary", "적용");
+        applyBtn.type = "button";
+        applyBtn.style.height = "40px";
+        applyBtn.addEventListener("click", function () {
+          Core.audio.click();
+          applyInputs();
+          rerender();
+        });
+
+        direct.append(minIn, mk("span", "sbe-timer-unit", "분"), secIn, mk("span", "sbe-timer-unit", "초"), applyBtn);
+        preview.append(digits, direct);
+
+        var adjRow = mk("div", "sbe-btn-group");
+        [[-60, "- 1분"], [-10, "- 10초"], [10, "+ 10초"], [60, "+ 1분"]].forEach(function (pair) {
+          var b = mk("button", "sb-btn sbe-chip-btn", pair[1]);
+          b.type = "button";
+          b.addEventListener("click", function () {
+            Core.audio.click();
+            st.seconds = Math.max(5, Math.min(5999, st.seconds + pair[0]));
+            writeStore(KEYS.timer, st);
             rerender();
-            return;
-          }
-          var step = ev.target.closest("[data-t-step]");
-          if (step) {
-            window.SB_Core.audio.playClick();
-            var d = Number(step.getAttribute("data-t-step")) || 0;
-            cfg.timer.seconds = Math.max(5, Math.min(3600, cfg.timer.seconds + d));
-            writeStore(KEYS.timer, cfg.timer);
+          });
+          adjRow.appendChild(b);
+        });
+        c1.append(preview, adjRow);
+
+        // 카드 2: 빠른 시간 선택 (진한 파랑 강조 통일)
+        var c2 = mk("div", "sb-setting-card");
+        c2.appendChild(mk("h3", "sb-setting-card-title", "빠른 시간 선택"));
+        var preRow = mk("div", "sbe-btn-group");
+        [[10, "10초"], [30, "30초"], [60, "1분"], [120, "2분"], [180, "3분"], [300, "5분"]].forEach(function (p) {
+          var b = mk("button", "sb-btn sbe-chip-btn" + (st.seconds === p[0] ? " is-active" : ""), p[1]);
+          b.type = "button";
+          b.addEventListener("click", function () {
+            Core.audio.click();
+            st.seconds = p[0];
+            writeStore(KEYS.timer, st);
             rerender();
-            return;
-          }
-          if (ev.target.closest("[data-t-apply]")) {
-            window.SB_Core.audio.playClick();
-            var m = Math.max(0, Math.min(60, parseInt(host.querySelector("#sbeTMin").value, 10) || 0));
-            var s = Math.max(0, Math.min(59, parseInt(host.querySelector("#sbeTSec").value, 10) || 0));
-            cfg.timer.seconds = Math.max(5, Math.min(3600, m * 60 + s));
-            writeStore(KEYS.timer, cfg.timer);
-            rerender();
-            return;
-          }
-          var modeBtn = ev.target.closest("[data-t-mode]");
-          if (modeBtn) {
-            window.SB_Core.audio.playClick();
-            cfg.timer.mode = modeBtn.getAttribute("data-t-mode") === "rest" ? "rest" : "work";
-            writeStore(KEYS.timer, cfg.timer);
-            rerender();
-            return;
-          }
-          if (ev.target.closest("[data-t-beep]")) {
-            window.SB_Core.audio.playClick();
-            cfg.timer.countdownBeep = !cfg.timer.countdownBeep;
-            writeStore(KEYS.timer, cfg.timer);
-            rerender();
-          }
-        };
-        host.addEventListener("click", onClick);
-        return function () { host.removeEventListener("click", onClick); };
+          });
+          preRow.appendChild(b);
+        });
+        c2.appendChild(preRow);
+
+        // 카드 3: 수업 모드 및 알림
+        var c3 = mk("div", "sb-setting-card");
+        c3.appendChild(mk("h3", "sb-setting-card-title", "수업 모드 및 알림"));
+        var modeRow = mk("div", "sbe-btn-group");
+
+        var workBtn = mk("button", "sb-btn sbe-mode-btn" + (st.mode === "work" ? " is-active" : ""), "🔥 운동 타이머");
+        workBtn.type = "button";
+        workBtn.addEventListener("click", function () {
+          Core.audio.click();
+          st.mode = "work";
+          writeStore(KEYS.timer, st);
+          rerender();
+        });
+
+        var restBtn = mk("button", "sb-btn sbe-mode-btn" + (st.mode === "rest" ? " is-active" : ""), "💧 휴식 타이머");
+        restBtn.type = "button";
+        restBtn.addEventListener("click", function () {
+          Core.audio.click();
+          st.mode = "rest";
+          writeStore(KEYS.timer, st);
+          rerender();
+        });
+
+        var cntBtn = mk("button", "sb-btn sbe-mode-btn" + (st.countSound ? " is-active" : ""), st.countSound ? "🔔 3초 카운트음 켜짐" : "🔕 3초 카운트음 꺼짐");
+        cntBtn.type = "button";
+        cntBtn.addEventListener("click", function () {
+          Core.audio.click();
+          st.countSound = !st.countSound;
+          writeStore(KEYS.timer, st);
+          rerender();
+        });
+
+        modeRow.append(workBtn, restBtn, cntBtn);
+        c3.appendChild(modeRow);
+
+        host.append(c1, c2, c3);
+        return null;
       },
 
-      mountBig: function (stage, onExitToSetting) {
+      mountBig: function (onExit) {
+        var totalMs = Math.max(5000, st.seconds * 1000);
+        var remMs = totalMs;
         var running = false;
-        var remainingMs = cfg.timer.seconds * 1000;
         var endAt = 0;
-        var lastWholeSec = cfg.timer.seconds;
-        var rafId = 0;
-        var finished = false;
-        var exitGuard = createExitGuard();
+        var raf = null;
+        var lastBeepSec = -1;
 
-        function stopLoop() {
-          if (rafId) {
-            window.cancelAnimationFrame(rafId);
-            rafId = 0;
+        var display = mk("div", "sb-big-display");
+        var toggleBtn = mk("button", "sb-btn sb-btn-primary", "시작");
+        toggleBtn.type = "button";
+        var resetBtn = mk("button", "sb-btn", "리셋");
+        resetBtn.type = "button";
+
+        var big = Core.openBigScreen({
+          isRunning: function () { return running; },
+          onExit: onExit,
+          onCleanup: function () {
+            running = false;
+            if (raf) cancelAnimationFrame(raf);
           }
+        });
+
+        function paintClock() {
+          var secLeft = Math.ceil(remMs / 1000);
+          display.textContent = formatMMSS(secLeft);
+          display.className = "sb-big-display";
+          if (secLeft <= 3 && secLeft > 0) display.classList.add("is-timer-urgent");
+          else if (secLeft <= 10 && secLeft > 0) display.classList.add("is-timer-warn");
+          else display.classList.add(st.mode === "rest" ? "is-timer-rest" : "is-timer-work");
+          Core.fitTextInBox(display, big.stage, { min: 64, max: 420, singleLine: true, padX: 0.9, padY: 0.84 });
+        }
+
+        function resetAll() {
           running = false;
-        }
-
-        function resetStandby() {
-          stopLoop();
-          remainingMs = cfg.timer.seconds * 1000;
-          lastWholeSec = cfg.timer.seconds;
-          finished = false;
-          exitGuard.reset();
-        }
-
-        function colorClass() {
-          var sec = Math.ceil(remainingMs / 1000);
-          if (running && sec <= 3) return "is-timer-urgent";
-          if (running && sec <= 10) return "is-timer-warn";
-          return cfg.timer.mode === "rest" ? "is-timer-rest" : "is-timer-work";
-        }
-
-        function fit(force) {
-          var box = stage.querySelector("#sbeTimerBox");
-          var el = stage.querySelector("#sbeTimerVal");
-          if (box && el) {
-            window.SB_Core.fitTextInBox(el, box, { numericOnly: true, singleLine: true, minSize: 64, force: !!force });
-          }
-          if (finished) {
-            var rBox = stage.querySelector("#sbeResBox");
-            var rTxt = stage.querySelector("#sbeResTxt");
-            if (rBox && rTxt) {
-              window.SB_Core.fitTextInBox(rTxt, rBox, { numericOnly: false, singleLine: false, minSize: 48, force: !!force });
-            }
-          }
-        }
-
-        function paint() {
-          var exitArmed = exitGuard.isArmed();
-          var resHtml = finished
-            ? '<div class="sb-result-overlay" role="dialog" aria-modal="true">' +
-              '  <div class="sb-result-body">' +
-              '    <div class="sb-result-title-box" id="sbeResBox">' +
-              '      <span class="sb-result-title-text" id="sbeResTxt">시간 종료!</span>' +
-              '    </div>' +
-              '  </div>' +
-              '  <div class="sb-result-actions">' +
-              '    <button type="button" class="sb-btn sb-btn--primary" data-tb="again">다시</button>' +
-              '    <button type="button" class="sb-btn" data-tb="exit">나가기</button>' +
-              '  </div>' +
-              '</div>'
-            : "";
-
-          stage.innerHTML =
-            '<div class="sb-big-shell">' +
-            '  <button type="button" class="sb-big-exit ' + (exitArmed ? "sb-btn--confirm" : "") + '" data-tb="top-exit">' +
-                 (exitArmed ? "한 번 더 누르면 나가기" : "나가기") +
-            '  </button>' +
-            '  <div class="sb-big-stage" id="sbeTimerBox">' +
-            '    <span class="sb-big-display is-numeric ' + colorClass() + '" id="sbeTimerVal">' + formatMMSS(remainingMs / 1000) + '</span>' +
-            '  </div>' +
-            '  <div class="sb-big-controls">' +
-            '    <button type="button" class="sb-btn ' + (running ? "sb-btn--danger" : "sb-btn--primary") + '" data-tb="toggle">' + (running ? "일시정지" : "시작") + '</button>' +
-            '    <button type="button" class="sb-btn" data-tb="reset">리셋</button>' +
-            '  </div>' +
-               resHtml +
-            '</div>';
-
-          window.requestAnimationFrame(function () { fit(true); });
+          if (raf) cancelAnimationFrame(raf);
+          raf = null;
+          remMs = totalMs;
+          lastBeepSec = -1;
+          toggleBtn.textContent = "시작";
+          toggleBtn.className = "sb-btn sb-btn-primary";
+          paintClock();
         }
 
         function tick() {
           if (!running) return;
-          remainingMs = Math.max(0, endAt - performance.now());
-          var wholeSec = Math.ceil(remainingMs / 1000);
-          if (wholeSec !== lastWholeSec) {
-            lastWholeSec = wholeSec;
-            var el = stage.querySelector("#sbeTimerVal");
-            if (el) {
-              el.textContent = formatMMSS(wholeSec);
-              el.className = "sb-big-display is-numeric " + colorClass();
-              fit(false);
-            }
-            if (cfg.timer.countdownBeep && wholeSec > 0 && wholeSec <= 3) {
-              window.SB_Core.audio.playCountdown(wholeSec);
-            }
+          remMs = Math.max(0, endAt - performance.now());
+          var secLeft = Math.ceil(remMs / 1000);
+          if (st.countSound && secLeft <= 3 && secLeft >= 1 && secLeft !== lastBeepSec) {
+            lastBeepSec = secLeft;
+            Core.audio.warnTick();
           }
-          if (remainingMs <= 0) {
-            stopLoop();
-            remainingMs = 0;
-            finished = true;
-            window.SB_Core.audio.playFinish();
-            paint();
+          paintClock();
+          if (remMs <= 0) {
+            running = false;
+            raf = null;
+            Core.audio.endChime(true);
+            big.showResult({
+              title: "시간 종료!",
+              singleLine: true,
+              onRetry: resetAll
+            });
             return;
           }
-          rafId = window.requestAnimationFrame(tick);
+          raf = requestAnimationFrame(tick);
         }
 
-        var onClick = function (ev) {
-          var b = ev.target.closest("[data-tb]");
-          if (!b) return;
-          var act = b.getAttribute("data-tb");
-          if (act === "top-exit") {
-            if (running && !exitGuard.isArmed()) {
-              window.SB_Core.audio.playClick();
-              exitGuard.arm(function () { if (running) paint(); });
-              paint();
-              return;
-            }
-            window.SB_Core.audio.playClick();
-            resetStandby();
-            onExitToSetting();
-            return;
-          }
-          if (act === "toggle") {
-            if (finished) return;
-            if (running) {
-              stopLoop();
-              window.SB_Core.audio.playClick();
-              paint();
-              return;
-            }
-            if (remainingMs <= 0) remainingMs = cfg.timer.seconds * 1000;
+        toggleBtn.addEventListener("click", function () {
+          if (running) {
+            running = false;
+            if (raf) cancelAnimationFrame(raf);
+            raf = null;
+            toggleBtn.textContent = "계속";
+            toggleBtn.className = "sb-btn sb-btn-primary";
+            Core.audio.click();
+          } else {
+            if (remMs <= 0) remMs = totalMs;
             running = true;
-            endAt = performance.now() + remainingMs;
-            lastWholeSec = Math.ceil(remainingMs / 1000);
-            window.SB_Core.audio.playStart();
-            paint();
-            rafId = window.requestAnimationFrame(tick);
-            return;
+            endAt = performance.now() + remMs;
+            toggleBtn.textContent = "일시정지";
+            toggleBtn.className = "sb-btn sb-btn-danger";
+            Core.audio.start();
+            raf = requestAnimationFrame(tick);
           }
-          if (act === "reset" || act === "again") {
-            window.SB_Core.audio.playClick();
-            resetStandby();
-            paint();
-            return;
-          }
-          if (act === "exit") {
-            window.SB_Core.audio.playClick();
-            resetStandby();
-            onExitToSetting();
-          }
-        };
+        });
 
-        stage.addEventListener("click", onClick);
-        paint();
-        return function () {
-          stopLoop();
-          stage.removeEventListener("click", onClick);
-        };
+        resetBtn.addEventListener("click", function () {
+          Core.audio.click();
+          resetAll();
+        });
+
+        big.stage.appendChild(display);
+        big.foot.append(toggleBtn, resetBtn);
+        window.requestAnimationFrame(paintClock);
       }
     };
   }
 
-  /* 2. 스톱워치 */
+  /* ==========================================================================
+   * 2. 스톱워치 (1·2·3등 고정 · 도착 소수점 필수 · 4열 그리드 · 새 판 자동 초기화)
+   * ======================================================================== */
   function buildStopwatch() {
+    var st = readStore(KEYS.sw, { showDecimals: false, tenSecAlert: false, laps: [] });
+    if (!Array.isArray(st.laps)) st.laps = [];
+
     return {
       mountSetting: function (host, rerender) {
-        var laps = Array.isArray(cfg.sw.laps) ? cfg.sw.laps : [];
-        var lapsHtml = laps.length
-          ? '<div class="sbe-lap-list">' +
-            laps
-              .map(function (ms, idx) {
-                return (
-                  '<div class="sbe-lap-row">' +
-                  '  <span class="sbe-lap-rank">' + (idx + 1) + '등 도착</span>' +
-                  '  <span>' + formatElapsed(ms, cfg.sw.decimals) + '</span>' +
-                  '</div>'
-                );
-              })
-              .join("") +
-            '</div>'
-          : '<span style="color:#a6b2cc;font-weight:700;">큰화면에서 [기록] 버튼을 누르면 도착 순서대로 자동 저장됩니다.</span>';
+        host.innerHTML = "";
 
-        host.innerHTML =
-          '<div class="sb-setting-section">' +
-          '  <h3 class="sb-setting-section-title">표시 형식 및 알림</h3>' +
-          '  <div class="sbe-btn-group">' +
-          '    <button type="button" class="sb-btn sbe-mode-btn ' + (!cfg.sw.decimals ? "sb-btn--accent" : "") + '" data-sw-dec="0">분:초 (00:00)</button>' +
-          '    <button type="button" class="sb-btn sbe-mode-btn ' + (cfg.sw.decimals ? "sb-btn--accent" : "") + '" data-sw-dec="1">소수점 (00:00.00)</button>' +
-          '    <button type="button" class="sb-btn sbe-mode-btn ' + (cfg.sw.tenSecBeep ? "sb-btn--active" : "") + '" data-sw-beep>' +
-               (cfg.sw.tenSecBeep ? "🔔 10초마다 알림 켜짐" : "🔕 10초마다 알림 꺼짐") +
-          '    </button>' +
-          '  </div>' +
-          '</div>' +
-          '<div class="sb-setting-section">' +
-          '  <h3 class="sb-setting-section-title">저장된 도착 기록 (' + laps.length + '건)</h3>' +
-             lapsHtml +
-          (laps.length
-            ? '<div class="sbe-btn-group"><button type="button" class="sb-btn sb-btn--danger" data-sw-clear>기록 전체 비우기</button></div>'
-            : "") +
-          '</div>';
+        var c1 = mk("div", "sb-setting-card");
+        c1.appendChild(mk("h3", "sb-setting-card-title", "표시 형식 및 알림"));
+        var row1 = mk("div", "sbe-btn-group");
 
-        var onClick = function (ev) {
-          var decBtn = ev.target.closest("[data-sw-dec]");
-          if (decBtn) {
-            window.SB_Core.audio.playClick();
-            cfg.sw.decimals = decBtn.getAttribute("data-sw-dec") === "1";
-            writeStore(KEYS.sw, cfg.sw);
+        var bSec = mk("button", "sb-btn sbe-mode-btn" + (!st.showDecimals ? " is-active" : ""), "분:초 (00:00)");
+        bSec.type = "button";
+        bSec.addEventListener("click", function () {
+          Core.audio.click();
+          st.showDecimals = false;
+          writeStore(KEYS.sw, st);
+          rerender();
+        });
+
+        var bDec = mk("button", "sb-btn sbe-mode-btn" + (st.showDecimals ? " is-active" : ""), "소수점 (00:00.00)");
+        bDec.type = "button";
+        bDec.addEventListener("click", function () {
+          Core.audio.click();
+          st.showDecimals = true;
+          writeStore(KEYS.sw, st);
+          rerender();
+        });
+
+        var bTen = mk("button", "sb-btn sbe-mode-btn" + (st.tenSecAlert ? " is-active" : ""), st.tenSecAlert ? "🔔 10초마다 알림 켜짐" : "🔕 10초마다 알림 꺼짐");
+        bTen.type = "button";
+        bTen.addEventListener("click", function () {
+          Core.audio.click();
+          st.tenSecAlert = !st.tenSecAlert;
+          writeStore(KEYS.sw, st);
+          rerender();
+        });
+
+        row1.append(bSec, bDec, bTen);
+        c1.appendChild(row1);
+
+        // 카드 2: 저장된 도착 기록 (가로 4열 그리드 + 상단 우측 비우기 버튼 고정)
+        var c2 = mk("div", "sb-setting-card");
+        var head2 = mk("div", "sb-setting-card-head");
+        head2.appendChild(mk("h3", "sb-setting-card-title", "저장된 도착 기록 (" + st.laps.length + "건 · 소수점 정밀 기록)"));
+        if (st.laps.length > 0) {
+          var clearBtn = mk("button", "sb-btn sb-btn-danger", "기록 전체 비우기");
+          clearBtn.type = "button";
+          clearBtn.style.height = "38px";
+          clearBtn.style.padding = "0 14px";
+          clearBtn.style.fontSize = "14px";
+          clearBtn.addEventListener("click", function () {
+            Core.audio.click();
+            st.laps = [];
+            writeStore(KEYS.sw, st);
             rerender();
-            return;
-          }
-          if (ev.target.closest("[data-sw-beep]")) {
-            window.SB_Core.audio.playClick();
-            cfg.sw.tenSecBeep = !cfg.sw.tenSecBeep;
-            writeStore(KEYS.sw, cfg.sw);
-            rerender();
-            return;
-          }
-          if (ev.target.closest("[data-sw-clear]")) {
-            window.SB_Core.audio.playClick();
-            cfg.sw.laps = [];
-            writeStore(KEYS.sw, cfg.sw);
-            rerender();
-          }
-        };
-        host.addEventListener("click", onClick);
-        return function () { host.removeEventListener("click", onClick); };
+          });
+          head2.appendChild(clearBtn);
+        }
+        c2.appendChild(head2);
+
+        if (st.laps.length === 0) {
+          var empty = mk("div", "", "큰화면에서 '기록'을 누르면 도착 순위와 소수점 시간이 여기에 저장됩니다.");
+          empty.style.color = "#64748b";
+          empty.style.fontWeight = "800";
+          empty.style.padding = "22px 0";
+          c2.appendChild(empty);
+        } else {
+          var grid = mk("div", "sbe-lap-grid");
+          st.laps.forEach(function (ms, idx) {
+            var rank = idx + 1;
+            var rCls = "sbe-lap-row" + (rank === 1 ? " is-top1" : rank === 2 ? " is-top2" : rank === 3 ? " is-top3" : "");
+            var row = mk("div", rCls);
+            row.append(
+              mk("span", "sbe-lap-rank", rank + "등 도착"),
+              mk("span", "", formatElapsed(ms, true))
+            );
+            grid.appendChild(row);
+          });
+          c2.appendChild(grid);
+        }
+
+        host.append(c1, c2);
+        return null;
       },
 
-      mountBig: function (stage, onExitToSetting) {
+      mountBig: function (onExit) {
         var running = false;
         var elapsedMs = 0;
-        var startAt = 0;
-        var lastTenMark = 0;
-        var lastRenderBucket = -1;
-        var rafId = 0;
-        var exitGuard = createExitGuard();
+        var startedAt = 0;
+        var raf = null;
+        var lastTen = 0;
+        var sessionLaps = []; // 큰화면 새 측정 세션 독립 관리
 
-        function stopLoop() {
-          if (rafId) {
-            window.cancelAnimationFrame(rafId);
-            rafId = 0;
+        var display = mk("div", "sb-big-display", formatElapsed(0, st.showDecimals));
+        var lapStrip = mk("div", "sbe-big-lap-strip");
+
+        var toggleBtn = mk("button", "sb-btn sb-btn-primary", "시작");
+        toggleBtn.type = "button";
+        var lapBtn = mk("button", "sb-btn sb-btn-primary", "기록");
+        lapBtn.type = "button";
+        var decBtn = mk("button", "sb-btn" + (st.showDecimals ? " is-active" : ""), st.showDecimals ? "소수점 ON" : "소수점 OFF");
+        decBtn.type = "button";
+        var resetBtn = mk("button", "sb-btn", "리셋");
+        resetBtn.type = "button";
+
+        var big = Core.openBigScreen({
+          isRunning: function () { return running; },
+          onExit: onExit,
+          onCleanup: function () {
+            running = false;
+            if (raf) cancelAnimationFrame(raf);
           }
-          running = false;
+        });
+
+        function paintLaps() {
+          lapStrip.innerHTML = "";
+          if (!sessionLaps.length) return;
+          // 1·2·3등은 항상 고정 표시, 4등 이상이면 최신 1~2건 추가 표시
+          var indices = [];
+          for (var i = 0; i < Math.min(3, sessionLaps.length); i++) indices.push(i);
+          if (sessionLaps.length >= 4) indices.push(sessionLaps.length - 1);
+
+          indices.forEach(function (idx) {
+            var rank = idx + 1;
+            var cls = "sbe-big-lap-pill" + (rank === 1 ? " is-gold" : rank === 2 ? " is-silver" : rank === 3 ? " is-bronze" : "");
+            lapStrip.appendChild(mk("span", cls, rank + "등 " + formatElapsed(sessionLaps[idx], true)));
+          });
         }
 
-        function fit(force) {
-          var box = stage.querySelector("#sbeSwBox");
-          var el = stage.querySelector("#sbeSwVal");
-          if (box && el) {
-            window.SB_Core.fitTextInBox(el, box, { numericOnly: true, singleLine: true, minSize: 64, force: !!force });
-          }
-        }
-
-        function paint() {
-          var exitArmed = exitGuard.isArmed();
-          var laps = Array.isArray(cfg.sw.laps) ? cfg.sw.laps : [];
-          var recentLaps = laps.slice(-4);
-          var lapStrip = recentLaps.length
-            ? '<div class="sbe-big-lap-strip">' +
-              recentLaps
-                .map(function (ms, idx) {
-                  var rank = laps.length - recentLaps.length + idx + 1;
-                  return '<span class="sbe-big-lap-pill">' + rank + "등 " + formatElapsed(ms, cfg.sw.decimals) + "</span>";
-                })
-                .join("") +
-              '</div>'
-            : "";
-
-          stage.innerHTML =
-            '<div class="sb-big-shell">' +
-            '  <button type="button" class="sb-big-exit ' + (exitArmed ? "sb-btn--confirm" : "") + '" data-swb="top-exit">' +
-                 (exitArmed ? "한 번 더 누르면 나가기" : "나가기") +
-            '  </button>' +
-            '  <div class="sb-big-stage" id="sbeSwBox">' +
-            '    <span class="sb-big-display is-numeric" id="sbeSwVal">' + formatElapsed(elapsedMs, cfg.sw.decimals) + '</span>' +
-                 lapStrip +
-            '  </div>' +
-            '  <div class="sb-big-controls">' +
-            '    <button type="button" class="sb-btn ' + (running ? "sb-btn--danger" : "sb-btn--primary") + '" data-swb="toggle">' + (running ? "일시정지" : "시작") + '</button>' +
-            '    <button type="button" class="sb-btn sb-btn--accent" data-swb="lap">기록</button>' +
-            '    <button type="button" class="sb-btn" data-swb="reset">리셋</button>' +
-            '  </div>' +
-            '</div>';
-
-          window.requestAnimationFrame(function () { fit(true); });
+        function paintClock() {
+          display.textContent = formatElapsed(elapsedMs, st.showDecimals);
+          Core.fitTextInBox(display, big.stage, { min: 64, max: 400, singleLine: true, padX: 0.9, padY: 0.72 });
         }
 
         function tick() {
           if (!running) return;
-          elapsedMs = performance.now() - startAt;
-          var tenBucket = Math.floor(elapsedMs / 10000);
-          if (cfg.sw.tenSecBeep && tenBucket > lastTenMark) {
-            lastTenMark = tenBucket;
-            window.SB_Core.audio.playTick();
-          }
-          var bucket = cfg.sw.decimals ? Math.floor(elapsedMs / 30) : Math.floor(elapsedMs / 250);
-          if (bucket !== lastRenderBucket) {
-            lastRenderBucket = bucket;
-            var el = stage.querySelector("#sbeSwVal");
-            if (el) {
-              el.textContent = formatElapsed(elapsedMs, cfg.sw.decimals);
-              fit(false);
+          elapsedMs = performance.now() - startedAt;
+          if (st.tenSecAlert) {
+            var bucket = Math.floor(elapsedMs / 10000);
+            if (bucket > lastTen) {
+              lastTen = bucket;
+              Core.audio.tick();
             }
           }
-          rafId = window.requestAnimationFrame(tick);
+          paintClock();
+          raf = requestAnimationFrame(tick);
         }
 
-        var onClick = function (ev) {
-          var b = ev.target.closest("[data-swb]");
-          if (!b) return;
-          var act = b.getAttribute("data-swb");
-          if (act === "top-exit") {
-            if (running && !exitGuard.isArmed()) {
-              window.SB_Core.audio.playClick();
-              exitGuard.arm(function () { if (running) paint(); });
-              paint();
-              return;
-            }
-            window.SB_Core.audio.playClick();
-            stopLoop();
-            onExitToSetting();
-            return;
-          }
-          if (act === "toggle") {
-            if (running) {
-              elapsedMs = performance.now() - startAt;
-              stopLoop();
-              window.SB_Core.audio.playClick();
-              paint();
-              return;
+        toggleBtn.addEventListener("click", function () {
+          if (running) {
+            running = false;
+            if (raf) cancelAnimationFrame(raf);
+            raf = null;
+            toggleBtn.textContent = "계속";
+            toggleBtn.className = "sb-btn sb-btn-primary";
+            Core.audio.click();
+          } else {
+            // 0초에서 새 측정 시작 시 이전 판 기록 자동 초기화 (기록 뒤섞임 버그 차단)
+            if (elapsedMs === 0) {
+              sessionLaps = [];
+              st.laps = [];
+              writeStore(KEYS.sw, st);
+              paintLaps();
             }
             running = true;
-            startAt = performance.now() - elapsedMs;
-            lastTenMark = Math.floor(elapsedMs / 10000);
-            lastRenderBucket = -1;
-            window.SB_Core.audio.playStart();
-            paint();
-            rafId = window.requestAnimationFrame(tick);
-            return;
+            startedAt = performance.now() - elapsedMs;
+            toggleBtn.textContent = "일시정지";
+            toggleBtn.className = "sb-btn sb-btn-danger";
+            Core.audio.start();
+            raf = requestAnimationFrame(tick);
           }
-          if (act === "lap") {
-            var cur = running ? performance.now() - startAt : elapsedMs;
-            if (cur <= 0) return;
-            window.SB_Core.audio.playTick();
-            cfg.sw.laps.push(Math.floor(cur));
-            writeStore(KEYS.sw, cfg.sw);
-            paint();
-            return;
-          }
-          if (act === "reset") {
-            window.SB_Core.audio.playClick();
-            stopLoop();
-            elapsedMs = 0;
-            lastTenMark = 0;
-            exitGuard.reset();
-            cfg.sw.laps = [];
-            writeStore(KEYS.sw, cfg.sw);
-            paint();
-          }
-        };
+        });
 
-        stage.addEventListener("click", onClick);
-        paint();
-        return function () {
-          stopLoop();
-          stage.removeEventListener("click", onClick);
-        };
+        lapBtn.addEventListener("click", function () {
+          if (elapsedMs <= 0) return;
+          Core.audio.tick();
+          sessionLaps.push(Math.round(elapsedMs));
+          st.laps = sessionLaps.slice();
+          writeStore(KEYS.sw, st);
+          paintLaps();
+        });
+
+        decBtn.addEventListener("click", function () {
+          Core.audio.click();
+          st.showDecimals = !st.showDecimals;
+          writeStore(KEYS.sw, st);
+          decBtn.textContent = st.showDecimals ? "소수점 ON" : "소수점 OFF";
+          decBtn.classList.toggle("is-active", st.showDecimals);
+          paintClock();
+        });
+
+        resetBtn.addEventListener("click", function () {
+          Core.audio.click();
+          running = false;
+          if (raf) cancelAnimationFrame(raf);
+          raf = null;
+          elapsedMs = 0;
+          lastTen = 0;
+          sessionLaps = [];
+          st.laps = [];
+          writeStore(KEYS.sw, st);
+          toggleBtn.textContent = "시작";
+          toggleBtn.className = "sb-btn sb-btn-primary";
+          paintLaps();
+          paintClock();
+        });
+
+        big.stage.append(display, lapStrip);
+        big.foot.append(toggleBtn, lapBtn, decBtn, resetBtn);
+        window.requestAnimationFrame(paintClock);
       }
     };
   }
 
-  /* 3. 운동 주사위 */
+  /* ==========================================================================
+   * 3. 운동 주사위 (3D 입체 정육면체 바운스 굴림 · 팝업 없이 한 화면 결과 유지)
+   * ======================================================================== */
   function buildDice() {
+    var DEFAULT_MISSIONS = {
+      1: "버피 테스트 10회",
+      2: "버피 테스트 10회",
+      3: "팔굽혀펴기 10회",
+      4: "스쿼트 15회",
+      5: "앞차기 좌우 10회",
+      6: "돌려차기 좌우 10회",
+      7: "팔벌려뛰기 20회",
+      8: "런지 좌우 10회",
+      9: "제자리 전력달리기 15초",
+      10: "윗몸일으키기 15회",
+      11: "플랭크 30초",
+      12: "사범님과 하이파이브!"
+    };
+    var st = readStore(KEYS.dice, { count: 2, missions: Object.assign({}, DEFAULT_MISSIONS) });
+    if (!st.missions) st.missions = Object.assign({}, DEFAULT_MISSIONS);
+
     var PIP_MAP = {
-      1: [5],
-      2: [1, 9],
-      3: [1, 5, 9],
-      4: [1, 3, 7, 9],
-      5: [1, 3, 5, 7, 9],
-      6: [1, 3, 4, 6, 7, 9]
+      1: [4],
+      2: [0, 8],
+      3: [0, 4, 8],
+      4: [0, 2, 6, 8],
+      5: [0, 2, 4, 6, 8],
+      6: [0, 2, 3, 5, 6, 8]
     };
 
-    function renderDieFace(faceValue, isSecond) {
-      var cls = "sbe-die-box" + (isSecond ? " is-second" : "");
-      if (!faceValue) {
-        return '<div class="' + cls + '"><span class="sbe-die-qmark">?</span></div>';
-      }
-      var active = PIP_MAP[faceValue] || [5];
-      var cells = "";
-      for (var pos = 1; pos <= 9; pos++) {
-        if (active.indexOf(pos) >= 0) {
-          var aceCls = faceValue === 1 && pos === 5 ? " is-ace" : "";
-          cells += '<span class="sbe-die-pip' + aceCls + '"></span>';
-        } else {
-          cells += "<span></span>";
+    var FACE_ROT = {
+      1: { x: 0, y: 0 },
+      2: { x: 0, y: 90 },
+      3: { x: 90, y: 0 },
+      4: { x: -90, y: 0 },
+      5: { x: 0, y: -90 },
+      6: { x: 0, y: 180 }
+    };
+
+    function createCubeLane(isYellow) {
+      var lane = mk("div", "sbe-dice-lane" + (isYellow ? " is-yellow" : ""));
+      var shadow = mk("div", "sbe-dice-shadow");
+      var body = mk("div", "sbe-dice-body");
+      var cube = mk("div", "sbe-dice-cube");
+
+      for (var f = 1; f <= 6; f++) {
+        var face = mk("div", "sbe-dice-face sbe-dice-face-" + f);
+        var activePips = PIP_MAP[f];
+        for (var cell = 0; cell < 9; cell++) {
+          var slot = document.createElement("div");
+          if (activePips.indexOf(cell) !== -1) slot.className = "sbe-pip";
+          face.appendChild(slot);
         }
+        cube.appendChild(face);
       }
-      return '<div class="' + cls + '">' + cells + "</div>";
+
+      body.appendChild(cube);
+      lane.append(shadow, body);
+      return { lane: lane, body: body, cube: cube, shadow: shadow, curX: -18, curY: -24 };
     }
 
     return {
       mountSetting: function (host, rerender) {
-        var isTwo = cfg.dice.count === 2;
-        var minSum = isTwo ? 2 : 1;
-        var maxSum = isTwo ? 12 : 6;
-        var table = isTwo ? cfg.dice.double : cfg.dice.single;
+        host.innerHTML = "";
 
-        var itemsHtml = "";
-        for (var n = minSum; n <= maxSum; n++) {
-          itemsHtml +=
-            '<div class="sbe-dice-item">' +
-            '  <span class="sbe-dice-num">' + n + '</span>' +
-            '  <input type="text" class="sbe-input" data-dice-val="' + n + '" value="' + esc(table[n] || "") + '" placeholder="운동 내용">' +
-            '</div>';
+        var c1 = mk("div", "sb-setting-card");
+        c1.appendChild(mk("h3", "sb-setting-card-title", "주사위 개수"));
+        var row1 = mk("div", "sbe-btn-group");
+        var b1 = mk("button", "sb-btn sbe-mode-btn" + (st.count === 1 ? " is-active" : ""), "🎲 주사위 1개 (1~6)");
+        b1.type = "button";
+        b1.addEventListener("click", function () {
+          Core.audio.click();
+          st.count = 1;
+          writeStore(KEYS.dice, st);
+          rerender();
+        });
+        var b2 = mk("button", "sb-btn sbe-mode-btn" + (st.count === 2 ? " is-active" : ""), "🎲🎲 주사위 2개 (2~12)");
+        b2.type = "button";
+        b2.addEventListener("click", function () {
+          Core.audio.click();
+          st.count = 2;
+          writeStore(KEYS.dice, st);
+          rerender();
+        });
+        row1.append(b1, b2);
+        c1.appendChild(row1);
+
+        var c2 = mk("div", "sb-setting-card");
+        var head2 = mk("div", "sb-setting-card-head");
+        head2.appendChild(mk("h3", "sb-setting-card-title", "눈 합계별 운동 항목"));
+        var rstBtn = mk("button", "sb-btn sb-btn-ghost", "기본 운동 목록으로 초기화");
+        rstBtn.type = "button";
+        rstBtn.style.height = "36px";
+        rstBtn.style.fontSize = "14px";
+        rstBtn.addEventListener("click", function () {
+          Core.audio.click();
+          st.missions = Object.assign({}, DEFAULT_MISSIONS);
+          writeStore(KEYS.dice, st);
+          rerender();
+        });
+        head2.appendChild(rstBtn);
+        c2.appendChild(head2);
+
+        var grid = mk("div", "sbe-dice-grid");
+        var minN = st.count === 1 ? 1 : 2;
+        var maxN = st.count === 1 ? 6 : 12;
+        for (var n = minN; n <= maxN; n++) {
+          (function (num) {
+            var item = mk("div", "sbe-dice-item");
+            item.appendChild(mk("span", "sbe-dice-num-badge", String(num)));
+            var inp = mk("input", "sbe-input");
+            inp.type = "text";
+            inp.value = st.missions[num] || DEFAULT_MISSIONS[num] || "";
+            inp.addEventListener("input", function () {
+              st.missions[num] = inp.value;
+              writeStore(KEYS.dice, st);
+            });
+            item.appendChild(inp);
+            grid.appendChild(item);
+          })(n);
         }
+        c2.appendChild(grid);
 
-        host.innerHTML =
-          '<div class="sb-setting-section">' +
-          '  <h3 class="sb-setting-section-title">주사위 개수</h3>' +
-          '  <div class="sbe-btn-group">' +
-          '    <button type="button" class="sb-btn sbe-mode-btn ' + (!isTwo ? "sb-btn--accent" : "") + '" data-dice-cnt="1">🎲 주사위 1개 (1~6)</button>' +
-          '    <button type="button" class="sb-btn sbe-mode-btn ' + (isTwo ? "sb-btn--accent" : "") + '" data-dice-cnt="2">🎲🎲 주사위 2개 (2~12)</button>' +
-          '  </div>' +
-          '</div>' +
-          '<div class="sb-setting-section">' +
-          '  <h3 class="sb-setting-section-title">눈 합계별 운동 항목</h3>' +
-          '  <div class="sbe-dice-grid">' + itemsHtml + '</div>' +
-          '  <div class="sbe-btn-group">' +
-          '    <button type="button" class="sb-btn sb-btn--sm" data-dice-reset-def>기본 운동 목록으로 초기화</button>' +
-          '  </div>' +
-          '</div>';
-
-        var onClick = function (ev) {
-          var cntBtn = ev.target.closest("[data-dice-cnt]");
-          if (cntBtn) {
-            window.SB_Core.audio.playClick();
-            cfg.dice.count = Number(cntBtn.getAttribute("data-dice-cnt")) === 2 ? 2 : 1;
-            writeStore(KEYS.dice, cfg.dice);
-            rerender();
-            return;
-          }
-          if (ev.target.closest("[data-dice-reset-def]")) {
-            window.SB_Core.audio.playClick();
-            if (cfg.dice.count === 2) {
-              cfg.dice.double = Object.assign({}, DEFAULT_DICE_DOUBLE);
-            } else {
-              cfg.dice.single = Object.assign({}, DEFAULT_DICE_SINGLE);
-            }
-            writeStore(KEYS.dice, cfg.dice);
-            rerender();
-          }
-        };
-
-        var onInput = function (ev) {
-          var inp = ev.target.closest("[data-dice-val]");
-          if (!inp) return;
-          var key = Number(inp.getAttribute("data-dice-val"));
-          if (cfg.dice.count === 2) cfg.dice.double[key] = inp.value;
-          else cfg.dice.single[key] = inp.value;
-          writeStore(KEYS.dice, cfg.dice);
-        };
-
-        host.addEventListener("click", onClick);
-        host.addEventListener("input", onInput);
-        return function () {
-          host.removeEventListener("click", onClick);
-          host.removeEventListener("input", onInput);
-        };
+        host.append(c1, c2);
+        return null;
       },
 
-      mountBig: function (stage, onExitToSetting) {
+      mountBig: function (onExit) {
         var rolling = false;
-        var die1 = 0;
-        var die2 = 0;
-        var finished = false;
-        var rollTimer = 0;
-        var popupTimer = 0;
+        var rafs = [];
 
-        function clearTimers() {
-          if (rollTimer) { window.clearInterval(rollTimer); rollTimer = 0; }
-          if (popupTimer) { window.clearTimeout(popupTimer); popupTimer = 0; }
+        var arena = mk("div", "sbe-dice-arena");
+        var stage3d = mk("div", "sbe-dice-stage3d");
+        var lanes = [];
+        for (var i = 0; i < st.count; i++) {
+          var ln = createCubeLane(i === 1);
+          lanes.push(ln);
+          stage3d.appendChild(ln.lane);
         }
 
-        function resetStandby() {
-          clearTimers();
-          rolling = false;
-          die1 = 0;
-          die2 = 0;
-          finished = false;
-        }
+        var resultBar = mk("div", "sbe-dice-result-bar");
+        var eqEl = mk("div", "sbe-dice-eq", st.count === 2 ? "주사위 2개 준비 완료" : "주사위 1개 준비 완료");
+        var missionEl = mk("div", "sbe-dice-mission", "아래 '굴리기' 버튼을 눌러 주세요!");
+        resultBar.append(eqEl, missionEl);
+        arena.append(stage3d, resultBar);
 
-        function fitResult() {
-          if (!finished) return;
-          var rBox = stage.querySelector("#sbeDiceResBox");
-          var rTxt = stage.querySelector("#sbeDiceResTxt");
-          if (rBox && rTxt) {
-            window.SB_Core.fitTextInBox(rTxt, rBox, { numericOnly: false, singleLine: false, minSize: 48, force: true });
+        var rollBtn = mk("button", "sb-btn sb-btn-primary", "🎲 굴리기");
+        rollBtn.type = "button";
+        rollBtn.style.minWidth = "168px";
+
+        var big = Core.openBigScreen({
+          isRunning: function () { return rolling; },
+          onExit: onExit,
+          onCleanup: function () {
+            rolling = false;
+            rafs.forEach(function (id) { cancelAnimationFrame(id); });
+            rafs = [];
           }
-        }
+        });
 
-        function paint() {
-          var isTwo = cfg.dice.count === 2;
-          var sum = isTwo ? die1 + die2 : die1;
-          var table = isTwo ? cfg.dice.double : cfg.dice.single;
-          var moveText = (table[sum] || (sum + "번 운동")).trim();
-          var formulaText = isTwo ? (die1 + " + " + die2 + " = " + sum) : ("주사위 눈 " + die1);
+        function animateDie(laneObj, targetVal, delayMs, durationMs, dirSign, onDone) {
+          var startT = performance.now() + delayMs;
+          var startX = laneObj.curX;
+          var startY = laneObj.curY;
+          var base = FACE_ROT[targetVal];
+          var endX = base.x + (dirSign > 0 ? 720 : -720) + 12;
+          var endY = base.y + (dirSign > 0 ? 1080 : -1080) - 14;
+          var bounced1 = false;
+          var bounced2 = false;
 
-          var resHtml = finished
-            ? '<div class="sb-result-overlay" role="dialog" aria-modal="true">' +
-              '  <div class="sb-result-body">' +
-              '    <div class="sbe-result-sub-formula">' + esc(formulaText) + '</div>' +
-              '    <div class="sb-result-title-box" id="sbeDiceResBox">' +
-              '      <span class="sb-result-title-text" id="sbeDiceResTxt">' + esc(moveText) + '</span>' +
-              '    </div>' +
-              '  </div>' +
-              '  <div class="sb-result-actions">' +
-              '    <button type="button" class="sb-btn sb-btn--primary" data-db="again">다시</button>' +
-              '    <button type="button" class="sb-btn" data-db="exit">나가기</button>' +
-              '  </div>' +
-              '</div>'
-            : "";
+          function step(now) {
+            if (!rolling) return;
+            var elapsed = now - startT;
+            if (elapsed < 0) {
+              rafs.push(requestAnimationFrame(step));
+              return;
+            }
+            var t = Math.min(1, elapsed / durationMs);
+            var ease = 1 - Math.pow(1 - t, 3.2);
+            var rx = startX + (endX - startX) * ease;
+            var ry = startY + (endY - startY) * ease;
 
-          stage.innerHTML =
-            '<div class="sb-big-shell">' +
-            '  <button type="button" class="sb-big-exit" data-db="top-exit">나가기</button>' +
-            '  <div class="sb-big-stage">' +
-            '    <div class="sbe-dice-stage">' +
-                   renderDieFace(die1, false) +
-                   (isTwo ? renderDieFace(die2, true) : "") +
-            '    </div>' +
-            '  </div>' +
-            '  <div class="sb-big-controls">' +
-            '    <button type="button" class="sb-btn sb-btn--primary" data-db="roll" ' + (rolling ? "disabled" : "") + '>' +
-                 (rolling ? "굴리는 중..." : "굴리기") +
-            '    </button>' +
-            '  </div>' +
-               resHtml +
-            '</div>';
+            // 3단 탄성 포물선 바운스
+            var bounceY = 0;
+            if (t < 0.5) {
+              var p1 = t / 0.5;
+              bounceY = Math.sin(p1 * Math.PI) * 145;
+            } else if (t < 0.78) {
+              if (!bounced1) { bounced1 = true; Core.audio.diceBounce(0.45); }
+              var p2 = (t - 0.5) / 0.28;
+              bounceY = Math.sin(p2 * Math.PI) * 58;
+            } else if (t < 0.94) {
+              if (!bounced2) { bounced2 = true; Core.audio.diceBounce(0.25); }
+              var p3 = (t - 0.78) / 0.16;
+              bounceY = Math.sin(p3 * Math.PI) * 18;
+            } else {
+              var settle = (t - 0.94) / 0.06;
+              rx = endX - 12 * settle;
+              ry = endY + 14 * settle;
+            }
 
-          if (rolling) {
-            stage.querySelectorAll(".sbe-die-box").forEach(function (el) {
-              el.classList.add("is-rolling");
-            });
+            var driftX = Math.sin(t * Math.PI * 2) * (1 - t) * 26 * dirSign;
+            laneObj.body.style.transform = "translate3d(" + driftX.toFixed(1) + "px, " + (-bounceY).toFixed(1) + "px, 0)";
+            laneObj.cube.style.transform = "rotateX(" + rx.toFixed(1) + "deg) rotateY(" + ry.toFixed(1) + "deg)";
+            var sc = Math.max(0.45, 1 - bounceY / 260);
+            laneObj.shadow.style.transform = "scale(" + sc.toFixed(2) + ")";
+
+            if (t < 1) {
+              rafs.push(requestAnimationFrame(step));
+            } else {
+              laneObj.curX = base.x;
+              laneObj.curY = base.y;
+              laneObj.body.style.transform = "translate3d(0, 0, 0)";
+              laneObj.cube.style.transform = "rotateX(" + base.x + "deg) rotateY(" + base.y + "deg)";
+              laneObj.shadow.style.transform = "scale(1)";
+              onDone();
+            }
           }
-          window.requestAnimationFrame(fitResult);
+          rafs.push(requestAnimationFrame(step));
         }
 
-        function startRoll() {
+        function doRoll() {
           if (rolling) return;
-          clearTimers();
           rolling = true;
-          finished = false;
-          window.SB_Core.audio.playDiceRoll();
+          rollBtn.disabled = true;
+          eqEl.textContent = "굴리는 중...";
+          missionEl.textContent = "어떤 운동이 나올까요?";
+          Core.audio.diceBounce(0.5);
 
-          var ticks = 0;
-          die1 = randomInt(1, 6);
-          die2 = randomInt(1, 6);
-          paint();
-
-          rollTimer = window.setInterval(function () {
-            ticks++;
-            die1 = randomInt(1, 6);
-            die2 = randomInt(1, 6);
-            var wrap = stage.querySelector(".sbe-dice-stage");
-            if (wrap) {
-              wrap.innerHTML =
-                renderDieFace(die1, false) +
-                (cfg.dice.count === 2 ? renderDieFace(die2, true) : "");
-              wrap.querySelectorAll(".sbe-die-box").forEach(function (el) {
-                el.classList.add("is-rolling");
-              });
-            }
-            if (ticks >= 10) {
-              window.clearInterval(rollTimer);
-              rollTimer = 0;
-              rolling = false;
-              paint();
-              popupTimer = window.setTimeout(function () {
-                finished = true;
-                window.SB_Core.audio.playFinish();
-                var sum = cfg.dice.count === 2 ? die1 + die2 : die1;
-                var table = cfg.dice.count === 2 ? cfg.dice.double : cfg.dice.single;
-                window.SB_Core.audio.speakDynamic(table[sum] || "");
-                paint();
-              }, 380);
-            }
-          }, 75);
+          var results = [];
+          var finished = 0;
+          lanes.forEach(function (ln, idx) {
+            var val = randInt(1, 6);
+            results.push(val);
+            animateDie(ln, val, idx * 90, 1650 + idx * 140, idx === 0 ? 1 : -1, function () {
+              finished++;
+              if (finished === lanes.length) {
+                rolling = false;
+                rollBtn.disabled = false;
+                var sum = results.reduce(function (a, b) { return a + b; }, 0);
+                var mission = (st.missions[sum] || DEFAULT_MISSIONS[sum] || "운동 미션!").trim();
+                eqEl.textContent = results.length === 2 ? (results[0] + " + " + results[1] + " = " + sum) : ("나온 눈: " + sum);
+                missionEl.textContent = mission;
+                Core.audio.fanfare();
+              }
+            });
+          });
         }
 
-        var onClick = function (ev) {
-          var b = ev.target.closest("[data-db]");
-          if (!b) return;
-          var act = b.getAttribute("data-db");
-          if (act === "roll") {
-            startRoll();
-            return;
-          }
-          if (act === "again") {
-            window.SB_Core.audio.playClick();
-            resetStandby();
-            paint();
-            return;
-          }
-          if (act === "top-exit" || act === "exit") {
-            window.SB_Core.audio.playClick();
-            resetStandby();
-            onExitToSetting();
-          }
-        };
-
-        stage.addEventListener("click", onClick);
-        paint();
-        return function () {
-          clearTimers();
-          stage.removeEventListener("click", onClick);
-        };
+        rollBtn.addEventListener("click", doRoll);
+        big.stage.appendChild(arena);
+        big.foot.appendChild(rollBtn);
       }
     };
   }
 
-  /* 4. 추첨·조 편성 */
+  /* ==========================================================================
+   * 4. 추첨·조 편성 (넓은 명단 · 팀 카드 학생 이름 자동 대형 확대)
+   * ======================================================================== */
   function buildDraw() {
-    var TEAM_COLORS = ["#38bdf8", "#fb7185", "#facc15", "#4ade80", "#c084fc", "#fb923c"];
+    var SAMPLE_12 = ["김민준", "이서연", "박도윤", "최지우", "정하준", "강서윤", "조예준", "윤하은", "장시우", "임지아", "한유준", "오채원"];
+    var st = readStore(KEYS.draw, {
+      mode: "single",
+      teamCount: 2,
+      excludePicked: false,
+      rosterText: SAMPLE_12.slice(0, 8).join("\n")
+    });
 
-    function parseNames(text) {
-      return String(text || "")
-        .split(/[\r\n,]+/)
+    function parseRoster(txt) {
+      return String(txt || "")
+        .split(/[\n,]+/)
         .map(function (s) { return s.trim(); })
         .filter(Boolean);
     }
 
+    var TEAM_COLORS = ["#38bdf8", "#fb7185", "#facc15", "#34d399", "#a78bfa", "#fb923c"];
+
     return {
       mountSetting: function (host, rerender) {
-        var names = parseNames(cfg.draw.rosterText);
-        var isTeam = cfg.draw.mode === "team";
+        host.innerHTML = "";
+        var names = parseRoster(st.rosterText);
 
-        var teamCountHtml = [2, 3, 4, 5, 6]
-          .map(function (n) {
-            var active = cfg.draw.teamCount === n ? "sb-btn--active" : "";
-            return '<button type="button" class="sb-btn sbe-chip-btn ' + active + '" data-dr-tcnt="' + n + '">' + n + "팀</button>";
-          })
-          .join("");
+        var c1 = mk("div", "sb-setting-card");
+        c1.appendChild(mk("h3", "sb-setting-card-title", "추첨 방식"));
+        var r1 = mk("div", "sbe-btn-group");
 
-        host.innerHTML =
-          '<div class="sb-setting-section">' +
-          '  <h3 class="sb-setting-section-title">추첨 방식</h3>' +
-          '  <div class="sbe-btn-group">' +
-          '    <button type="button" class="sb-btn sbe-mode-btn ' + (!isTeam ? "sb-btn--accent" : "") + '" data-dr-mode="one">🎯 한 명 뽑기</button>' +
-          '    <button type="button" class="sb-btn sbe-mode-btn ' + (isTeam ? "sb-btn--accent" : "") + '" data-dr-mode="team">👥 팀 나누기</button>' +
-          (isTeam
-            ? ""
-            : '<button type="button" class="sb-btn sbe-mode-btn ' + (cfg.draw.removePicked ? "sb-btn--active" : "") + '" data-dr-rem>' +
-              (cfg.draw.removePicked ? "✔ 뽑힌 사람 제외 켜짐" : "뽑힌 사람 제외 꺼짐") +
-              "</button>") +
-          '  </div>' +
-          (isTeam ? '<div class="sbe-btn-group">' + teamCountHtml + "</div>" : "") +
-          '</div>' +
-          '<div class="sb-setting-section">' +
-          '  <h3 class="sb-setting-section-title">참가자 명단 (현재 ' + names.length + '명 · 줄바꿈 또는 쉼표 구분)</h3>' +
-          '  <textarea class="sbe-textarea sbe-roster-textarea" id="sbeDrawRoster" placeholder="이름을 입력하세요">' + esc(cfg.draw.rosterText) + '</textarea>' +
-          '  <div class="sbe-btn-group">' +
-          '    <button type="button" class="sb-btn sb-btn--accent" data-dr-load-sheet>📋 출석부 명단 불러오기</button>' +
-          '    <button type="button" class="sb-btn sb-btn--sm" data-dr-sample>샘플 12명 채우기</button>' +
-          '  </div>' +
-          '</div>';
+        var bSingle = mk("button", "sb-btn sbe-mode-btn" + (st.mode === "single" ? " is-active" : ""), "🎯 한 명 뽑기");
+        bSingle.type = "button";
+        bSingle.addEventListener("click", function () {
+          Core.audio.click();
+          st.mode = "single";
+          writeStore(KEYS.draw, st);
+          rerender();
+        });
 
-        var onClick = function (ev) {
-          var modeBtn = ev.target.closest("[data-dr-mode]");
-          if (modeBtn) {
-            window.SB_Core.audio.playClick();
-            cfg.draw.mode = modeBtn.getAttribute("data-dr-mode") === "team" ? "team" : "one";
-            writeStore(KEYS.draw, cfg.draw);
+        var bTeam = mk("button", "sb-btn sbe-mode-btn" + (st.mode === "team" ? " is-active" : ""), "👥 팀 나누기");
+        bTeam.type = "button";
+        bTeam.addEventListener("click", function () {
+          Core.audio.click();
+          st.mode = "team";
+          writeStore(KEYS.draw, st);
+          rerender();
+        });
+
+        r1.append(bSingle, bTeam);
+
+        if (st.mode === "single") {
+          var bEx = mk("button", "sb-btn sbe-mode-btn" + (st.excludePicked ? " is-active" : ""), st.excludePicked ? "뽑힌 사람 제외 켜짐" : "뽑힌 사람 제외 꺼짐");
+          bEx.type = "button";
+          bEx.addEventListener("click", function () {
+            Core.audio.click();
+            st.excludePicked = !st.excludePicked;
+            writeStore(KEYS.draw, st);
             rerender();
-            return;
-          }
-          if (ev.target.closest("[data-dr-rem]")) {
-            window.SB_Core.audio.playClick();
-            cfg.draw.removePicked = !cfg.draw.removePicked;
-            writeStore(KEYS.draw, cfg.draw);
-            rerender();
-            return;
-          }
-          var tcnt = ev.target.closest("[data-dr-tcnt]");
-          if (tcnt) {
-            window.SB_Core.audio.playClick();
-            cfg.draw.teamCount = Number(tcnt.getAttribute("data-dr-tcnt")) || 2;
-            writeStore(KEYS.draw, cfg.draw);
-            rerender();
-            return;
-          }
-          if (ev.target.closest("[data-dr-sample]")) {
-            window.SB_Core.audio.playClick();
-            cfg.draw.rosterText = "김민준\n이서연\n박도윤\n최지우\n정하준\n강서윤\n조예준\n윤하은\n장시우\n임지아\n한주원\n오수아";
-            writeStore(KEYS.draw, cfg.draw);
-            rerender();
-            return;
-          }
-          if (ev.target.closest("[data-dr-load-sheet]")) {
-            window.SB_Core.audio.playClick();
-            var token = "";
-            try { token = window.sessionStorage.getItem("dojo-spec-session") || ""; } catch (_e) {}
-            if (!token) {
-              window.SB_Core.showToast("출석 기록에서 코치 PIN 로그인 후 불러올 수 있습니다.");
-              return;
-            }
-            window.fetch("/api/spec/roster", { headers: { "x-spec-session": token } })
-              .then(function (r) { return r.json(); })
-              .then(function (data) {
-                var list = Array.isArray(data.names) ? data.names : [];
-                if (!list.length) {
-                  window.SB_Core.showToast("불러올 출석부 명단이 없습니다.");
-                  return;
-                }
-                cfg.draw.rosterText = list.join("\n");
-                writeStore(KEYS.draw, cfg.draw);
-                window.SB_Core.showToast(list.length + "명 명단을 불러왔습니다.");
+          });
+          r1.appendChild(bEx);
+        } else {
+          [2, 3, 4, 5, 6].forEach(function (cnt) {
+            var bt = mk("button", "sb-btn sbe-chip-btn" + (st.teamCount === cnt ? " is-active" : ""), cnt + "팀");
+            bt.type = "button";
+            bt.style.minWidth = "76px";
+            bt.addEventListener("click", function () {
+              Core.audio.click();
+              st.teamCount = cnt;
+              writeStore(KEYS.draw, st);
+              rerender();
+            });
+            r1.appendChild(bt);
+          });
+        }
+        c1.appendChild(r1);
+
+        // 카드 2: 전체 가로 폭 참가자 명단
+        var c2 = mk("div", "sb-setting-card");
+        var head2 = mk("div", "sb-setting-card-head");
+        var countTitle = mk("h3", "sb-setting-card-title", "참가자 명단 (현재 " + names.length + "명 · 줄바꿈 또는 쉼표 구분)");
+        var btnGroup2 = mk("div", "");
+        btnGroup2.style.display = "flex";
+        btnGroup2.style.gap = "8px";
+
+        var loadRosterBtn = mk("button", "sb-btn sb-btn-primary", "📋 출석부 명단 불러오기");
+        loadRosterBtn.type = "button";
+        loadRosterBtn.style.height = "38px";
+        loadRosterBtn.style.fontSize = "14px";
+        loadRosterBtn.addEventListener("click", function () {
+          Core.audio.click();
+          var token = "";
+          try { token = sessionStorage.getItem("dojo-spec-session") || ""; } catch (_e) {}
+          var headers = token ? { "X-Spec-Session": token } : {};
+          fetch("/api/spec/roster", { headers: headers })
+            .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+            .then(function (data) {
+              var list = Array.isArray(data.names) ? data.names : (Array.isArray(data.roster) ? data.roster : []);
+              if (list.length) {
+                st.rosterText = list.map(function (n) { return String(n).replace(/\([^)]*\)/g, "").trim(); }).filter(Boolean).join(", ");
+                writeStore(KEYS.draw, st);
+                Core.toast("출석부 명단 " + list.length + "명을 불러왔습니다.");
                 rerender();
-              })
-              .catch(function () {
-                window.SB_Core.showToast("출석부 명단을 불러오지 못했습니다.");
-              });
-          }
-        };
-
-        var ta = host.querySelector("#sbeDrawRoster");
-        var onInput = function () {
-          cfg.draw.rosterText = ta.value;
-          writeStore(KEYS.draw, cfg.draw);
-        };
-
-        host.addEventListener("click", onClick);
-        if (ta) ta.addEventListener("input", onInput);
-        return function () {
-          host.removeEventListener("click", onClick);
-          if (ta) ta.removeEventListener("input", onInput);
-        };
-      },
-
-      mountBig: function (stage, onExitToSetting) {
-        var allNames = parseNames(cfg.draw.rosterText);
-        if (!allNames.length) allNames = ["1번", "2번", "3번", "4번"];
-        var pool = allNames.slice();
-        var finished = false;
-        var winner = "";
-        var teams = [];
-
-        function resetStandby() {
-          finished = false;
-          winner = "";
-          teams = [];
-        }
-
-        function fit() {
-          var box = stage.querySelector("#sbeDrawBox");
-          var el = stage.querySelector("#sbeDrawStandby");
-          if (box && el) {
-            window.SB_Core.fitTextInBox(el, box, { numericOnly: true, singleLine: true, minSize: 72, force: true });
-          }
-          if (finished && cfg.draw.mode === "one") {
-            var rBox = stage.querySelector("#sbeDrawResBox");
-            var rTxt = stage.querySelector("#sbeDrawResTxt");
-            if (rBox && rTxt) {
-              window.SB_Core.fitTextInBox(rTxt, rBox, { numericOnly: false, singleLine: false, minSize: 56, force: true });
-            }
-          }
-        }
-
-        function paint() {
-          var isTeam = cfg.draw.mode === "team";
-          var resHtml = "";
-
-          if (finished && !isTeam) {
-            resHtml =
-              '<div class="sb-result-overlay" role="dialog" aria-modal="true">' +
-              '  <div class="sb-result-body">' +
-              '    <div class="sb-result-title-box" id="sbeDrawResBox">' +
-              '      <span class="sb-result-title-text" id="sbeDrawResTxt">' + esc(winner) + '</span>' +
-              '    </div>' +
-              '  </div>' +
-              '  <div class="sb-result-actions">' +
-              '    <button type="button" class="sb-btn sb-btn--primary" data-drb="again">다시</button>' +
-              '    <button type="button" class="sb-btn" data-drb="exit">나가기</button>' +
-              '  </div>' +
-              '</div>';
-          } else if (finished && isTeam) {
-            var gridCls = "sbe-teams-result-grid sbe-teams-result-grid--" + teams.length;
-            var cards = teams
-              .map(function (members, idx) {
-                var color = TEAM_COLORS[idx % TEAM_COLORS.length];
-                var chips = members
-                  .map(function (m) {
-                    return '<span class="sbe-team-member-chip">' + esc(m) + "</span>";
-                  })
-                  .join("");
-                return (
-                  '<div class="sbe-team-card" style="--team-color:' + color + '">' +
-                  '  <div class="sbe-team-head">' + (idx + 1) + "팀 (" + members.length + "명)</div>" +
-                  '  <div class="sbe-team-members">' + chips + "</div>" +
-                  '</div>'
-                );
-              })
-              .join("");
-
-            resHtml =
-              '<div class="sb-result-overlay" role="dialog" aria-modal="true">' +
-              '  <div class="sb-result-body">' +
-              '    <div class="' + gridCls + '">' + cards + '</div>' +
-              '  </div>' +
-              '  <div class="sb-result-actions">' +
-              '    <button type="button" class="sb-btn sb-btn--primary" data-drb="again">다시</button>' +
-              '    <button type="button" class="sb-btn" data-drb="exit">나가기</button>' +
-              '  </div>' +
-              '</div>';
-          }
-
-          var standbyText = isTeam ? (cfg.draw.teamCount + "팀 편성") : "?";
-          var mainBtnText = isTeam ? "조 편성" : "뽑기";
-          var showPoolReset = !isTeam && cfg.draw.removePicked && pool.length < allNames.length;
-
-          stage.innerHTML =
-            '<div class="sb-big-shell">' +
-            '  <button type="button" class="sb-big-exit" data-drb="top-exit">나가기</button>' +
-            '  <div class="sb-big-stage" id="sbeDrawBox">' +
-            '    <span class="sb-big-display ' + (isTeam ? "" : "is-numeric") + '" id="sbeDrawStandby">' + esc(standbyText) + '</span>' +
-            '  </div>' +
-            '  <div class="sb-big-controls">' +
-            '    <button type="button" class="sb-btn sb-btn--primary" data-drb="run">' + mainBtnText + '</button>' +
-            (showPoolReset ? '<button type="button" class="sb-btn" data-drb="reset-pool">명단 복원 (' + pool.length + "/" + allNames.length + ")</button>" : "") +
-            '  </div>' +
-               resHtml +
-            '</div>';
-
-          window.requestAnimationFrame(fit);
-        }
-
-        var onClick = function (ev) {
-          var b = ev.target.closest("[data-drb]");
-          if (!b) return;
-          var act = b.getAttribute("data-drb");
-          if (act === "run") {
-            if (cfg.draw.mode === "team") {
-              var shuffled = shuffleArray(allNames);
-              var tCount = Math.max(2, Math.min(6, cfg.draw.teamCount || 2));
-              teams = [];
-              for (var i = 0; i < tCount; i++) teams.push([]);
-              for (var j = 0; j < shuffled.length; j++) {
-                teams[j % tCount].push(shuffled[j]);
+              } else {
+                Core.toast("불러올 출석부 명단이 없습니다.");
               }
-              finished = true;
-              window.SB_Core.audio.playFinish();
-              paint();
-              return;
-            }
-            if (!pool.length) pool = allNames.slice();
-            var idx = randomInt(0, pool.length - 1);
-            winner = pool[idx];
-            if (cfg.draw.removePicked) {
-              pool.splice(idx, 1);
-            }
-            finished = true;
-            window.SB_Core.audio.playFinish();
-            window.SB_Core.audio.speakDynamic(winner);
-            paint();
-            return;
-          }
-          if (act === "reset-pool") {
-            window.SB_Core.audio.playClick();
-            pool = allNames.slice();
-            paint();
-            return;
-          }
-          if (act === "again") {
-            window.SB_Core.audio.playClick();
-            resetStandby();
-            paint();
-            return;
-          }
-          if (act === "top-exit" || act === "exit") {
-            window.SB_Core.audio.playClick();
-            resetStandby();
-            onExitToSetting();
-          }
-        };
+            })
+            .catch(function () {
+              Core.toast("출석부 연동은 코치 로그인 후 사용 가능합니다.");
+            });
+        });
 
-        stage.addEventListener("click", onClick);
-        paint();
-        return function () { stage.removeEventListener("click", onClick); };
+        var sampleBtn = mk("button", "sb-btn sb-btn-ghost", "샘플 12명 채우기");
+        sampleBtn.type = "button";
+        sampleBtn.style.height = "38px";
+        sampleBtn.style.fontSize = "14px";
+        sampleBtn.addEventListener("click", function () {
+          Core.audio.click();
+          st.rosterText = SAMPLE_12.join(", ");
+          writeStore(KEYS.draw, st);
+          rerender();
+        });
+
+        btnGroup2.append(loadRosterBtn, sampleBtn);
+        head2.append(countTitle, btnGroup2);
+
+        var ta = mk("textarea", "sbe-textarea sbe-roster-area");
+        ta.value = st.rosterText;
+        ta.placeholder = "학생 이름을 쉼표(,) 또는 줄바꿈으로 입력하세요.";
+        ta.addEventListener("input", function () {
+          st.rosterText = ta.value;
+          writeStore(KEYS.draw, st);
+          countTitle.textContent = "참가자 명단 (현재 " + parseRoster(st.rosterText).length + "명 · 줄바꿈 또는 쉼표 구분)";
+        });
+
+        var chips = mk("div", "sbe-roster-chips");
+        names.slice(0, 24).forEach(function (nm) {
+          chips.appendChild(mk("span", "sbe-roster-chip", nm));
+        });
+
+        c2.append(head2, ta, chips);
+        host.append(c1, c2);
+        return null;
+      },
+
+      mountBig: function (onExit) {
+        var pool = parseRoster(st.rosterText);
+        if (!pool.length) pool = SAMPLE_12.slice(0, 8);
+        var remaining = pool.slice();
+        var spinning = false;
+        var spinTimer = null;
+
+        var display = mk("div", "sb-big-display", st.mode === "single" ? "?" : (st.teamCount + "팀 편성"));
+        var actionBtn = mk("button", "sb-btn sb-btn-primary", st.mode === "single" ? "뽑기" : "조 편성");
+        actionBtn.type = "button";
+        actionBtn.style.minWidth = "140px";
+
+        var big = Core.openBigScreen({
+          isRunning: function () { return spinning; },
+          onExit: onExit,
+          onCleanup: function () {
+            spinning = false;
+            window.clearTimeout(spinTimer);
+          }
+        });
+
+        function resetIdle() {
+          spinning = false;
+          window.clearTimeout(spinTimer);
+          display.textContent = st.mode === "single" ? "?" : (st.teamCount + "팀 편성");
+          Core.fitTextInBox(display, big.stage, { min: 64, max: 360, singleLine: true, padX: 0.86, padY: 0.82 });
+        }
+
+        function doSingleDraw() {
+          if (spinning) return;
+          if (!remaining.length) remaining = pool.slice();
+          spinning = true;
+          var steps = 14;
+          var idx = 0;
+
+          function step() {
+            if (!spinning) return;
+            var pick = remaining[randInt(0, remaining.length - 1)];
+            display.textContent = pick;
+            Core.fitTextInBox(display, big.stage, { min: 64, max: 340, singleLine: true, padX: 0.84, padY: 0.8 });
+            Core.audio.tick();
+            idx++;
+            if (idx < steps) {
+              spinTimer = window.setTimeout(step, 55 + idx * 14);
+            } else {
+              spinning = false;
+              var winIdx = randInt(0, remaining.length - 1);
+              var winner = remaining[winIdx];
+              if (st.excludePicked) remaining.splice(winIdx, 1);
+              Core.audio.fanfare();
+              big.showResult({
+                title: winner,
+                singleLine: true,
+                onRetry: resetIdle
+              });
+            }
+          }
+          step();
+        }
+
+        function doTeamDraw() {
+          var copy = pool.slice();
+          for (var i = copy.length - 1; i > 0; i--) {
+            var j = randInt(0, i);
+            var tmp = copy[i];
+            copy[i] = copy[j];
+            copy[j] = tmp;
+          }
+          var tCnt = Math.max(2, Math.min(6, st.teamCount || 2));
+          var teams = [];
+          for (var t = 0; t < tCnt; t++) teams.push([]);
+          copy.forEach(function (nm, idx) {
+            teams[idx % tCnt].push(nm);
+          });
+
+          Core.audio.fanfare();
+          big.showResult({
+            render: function (resMain) {
+              var grid = mk("div", "sbe-team-result-grid");
+              var cols = tCnt <= 3 ? tCnt : (tCnt === 4 ? 2 : 3);
+              var rows = Math.ceil(tCnt / cols);
+              grid.style.gridTemplateColumns = "repeat(" + cols + ", minmax(0, 1fr))";
+              grid.style.gridTemplateRows = "repeat(" + rows + ", minmax(0, 1fr))";
+
+              // 팀 수·인원수에 맞춰 학생 이름 글씨 자동 대형 확대 (제6 원칙 보완)
+              var maxPerTeam = Math.max.apply(null, teams.map(function (arr) { return arr.length; }));
+              var fontPx = 46;
+              if (tCnt <= 2 && maxPerTeam <= 4) fontPx = 46;
+              else if (tCnt <= 2 && maxPerTeam <= 8) fontPx = 36;
+              else if (tCnt <= 3 && maxPerTeam <= 4) fontPx = 38;
+              else if (tCnt >= 4 && maxPerTeam <= 2) fontPx = 44;
+              else if (tCnt >= 4 && maxPerTeam <= 4) fontPx = 32;
+              else fontPx = 26;
+
+              teams.forEach(function (members, tIdx) {
+                var card = mk("div", "sbe-team-card");
+                card.style.setProperty("--t-accent", TEAM_COLORS[tIdx % TEAM_COLORS.length]);
+                card.appendChild(mk("div", "sbe-team-head", (tIdx + 1) + "팀 (" + members.length + "명)"));
+                var mWrap = mk("div", "sbe-team-members");
+                members.forEach(function (name) {
+                  var pill = mk("span", "sbe-member-pill", name);
+                  pill.style.fontSize = fontPx + "px";
+                  mWrap.appendChild(pill);
+                });
+                card.appendChild(mWrap);
+                grid.appendChild(card);
+              });
+              resMain.appendChild(grid);
+            },
+            onRetry: resetIdle
+          });
+        }
+
+        actionBtn.addEventListener("click", function () {
+          if (st.mode === "single") doSingleDraw();
+          else doTeamDraw();
+        });
+
+        big.stage.appendChild(display);
+        big.foot.appendChild(actionBtn);
+        window.requestAnimationFrame(resetIdle);
       }
     };
   }
 
-  /* 5. 반응 도전 */
+  /* ==========================================================================
+   * 5. 반응 도전 (상단 HUD 안전 분리 · 8자 이내 1줄 우선 · 파랑 강조 통일)
+   * ======================================================================== */
   function buildReaction() {
-    var INTERVALS = [2, 3, 4, 5];
+    var DEFAULT_MOVES = ["앞차기", "돌려차기", "제자리 점프", "앉았다 일어나기", "만세", "버피", "왼손 들기", "오른손 들기"];
+    var st = readStore(KEYS.reaction, { duration: 60, interval: 3, moves: DEFAULT_MOVES.slice() });
+    if (!Array.isArray(st.moves) || !st.moves.length) st.moves = DEFAULT_MOVES.slice();
 
     return {
       mountSetting: function (host, rerender) {
-        var moves = Array.isArray(cfg.reaction.moves) && cfg.reaction.moves.length
-          ? cfg.reaction.moves
-          : DEFAULT_REACTION_MOVES.slice();
+        host.innerHTML = "";
 
-        var intBtns = INTERVALS.map(function (sec) {
-          var active = cfg.reaction.intervalSec === sec ? "sb-btn--active" : "";
-          return '<button type="button" class="sb-btn sbe-chip-btn ' + active + '" data-re-int="' + sec + '">' + sec + "초마다</button>";
-        }).join("");
+        var c1 = mk("div", "sb-setting-card");
+        c1.appendChild(mk("h3", "sb-setting-card-title", "제한 시간 (10초 단위)"));
+        var r1 = mk("div", "sbe-btn-group");
+        var bMinus = mk("button", "sb-btn sbe-chip-btn", "- 10초");
+        bMinus.type = "button";
+        bMinus.addEventListener("click", function () {
+          Core.audio.click();
+          st.duration = Math.max(10, st.duration - 10);
+          writeStore(KEYS.reaction, st);
+          rerender();
+        });
+        var dig = mk("span", "sbe-bomb-range", formatMMSS(st.duration));
+        var bPlus = mk("button", "sb-btn sbe-chip-btn", "+ 10초");
+        bPlus.type = "button";
+        bPlus.addEventListener("click", function () {
+          Core.audio.click();
+          st.duration = Math.min(600, st.duration + 10);
+          writeStore(KEYS.reaction, st);
+          rerender();
+        });
+        r1.append(bMinus, dig, bPlus);
+        c1.appendChild(r1);
 
-        var chips = moves
-          .map(function (m, idx) {
-            return (
-              '<span class="sbe-move-chip">' +
-              '  <span>' + esc(m) + '</span>' +
-              '  <button type="button" class="sbe-move-del" data-re-del="' + idx + '" aria-label="삭제">✕</button>' +
-              '</span>'
-            );
-          })
-          .join("");
+        var c2 = mk("div", "sb-setting-card");
+        c2.appendChild(mk("h3", "sb-setting-card-title", "동작 전환 간격"));
+        var r2 = mk("div", "sbe-btn-group");
+        [2, 3, 4, 5].forEach(function (sec) {
+          var b = mk("button", "sb-btn sbe-chip-btn" + (st.interval === sec ? " is-active" : ""), sec + "초마다");
+          b.type = "button";
+          b.addEventListener("click", function () {
+            Core.audio.click();
+            st.interval = sec;
+            writeStore(KEYS.reaction, st);
+            rerender();
+          });
+          r2.appendChild(b);
+        });
+        c2.appendChild(r2);
 
-        host.innerHTML =
-          '<div class="sb-setting-section">' +
-          '  <h3 class="sb-setting-section-title">제한 시간 (10초 단위)</h3>' +
-          '  <div class="sbe-btn-group">' +
-          '    <button type="button" class="sb-btn sbe-chip-btn" data-re-dur="-10">− 10초</button>' +
-          '    <span class="sbe-timer-digits" style="font-size:48px;">' + formatMMSS(cfg.reaction.durationSec) + '</span>' +
-          '    <button type="button" class="sb-btn sbe-chip-btn" data-re-dur="10">+ 10초</button>' +
-          '  </div>' +
-          '</div>' +
-          '<div class="sb-setting-section">' +
-          '  <h3 class="sb-setting-section-title">동작 전환 간격</h3>' +
-          '  <div class="sbe-btn-group">' + intBtns + '</div>' +
-          '</div>' +
-          '<div class="sb-setting-section">' +
-          '  <h3 class="sb-setting-section-title">반응 동작 목록 (' + moves.length + '개)</h3>' +
-          '  <div class="sbe-tag-pool">' + chips + '</div>' +
-          '  <div class="sbe-btn-group">' +
-          '    <input type="text" class="sbe-input" id="sbeReNewMove" placeholder="새 동작 입력 (예: 뒤차기)" maxlength="20">' +
-          '    <button type="button" class="sb-btn sb-btn--accent" data-re-add>추가</button>' +
-          '    <button type="button" class="sb-btn sb-btn--sm" data-re-def>기본값 복원</button>' +
-          '  </div>' +
-          '</div>';
+        var c3 = mk("div", "sb-setting-card");
+        c3.appendChild(mk("h3", "sb-setting-card-title", "반응 동작 목록 (" + st.moves.length + "개)"));
+        var tags = mk("div", "sbe-tag-list");
+        st.moves.forEach(function (mv, idx) {
+          var item = mk("span", "sbe-tag-item");
+          item.appendChild(document.createTextNode(mv));
+          var del = mk("button", "sbe-tag-del", "✕");
+          del.type = "button";
+          del.addEventListener("click", function () {
+            if (st.moves.length <= 2) return;
+            Core.audio.click();
+            st.moves.splice(idx, 1);
+            writeStore(KEYS.reaction, st);
+            rerender();
+          });
+          item.appendChild(del);
+          tags.appendChild(item);
+        });
 
-        var onClick = function (ev) {
-          var dur = ev.target.closest("[data-re-dur]");
-          if (dur) {
-            window.SB_Core.audio.playClick();
-            var delta = Number(dur.getAttribute("data-re-dur")) || 0;
-            cfg.reaction.durationSec = Math.max(10, Math.min(600, cfg.reaction.durationSec + delta));
-            writeStore(KEYS.reaction, cfg.reaction);
-            rerender();
-            return;
-          }
-          var intBtn = ev.target.closest("[data-re-int]");
-          if (intBtn) {
-            window.SB_Core.audio.playClick();
-            cfg.reaction.intervalSec = Number(intBtn.getAttribute("data-re-int")) || 3;
-            writeStore(KEYS.reaction, cfg.reaction);
-            rerender();
-            return;
-          }
-          var delBtn = ev.target.closest("[data-re-del]");
-          if (delBtn) {
-            if (cfg.reaction.moves.length <= 2) {
-              window.SB_Core.showToast("최소 2개 이상의 동작이 필요합니다.");
-              return;
-            }
-            window.SB_Core.audio.playClick();
-            var idx = Number(delBtn.getAttribute("data-re-del"));
-            cfg.reaction.moves.splice(idx, 1);
-            writeStore(KEYS.reaction, cfg.reaction);
-            rerender();
-            return;
-          }
-          if (ev.target.closest("[data-re-add]")) {
-            var inp = host.querySelector("#sbeReNewMove");
-            var val = (inp ? inp.value : "").trim();
-            if (!val) return;
-            window.SB_Core.audio.playClick();
-            cfg.reaction.moves.push(val);
-            writeStore(KEYS.reaction, cfg.reaction);
-            rerender();
-            return;
-          }
-          if (ev.target.closest("[data-re-def]")) {
-            window.SB_Core.audio.playClick();
-            cfg.reaction.moves = DEFAULT_REACTION_MOVES.slice();
-            writeStore(KEYS.reaction, cfg.reaction);
-            rerender();
-          }
-        };
+        var addRow = mk("div", "sbe-btn-group");
+        var inp = mk("input", "sbe-input");
+        inp.type = "text";
+        inp.placeholder = "새 동작 입력 (예: 뒤차기)";
+        inp.style.width = "260px";
+        var addBtn = mk("button", "sb-btn sb-btn-primary", "추가");
+        addBtn.type = "button";
+        addBtn.addEventListener("click", function () {
+          var v = inp.value.trim();
+          if (!v) return;
+          Core.audio.click();
+          st.moves.push(v);
+          writeStore(KEYS.reaction, st);
+          rerender();
+        });
+        var rstBtn = mk("button", "sb-btn sb-btn-ghost", "기본값 복원");
+        rstBtn.type = "button";
+        rstBtn.addEventListener("click", function () {
+          Core.audio.click();
+          st.moves = DEFAULT_MOVES.slice();
+          writeStore(KEYS.reaction, st);
+          rerender();
+        });
+        addRow.append(inp, addBtn, rstBtn);
+        c3.append(tags, addRow);
 
-        host.addEventListener("click", onClick);
-        return function () { host.removeEventListener("click", onClick); };
+        host.append(c1, c2, c3);
+        return null;
       },
 
-      mountBig: function (stage, onExitToSetting) {
-        var moves = Array.isArray(cfg.reaction.moves) && cfg.reaction.moves.length
-          ? cfg.reaction.moves
-          : DEFAULT_REACTION_MOVES;
+      mountBig: function (onExit) {
         var running = false;
-        var finished = false;
-        var remainingMs = cfg.reaction.durationSec * 1000;
-        var endAt = 0;
-        var nextSwitchAt = 0;
-        var lastWholeSec = cfg.reaction.durationSec;
-        var currentText = "준비";
-        var rafId = 0;
-        var exitGuard = createExitGuard();
+        var remSec = st.duration;
+        var secTimer = null;
+        var moveTimer = null;
+        var lastMove = "";
 
-        function stopLoop() {
-          if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0; }
+        var hudPill = mk("div", "sb-big-hud-pill", "남은 시간 " + formatMMSS(remSec));
+        var display = mk("div", "sb-big-display", "준비");
+        var toggleBtn = mk("button", "sb-btn sb-btn-primary", "시작");
+        toggleBtn.type = "button";
+
+        var big = Core.openBigScreen({
+          hasHud: true,
+          isRunning: function () { return running; },
+          onExit: onExit,
+          onCleanup: function () {
+            running = false;
+            window.clearInterval(secTimer);
+            window.clearInterval(moveTimer);
+          }
+        });
+
+        function paintText(txt, isYellow) {
+          display.textContent = txt;
+          display.style.color = isYellow ? "#facc15" : "#ffffff";
+          Core.fitTextInBox(display, big.stage, {
+            min: 52,
+            max: 320,
+            singleLine: "auto",
+            padX: 0.88,
+            padY: 0.78
+          });
+        }
+
+        function resetGame() {
           running = false;
+          window.clearInterval(secTimer);
+          window.clearInterval(moveTimer);
+          remSec = st.duration;
+          hudPill.textContent = "남은 시간 " + formatMMSS(remSec);
+          toggleBtn.textContent = "시작";
+          toggleBtn.className = "sb-btn sb-btn-primary";
+          paintText("준비", false);
         }
 
-        function resetStandby() {
-          stopLoop();
-          finished = false;
-          remainingMs = cfg.reaction.durationSec * 1000;
-          lastWholeSec = cfg.reaction.durationSec;
-          currentText = "준비";
-          exitGuard.reset();
+        function nextMove() {
+          var pool = st.moves.length > 1 ? st.moves.filter(function (m) { return m !== lastMove; }) : st.moves;
+          var pick = pool[randInt(0, pool.length - 1)] || "앞차기";
+          lastMove = pick;
+          Core.audio.tick();
+          paintText(pick, true);
         }
 
-        function pickNextMove() {
-          if (moves.length === 1) return moves[0];
-          var candidate = moves[randomInt(0, moves.length - 1)];
-          if (candidate === currentText) {
-            candidate = moves[(moves.indexOf(candidate) + 1) % moves.length];
-          }
-          return candidate;
-        }
-
-        function fit(force) {
-          var box = stage.querySelector("#sbeReBox");
-          var el = stage.querySelector("#sbeReText");
-          if (box && el) {
-            window.SB_Core.fitTextInBox(el, box, { numericOnly: false, singleLine: false, minSize: 56, force: !!force });
-          }
-          if (finished) {
-            var rBox = stage.querySelector("#sbeReResBox");
-            var rTxt = stage.querySelector("#sbeReResTxt");
-            if (rBox && rTxt) {
-              window.SB_Core.fitTextInBox(rTxt, rBox, { numericOnly: false, singleLine: false, minSize: 48, force: !!force });
-            }
-          }
-        }
-
-        function paint() {
-          var exitArmed = exitGuard.isArmed();
-          var resHtml = finished
-            ? '<div class="sb-result-overlay" role="dialog" aria-modal="true">' +
-              '  <div class="sb-result-body">' +
-              '    <div class="sb-result-title-box" id="sbeReResBox">' +
-              '      <span class="sb-result-title-text" id="sbeReResTxt">시간 종료!</span>' +
-              '    </div>' +
-              '  </div>' +
-              '  <div class="sb-result-actions">' +
-              '    <button type="button" class="sb-btn sb-btn--primary" data-reb="again">다시</button>' +
-              '    <button type="button" class="sb-btn" data-reb="exit">나가기</button>' +
-              '  </div>' +
-              '</div>'
-            : "";
-
-          stage.innerHTML =
-            '<div class="sb-big-shell">' +
-            '  <div class="sbe-big-hud-top" id="sbeReHud">남은 시간 ' + formatMMSS(remainingMs / 1000) + '</div>' +
-            '  <button type="button" class="sb-big-exit ' + (exitArmed ? "sb-btn--confirm" : "") + '" data-reb="top-exit">' +
-                 (exitArmed ? "한 번 더 누르면 나가기" : "나가기") +
-            '  </button>' +
-            '  <div class="sb-big-stage" id="sbeReBox">' +
-            '    <span class="sb-big-display" id="sbeReText" style="color:' + (running ? "#facc15" : "#ffffff") + ';">' + esc(currentText) + '</span>' +
-            '  </div>' +
-            '  <div class="sb-big-controls">' +
-            '    <button type="button" class="sb-btn ' + (running ? "sb-btn--danger" : "sb-btn--primary") + '" data-reb="toggle">' + (running ? "정지" : "시작") + '</button>' +
-            '  </div>' +
-               resHtml +
-            '</div>';
-
-          window.requestAnimationFrame(function () { fit(true); });
-        }
-
-        function tick() {
-          if (!running) return;
-          var now = performance.now();
-          remainingMs = Math.max(0, endAt - now);
-
-          var wholeSec = Math.ceil(remainingMs / 1000);
-          if (wholeSec !== lastWholeSec) {
-            lastWholeSec = wholeSec;
-            var hud = stage.querySelector("#sbeReHud");
-            if (hud) hud.textContent = "남은 시간 " + formatMMSS(wholeSec);
-          }
-
-          if (remainingMs <= 0) {
-            stopLoop();
-            remainingMs = 0;
-            finished = true;
-            window.SB_Core.audio.playFinish();
-            paint();
+        toggleBtn.addEventListener("click", function () {
+          if (running) {
+            Core.audio.click();
+            resetGame();
             return;
           }
-
-          if (now >= nextSwitchAt) {
-            currentText = pickNextMove();
-            nextSwitchAt = now + (cfg.reaction.intervalSec || 3) * 1000;
-            window.SB_Core.audio.playTick();
-            window.SB_Core.audio.speakDynamic(currentText);
-            var el = stage.querySelector("#sbeReText");
-            if (el) {
-              el.textContent = currentText;
-              fit(true);
+          running = true;
+          remSec = st.duration;
+          hudPill.textContent = "남은 시간 " + formatMMSS(remSec);
+          toggleBtn.textContent = "정지";
+          toggleBtn.className = "sb-btn sb-btn-danger";
+          Core.audio.start();
+          nextMove();
+          moveTimer = window.setInterval(nextMove, st.interval * 1000);
+          secTimer = window.setInterval(function () {
+            remSec--;
+            hudPill.textContent = "남은 시간 " + formatMMSS(remSec);
+            if (remSec <= 3 && remSec > 0) Core.audio.warnTick();
+            if (remSec <= 0) {
+              running = false;
+              window.clearInterval(secTimer);
+              window.clearInterval(moveTimer);
+              Core.audio.endChime(true);
+              big.showResult({
+                title: "시간 종료!",
+                singleLine: true,
+                onRetry: resetGame
+              });
             }
-          }
+          }, 1000);
+        });
 
-          rafId = window.requestAnimationFrame(tick);
-        }
-
-        var onClick = function (ev) {
-          var b = ev.target.closest("[data-reb]");
-          if (!b) return;
-          var act = b.getAttribute("data-reb");
-          if (act === "top-exit") {
-            if (running && !exitGuard.isArmed()) {
-              window.SB_Core.audio.playClick();
-              exitGuard.arm(function () { if (running) paint(); });
-              paint();
-              return;
-            }
-            window.SB_Core.audio.playClick();
-            resetStandby();
-            onExitToSetting();
-            return;
-          }
-          if (act === "toggle") {
-            if (running) {
-              resetStandby();
-              window.SB_Core.audio.playClick();
-              paint();
-              return;
-            }
-            running = true;
-            finished = false;
-            remainingMs = cfg.reaction.durationSec * 1000;
-            endAt = performance.now() + remainingMs;
-            lastWholeSec = cfg.reaction.durationSec;
-            currentText = pickNextMove();
-            nextSwitchAt = performance.now() + (cfg.reaction.intervalSec || 3) * 1000;
-            window.SB_Core.audio.playStart();
-            window.SB_Core.audio.speakDynamic(currentText);
-            paint();
-            rafId = window.requestAnimationFrame(tick);
-            return;
-          }
-          if (act === "again") {
-            window.SB_Core.audio.playClick();
-            resetStandby();
-            paint();
-            return;
-          }
-          if (act === "exit") {
-            window.SB_Core.audio.playClick();
-            resetStandby();
-            onExitToSetting();
-          }
-        };
-
-        stage.addEventListener("click", onClick);
-        paint();
-        return function () {
-          stopLoop();
-          stage.removeEventListener("click", onClick);
-        };
+        big.hud.appendChild(hudPill);
+        big.stage.appendChild(display);
+        big.foot.appendChild(toggleBtn);
+        window.requestAnimationFrame(resetGame);
       }
     };
   }
 
-  /* 6. 폭탄 게임 */
+  /* ==========================================================================
+   * 6. 폭탄 게임 (최소/최대 양방향 -5/+5초 완비 · window.clearTimeout 안전)
+   * ======================================================================== */
   function buildBomb() {
-    var RANGES = [
-      { label: "짧게 (5~15초)", min: 5, max: 15 },
-      { label: "기본 (8~35초)", min: 8, max: 35 },
-      { label: "길게 (15~60초)", min: 15, max: 60 }
-    ];
+    var st = readStore(KEYS.bomb, { minSec: 8, maxSec: 35, tickSound: true });
 
     return {
       mountSetting: function (host, rerender) {
-        var presetsHtml = RANGES.map(function (r) {
-          var active = cfg.bomb.minSec === r.min && cfg.bomb.maxSec === r.max ? "sb-btn--active" : "";
-          return '<button type="button" class="sb-btn sbe-mode-btn ' + active + '" data-bm-rng="' + r.min + ":" + r.max + '">' + r.label + "</button>";
-        }).join("");
+        host.innerHTML = "";
 
-        host.innerHTML =
-          '<div class="sb-setting-section">' +
-          '  <h3 class="sb-setting-section-title">폭발 시간 범위 (무작위 추첨)</h3>' +
-          '  <div class="sbe-btn-group">' + presetsHtml + '</div>' +
-          '  <div class="sbe-btn-group">' +
-          '    <button type="button" class="sb-btn sbe-chip-btn" data-bm-min="-5">최소 −5초</button>' +
-          '    <span style="font-size:28px;font-weight:800;color:#facc15;font-variant-numeric:tabular-nums;">' + cfg.bomb.minSec + "초 ~ " + cfg.bomb.maxSec + "초</span>" +
-          '    <button type="button" class="sb-btn sbe-chip-btn" data-bm-max="5">최대 +5초</button>' +
-          '  </div>' +
-          '</div>' +
-          '<div class="sb-setting-section">' +
-          '  <h3 class="sb-setting-section-title">소리 설정</h3>' +
-          '  <div class="sbe-btn-group">' +
-          '    <button type="button" class="sb-btn sbe-mode-btn ' + (cfg.bomb.tickSound ? "sb-btn--active" : "") + '" data-bm-tick>' +
-               (cfg.bomb.tickSound ? "🔔 째깍 소리 켜짐" : "🔕 째깍 소리 꺼짐") +
-          '    </button>' +
-          '    <button type="button" class="sb-btn sbe-mode-btn sb-btn--danger" data-bm-test>💥 폭발음 테스트</button>' +
-          '  </div>' +
-          '</div>';
+        var c1 = mk("div", "sb-setting-card");
+        c1.appendChild(mk("h3", "sb-setting-card-title", "폭발 시간 범위 (무작위 추첨)"));
 
-        var onClick = function (ev) {
-          var rng = ev.target.closest("[data-bm-rng]");
-          if (rng) {
-            window.SB_Core.audio.playClick();
-            var parts = rng.getAttribute("data-bm-rng").split(":");
-            cfg.bomb.minSec = Number(parts[0]) || 8;
-            cfg.bomb.maxSec = Number(parts[1]) || 35;
-            writeStore(KEYS.bomb, cfg.bomb);
+        var preRow = mk("div", "sbe-btn-group");
+        [[5, 15, "짧게 (5~15초)"], [8, 35, "기본 (8~35초)"], [15, 60, "길게 (15~60초)"]].forEach(function (p) {
+          var active = st.minSec === p[0] && st.maxSec === p[1];
+          var b = mk("button", "sb-btn sbe-mode-btn" + (active ? " is-active" : ""), p[2]);
+          b.type = "button";
+          b.addEventListener("click", function () {
+            Core.audio.click();
+            st.minSec = p[0];
+            st.maxSec = p[1];
+            writeStore(KEYS.bomb, st);
             rerender();
-            return;
-          }
-          if (ev.target.closest("[data-bm-min]")) {
-            window.SB_Core.audio.playClick();
-            cfg.bomb.minSec = Math.max(3, Math.min(cfg.bomb.maxSec - 2, cfg.bomb.minSec - 5));
-            writeStore(KEYS.bomb, cfg.bomb);
-            rerender();
-            return;
-          }
-          if (ev.target.closest("[data-bm-max]")) {
-            window.SB_Core.audio.playClick();
-            cfg.bomb.maxSec = Math.max(cfg.bomb.minSec + 2, Math.min(300, cfg.bomb.maxSec + 5));
-            writeStore(KEYS.bomb, cfg.bomb);
-            rerender();
-            return;
-          }
-          if (ev.target.closest("[data-bm-tick]")) {
-            window.SB_Core.audio.playClick();
-            cfg.bomb.tickSound = !cfg.bomb.tickSound;
-            writeStore(KEYS.bomb, cfg.bomb);
-            rerender();
-            return;
-          }
-          if (ev.target.closest("[data-bm-test]")) {
-            window.SB_Core.audio.playExplosion();
-          }
-        };
+          });
+          preRow.appendChild(b);
+        });
 
-        host.addEventListener("click", onClick);
-        return function () { host.removeEventListener("click", onClick); };
+        var adjRow = mk("div", "sbe-btn-group");
+        function mkAdj(label, fn) {
+          var b = mk("button", "sb-btn sbe-chip-btn", label);
+          b.type = "button";
+          b.addEventListener("click", function () {
+            Core.audio.click();
+            fn();
+            writeStore(KEYS.bomb, st);
+            rerender();
+          });
+          return b;
+        }
+
+        adjRow.append(
+          mkAdj("최소 -5초", function () { st.minSec = Math.max(3, st.minSec - 5); }),
+          mkAdj("최소 +5초", function () { st.minSec = Math.min(st.maxSec - 2, st.minSec + 5); }),
+          mk("span", "sbe-bomb-range", st.minSec + "초 ~ " + st.maxSec + "초"),
+          mkAdj("최대 -5초", function () { st.maxSec = Math.max(st.minSec + 2, st.maxSec - 5); }),
+          mkAdj("최대 +5초", function () { st.maxSec = Math.min(180, st.maxSec + 5); })
+        );
+        c1.append(preRow, adjRow);
+
+        var c2 = mk("div", "sb-setting-card");
+        c2.appendChild(mk("h3", "sb-setting-card-title", "소리 설정"));
+        var r2 = mk("div", "sbe-btn-group");
+        var tickBtn = mk("button", "sb-btn sbe-mode-btn" + (st.tickSound ? " is-active" : ""), st.tickSound ? "🔔 째깍 소리 켜짐" : "🔕 째깍 소리 꺼짐");
+        tickBtn.type = "button";
+        tickBtn.addEventListener("click", function () {
+          Core.audio.click();
+          st.tickSound = !st.tickSound;
+          writeStore(KEYS.bomb, st);
+          rerender();
+        });
+        var testBtn = mk("button", "sb-btn sb-btn-danger sbe-mode-btn", "💥 폭발음 테스트");
+        testBtn.type = "button";
+        testBtn.addEventListener("click", function () { Core.audio.explosion(); });
+        r2.append(tickBtn, testBtn);
+        c2.appendChild(r2);
+
+        host.append(c1, c2);
+        return null;
       },
 
-      mountBig: function (stage, onExitToSetting) {
+      mountBig: function (onExit) {
         var running = false;
-        var exploded = false;
-        var explodeAt = 0;
-        var totalDurationMs = 15000;
-        var nextTickAt = 0;
-        var rafId = 0;
-        var exitGuard = createExitGuard();
+        var boomTimer = null;
+        var tickTimer = null;
 
-        function stopLoop() {
-          if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0; }
+        var display = mk("div", "sb-big-display", "폭탄 게임");
+        var toggleBtn = mk("button", "sb-btn sb-btn-primary", "시작");
+        toggleBtn.type = "button";
+
+        var big = Core.openBigScreen({
+          isRunning: function () { return running; },
+          onExit: onExit,
+          onCleanup: function () {
+            running = false;
+            window.clearTimeout(boomTimer);
+            window.clearTimeout(tickTimer);
+          }
+        });
+
+        function paintMain(txt, color) {
+          display.textContent = txt;
+          display.style.color = color || "#ffffff";
+          Core.fitTextInBox(display, big.stage, { min: 64, max: 340, singleLine: true, padX: 0.88, padY: 0.8 });
+        }
+
+        function resetBomb() {
           running = false;
+          window.clearTimeout(boomTimer);
+          window.clearTimeout(tickTimer);
+          toggleBtn.textContent = "시작";
+          toggleBtn.className = "sb-btn sb-btn-primary";
+          paintMain("폭탄 게임", "#ffffff");
         }
 
-        function resetStandby() {
-          stopLoop();
-          exploded = false;
-          exitGuard.reset();
-        }
-
-        function fit(force) {
-          var box = stage.querySelector("#sbeBombBox");
-          var el = stage.querySelector("#sbeBombText");
-          if (box && el) {
-            window.SB_Core.fitTextInBox(el, box, { numericOnly: false, singleLine: true, minSize: 64, force: !!force });
-          }
-          if (exploded) {
-            var rBox = stage.querySelector("#sbeBombResBox");
-            var rTxt = stage.querySelector("#sbeBombResTxt");
-            if (rBox && rTxt) {
-              window.SB_Core.fitTextInBox(rTxt, rBox, { numericOnly: false, singleLine: true, minSize: 64, force: !!force });
-            }
-          }
-        }
-
-        function paint() {
-          var exitArmed = exitGuard.isArmed();
-          var centerLabel = running ? "폭탄 전달!" : "폭탄 게임";
-          var centerCls = "sb-big-display " + (running ? "is-bomb-running" : "is-bomb-idle");
-
-          var resHtml = exploded
-            ? '<div class="sb-result-overlay" role="dialog" aria-modal="true">' +
-              '  <div class="sb-result-body">' +
-              '    <div class="sb-result-title-box" id="sbeBombResBox">' +
-              '      <span class="sb-result-title-text" id="sbeBombResTxt" style="color:#fb7185;">펑!!</span>' +
-              '    </div>' +
-              '  </div>' +
-              '  <div class="sb-result-actions">' +
-              '    <button type="button" class="sb-btn sb-btn--primary" data-bmb="again">다시</button>' +
-              '    <button type="button" class="sb-btn" data-bmb="exit">나가기</button>' +
-              '  </div>' +
-              '</div>'
-            : "";
-
-          stage.innerHTML =
-            '<div class="sb-big-shell">' +
-            '  <button type="button" class="sb-big-exit ' + (exitArmed ? "sb-btn--confirm" : "") + '" data-bmb="top-exit">' +
-                 (exitArmed ? "한 번 더 누르면 나가기" : "나가기") +
-            '  </button>' +
-            '  <div class="sb-big-stage" id="sbeBombBox">' +
-            '    <span class="' + centerCls + '" id="sbeBombText">' + centerLabel + '</span>' +
-            '  </div>' +
-            '  <div class="sb-big-controls">' +
-            '    <button type="button" class="sb-btn ' + (running ? "sb-btn--danger" : "sb-btn--primary") + '" data-bmb="toggle">' + (running ? "정지" : "시작") + '</button>' +
-            '  </div>' +
-               resHtml +
-            '</div>';
-
-          window.requestAnimationFrame(function () { fit(true); });
-        }
-
-        function tick() {
-          if (!running) return;
-          var now = performance.now();
-          var rem = explodeAt - now;
-          if (rem <= 0) {
-            stopLoop();
-            exploded = true;
-            window.SB_Core.audio.playExplosion();
-            paint();
+        toggleBtn.addEventListener("click", function () {
+          if (running) {
+            Core.audio.click();
+            resetBomb();
             return;
           }
-          if (cfg.bomb.tickSound && now >= nextTickAt) {
-            var ratio = Math.max(0, Math.min(1, rem / totalDurationMs));
-            var interval = Math.max(160, Math.round(200 + ratio * 650));
-            nextTickAt = now + interval;
-            window.SB_Core.audio.playTick();
-          }
-          rafId = window.requestAnimationFrame(tick);
-        }
+          running = true;
+          toggleBtn.textContent = "정지";
+          toggleBtn.className = "sb-btn sb-btn-danger";
+          Core.audio.start();
+          paintMain("넘기세요!", "#facc15");
 
-        var onClick = function (ev) {
-          var b = ev.target.closest("[data-bmb]");
-          if (!b) return;
-          var act = b.getAttribute("data-bmb");
-          if (act === "top-exit") {
-            if (running && !exitGuard.isArmed()) {
-              window.SB_Core.audio.playClick();
-              exitGuard.arm(function () { if (running) paint(); });
-              paint();
-              return;
-            }
-            window.SB_Core.audio.playClick();
-            resetStandby();
-            onExitToSetting();
-            return;
-          }
-          if (act === "toggle") {
-            if (running) {
-              resetStandby();
-              window.SB_Core.audio.playClick();
-              paint();
-              return;
-            }
-            var minS = Math.max(3, Number(cfg.bomb.minSec) || 8);
-            var maxS = Math.max(minS + 1, Number(cfg.bomb.maxSec) || 35);
-            totalDurationMs = randomInt(minS * 1000, maxS * 1000);
-            explodeAt = performance.now() + totalDurationMs;
-            nextTickAt = performance.now() + 400;
-            running = true;
-            exploded = false;
-            window.SB_Core.audio.playStart();
-            paint();
-            rafId = window.requestAnimationFrame(tick);
-            return;
-          }
-          if (act === "again") {
-            window.SB_Core.audio.playClick();
-            resetStandby();
-            paint();
-            return;
-          }
-          if (act === "exit") {
-            window.SB_Core.audio.playClick();
-            resetStandby();
-            onExitToSetting();
-          }
-        };
+          var totalMs = randInt(st.minSec * 1000, st.maxSec * 1000);
+          var endAt = performance.now() + totalMs;
 
-        stage.addEventListener("click", onClick);
-        paint();
-        return function () {
-          stopLoop();
-          stage.removeEventListener("click", onClick);
-        };
+          function scheduleTick() {
+            if (!running) return;
+            var rem = endAt - performance.now();
+            if (rem <= 0) return;
+            if (st.tickSound) Core.audio.tick();
+            var ratio = Math.max(0, Math.min(1, rem / totalMs));
+            var delay = Math.max(110, Math.round(110 + ratio * 480));
+            tickTimer = window.setTimeout(scheduleTick, delay);
+          }
+          scheduleTick();
+
+          boomTimer = window.setTimeout(function () {
+            if (!running) return;
+            running = false;
+            window.clearTimeout(tickTimer);
+            Core.audio.explosion();
+            big.showResult({
+              title: "펑!!",
+              color: "#fb7185",
+              singleLine: true,
+              onRetry: resetBomb
+            });
+          }, totalMs);
+        });
+
+        big.stage.appendChild(display);
+        big.foot.appendChild(toggleBtn);
+        window.requestAnimationFrame(resetBomb);
       }
     };
   }
 
-  /* 7. 차량 추적 (기존 /api/vehicles 실시간 연동) */
+  /* ==========================================================================
+   * 7. 차량 추적 (공기계 QR 연결 모달 · 단일 카드 중앙 배치)
+   * ======================================================================== */
   function buildVehicle() {
-    var vehicles = [];
-    var home = { lat: 35.2145, lng: 126.8425, name: "아이퍼스트 태권도", configured: false };
+    var vehicles = [{ id: "bus-1", name: "1호차", memo: "스타렉스", token: "demo", live: null }];
     var serverConnected = false;
 
-    function fetchSnapshot(cb) {
-      window.fetch("/api/vehicles")
-        .then(function (res) {
-          if (!res.ok) throw new Error("fetch_fail");
-          return res.json();
-        })
+    function fetchVehicles(cb) {
+      fetch("/api/vehicles", { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
         .then(function (data) {
           serverConnected = true;
           if (Array.isArray(data.vehicles)) vehicles = data.vehicles;
-          if (data.home) home = data.home;
-          if (typeof cb === "function") cb();
+          cb();
         })
         .catch(function () {
           serverConnected = false;
-          if (typeof cb === "function") cb();
+          cb();
         });
-    }
-
-    function latLngToWorld(lat, lng, z) {
-      var clamped = Math.max(-85.0511, Math.min(85.0511, lat));
-      var sin = Math.sin((clamped * Math.PI) / 180);
-      var size = 256 * Math.pow(2, z);
-      var x = ((lng + 180) / 360) * size;
-      var y = (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * size;
-      return { x: x, y: y };
     }
 
     return {
       mountSetting: function (host, rerender) {
-        var listHtml = vehicles.length
-          ? '<div class="sbe-veh-list">' +
-            vehicles
-              .map(function (v) {
-                var live = v.live && v.live.updatedAt && (Date.now() - v.live.updatedAt <= 60000);
-                var statusLabel = live ? ("운행 중 · " + (v.live.speedKmh || 0) + "km/h") : "GPS 대기 중";
-                return (
-                  '<div class="sbe-veh-card" style="--v-color:' + esc(v.color || "#38bdf8") + '">' +
-                  '  <div class="sbe-veh-card-head">' +
-                  '    <span class="sbe-veh-name">🚌 ' + esc(v.name) + '</span>' +
-                  '    <span class="sbe-veh-status ' + (live ? "is-live" : "") + '">' + statusLabel + '</span>' +
-                  '  </div>' +
-                  '  <div class="sbe-veh-meta">' + esc(v.memo || "공기계 GPS 연결 링크로 실시간 위치 수신") + '</div>' +
-                  '  <div class="sbe-btn-group" style="justify-content:flex-start;">' +
-                  '    <button type="button" class="sb-btn sb-btn--sm sb-btn--accent" data-vh-copy="' + esc(v.id) + '">공기계 링크 복사</button>' +
-                  '    <button type="button" class="sb-btn sb-btn--sm sb-btn--danger" data-vh-del="' + esc(v.id) + '">삭제</button>' +
-                  '  </div>' +
-                  '</div>'
-                );
-              })
-              .join("") +
-            '</div>'
-          : '<span style="color:#a6b2cc;font-weight:700;">등록된 도장 차량이 없습니다. 아래에서 새 차량을 등록해 주세요.</span>';
+        host.innerHTML = "";
+        var alive = true;
 
-        host.innerHTML =
-          '<div class="sb-setting-section">' +
-          '  <h3 class="sb-setting-section-title">실시간 차량 추적 (' + (serverConnected ? "서버 연결됨" : "로컬 대기") + " · 기준: " + esc(home.name) + ')</h3>' +
-             listHtml +
-          '  <div class="sbe-btn-group">' +
-          '    <input type="text" class="sbe-input" id="sbeVehName" placeholder="새 차량 이름 (예: 1호차)" maxlength="30">' +
-          '    <input type="text" class="sbe-input" id="sbeVehMemo" placeholder="메모 (예: 오후 하원)" maxlength="50">' +
-          '    <button type="button" class="sb-btn sb-btn--primary" data-vh-add>+ 차량 등록</button>' +
-          '  </div>' +
-          '</div>';
+        var c1 = mk("div", "sb-setting-card");
+        var headTitle = mk("h3", "sb-setting-card-title", "실시간 차량 추적 (" + (serverConnected ? "서버 연결됨" : "연결 확인 중") + " · 기준: 아이퍼스트 태권도)");
+        c1.appendChild(headTitle);
 
-        var onClick = function (ev) {
-          if (ev.target.closest("[data-vh-add]")) {
-            var nameInp = host.querySelector("#sbeVehName");
-            var memoInp = host.querySelector("#sbeVehMemo");
-            var name = (nameInp ? nameInp.value : "").trim();
-            var memo = (memoInp ? memoInp.value : "").trim();
-            if (!name) {
-              window.SB_Core.showToast("차량 이름을 입력해 주세요.");
-              return;
-            }
-            window.SB_Core.audio.playClick();
-            window.fetch("/api/vehicles", {
+        var grid = mk("div", "sbe-veh-grid");
+        function drawCards() {
+          grid.innerHTML = "";
+          vehicles.forEach(function (v) {
+            var card = mk("div", "sbe-veh-card");
+            var top = mk("div", "sbe-veh-top");
+            top.append(
+              mk("div", "sbe-veh-name", "🚌 " + (v.name || "차량")),
+              mk("span", "sbe-veh-status", v.live && v.live.updatedAt ? "GPS 수신 중" : "GPS 대기 중")
+            );
+            var memo = mk("div", "", v.memo || "");
+            memo.style.color = "#94a3b8";
+            memo.style.fontWeight = "700";
+
+            var acts = mk("div", "");
+            acts.style.display = "flex";
+            acts.style.gap = "8px";
+
+            var qrBtn = mk("button", "sb-btn sb-btn-primary", "📱 공기계 QR 연결");
+            qrBtn.type = "button";
+            qrBtn.style.height = "40px";
+            qrBtn.addEventListener("click", function () {
+              Core.audio.click();
+              var u = new URL("/vehicle-gps", window.location.origin);
+              u.searchParams.set("id", v.id || "bus-1");
+              if (v.token) u.searchParams.set("token", v.token);
+              Core.showQrModal("🚌 " + (v.name || "차량") + " 공기계 QR 연결", u.href, "차량 공기계 카메라로 QR을 스캔해 GPS를 켜주세요");
+            });
+
+            var delBtn = mk("button", "sb-btn sb-btn-danger", "삭제");
+            delBtn.type = "button";
+            delBtn.style.height = "40px";
+            delBtn.addEventListener("click", function () {
+              Core.audio.click();
+              if (serverConnected && v.id) {
+                fetch("/api/vehicles/" + encodeURIComponent(v.id), { method: "DELETE" })
+                  .finally(function () { fetchVehicles(function () { if (alive) rerender(); }); });
+              } else {
+                vehicles = vehicles.filter(function (x) { return x !== v; });
+                rerender();
+              }
+            });
+
+            acts.append(qrBtn, delBtn);
+            card.append(top, memo, acts);
+            grid.appendChild(card);
+          });
+        }
+        drawCards();
+
+        var addRow = mk("div", "sbe-btn-group");
+        var nameIn = mk("input", "sbe-input");
+        nameIn.placeholder = "새 차량 이름 (예: 2호차)";
+        nameIn.style.width = "220px";
+        var memoIn = mk("input", "sbe-input");
+        memoIn.placeholder = "메모 (예: 오후 하원)";
+        memoIn.style.width = "220px";
+        var addBtn = mk("button", "sb-btn sb-btn-primary", "+ 차량 등록");
+        addBtn.type = "button";
+        addBtn.addEventListener("click", function () {
+          var nm = nameIn.value.trim();
+          if (!nm) return;
+          Core.audio.click();
+          if (serverConnected) {
+            fetch("/api/vehicles", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name: name, memo: memo })
-            })
-              .then(function (r) { return r.json(); })
-              .then(function () {
-                window.SB_Core.showToast(name + " 차량을 등록했습니다.");
-                fetchSnapshot(rerender);
-              })
-              .catch(function () {
-                window.SB_Core.showToast("차량 등록 요청에 실패했습니다.");
-              });
-            return;
-          }
-
-          var copyBtn = ev.target.closest("[data-vh-copy]");
-          if (copyBtn) {
-            var id = copyBtn.getAttribute("data-vh-copy");
-            var target = vehicles.find(function (v) { return v.id === id; });
-            if (!target) return;
-            window.SB_Core.audio.playClick();
-            var url = window.location.origin + "/vehicle-gps?id=" + encodeURIComponent(target.id) + "&token=" + encodeURIComponent(target.token || "");
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              navigator.clipboard.writeText(url).then(function () {
-                window.SB_Core.showToast("차량 공기계 송신 링크를 복사했습니다.");
-              }).catch(function () {
-                window.SB_Core.showToast(url);
-              });
-            } else {
-              window.SB_Core.showToast(url);
-            }
-            return;
-          }
-
-          var delBtn = ev.target.closest("[data-vh-del]");
-          if (delBtn) {
-            var delId = delBtn.getAttribute("data-vh-del");
-            window.SB_Core.audio.playClick();
-            window.fetch("/api/vehicles/" + encodeURIComponent(delId), { method: "DELETE" })
-              .then(function () {
-                window.SB_Core.showToast("차량을 삭제했습니다.");
-                fetchSnapshot(rerender);
-              })
-              .catch(function () {
-                window.SB_Core.showToast("차량 삭제에 실패했습니다.");
-              });
-          }
-        };
-
-        host.addEventListener("click", onClick);
-        fetchSnapshot(function () {
-          if (host.isConnected) {
-            var titleEl = host.querySelector(".sb-setting-section-title");
-            if (titleEl) {
-              titleEl.textContent = "실시간 차량 추적 (" + (serverConnected ? "서버 연결됨" : "로컬 대기") + " · 기준: " + home.name + ")";
-            }
+              body: JSON.stringify({ name: nm, memo: memoIn.value.trim() })
+            }).finally(function () { fetchVehicles(function () { if (alive) rerender(); }); });
+          } else {
+            vehicles.push({ id: "bus-" + Date.now(), name: nm, memo: memoIn.value.trim(), token: "local" });
+            rerender();
           }
         });
+        addRow.append(nameIn, memoIn, addBtn);
 
-        return function () { host.removeEventListener("click", onClick); };
+        c1.append(grid, addRow);
+        host.appendChild(c1);
+
+        fetchVehicles(function () {
+          if (!alive) return;
+          headTitle.textContent = "실시간 차량 추적 (" + (serverConnected ? "서버 연결됨" : "오프라인 대기") + " · 기준: 아이퍼스트 태권도)";
+          drawCards();
+        });
+
+        return function () { alive = false; };
       },
 
-      mountBig: function (stage, onExitToSetting) {
-        var zoom = 15;
-        var centerLat = home.lat;
-        var centerLng = home.lng;
-        var pollTimer = 0;
+      mountBig: function (onExit) {
+        var zoom = 16;
+        var poll = null;
 
-        function recenter() {
-          var liveVeh = vehicles.find(function (v) { return v.live && Number.isFinite(v.live.lat); });
-          if (liveVeh) {
-            centerLat = liveVeh.live.lat;
-            centerLng = liveVeh.live.lng;
-          } else {
-            centerLat = home.lat;
-            centerLng = home.lng;
-          }
-        }
+        var wrap = mk("div", "sbe-veh-map-wrap");
+        var mapInfo = mk("div", "sb-big-display", "🚌 실시간 차량 위치 수신 대기 중");
+        mapInfo.style.fontSize = "34px";
+        mapInfo.style.color = "#e2e8f0";
+        mapInfo.style.padding = "24px";
 
-        function paintMap() {
-          var w = 1224;
-          var h = 584;
-          var cWorld = latLngToWorld(centerLat, centerLng, zoom);
-          var topLeftX = cWorld.x - w / 2;
-          var topLeftY = cWorld.y - h / 2;
-          var maxIdx = Math.pow(2, zoom);
+        var zoomBox = mk("div", "sbe-veh-zoom");
+        var zIn = mk("button", "sb-btn sb-btn-primary", "+ 확대");
+        zIn.type = "button";
+        var zOut = mk("button", "sb-btn", "- 축소");
+        zOut.type = "button";
+        zIn.addEventListener("click", function () { Core.audio.click(); zoom = Math.min(18, zoom + 1); Core.toast("지도 확대 (레벨 " + zoom + ")"); });
+        zOut.addEventListener("click", function () { Core.audio.click(); zoom = Math.max(12, zoom - 1); Core.toast("지도 축소 (레벨 " + zoom + ")"); });
+        zoomBox.append(zIn, zOut);
+        wrap.append(mapInfo, zoomBox);
 
-          var minTX = Math.floor(topLeftX / 256);
-          var maxTX = Math.floor((topLeftX + w) / 256);
-          var minTY = Math.max(0, Math.floor(topLeftY / 256));
-          var maxTY = Math.min(maxIdx - 1, Math.floor((topLeftY + h) / 256));
-
-          var tilesHtml = "";
-          for (var ty = minTY; ty <= maxTY; ty++) {
-            for (var tx = minTX; tx <= maxTX; tx++) {
-              var wx = ((tx % maxIdx) + maxIdx) % maxIdx;
-              var left = Math.round(tx * 256 - topLeftX);
-              var top = Math.round(ty * 256 - topLeftY);
-              var src = "https://basemaps.cartocdn.com/rastertiles/voyager/" + zoom + "/" + wx + "/" + ty + "@2x.png";
-              tilesHtml += '<img class="sbe-map-tile" src="' + src + '" alt="" style="left:' + left + "px;top:" + top + 'px;">';
-            }
-          }
-
-          var markersHtml = "";
-          var homeW = latLngToWorld(home.lat, home.lng, zoom);
-          var hx = Math.round(homeW.x - topLeftX);
-          var hy = Math.round(homeW.y - topLeftY);
-          markersHtml += '<div class="sbe-map-pin sbe-map-pin--home" style="left:' + hx + "px;top:" + hy + 'px;">🥋 ' + esc(home.name) + "</div>";
-
-          var activeCount = 0;
-          vehicles.forEach(function (v) {
-            if (!v.live || !Number.isFinite(v.live.lat)) return;
-            activeCount++;
-            var vw = latLngToWorld(v.live.lat, v.live.lng, zoom);
-            var vx = Math.round(vw.x - topLeftX);
-            var vy = Math.round(vw.y - topLeftY);
-            markersHtml +=
-              '<div class="sbe-map-pin sbe-map-pin--bus" style="left:' + vx + "px;top:" + vy + "px;background:" + esc(v.color || "#0284c7") + ';">🚌 ' +
-              esc(v.name) + " (" + (v.live.speedKmh || 0) + "km/h)</div>";
-          });
-
-          stage.innerHTML =
-            '<div class="sb-big-shell">' +
-            '  <button type="button" class="sb-big-exit" data-vhb="exit">나가기</button>' +
-            '  <div class="sb-big-stage" style="padding:62px 28px 16px;">' +
-            '    <div class="sbe-map-wrap">' +
-            '      <div class="sbe-map-hud">' +
-            '        <span class="sbe-map-pill">등록 차량 ' + vehicles.length + '대 · 수신 ' + activeCount + '대</span>' +
-            '      </div>' +
-            '      <div class="sbe-map-tiles">' + tilesHtml + '</div>' +
-            '      <div class="sbe-map-markers">' + markersHtml + '</div>' +
-            '    </div>' +
-            '  </div>' +
-            '  <div class="sb-big-controls">' +
-            '    <button type="button" class="sb-btn sb-btn--primary" data-vhb="recenter">차량 위치</button>' +
-            '    <button type="button" class="sb-btn" data-vhb="home">도장 위치</button>' +
-            '    <button type="button" class="sb-btn" data-vhb="zoom-in">확대 +</button>' +
-            '    <button type="button" class="sb-btn" data-vhb="zoom-out">축소 −</button>' +
-            '  </div>' +
-            '</div>';
-        }
-
-        var onClick = function (ev) {
-          var b = ev.target.closest("[data-vhb]");
-          if (!b) return;
-          var act = b.getAttribute("data-vhb");
-          window.SB_Core.audio.playClick();
-          if (act === "exit") {
-            onExitToSetting();
-            return;
-          }
-          if (act === "recenter") {
-            recenter();
-            paintMap();
-            return;
-          }
-          if (act === "home") {
-            centerLat = home.lat;
-            centerLng = home.lng;
-            paintMap();
-            return;
-          }
-          if (act === "zoom-in") {
-            zoom = Math.min(18, zoom + 1);
-            paintMap();
-            return;
-          }
-          if (act === "zoom-out") {
-            zoom = Math.max(11, zoom - 1);
-            paintMap();
-          }
-        };
-
-        stage.addEventListener("click", onClick);
-        fetchSnapshot(function () {
-          recenter();
-          paintMap();
+        var qrFootBtn = mk("button", "sb-btn sb-btn-primary", "📱 공기계 QR 연결");
+        qrFootBtn.type = "button";
+        qrFootBtn.addEventListener("click", function () {
+          Core.audio.click();
+          var v = vehicles[0] || { id: "bus-1", name: "1호차", token: "" };
+          var u = new URL("/vehicle-gps", window.location.origin);
+          u.searchParams.set("id", v.id);
+          if (v.token) u.searchParams.set("token", v.token);
+          Core.showQrModal("🚌 " + v.name + " 공기계 QR", u.href, "공기계에서 QR을 스캔하면 실시간 위치가 전송됩니다");
         });
-        paintMap();
-        pollTimer = window.setInterval(function () {
-          fetchSnapshot(paintMap);
-        }, 5000);
 
-        return function () {
-          if (pollTimer) window.clearInterval(pollTimer);
-          stage.removeEventListener("click", onClick);
-        };
+        var big = Core.openBigScreen({
+          onExit: onExit,
+          onCleanup: function () { window.clearInterval(poll); }
+        });
+
+        function refreshLive() {
+          fetchVehicles(function () {
+            var active = vehicles.filter(function (v) { return v.live && v.live.lat; });
+            if (active.length) {
+              mapInfo.textContent = active.map(function (v) {
+                return "🚌 " + v.name + " (" + Number(v.live.lat).toFixed(4) + ", " + Number(v.live.lng).toFixed(4) + ")";
+              }).join("   |   ");
+            } else {
+              mapInfo.textContent = "🚌 등록 차량 " + vehicles.length + "대 · 공기계 GPS 송신 대기 중";
+            }
+          });
+        }
+        refreshLive();
+        poll = window.setInterval(refreshLive, 5000);
+
+        big.stage.appendChild(wrap);
+        big.foot.appendChild(qrFootBtn);
       }
     };
   }
 
-  /* 8. 와이파이 QR */
+  /* ==========================================================================
+   * 8. 와이파이 QR
+   * ======================================================================== */
   function buildWifi() {
-    function escapeWifiField(str) {
-      return String(str || "").replace(/([\x5C\x3B\x2C\x3A\x22])/g, "\\$1");
-    }
+    var st = readStore(KEYS.wifi, { ssid: "iFirst_Dojang", password: "", security: "WPA", showPw: true });
 
-    function buildWifiPayload() {
-      var auth = cfg.wifi.auth || "WPA";
-      var ssid = escapeWifiField(cfg.wifi.ssid || "iFirst_Taekwondo");
-      var pass = escapeWifiField(cfg.wifi.password || "");
-      if (auth === "nopass" || !pass) {
-        return "WIFI:T:nopass;S:" + ssid + ";;";
-      }
-      return "WIFI:T:" + auth + ";S:" + ssid + ";P:" + pass + ";;";
-    }
-
-    function renderQrInto(container, payload) {
-      if (!container) return;
-      if (typeof window.qrcode === "function") {
-        try {
-          var qr = window.qrcode(0, "M");
-          qr.addData(payload);
-          qr.make();
-          container.innerHTML = qr.createSvgTag({ cellSize: 8, margin: 0, scalable: true });
-          return;
-        } catch (_e) {
-          // fallback below
-        }
-      }
-      container.innerHTML =
-        '<div style="color:#0f172a;font-size:18px;font-weight:800;text-align:center;padding:16px;">' +
-        esc(payload) +
-        "</div>";
+    function wifiPayload() {
+      var escW = function (s) { return String(s || "").replace(/([\\;,:"])/g, "\\$1"); };
+      return "WIFI:T:" + (st.security || "WPA") + ";S:" + escW(st.ssid) + ";P:" + escW(st.password) + ";;";
     }
 
     return {
       mountSetting: function (host, rerender) {
-        host.innerHTML =
-          '<div class="sb-setting-section">' +
-          '  <h3 class="sb-setting-section-title">와이파이 접속 정보 설정</h3>' +
-          '  <div class="sbe-btn-group">' +
-          '    <input type="text" class="sbe-input" id="sbeWifiSsid" value="' + esc(cfg.wifi.ssid) + '" placeholder="와이파이 이름 (SSID)" style="min-width:260px;">' +
-          '    <input type="text" class="sbe-input" id="sbeWifiPass" value="' + esc(cfg.wifi.password) + '" placeholder="비밀번호 (없으면 비움)" style="min-width:240px;">' +
-          '  </div>' +
-          '  <div class="sbe-btn-group">' +
-          '    <button type="button" class="sb-btn sbe-mode-btn ' + (cfg.wifi.auth === "WPA" ? "sb-btn--accent" : "") + '" data-wf-auth="WPA">WPA / WPA2 (일반)</button>' +
-          '    <button type="button" class="sb-btn sbe-mode-btn ' + (cfg.wifi.auth === "nopass" ? "sb-btn--accent" : "") + '" data-wf-auth="nopass">비밀번호 없음</button>' +
-          '  </div>' +
-          '</div>';
+        host.innerHTML = "";
 
-        var ssidInp = host.querySelector("#sbeWifiSsid");
-        var passInp = host.querySelector("#sbeWifiPass");
+        var c1 = mk("div", "sb-setting-card");
+        c1.appendChild(mk("h3", "sb-setting-card-title", "초등관 와이파이 정보"));
 
-        var onInput = function () {
-          cfg.wifi.ssid = ssidInp ? ssidInp.value : "";
-          cfg.wifi.password = passInp ? passInp.value : "";
-          writeStore(KEYS.wifi, cfg.wifi);
-        };
+        var r1 = mk("div", "sbe-btn-group");
+        var ssidIn = mk("input", "sbe-input");
+        ssidIn.value = st.ssid;
+        ssidIn.placeholder = "와이파이 이름 (SSID)";
+        ssidIn.style.width = "280px";
+        ssidIn.addEventListener("input", function () {
+          st.ssid = ssidIn.value;
+          writeStore(KEYS.wifi, st);
+        });
 
-        var onClick = function (ev) {
-          var authBtn = ev.target.closest("[data-wf-auth]");
-          if (authBtn) {
-            window.SB_Core.audio.playClick();
-            cfg.wifi.auth = authBtn.getAttribute("data-wf-auth") === "nopass" ? "nopass" : "WPA";
-            writeStore(KEYS.wifi, cfg.wifi);
+        var pwIn = mk("input", "sbe-input");
+        pwIn.value = st.password;
+        pwIn.placeholder = "비밀번호";
+        pwIn.style.width = "260px";
+        pwIn.addEventListener("input", function () {
+          st.password = pwIn.value;
+          writeStore(KEYS.wifi, st);
+        });
+
+        r1.append(ssidIn, pwIn);
+
+        var r2 = mk("div", "sbe-btn-group");
+        [["WPA", "WPA/WPA2"], ["nopass", "비밀번호 없음"]].forEach(function (opt) {
+          var b = mk("button", "sb-btn sbe-mode-btn" + (st.security === opt[0] ? " is-active" : ""), opt[1]);
+          b.type = "button";
+          b.addEventListener("click", function () {
+            Core.audio.click();
+            st.security = opt[0];
+            writeStore(KEYS.wifi, st);
             rerender();
-          }
-        };
+          });
+          r2.appendChild(b);
+        });
 
-        if (ssidInp) ssidInp.addEventListener("input", onInput);
-        if (passInp) passInp.addEventListener("input", onInput);
-        host.addEventListener("click", onClick);
+        var showBtn = mk("button", "sb-btn sbe-mode-btn" + (st.showPw ? " is-active" : ""), st.showPw ? "큰화면 비밀번호 표시" : "큰화면 비밀번호 숨김");
+        showBtn.type = "button";
+        showBtn.addEventListener("click", function () {
+          Core.audio.click();
+          st.showPw = !st.showPw;
+          writeStore(KEYS.wifi, st);
+          rerender();
+        });
+        r2.appendChild(showBtn);
 
-        return function () {
-          if (ssidInp) ssidInp.removeEventListener("input", onInput);
-          if (passInp) passInp.removeEventListener("input", onInput);
-          host.removeEventListener("click", onClick);
-        };
+        c1.append(r1, r2);
+        host.appendChild(c1);
+        return null;
       },
 
-      mountBig: function (stage, onExitToSetting) {
-        var hidePass = false;
-
-        function paint() {
-          var ssidText = (cfg.wifi.ssid || "와이파이 이름 미설정").trim();
-          var hasPass = cfg.wifi.auth !== "nopass" && Boolean(cfg.wifi.password);
-          var passDisplay = !hasPass ? "비밀번호 없음" : (hidePass ? "••••••••" : cfg.wifi.password);
-
-          stage.innerHTML =
-            '<div class="sb-big-shell">' +
-            '  <button type="button" class="sb-big-exit" data-wfb="exit">나가기</button>' +
-            '  <div class="sb-big-stage">' +
-            '    <div class="sbe-wifi-big">' +
-            '      <div class="sbe-wifi-qr-card" id="sbeWifiQrBox"></div>' +
-            '      <div class="sbe-wifi-info-card">' +
-            '        <div class="sbe-wifi-field">' +
-            '          <span class="sbe-wifi-label">와이파이 이름 (Wi-Fi)</span>' +
-            '          <span class="sbe-wifi-value">' + esc(ssidText) + '</span>' +
-            '        </div>' +
-            '        <div class="sbe-wifi-field">' +
-            '          <span class="sbe-wifi-label">비밀번호</span>' +
-            '          <span class="sbe-wifi-value">' + esc(passDisplay) + '</span>' +
-            '        </div>' +
-            '      </div>' +
-            '    </div>' +
-            '  </div>' +
-            '  <div class="sb-big-controls">' +
-            (hasPass
-              ? '<button type="button" class="sb-btn" data-wfb="toggle-pass">' + (hidePass ? "비밀번호 보이기" : "비밀번호 가리기") + "</button>"
-              : '<button type="button" class="sb-btn" data-wfb="exit">설정으로 돌아가기</button>') +
-            '  </div>' +
-            '</div>';
-
-          renderQrInto(stage.querySelector("#sbeWifiQrBox"), buildWifiPayload());
+      mountBig: function (onExit) {
+        var big = Core.openBigScreen({ onExit: onExit });
+        var wrap = mk("div", "sbe-wifi-big");
+        var qrCard = mk("div", "sbe-wifi-qr-card");
+        var url = Core.makeQrDataUrl(wifiPayload());
+        if (url) {
+          var img = document.createElement("img");
+          img.src = url;
+          img.alt = "와이파이 QR";
+          qrCard.appendChild(img);
+        } else {
+          qrCard.appendChild(mk("div", "", "QR 코드를 생성할 수 없습니다."));
         }
-
-        var onClick = function (ev) {
-          var b = ev.target.closest("[data-wfb]");
-          if (!b) return;
-          var act = b.getAttribute("data-wfb");
-          window.SB_Core.audio.playClick();
-          if (act === "exit") {
-            onExitToSetting();
-            return;
-          }
-          if (act === "toggle-pass") {
-            hidePass = !hidePass;
-            paint();
-          }
-        };
-
-        stage.addEventListener("click", onClick);
-        paint();
-        return function () { stage.removeEventListener("click", onClick); };
+        wrap.append(
+          qrCard,
+          mk("div", "sbe-wifi-ssid", "📶 " + (st.ssid || "와이파이")),
+          mk("div", "sbe-wifi-pw", st.showPw && st.password ? ("비밀번호: " + st.password) : "카메라로 QR을 스캔해 바로 접속하세요")
+        );
+        big.stage.appendChild(wrap);
       }
     };
   }
@@ -2087,24 +1656,22 @@
     wifi: buildWifi()
   };
 
-  if (window.SB_Core && typeof window.SB_Core.registerModule === "function") {
-    window.SB_Core.registerModule("equipment", {
-      mountSetting: function (host, opts) {
-        var tool = tools[opts.toolId] || tools.timer;
-        var cleanup = null;
-        function renderSelf() {
-          if (typeof cleanup === "function") cleanup();
-          cleanup = tool.mountSetting(host, renderSelf);
-        }
-        renderSelf();
-        return function () {
-          if (typeof cleanup === "function") cleanup();
-        };
-      },
-      mountBig: function (stage, opts) {
-        var tool = tools[opts.toolId] || tools.timer;
-        return tool.mountBig(stage, opts.onExitToSetting);
+  Core.registerModule("equipment", {
+    mountSetting: function (host, opts) {
+      var tool = tools[opts.toolId] || tools.timer;
+      var cleanup = null;
+      function renderSelf() {
+        if (typeof cleanup === "function") cleanup();
+        cleanup = tool.mountSetting(host, renderSelf);
       }
-    });
-  }
+      renderSelf();
+      return function () {
+        if (typeof cleanup === "function") cleanup();
+      };
+    },
+    mountBig: function (opts) {
+      var tool = tools[opts.toolId] || tools.timer;
+      tool.mountBig(opts.onExitToSetting);
+    }
+  });
 })();

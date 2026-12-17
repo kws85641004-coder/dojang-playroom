@@ -80,5 +80,5 @@ test('index assets all carry the cache version', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const refs = [...html.matchAll(/(?:href|src)="(\/[^"#]+\.(?:css|js|webmanifest)(?:\?[^"]*)?)"/g)].map(m => m[1]);
   assert.ok(refs.length >= 58, `expected css/js/manifest refs, got ${refs.length}`);
-  for (const ref of refs) assert.match(ref, ref.startsWith('/sb-') ? /\?v=20261216-sb4$/ : /\?v=20261216-if104$/, ref);
+  for (const ref of refs) assert.match(ref, ref.startsWith('/sb-') ? /\?v=20261217-sb5$/ : /\?v=20261216-if104$/, ref);
 });

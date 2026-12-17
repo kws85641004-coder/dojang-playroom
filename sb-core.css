@@ -1,73 +1,45 @@
 /* ============================================================================
- * 아이퍼스트 플레이룸 — 새 스케치북 공통 틀 (sb-core.css)
- * 기준: RULES.md (v85 / 20261216-sb4)
+ * 아이퍼스트 플레이룸 — 새 스케치북 공통 코어 스타일 (sb-core.css)
+ * 기준: RULES.md (v86 / 20261217-sb5)
  * ========================================================================== */
 
 html.sb-active,
 body.sb-active {
   margin: 0 !important;
   padding: 0 !important;
-  width: 100vw !important;
-  height: 100dvh !important;
-  min-height: 100dvh !important;
-  max-height: 100dvh !important;
+  width: 100% !important;
+  height: 100% !important;
   overflow: hidden !important;
-  background: #07090f !important;
-  background-image: none !important;
+  background: #060911 !important;
+  overscroll-behavior: none !important;
   -webkit-text-size-adjust: 100% !important;
   text-size-adjust: 100% !important;
-  touch-action: manipulation !important;
-  overscroll-behavior: none !important;
-}
-
-html.sb-active #app,
-body.sb-active #app,
-body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
-  display: none !important;
-  visibility: hidden !important;
-  opacity: 0 !important;
-  pointer-events: none !important;
-}
-
-#sb-viewport {
-  --sb-bg: #0c101a;
-  --sb-surface: #151b2b;
-  --sb-surface-2: #1c2438;
-  --sb-surface-3: #242f48;
-  --sb-border: rgba(255, 255, 255, 0.14);
-  --sb-border-strong: rgba(255, 255, 255, 0.28);
-  --sb-text: #f7f9fc;
-  --sb-text-muted: #a6b2cc;
-  --sb-accent: #38bdf8;
-  --sb-accent-2: #facc15;
-  --sb-danger: #f43f5e;
-  --sb-success: #22c55e;
-  --sb-topbar-h: 68px;
-  --sb-edge-pad: 18px;
-  --sb-scale: 1;
-
-  position: fixed;
-  inset: 0;
-  z-index: 2147483000;
-  background: #07090f;
-  overflow: hidden;
-  font-family: "Pretendard", "SUIT", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
-  color: var(--sb-text);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
-  -webkit-touch-callout: none;
+}
+
+body.sb-active > *:not(#sb-viewport) {
+  display: none !important;
+}
+
+#sb-viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 99990;
+  background: #060911;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-family: "Pretendard", "SUIT", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  color: #f8fafc;
 }
 
 #sb-viewport *,
 #sb-viewport *::before,
 #sb-viewport *::after {
   box-sizing: border-box;
-  word-break: keep-all;
-  overflow-wrap: normal;
-  touch-action: manipulation;
 }
 
 #sb-viewport input,
@@ -78,105 +50,154 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
 }
 
 #sb-stage {
-  position: absolute;
-  left: 50%;
-  top: 50%;
+  position: relative;
   width: 1280px;
   height: 800px;
-  transform: translate(-50%, -50%) scale(var(--sb-scale, 1));
-  transform-origin: center center;
-  background: var(--sb-bg);
-  color: var(--sb-text);
-  overflow: hidden;
+  flex: 0 0 auto;
+  background: #0b0f1a;
+  color: #f8fafc;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  transform-origin: center center;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
-/* 제2 원칙: 홈/세팅 상단바 */
+/* ── 상단바 (제2 원칙) ─────────────────────────────────────────────────────── */
 .sb-topbar {
-  flex: 0 0 var(--sb-topbar-h);
-  height: var(--sb-topbar-h);
-  width: 100%;
+  flex: 0 0 68px;
+  height: 68px;
+  padding: 0 18px;
+  background: #0e1424;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 var(--sb-edge-pad);
-  background: #101523;
-  border-bottom: 1px solid var(--sb-border);
-  z-index: 10;
 }
 
 .sb-brand {
   display: inline-flex;
   align-items: center;
-  gap: 11px;
-  min-width: 0;
+  gap: 12px;
   background: transparent;
   border: 0;
-  padding: 6px 8px 6px 0;
-  color: var(--sb-text);
+  padding: 4px 6px;
+  margin: 0;
+  color: #ffffff;
   cursor: pointer;
   border-radius: 12px;
 }
 
-.sb-brand:active {
-  transform: scale(0.98);
+.sb-brand:hover {
+  background: rgba(255, 255, 255, 0.06);
 }
 
-.sb-brand-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
+.sb-brand-logo {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
   object-fit: cover;
-  background: linear-gradient(135deg, #38bdf8, #6366f1);
-  border: 1.5px solid rgba(255, 255, 255, 0.32);
-  flex: 0 0 40px;
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  background: #172038;
+  display: block;
 }
 
-.sb-brand-name {
-  font-size: 22px;
+.sb-brand-fallback {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #2563eb, #38bdf8);
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+.sb-brand-title {
+  font-size: 23px;
   font-weight: 800;
   letter-spacing: -0.02em;
+  color: #ffffff;
   white-space: nowrap;
-  color: var(--sb-text);
 }
 
 .sb-topbar-actions {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: flex-end;
   gap: 8px;
-  flex: 0 0 auto;
 }
 
-/* 제8 원칙 1번: 단정하고 균일한 조작 버튼 */
+.sb-ctrl-btn {
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: #172036;
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+}
+
+.sb-ctrl-btn:hover {
+  background: #1f2b48;
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.sb-ctrl-btn:active {
+  transform: scale(0.97);
+}
+
+.sb-ctrl-btn.is-on {
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  border-color: #60a5fa;
+  color: #ffffff;
+}
+
+/* ── 메인 영역 ─────────────────────────────────────────────────────────────── */
+.sb-main {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── 공통 버튼 (제3·4 원칙: 진한 파랑 강조 통일) ──────────────────────────── */
 .sb-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 44px;
-  min-width: 0;
-  padding: 0 16px;
+  height: 46px;
+  padding: 0 18px;
   border-radius: 11px;
-  border: 1px solid var(--sb-border);
-  background: var(--sb-surface-2);
-  color: var(--sb-text);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: #1a243d;
+  color: #f1f5f9;
   font-family: inherit;
   font-size: 16px;
   font-weight: 800;
   line-height: 1;
   white-space: nowrap;
-  font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
 }
 
 .sb-btn:hover {
-  background: var(--sb-surface-3);
-  border-color: var(--sb-border-strong);
+  background: #243152;
+  border-color: rgba(255, 255, 255, 0.34);
 }
 
 .sb-btn:active {
@@ -186,81 +207,50 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
 .sb-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+  transform: none;
 }
 
-.sb-btn--sm {
-  height: 36px;
-  padding: 0 12px;
-  font-size: 14px;
-  border-radius: 9px;
+.sb-btn-primary,
+.sb-btn.is-active {
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%) !important;
+  border-color: #60a5fa !important;
+  color: #ffffff !important;
 }
 
-.sb-btn--primary {
-  background: #2563eb;
-  border-color: #60a5fa;
-  color: #ffffff;
+.sb-btn-primary:hover,
+.sb-btn.is-active:hover {
+  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%) !important;
 }
 
-.sb-btn--primary:hover {
-  background: #1d4ed8;
-}
-
-.sb-btn--accent {
-  background: #0284c7;
-  border-color: #38bdf8;
-  color: #ffffff;
-}
-
-.sb-btn--accent:hover {
-  background: #0369a1;
-}
-
-.sb-btn--success {
-  background: #15803d;
-  border-color: #4ade80;
-  color: #ffffff;
-}
-
-.sb-btn--success:hover {
-  background: #166534;
-}
-
-.sb-btn--danger {
-  background: #be123c;
+.sb-btn-danger {
+  background: linear-gradient(180deg, #e11d48 0%, #be123c 100%);
   border-color: #fb7185;
   color: #ffffff;
 }
 
-.sb-btn--danger:hover {
-  background: #9f1239;
+.sb-btn-danger:hover {
+  background: linear-gradient(180deg, #f43f5e 0%, #e11d48 100%);
 }
 
-.sb-btn--active {
-  background: rgba(56, 189, 248, 0.22);
-  border-color: #38bdf8;
-  color: #e0f2fe;
+.sb-btn-success {
+  background: linear-gradient(180deg, #059669 0%, #047857 100%);
+  border-color: #34d399;
+  color: #ffffff;
 }
 
-.sb-btn--confirm {
-  background: #d97706 !important;
-  border-color: #fcd34d !important;
-  color: #ffffff !important;
+.sb-btn-warn {
+  background: linear-gradient(180deg, #d97706 0%, #b45309 100%);
+  border-color: #fbbf24;
+  color: #ffffff;
 }
 
-.sb-main {
-  position: relative;
-  flex: 1 1 0;
-  min-height: 0;
-  width: 100%;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  background: var(--sb-bg);
+.sb-btn-ghost {
+  background: #141c2f;
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #cbd5e1;
 }
 
-/* ============================================================================
- * 제3 원칙 2번: 세팅창 3단 고정
- * ========================================================================== */
+/* ── 세팅창 3단 고정 (제3 원칙) ────────────────────────────────────────────── */
 .sb-setting-shell {
   flex: 1 1 0;
   min-height: 0;
@@ -268,176 +258,213 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--sb-bg);
+  background: #0b0f1a;
 }
 
 .sb-setting-top {
-  flex: 0 0 60px;
-  height: 60px;
-  width: 100%;
+  flex: 0 0 64px;
+  height: 64px;
+  padding: 0 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: #0d1323;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 var(--sb-edge-pad);
-  background: #111726;
-  border-bottom: 1px solid var(--sb-border);
   overflow: hidden;
 }
 
 .sb-setting-back {
   flex: 0 0 auto;
-  height: 40px;
+  height: 42px;
   padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: #172036;
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sb-setting-back:hover {
+  background: #222f4f;
 }
 
 .sb-setting-tabs {
   flex: 1 1 0;
   min-width: 0;
-  height: 100%;
   display: flex;
   align-items: center;
-  flex-wrap: nowrap;
-  gap: 6px;
-  overflow: hidden;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.sb-setting-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .sb-setting-tab {
   flex: 1 1 0;
-  min-width: 0;
-  height: 40px;
-  padding: 0 8px;
+  min-width: 82px;
+  height: 42px;
+  padding: 0 10px;
   border-radius: 10px;
-  border: 1px solid var(--sb-border);
-  background: var(--sb-surface);
-  color: var(--sb-text-muted);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #141c2f;
+  color: #cbd5e1;
   font-family: inherit;
   font-size: 15px;
   font-weight: 800;
   white-space: nowrap;
-  text-align: center;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
 }
 
 .sb-setting-tab:hover {
-  background: var(--sb-surface-2);
-  color: var(--sb-text);
-}
-
-.sb-setting-tab.is-active {
-  background: #0284c7;
-  border-color: #38bdf8;
+  background: #1e2a45;
   color: #ffffff;
 }
 
-.sb-setting-tab.is-soon {
-  opacity: 0.62;
+.sb-setting-tab.is-active {
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  border-color: #60a5fa;
+  color: #ffffff;
 }
 
 .sb-setting-body {
   flex: 1 1 0;
   min-height: 0;
   width: 100%;
-  max-width: none !important;
-  margin: 0;
-  padding: 16px var(--sb-edge-pad);
+  padding: 16px 18px;
   overflow-y: auto;
-  overflow-x: hidden;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
   gap: 14px;
 }
 
-.sb-setting-section {
+.sb-setting-card {
   width: 100%;
-  max-width: none;
-  background: var(--sb-surface);
-  border: 1px solid var(--sb-border);
-  border-radius: 16px;
   padding: 16px 20px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #11182a;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 12px;
 }
 
-.sb-setting-section-title {
-  width: 100%;
-  text-align: center;
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--sb-text-muted);
-  margin: 0;
-  text-wrap: balance;
-}
-
-.sb-setting-row {
+.sb-setting-card-head {
   width: 100%;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: 10px;
 }
 
-.sb-setting-bottom {
-  flex: 0 0 76px;
-  height: 76px;
-  width: 100%;
+.sb-setting-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #94a3b8;
+  text-align: center;
+}
+
+.sb-setting-card-head .sb-setting-card-title {
+  text-align: left;
+}
+
+.sb-setting-foot {
+  flex: 0 0 74px;
+  height: 74px;
+  padding: 0 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  background: #0d1323;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 var(--sb-edge-pad);
-  background: #101523;
-  border-top: 1px solid var(--sb-border);
+  gap: 12px;
 }
 
 .sb-launch-btn {
-  min-width: 180px;
-  height: 48px;
-  padding: 0 28px;
-  border-radius: 12px;
-  font-size: 18px;
+  min-width: 190px;
+  height: 50px;
+  padding: 0 32px;
+  border-radius: 13px;
+  font-size: 19px;
   font-weight: 800;
 }
 
-/* ============================================================================
- * 제3 원칙 3번: 큰화면 (홈 상단바 없음, 우측 상단 나가기 오버레이, 상·하 대칭 정렬)
- * ========================================================================== */
-.sb-big-shell {
-  position: relative;
-  width: 100%;
-  height: 100%;
+/* ── 큰화면 3단 고정 (제3 원칙) ────────────────────────────────────────────── */
+.sb-big-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  background: #0b0f1a;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: #0a0e18;
 }
 
 .sb-big-exit {
   position: absolute;
   top: 14px;
   right: 16px;
-  z-index: 30;
-  height: 40px;
+  z-index: 80;
+  height: 42px;
   padding: 0 16px;
   border-radius: 11px;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  background: #182034;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(20, 28, 47, 0.94);
   color: #f8fafc;
+  font-family: inherit;
   font-size: 15px;
   font-weight: 800;
   cursor: pointer;
 }
 
 .sb-big-exit:hover {
-  background: #24304d;
+  background: #243152;
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.sb-big-exit.is-confirm {
+  background: #e11d48;
+  border-color: #fda4af;
+  color: #ffffff;
+}
+
+.sb-big-hud {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  right: 140px;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.sb-big-hud-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: #141c2f;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: 18px;
+  font-weight: 800;
+  color: #facc15;
+  font-variant-numeric: tabular-nums;
+  pointer-events: auto;
 }
 
 .sb-big-stage {
@@ -445,135 +472,128 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
   flex: 1 1 0;
   min-height: 0;
   width: 100%;
+  padding: 64px 36px 40px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 58px 28px 58px;
   overflow: hidden;
+}
+
+.sb-big-stage.has-hud {
+  padding-top: 76px;
 }
 
 .sb-big-display {
-  display: inline-block;
-  flex: 0 0 auto;
-  text-align: center;
-  line-height: 0.96;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: #ffffff;
-  text-wrap: balance;
-  font-variant-numeric: tabular-nums;
-}
-
-.sb-big-display.is-numeric {
-  line-height: 0.9;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.sb-big-controls {
-  flex: 0 0 80px;
-  height: 80px;
   width: 100%;
+  height: 100%;
   display: flex;
-  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  color: #ffffff;
+}
+
+.sb-big-foot {
+  flex: 0 0 82px;
+  height: 82px;
+  padding: 0 24px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  background: #0e1424;
+  display: flex;
   align-items: center;
   justify-content: center;
   gap: 12px;
-  padding: 0 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
-  background: #0d1220;
 }
 
-.sb-big-controls .sb-btn {
+.sb-big-foot .sb-btn {
   min-width: 112px;
   height: 48px;
-  padding: 0 24px;
+  padding: 0 22px;
   font-size: 17px;
-  border-radius: 12px;
+  font-weight: 800;
 }
 
-/* ============================================================================
- * 제3 원칙 4번: 결과 팝업 (2단 고정, 100% 불투명, 핵심 텍스트 정중앙 최대화)
- * ========================================================================== */
+/* ── 결과 팝업 2단 고정 (100% 불투명, 제3 원칙) ───────────────────────────── */
 .sb-result-overlay {
   position: absolute;
   inset: 0;
-  z-index: 120;
-  background: #0b0f1a !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  opacity: 1 !important;
+  z-index: 95;
+  background: #0b0f1a;
+  backdrop-filter: none;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
-.sb-result-body {
+.sb-result-main {
   flex: 1 1 0;
   min-height: 0;
   width: 100%;
-  padding: 32px 36px;
+  padding: 40px 44px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  gap: 18px;
   overflow: hidden;
 }
 
-.sb-result-title-box {
+.sb-result-title {
   width: 100%;
   flex: 1 1 0;
   min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
-}
-
-.sb-result-title-text {
-  display: inline-block;
-  flex: 0 0 auto;
   text-align: center;
   font-weight: 800;
-  line-height: 1.02;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
   color: #facc15;
-  text-wrap: balance;
   font-variant-numeric: tabular-nums;
+  word-break: keep-all;
 }
 
-.sb-result-actions {
-  flex: 0 0 80px;
-  height: 80px;
-  width: 100%;
+.sb-result-sub {
+  font-size: 26px;
+  font-weight: 800;
+  color: #38bdf8;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.sb-result-foot {
+  flex: 0 0 82px;
+  height: 82px;
+  padding: 0 24px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  background: #0e1424;
   display: flex;
-  flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
   gap: 12px;
-  padding: 0 20px;
-  background: #101626;
-  border-top: 1px solid rgba(255, 255, 255, 0.16);
 }
 
-.sb-result-actions .sb-btn {
-  min-width: 112px;
+.sb-result-foot .sb-btn {
+  min-width: 116px;
   height: 48px;
   padding: 0 24px;
   font-size: 17px;
-  border-radius: 12px;
+  font-weight: 800;
 }
 
-/* ============================================================================
- * 설정 모달 & 토스트 알림
- * ========================================================================== */
+/* ── 설정 / QR 공통 모달 ───────────────────────────────────────────────────── */
 .sb-modal-backdrop {
   position: absolute;
   inset: 0;
-  z-index: 150;
-  background: rgba(6, 9, 15, 0.88);
+  z-index: 110;
+  background: rgba(5, 8, 15, 0.86);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -581,113 +601,138 @@ body.sb-active > *:not(#sb-viewport):not(script):not(style):not(link) {
 }
 
 .sb-modal-card {
-  width: 680px;
-  max-width: 100%;
-  max-height: 100%;
-  background: #131929;
-  border: 1px solid var(--sb-border-strong);
+  width: min(620px, 100%);
+  max-height: 90%;
+  background: #11182a;
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
   border-radius: 20px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
 }
 
 .sb-modal-head {
   flex: 0 0 60px;
   padding: 0 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--sb-border);
-  background: #101523;
 }
 
-.sb-modal-head h2 {
+.sb-modal-title {
   margin: 0;
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 800;
+  color: #ffffff;
 }
 
 .sb-modal-body {
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;
   padding: 18px 20px;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
-.sb-pref-row {
+.sb-modal-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
   padding: 14px 16px;
-  border-radius: 14px;
-  background: #1a2236;
-  border: 1px solid var(--sb-border);
+  border-radius: 13px;
+  background: #172038;
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-.sb-pref-info {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.sb-pref-info strong {
+.sb-modal-row strong {
+  display: block;
   font-size: 16px;
   font-weight: 800;
+  color: #ffffff;
 }
 
-.sb-pref-info span {
+.sb-modal-row small {
+  display: block;
+  margin-top: 4px;
   font-size: 13px;
-  color: var(--sb-text-muted);
-  text-wrap: balance;
+  font-weight: 700;
+  color: #94a3b8;
 }
 
-.sb-range-wrap {
+.sb-qr-box {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
-  min-width: 240px;
+  justify-content: center;
+  gap: 14px;
+  padding: 14px;
+  text-align: center;
 }
 
-.sb-range-wrap input[type="range"] {
-  flex: 1 1 auto;
-  accent-color: #38bdf8;
-  height: 24px;
+.sb-qr-frame {
+  padding: 16px;
+  border-radius: 18px;
+  background: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.sb-range-val {
-  min-width: 56px;
-  text-align: right;
-  font-size: 15px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: #38bdf8;
+.sb-qr-frame img,
+.sb-qr-frame canvas,
+.sb-qr-frame svg {
+  width: 280px;
+  height: 280px;
+  display: block;
 }
 
 .sb-toast {
   position: absolute;
+  bottom: 94px;
   left: 50%;
-  bottom: 24px;
   transform: translateX(-50%);
-  z-index: 200;
+  z-index: 130;
   padding: 12px 22px;
-  border-radius: 12px;
+  border-radius: 999px;
   background: #1e293b;
-  border: 1px solid #38bdf8;
-  color: #f8fafc;
+  border: 1px solid #60a5fa;
+  color: #ffffff;
   font-size: 16px;
   font-weight: 800;
-  white-space: nowrap;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
   pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease;
 }
 
-.sb-hidden {
-  display: none !important;
+.sb-toast.is-show {
+  opacity: 1;
+}
+
+.sb-portrait-hint {
+  position: fixed;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100000;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  color: #fde047;
+  font-size: 12px;
+  font-weight: 800;
+  pointer-events: none;
+  display: none;
+}
+
+@media (orientation: portrait) and (max-width: 760px) {
+  .sb-portrait-hint {
+    display: block;
+  }
 }

@@ -1,0 +1,746 @@
+/* ============================================================================
+ * 아이퍼스트 플레이룸 — 새 스케치북 요일별 수업 (월~금) 스타일 (sb-weekday.css)
+ * 기준: RULES.md (v86 / 20261217-sb5)
+ * ========================================================================== */
+
+.sbw-subtabs {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.sbw-subtab {
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #141c2f;
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sbw-subtab:hover {
+  background: #1e2a45;
+  color: #ffffff;
+}
+
+.sbw-subtab.is-active {
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  border-color: #60a5fa;
+  color: #ffffff;
+}
+
+.sbw-grid-2 {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.sbw-grid-3 {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sbw-grid-4 {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* ── 월요일: 인터벌·서킷·룰렛·왕중왕전 ────────────────────────────────────── */
+.sbw-interval-stage {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  text-align: center;
+}
+
+.sbw-phase-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 22px;
+  border-radius: 999px;
+  font-size: 22px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.sbw-phase-badge.is-work {
+  background: linear-gradient(180deg, #dc2626, #b91c1c);
+  border: 1.5px solid #fca5a5;
+}
+
+.sbw-phase-badge.is-rest {
+  background: linear-gradient(180deg, #0284c7, #0369a1);
+  border: 1.5px solid #7dd3fc;
+}
+
+.sbw-interval-name {
+  width: 100%;
+  height: 170px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #facc15;
+  font-weight: 800;
+  line-height: 1.08;
+}
+
+.sbw-interval-clock {
+  width: 100%;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* 룰렛 */
+.sbw-wheel-wrap {
+  position: relative;
+  width: 530px;
+  height: 530px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sbw-wheel-pointer {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  width: 0;
+  height: 0;
+  border-left: 18px solid transparent;
+  border-right: 18px solid transparent;
+  border-top: 32px solid #facc15;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.65));
+}
+
+.sbw-wheel-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  will-change: transform;
+}
+
+.sbw-wheel-spin-btn {
+  position: absolute;
+  z-index: 12;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 4px solid #fef08a;
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+}
+
+.sbw-wheel-spin-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* ── 화요일: 도구 활동 허브 ────────────────────────────────────────────────── */
+.sbw-tue-hub {
+  flex: 1 1 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sbw-tue-days {
+  flex: 1 1 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.sbw-tue-day-card {
+  --t-accent: #38bdf8;
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(180deg, #1b243b 0%, #12192b 100%);
+  color: #ffffff;
+  padding: 26px 18px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.sbw-tue-day-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 7px;
+  background: var(--t-accent);
+}
+
+.sbw-tue-day-card:hover {
+  border-color: var(--t-accent);
+  transform: translateY(-2px);
+}
+
+.sbw-tue-day-icon {
+  font-size: 62px;
+  line-height: 1;
+}
+
+.sbw-tue-day-name {
+  font-size: 30px;
+  font-weight: 800;
+}
+
+.sbw-tue-day-desc {
+  font-size: 16px;
+  font-weight: 800;
+  color: #94a3b8;
+}
+
+/* ── 수요일: 품새 스튜디오 (상단 중앙 텍스트 + 대형 실사진) ─────────────────── */
+.sbw-poomsae-stage {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.sbw-poomsae-caption {
+  flex: 0 0 auto;
+  width: 100%;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.sbw-poomsae-meta {
+  font-size: 22px;
+  font-weight: 800;
+  color: #38bdf8;
+}
+
+.sbw-poomsae-label {
+  font-size: 46px;
+  font-weight: 800;
+  color: #facc15;
+  line-height: 1.12;
+}
+
+.sbw-poomsae-photos {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+}
+
+.sbw-poomsae-img-box {
+  height: 100%;
+  max-height: 450px;
+  aspect-ratio: 1 / 1;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sbw-poomsae-img-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.sbw-poomsae-arrow {
+  font-size: 48px;
+  font-weight: 800;
+  color: #facc15;
+}
+
+.sbw-listen-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.sbw-listen-opt {
+  border-radius: 20px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  background: #141d33;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 44px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sbw-listen-opt.is-correct {
+  background: #059669;
+  border-color: #6ee7b7;
+}
+
+.sbw-listen-opt.is-wrong {
+  background: #be123c;
+  border-color: #fda4af;
+}
+
+/* ── 목요일: 겨루기 전광판 · 콤보 · 타격/파워 · 보스 · 릴레이 ─────────────── */
+.sbw-ref-wrap {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sbw-ref-clockbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 10px 22px;
+  border-radius: 16px;
+  background: #121a2e;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.sbw-ref-clock {
+  font-size: 74px;
+  font-weight: 800;
+  line-height: 1;
+  color: #facc15;
+  font-variant-numeric: tabular-nums;
+}
+
+.sbw-ref-boards {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.sbw-ref-side {
+  border-radius: 22px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sbw-ref-side.is-blue {
+  background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%);
+  border: 2px solid #60a5fa;
+}
+
+.sbw-ref-side.is-red {
+  background: linear-gradient(180deg, #be123c 0%, #881337 100%);
+  border: 2px solid #fb7185;
+}
+
+.sbw-ref-name {
+  font-size: 30px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.sbw-ref-score {
+  font-size: 168px;
+  font-weight: 800;
+  line-height: 0.95;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.sbw-ref-pen {
+  font-size: 20px;
+  font-weight: 800;
+  color: #fde047;
+}
+
+.sbw-ref-pts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* 발차기 콤보 3줄 풀폭 */
+.sbw-combo-stack {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.sbw-combo-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  background: #131c31;
+  padding: 0 34px;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.sbw-combo-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 6px;
+  background: #fb7185;
+}
+
+.sbw-combo-num {
+  flex: 0 0 88px;
+  height: 88px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #2563eb, #1d4ed8);
+  color: #ffffff;
+  font-size: 46px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+.sbw-combo-text {
+  font-size: 84px;
+  font-weight: 800;
+  color: #facc15;
+  line-height: 1.05;
+}
+
+/* 타격·파워 챌린지 5×2 10칸 */
+.sbw-strike-grid {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.sbw-strike-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1.5px solid rgba(96, 165, 250, 0.45);
+  background: #141e35;
+  padding: 14px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+  cursor: pointer;
+}
+
+.sbw-strike-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 6px;
+  background: #38bdf8;
+}
+
+.sbw-strike-card.is-red::before { background: #fb7185; }
+.sbw-strike-card.is-waiting {
+  opacity: 0.45;
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+.sbw-strike-name {
+  font-size: 20px;
+  font-weight: 800;
+  color: #e2e8f0;
+}
+
+.sbw-strike-val {
+  font-size: 76px;
+  font-weight: 800;
+  line-height: 1;
+  color: #facc15;
+  font-variant-numeric: tabular-nums;
+}
+
+.sbw-strike-sub {
+  font-size: 16px;
+  font-weight: 800;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 보스 격파 (제8 원칙 유일 예외: 보스 HP 바) */
+.sbw-boss-wrap {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.sbw-boss-hp-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sbw-boss-hp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.sbw-boss-hp-track {
+  width: 100%;
+  height: 36px;
+  border-radius: 999px;
+  background: #1e293b;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+}
+
+.sbw-boss-hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #dc2626 0%, #f97316 55%, #facc15 100%);
+  transition: width 0.16s ease;
+}
+
+.sbw-boss-avatar {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.sbw-boss-avatar img {
+  max-height: 360px;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 22px;
+}
+
+.sbw-boss-emoji {
+  font-size: 210px;
+  line-height: 1;
+}
+
+/* 청·홍 2분할 승리 팝업 */
+.sbw-vs-result {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.sbw-vs-card {
+  border-radius: 24px;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.sbw-vs-card.is-blue {
+  background: linear-gradient(180deg, #1d4ed8, #172554);
+  border: 3px solid #60a5fa;
+}
+
+.sbw-vs-card.is-red {
+  background: linear-gradient(180deg, #be123c, #4c0519);
+  border: 3px solid #fb7185;
+}
+
+.sbw-vs-card.is-win {
+  border-color: #facc15;
+  box-shadow: 0 0 40px rgba(250, 204, 21, 0.45);
+}
+
+/* ── 금요일: 능력 피구 카드 3장 & 경기 화면 ───────────────────────────────── */
+.sbw-dodge-pick-grid {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.sbw-dodge-card {
+  --d-accent: #38bdf8;
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  background: linear-gradient(180deg, #1b2540 0%, #11182a 100%);
+  padding: 28px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+  gap: 16px;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.sbw-dodge-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 8px;
+  background: var(--d-accent);
+}
+
+.sbw-dodge-card:hover {
+  transform: translateY(-4px);
+  border-color: #facc15;
+}
+
+.sbw-dodge-tier {
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--d-accent);
+}
+
+.sbw-dodge-name {
+  font-size: 44px;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.15;
+  word-break: keep-all;
+}
+
+.sbw-dodge-desc {
+  font-size: 26px;
+  font-weight: 800;
+  color: #e2e8f0;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+.sbw-dodge-match {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.sbw-dodge-banner {
+  width: 100%;
+  padding: 18px 26px;
+  border-radius: 20px;
+  background: #131c31;
+  border: 2px solid #facc15;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.sbw-dodge-scores {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.sbw-dodge-team-box {
+  padding: 16px 22px;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 28px;
+  font-weight: 800;
+}
+
+.sbw-dodge-team-box.is-blue {
+  background: rgba(37, 99, 235, 0.25);
+  border: 1.5px solid #60a5fa;
+}
+
+.sbw-dodge-team-box.is-red {
+  background: rgba(225, 29, 72, 0.25);
+  border: 1.5px solid #fb7185;
+}
