@@ -782,25 +782,7 @@
           path.setAttribute("stroke-width", "3.5");
           svg.appendChild(path);
 
-          // 방사형(안→바깥) 배치로 칸 경계선 침범 원천 차단
-          var midDeg = i * step;
-          var radDeg = midDeg - 90;
-          var txt = String(items[i] || "").trim();
-          var label = txt.length > 8 ? (txt.slice(0, 7) + "…") : txt;
-          var fSize = label.length <= 5 ? 26 : (label.length <= 7 ? 23 : 20);
-          if (count >= 10) fSize = Math.min(fSize, 19);
-
-          var text = document.createElementNS(svgNS, "text");
-          text.setAttribute("x", String(cx + 158));
-          text.setAttribute("y", String(cy));
-          text.setAttribute("text-anchor", "middle");
-          text.setAttribute("dominant-baseline", "central");
-          text.setAttribute("fill", "#0b0f1a");
-          text.setAttribute("font-size", String(fSize));
-          text.setAttribute("font-weight", "800");
-          text.setAttribute("transform", "rotate(" + radDeg.toFixed(2) + " " + cx + " " + cy + ")");
-          text.textContent = label;
-          svg.appendChild(text);
+          /* 원판 안 텍스트 없음: 옆 큰 목록이 항목을 보여 준다 (v118). */
         }
       }
 
@@ -1686,6 +1668,7 @@
   function buildTuesday() {
     var DAY_LINKS = [
       { id: "mon", icon: "🏃", name: "월요일 (체력)", desc: "인터벌 · 서킷 · 셔틀런 · 룰렛", accent: "#f97316" },
+      { id: "tue", icon: "🎯", name: "화요일 (도구)", desc: "요일별 · 장비실 빠른 허브", accent: "#facc15" },
       { id: "wed", icon: "🥋", name: "수요일 (품새)", desc: "기본동작 · 품새 배우기 · 퀴즈", accent: "#38bdf8" },
       { id: "thu", icon: "🔥", name: "목요일 (겨루기)", desc: "전광판 · 콤보 · 타격 · 보스", accent: "#fb7185" },
       { id: "fri", icon: "🏐", name: "금요일 (게임)", desc: "능력 피구 · 몸으로 말해요", accent: "#34d399" }

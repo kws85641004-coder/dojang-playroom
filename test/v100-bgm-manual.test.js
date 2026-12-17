@@ -5,13 +5,13 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('cache sb36, live if104 preserved, version label v106', () => {
+test('cache sb37, live if104 preserved, version label v106', () => {
   const index = read('index.html');
   const core = read('sb-core.js');
-  assert.match(index, /sb-core\.js\?v=20261217-sb36/);
+  assert.match(index, /sb-core\.js\?v=20261217-sb37/);
   assert.match(index, /if104/);
-  assert.match(core, /VERSION = "20261217-sb36"/);
-  assert.match(core, /새 스케치북 v117/);
+  assert.match(core, /VERSION = "20261217-sb37"/);
+  assert.match(core, /새 스케치북 v118/);
 });
 
 test('BGM 자동 재생 금지: 큰화면 전환만으로 재생·정지하지 않는다', () => {
