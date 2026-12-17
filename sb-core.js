@@ -1,11 +1,11 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 공통 코어 엔진 (sb-core.js)
- * 기준: RULES.md (v98 / 20261217-sb17)
+ * 기준: RULES.md (v99 / 20261217-sb18)
  * ========================================================================== */
 (function () {
   "use strict";
 
-  var VERSION = "20261217-sb17";
+  var VERSION = "20261217-sb18";
   var STAGE_W = 1280;
   var STAGE_H = 800;
   var PREF_KEY = "ifirst_sb_prefs_v2";
@@ -34,6 +34,13 @@
     }
     return false;
   }
+
+  var installPromptEvent = null;
+  window.addEventListener("beforeinstallprompt", function (ev) {
+    ev.preventDefault();
+    installPromptEvent = ev;
+  });
+  window.addEventListener("appinstalled", function () { installPromptEvent = null; });
 
   var isActive = detectActive();
   if (!isActive) {
@@ -223,8 +230,14 @@
       tone(180, 0.09, "sawtooth", 0, 0.48);
       tone(95, 0.12, "square", 0.02, 0.42);
     },
-    explosion: function () {
+    explosion: function (volumePct) {
       if (!prefs.soundEnabled) return;
+      var pct = Number(volumePct);
+      if (!isFinite(pct)) {
+        try { pct = Number(window.localStorage.getItem("dojang_bomb_volume_v2_pct")); } catch (_e) { pct = NaN; }
+      }
+      if (!isFinite(pct) || pct < 0 || pct > 200) pct = 100;
+      if (pct <= 0) return;
       try {
         var c = ensureAudio();
         if (!c) return;
@@ -241,13 +254,13 @@
         filter.frequency.setValueAtTime(900, c.currentTime);
         filter.frequency.exponentialRampToValueAtTime(70, c.currentTime + 0.8);
         var g = c.createGain();
-        g.gain.setValueAtTime(1.1, c.currentTime);
+        g.gain.setValueAtTime(1.1 * pct / 100, c.currentTime);
         g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.85);
         src.connect(filter);
         filter.connect(g);
         g.connect(masterGain);
         src.start();
-        tone(90, 0.45, "sawtooth", 0, 0.6);
+        tone(90, 0.45, "sawtooth", 0, 0.6 * pct / 100);
       } catch (_e) {}
     },
     speak: function (text, onEnd) {
@@ -404,15 +417,71 @@
   /* ── 1280×800 스케일링 (제1 원칙) ─────────────────────────────────────── */
   var stageEl = null;
 
+  /* 제1 원칙: 항상 가로 고정 — 세로 기기에서는 무대를 90도 회전해 가로로 고정 표시 */
+  function isPortraitViewport() {
+    var vv = window.visualViewport;
+    var vw = vv ? vv.width : window.innerWidth;
+    var vh = vv ? vv.height : window.innerHeight;
+    return vh > vw;
+  }
+
   function updateStageScale() {
     if (!stageEl) return;
     var vv = window.visualViewport;
     var vw = vv ? vv.width : window.innerWidth;
     var vh = vv ? vv.height : window.innerHeight;
-    var ratio = Math.min(vw / STAGE_W, vh / STAGE_H);
+    var portrait = vh > vw;
+    // 회전 시 무대 점유 크기: 가로=STAGE_H*ratio, 세로=STAGE_W*ratio
+    var ratio = portrait
+      ? Math.min(vw / STAGE_H, vh / STAGE_W)
+      : Math.min(vw / STAGE_W, vh / STAGE_H);
     ratio *= clampNum(prefs.textScale, 85, 125, 100) / 100;
     if (prefs.tvMargin) ratio *= 0.93;
-    stageEl.style.transform = "scale(" + ratio.toFixed(5) + ")";
+    stageEl.style.transform = (portrait ? "rotate(90deg) " : "") + "scale(" + ratio.toFixed(5) + ")";
+    document.documentElement.classList.toggle("sb-portrait-rotated", portrait);
+  }
+
+  /* 제1 원칙: 무조건 전체화면 — 진입/첫 터치 강제, 풀리면 복귀 안내 (학생 QR은 sb 미활성이라 예외) */
+  var fsPromptEl = null;
+  var fsWanted = true;
+
+  function isFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  function fullscreenSupported() {
+    var rootEl = document.documentElement;
+    return !!(rootEl.requestFullscreen || rootEl.webkitRequestFullscreen);
+  }
+
+  function lockLandscape() {
+    try {
+      if (window.screen && screen.orientation && screen.orientation.lock) {
+        var p = screen.orientation.lock("landscape");
+        if (p && p.catch) p.catch(function () {});
+      }
+    } catch (_e) {}
+  }
+
+  function ensureFullscreen() {
+    if (!fsWanted || isFullscreen() || !fullscreenSupported()) { syncFsPrompt(); return; }
+    try {
+      var rootEl = document.documentElement;
+      var req = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
+      var result = req.call(rootEl);
+      if (result && result.then) {
+        result.then(function () { lockLandscape(); syncFsPrompt(); }).catch(function () { syncFsPrompt(); });
+      } else {
+        lockLandscape();
+      }
+    } catch (_e) {}
+    syncFsPrompt();
+  }
+
+  function syncFsPrompt() {
+    if (!fsPromptEl) return;
+    var show = fsWanted && !isFullscreen() && fullscreenSupported();
+    fsPromptEl.classList.toggle("is-show", show);
   }
 
   /* ── QR 이미지 생성 유틸리티 ───────────────────────────────────────────── */
@@ -914,6 +983,46 @@
 
     sliderRow("배경음악 볼륨", "기본 45%, 최대 400%까지 조절할 수 있어요.", "bgmVolume", 0, 400, 5, pctFmt);
 
+    // BGM 미리 듣기 / 정지 (옛 설정 계승)
+    var bgmPreviewBtn = document.createElement("button");
+    bgmPreviewBtn.type = "button";
+    bgmPreviewBtn.className = "sb-btn";
+    bgmPreviewBtn.textContent = "🎵 BGM 미리 듣기";
+    bgmPreviewBtn.addEventListener("click", function () {
+      if (!window.DojangBGM) { toast("BGM을 불러오지 못했어요."); return; }
+      if (window.DojangBGM.isPlaying && window.DojangBGM.isPlaying()) {
+        window.DojangBGM.stop();
+        bgmPreviewBtn.textContent = "🎵 BGM 미리 듣기";
+      } else {
+        try { window.DojangBGM.play(); } catch (_e) {}
+        bgmPreviewBtn.textContent = "⏹ BGM 정지";
+      }
+    });
+    addRow("BGM 미리 듣기", "게임 전에 배경음악을 들어보고 멈출 수 있어요.", bgmPreviewBtn);
+
+    // 타이머 숫자 세기 음성 전역 토글 (옛 timerCountVoice 동기화)
+    var timerVoiceOn = true;
+    try {
+      var legacyAudioCfg = JSON.parse(window.localStorage.getItem("dojang-audio-settings-v1") || "null");
+      if (legacyAudioCfg && legacyAudioCfg.timerCountVoice === false) timerVoiceOn = false;
+    } catch (_e) {}
+    var timerVoiceBtn = document.createElement("button");
+    timerVoiceBtn.type = "button";
+    timerVoiceBtn.className = "sb-btn" + (timerVoiceOn ? " is-active" : "");
+    timerVoiceBtn.textContent = timerVoiceOn ? "켜짐" : "꺼짐";
+    timerVoiceBtn.addEventListener("click", function () {
+      timerVoiceOn = !timerVoiceOn;
+      timerVoiceBtn.textContent = timerVoiceOn ? "켜짐" : "꺼짐";
+      timerVoiceBtn.classList.toggle("is-active", timerVoiceOn);
+      try {
+        var cfg = JSON.parse(window.localStorage.getItem("dojang-audio-settings-v1") || "{}");
+        cfg.timerCountVoice = timerVoiceOn;
+        window.localStorage.setItem("dojang-audio-settings-v1", JSON.stringify(cfg));
+      } catch (_e) {}
+      SB_Audio.click();
+    });
+    addRow("타이머 숫자 세기 음성", "피구·게임 중 숫자 음성을 켜고 끕니다. 종료음은 유지돼요.", timerVoiceBtn);
+
     // 2-2. 음성 볼륨 · 목소리 · 속도 (옛 dojang-audio-settings-v1 동기화)
     sliderRow("음성 안내 볼륨", "구령·품새 음성 크기예요. 0%면 음성이 나오지 않아요.", "speechVolume", 0, 100, 5, pctFmt);
 
@@ -973,6 +1082,32 @@
     });
     addRow("화면 꺼짐 방지 (WakeLock)", "수업 중 태블릿·TV가 절전되지 않게 유지합니다.", wkBtn);
 
+    // 3-1. 앱 설치 (옛 홈 앱 설치 버튼 계승)
+    var installBtn = document.createElement("button");
+    installBtn.type = "button";
+    installBtn.className = "sb-btn";
+    var standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+    installBtn.textContent = standalone ? "설치됨" : "앱 설치";
+    installBtn.disabled = !!standalone;
+    installBtn.addEventListener("click", function () {
+      SB_Audio.click();
+      if (installPromptEvent) {
+        var pending = installPromptEvent;
+        installPromptEvent = null;
+        try {
+          pending.prompt();
+          if (pending.userChoice && pending.userChoice.then) {
+            pending.userChoice.then(function (c) {
+              if (c && c.outcome === "accepted") { installBtn.textContent = "설치됨"; installBtn.disabled = true; }
+            }).catch(function () {});
+          }
+        } catch (_e) { toast("브라우저 메뉴에서 홈 화면에 추가해 주세요."); }
+      } else {
+        toast("브라우저 메뉴에서 홈 화면에 추가해 주세요.");
+      }
+    });
+    addRow("앱 설치", "홈 화면에 추가하면 전체화면으로 바로 열립니다.", installBtn);
+
     // 4. 기존 라이브 화면 복귀
     var legacyBtn = document.createElement("button");
     legacyBtn.type = "button";
@@ -992,7 +1127,7 @@
     verNote.style.fontWeight = "800";
     verNote.style.color = "#64748b";
     verNote.style.marginTop = "4px";
-    verNote.textContent = "새 스케치북 v98 (" + VERSION + ") · 1280×800 고정 무대";
+    verNote.textContent = "새 스케치북 v99 (" + VERSION + ") · 1280×800 고정 무대";
     body.appendChild(verNote);
 
     card.append(head, body);
@@ -1093,24 +1228,18 @@
     fsBtn.type = "button";
     fsBtn.className = "sb-ctrl-btn";
     function syncFs() {
-      var isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+      var isFs = isFullscreen();
       fsBtn.classList.toggle("is-on", isFs);
-      fsBtn.textContent = isFs ? "🗗 창 모드" : "⛶ 전체화면";
+      fsBtn.textContent = isFs ? "⛶ 전체화면" : "⛶ 전체화면으로";
+      if (isFs) lockLandscape();
+      syncFsPrompt();
+      updateStageScale();
     }
     syncFs();
     fsBtn.addEventListener("click", function () {
       SB_Audio.click();
-      var isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
-      try {
-        if (!isFs) {
-          var rootEl = document.documentElement;
-          var req = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
-          if (req) Promise.resolve(req.call(rootEl)).catch(function () { toast("전체화면 전환을 지원하지 않는 브라우저입니다."); });
-        } else {
-          var ex = document.exitFullscreen || document.webkitExitFullscreen;
-          if (ex) Promise.resolve(ex.call(document)).catch(function () {});
-        }
-      } catch (_e) {}
+      if (!fullscreenSupported()) { toast("전체화면 전환을 지원하지 않는 브라우저입니다."); return; }
+      ensureFullscreen();
     });
     document.addEventListener("fullscreenchange", syncFs);
     document.addEventListener("webkitfullscreenchange", syncFs);
@@ -1153,19 +1282,28 @@
     stage.append(topbar, main, toastEl);
     viewport.appendChild(stage);
 
-    var portraitHint = document.createElement("div");
-    portraitHint.className = "sb-portrait-hint";
-    portraitHint.textContent = "가로 화면으로 돌리면 16:10 수업 화면이 더 크게 보입니다";
-    viewport.appendChild(portraitHint);
+    fsPromptEl = document.createElement("button");
+    fsPromptEl.type = "button";
+    fsPromptEl.className = "sb-fs-prompt";
+    fsPromptEl.textContent = "⛶ 전체화면으로 돌아가기";
+    fsPromptEl.addEventListener("click", function () { ensureFullscreen(); });
+    viewport.appendChild(fsPromptEl);
+    syncFsPrompt();
 
     document.body.appendChild(viewport);
 
     topbarRefs = { stage: stage, main: main, topbar: topbar };
     updateStageScale();
     window.addEventListener("resize", updateStageScale);
+    window.addEventListener("orientationchange", function () {
+      window.setTimeout(updateStageScale, 60);
+      window.setTimeout(updateStageScale, 300);
+    });
     if (window.visualViewport) {
       window.visualViewport.addEventListener("resize", updateStageScale);
     }
+    // 진입 즉시 전체화면 시도(제스처 없으면 브라우저가 막음 → 첫 터치에서 강제)
+    ensureFullscreen();
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "visible" && prefs.wakeLockEnabled) {
         acquireWakeLock();
@@ -1174,7 +1312,25 @@
     document.addEventListener("pointerdown", function () {
       SB_Audio.unlock();
       if (prefs.wakeLockEnabled) acquireWakeLock();
-    }, { once: true, passive: true });
+      ensureFullscreen();
+    }, { passive: true });
+    document.addEventListener("keydown", function () { ensureFullscreen(); });
+    // 수업 중 오터치 기본 동작 차단: 길게 누르기 메뉴·핀치 줌 (입력칸 제외)
+    viewport.addEventListener("contextmenu", function (ev) {
+      if (!ev.target.closest || !ev.target.closest("input, textarea, select")) ev.preventDefault();
+    });
+    document.addEventListener("gesturestart", function (ev) { ev.preventDefault(); });
+    // 뒤로가기: 앱을 나가지 않고 큰화면 닫기 → 홈 복귀
+    try { window.history.pushState({ sbGuard: true }, "", window.location.href); } catch (_e) {}
+    window.addEventListener("popstate", function () {
+      try { window.history.pushState({ sbGuard: true }, "", window.location.href); } catch (_e) {}
+      var overlay = stageEl && stageEl.querySelector(".sb-big-overlay");
+      if (overlay) closeBigScreen();
+      else if (typeof onGoHome === "function") onGoHome();
+    });
+    // 네트워크 끊김/복귀 안내
+    window.addEventListener("offline", function () { toast("인터넷이 끊겼어요. 화면은 계속 쓸 수 있어요."); });
+    window.addEventListener("online", function () { toast("인터넷이 다시 연결됐어요."); });
 
     // 모듈 자동 프리로드 (장비실 + 요일별 수업 + 줄넘기 기록실)
     loadCss("/sb-equip.css");
@@ -1212,7 +1368,10 @@
         openToolHandler(categoryId, toolId, subId);
       }
     },
-    getStage: function () { return stageEl; }
+    getStage: function () { return stageEl; },
+    ensureFullscreen: ensureFullscreen,
+    isPortraitViewport: isPortraitViewport,
+    updateStageScale: updateStageScale
   };
 
   window.SB_Core = SB_Core;

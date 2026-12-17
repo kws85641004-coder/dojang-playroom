@@ -729,25 +729,25 @@ body.sb-active > *:not(#sb-viewport) {
   opacity: 1;
 }
 
-.sb-portrait-hint {
+/* 제1 원칙: 전체화면이 풀리면 복귀 안내 (가로 회전 고정은 sb-core.js) */
+.sb-fs-prompt {
   position: fixed;
-  bottom: 10px;
+  bottom: 14px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 100000;
-  padding: 6px 14px;
+  z-index: 100001;
+  padding: 12px 22px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.9);
-  border: 1px solid rgba(250, 204, 21, 0.45);
-  color: #fde047;
-  font-size: 12px;
+  background: rgba(37, 99, 235, 0.96);
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  color: #ffffff;
+  font-size: 17px;
   font-weight: 800;
-  pointer-events: none;
+  cursor: pointer;
   display: none;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
 }
 
-@media (orientation: portrait) and (max-width: 760px) {
-  .sb-portrait-hint {
-    display: block;
-  }
+.sb-fs-prompt.is-show {
+  display: block;
 }

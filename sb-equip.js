@@ -2249,6 +2249,21 @@
         });
         r2.append(tickBtn, readyBtn, testBtn);
         c2.appendChild(r2);
+        // 옛 폭탄 폭발음 크기(0~200%, dojang_bomb_volume_v2_pct) 계승·동기화
+        var volRow = mk("div", "sbe-btn-group");
+        var volLabel = mk("span", "sbe-timer-unit", "폭발음 크기");
+        var volIn = mk("input", "sbe-input");
+        volIn.type = "range"; volIn.min = "0"; volIn.max = "200"; volIn.step = "10";
+        var initVol = 100;
+        try { var rawVol = Number(window.localStorage.getItem("dojang_bomb_volume_v2_pct")); if (isFinite(rawVol) && rawVol >= 0 && rawVol <= 200) initVol = rawVol; } catch (_e) {}
+        volIn.value = String(initVol);
+        var volOut = mk("span", "sbe-timer-unit", initVol + "%");
+        volIn.addEventListener("input", function () {
+          volOut.textContent = volIn.value + "%";
+          try { window.localStorage.setItem("dojang_bomb_volume_v2_pct", String(volIn.value)); } catch (_e) {}
+        });
+        volRow.append(volLabel, volIn, volOut);
+        c2.appendChild(volRow);
 
         host.append(c1, c2);
         return null;
@@ -3848,7 +3863,7 @@
         r1.append(ssidIn, pwIn);
 
         var r2 = mk("div", "sbe-btn-group");
-        [["WPA", "WPA/WPA2"], ["nopass", "비밀번호 없음"]].forEach(function (opt) {
+        [["WPA", "WPA/WPA2"], ["WEP", "WEP"], ["nopass", "비밀번호 없음"]].forEach(function (opt) {
           var b = mk("button", "sb-btn sbe-mode-btn" + (st.security === opt[0] ? " is-active" : ""), opt[1]);
           b.type = "button";
           b.addEventListener("click", function () {
