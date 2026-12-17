@@ -6,26 +6,24 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('cache sb30, live if104 preserved, version label v106', () => {
+test('cache sb31, live if104 preserved, version label v106', () => {
   const index = read('index.html'), core = read('sb-core.js');
-  assert.match(index, /sb-core\.js\?v=20261217-sb30/);
+  assert.match(index, /sb-core\.js\?v=20261217-sb31/);
   assert.match(index, /app\.js\?v=20261216-if104/);
-  assert.match(core, /VERSION = "20261217-sb30"/);
-  assert.match(core, /새 스케치북 v111/);
+  assert.match(core, /VERSION = "20261217-sb31"/);
+  assert.match(core, /새 스케치북 v112/);
 });
 
-test('버튼음 1회: 개별 click 호출 없이 위임 핸들러 하나만', () => {
+test('버튼음 없음: 개별 click 호출도 위임 핸들러도 없음 (v112)', () => {
   for (const f of ['sb-home.js', 'sb-weekday.js', 'sb-equip.js', 'sb-records.js']) {
     assert.doesNotMatch(read(f), /(?:Core\.audio|SB_Audio)\.click\(\)/, f + '에 개별 버튼음 호출 잔존');
   }
   const core = read('sb-core.js');
   const calls = core.match(/SB_Audio\.click\(\)/g) || [];
-  assert.equal(calls.length, 1, 'sb-core 버튼음 호출은 위임 핸들러 1곳만');
+  assert.equal(calls.length, 0, 'sb-core 버튼음 호출 없음');
   // 옛 전역 핸들러(gamefx)는 무대 안에서 울리지 않는다
   assert.match(core, /stage\.setAttribute\("data-no-button-sound", ""\)/);
   assert.match(read('gamefx.js'), /closest\('\[data-no-button-sound\]'\)/);
-  // 위임 핸들러: 실제 사용자 클릭만, 비활성 버튼 제외
-  assert.match(core, /stage\.addEventListener\("click", function \(ev\) \{\s*if \(ev\.isTrusted !== true\) return;/);
   // 소리 끄짐 존중: tone이 soundEnabled를 확인한다
   assert.match(core, /function tone\(freq, dur, wave, delay, peak\) \{\s*if \(!prefs\.soundEnabled\) return;/);
 });

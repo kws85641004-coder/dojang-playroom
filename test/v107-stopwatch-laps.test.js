@@ -6,12 +6,12 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('cache sb30, live if104 preserved, version label v111', () => {
+test('cache sb31, live if104 preserved, version label v112', () => {
   const index = read('index.html'), core = read('sb-core.js');
-  assert.match(index, /sb-equip\.js\?v=20261217-sb30/);
+  assert.match(index, /sb-equip\.js\?v=20261217-sb31/);
   assert.match(index, /app\.js\?v=20261216-if104/);
-  assert.match(core, /VERSION = "20261217-sb30"/);
-  assert.match(core, /새 스케치북 v111/);
+  assert.match(core, /VERSION = "20261217-sb31"/);
+  assert.match(core, /새 스케치북 v112/);
 });
 
 test('스톱워치 기록 줄: 1·2·3등 고정 + 4등 이후는 최신 기록만', () => {

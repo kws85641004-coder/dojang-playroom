@@ -1,11 +1,11 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 공통 코어 엔진 (sb-core.js)
- * 기준: RULES.md (v111 / 20261217-sb30)
+ * 기준: RULES.md (v112 / 20261217-sb31)
  * ========================================================================== */
 (function () {
   "use strict";
 
-  var VERSION = "20261217-sb30";
+  var VERSION = "20261217-sb31";
   var STAGE_W = 1280;
   var STAGE_H = 800;
   var PREF_KEY = "ifirst_sb_prefs_v2";
@@ -218,16 +218,45 @@
       tone(660, 0.09, "triangle", 0, 0.35);
       tone(990, 0.18, "triangle", 0.09, 0.45);
     },
-    whistle: function () {
-      tone(2450, 0.24, "sine", 0, 0.42);
-      tone(2700, 0.22, "sine", 0.02, 0.24);
-    },
-    whistleLong: function () {
+    /* 신호음은 휘슬 대신 사용자가 고른 삐 소리로 통일한다 (v112 사용자 결정).
+       줄넘기 스피드 음원의 삐를 재현한 소리: 기본음 464Hz + 홀수 배음 사각파 질감.
+       음량은 2배로 키우되 리미터(컴프레서)로 찢어지지 않게 최대 음량까지 올린다. */
+    beep: function (dur) {
       if (!prefs.soundEnabled) return;
-      tone(2550, 0.95, "sine", 0, 0.72);
-      tone(2640, 0.95, "triangle", 0, 0.48);
-      tone(1280, 0.95, "sine", 0, 0.26);
+      try {
+        var c = ensureAudio();
+        if (!c) return;
+        var d = dur || 1;
+        var now = c.currentTime;
+        var g = c.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(1.9, now + 0.008);
+        g.gain.setValueAtTime(1.9, now + Math.max(0.03, d - 0.03));
+        g.gain.exponentialRampToValueAtTime(0.0001, now + d);
+        var limiter = c.createDynamicsCompressor();
+        limiter.threshold.setValueAtTime(-3, now);
+        limiter.knee.setValueAtTime(0, now);
+        limiter.ratio.setValueAtTime(20, now);
+        limiter.attack.setValueAtTime(0.001, now);
+        limiter.release.setValueAtTime(0.08, now);
+        g.connect(limiter);
+        limiter.connect(masterGain);
+        [[1, 1.0], [3, 0.31], [5, 0.20], [7, 0.13], [9, 0.11], [11, 0.09], [13, 0.07],
+         [15, 0.06], [17, 0.05], [19, 0.045], [21, 0.04], [23, 0.035], [25, 0.03]].forEach(function (part) {
+          var osc = c.createOscillator();
+          var og = c.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(464 * part[0], now);
+          og.gain.setValueAtTime(part[1] / 1.9, now);
+          osc.connect(og);
+          og.connect(g);
+          osc.start(now);
+          osc.stop(now + d + 0.02);
+        });
+      } catch (_e) {}
     },
+    whistle: function () { SB_Audio.beep(0.25); },
+    whistleLong: function () { SB_Audio.beep(1); },
     endChime: function (boost) {
       var m = boost ? 1.8 : 1.0;
       tone(880, 0.22, "triangle", 0, 0.45 * m);
@@ -1163,7 +1192,7 @@
     verNote.style.fontWeight = "800";
     verNote.style.color = "#64748b";
     verNote.style.marginTop = "4px";
-    verNote.textContent = "새 스케치북 v111 (" + VERSION + ") · 1280×800 고정 무대";
+    verNote.textContent = "새 스케치북 v112 (" + VERSION + ") · 1280×800 고정 무대";
     body.appendChild(verNote);
 
     card.append(head, body);
@@ -1192,16 +1221,8 @@
 
     var stage = document.createElement("div");
     stage.id = "sb-stage";
-    // 버튼음은 여기서 한 번만: 옛 전역 핸들러(gamefx)는 무대 안에서 울리지 않게 막고,
-    // 개별 버튼의 click 호출 없이 위임 핸들러 하나로 통일한다.
+    // 버튼음 없음 (v112 사용자 결정): 옛 전역 핸들러(gamefx)도 무대 안에서 울리지 않게 막는다.
     stage.setAttribute("data-no-button-sound", "");
-    stage.addEventListener("click", function (ev) {
-      if (ev.isTrusted !== true) return;
-      var t = ev.target && ev.target.closest ? ev.target : null;
-      var btn = t && t.closest('button, input[type="button"], input[type="submit"], [role="button"], [role="tab"], a[href], summary');
-      if (!btn || btn.disabled || btn.closest('[disabled], [aria-disabled="true"]')) return;
-      SB_Audio.click();
-    });
     stageEl = stage;
 
     // 상단바
