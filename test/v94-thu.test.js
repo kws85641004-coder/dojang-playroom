@@ -48,7 +48,7 @@ test('referee: court 1-10 selection, points 1/2/3/4/6 without +5, penalty tap +1
 
 test('combo: no auto-draw on entry, auto-advance intervals, cumulative tier, reset, item add/delete', () => {
   const combo = sub('mountComboBig', 'mountStrikeBig');
-  assert.match(combo, /paintEmpty\(\);\n      if \(comboSt\.autoOn\)/);
+  assert.match(combo, /paintEmpty\(\);\n      syncAutoBtn\(\);/); // v98: 자동 넘김 표시 통일
   assert.doesNotMatch(combo, /big\.foot\.append\(drawBtn, autoBtn, rstBtn\);\n      rollCombo/);
   assert.match(thu, /\[2, 3, 4, 5, 6, 8, 10\]/);
   assert.match(combo, /comboSt\.total \+= seq\.length/);
@@ -89,7 +89,7 @@ test('strike: sensor settings old key/bounds, team count 1-10, odd blue even red
   assert.match(thu, /\["threshold", "감도 기준 \(1~150/);
   assert.match(thu, /\["cooldown", "중복 방지 ms \(100~2000\)"/);
   assert.match(thu, /\["powerScale", "파워 배율 \(0\.01~3\)"/);
-  assert.match(thu, /strikeSt\.teams = Math\.max\(1, strikeSt\.teams - 1\)/);
+  assert.match(thu, /strikeSt\.teams = Math\.max\(minTeams, strikeSt\.teams - 1\)/); // v98: 청홍 최소 2팀
   assert.match(thu, /strikeSt\.teams = Math\.min\(10, strikeSt\.teams \+ 1\)/);
   const strike = sub('mountStrikeBig', 'mountBossBig');
   assert.match(strike, /side: \(i \+ 1\) % 2 === 1 \? "blue" : "red"/);

@@ -15,6 +15,22 @@
   var STORAGE_KEY = "dojang_arcade_jump_records_v1";
   var ROSTER_CACHE_KEY = "dojang_arcade_sheet_students_v1";
   var TOKEN_KEY = "dojo-spec-session";
+  /* PIN 토큰 저장 경로는 옛 화면과 통일한다: 옛 화면은 class-tools.js의
+     setSpecToken()으로 메모리(classTools.auth.token)와 sessionStorage를 함께 바꾼다.
+     스케치북이 sessionStorage만 바꾸면 옛 화면으로 돌아갔을 때 메모리 토큰이 어긋난다. */
+  function readSpecToken() {
+    try { return window.sessionStorage.getItem(TOKEN_KEY) || ""; } catch (_e) { return ""; }
+  }
+  function writeSpecToken(token) {
+    if (typeof window.setSpecToken === "function") {
+      window.setSpecToken(token || "");
+      return;
+    }
+    try {
+      if (token) window.sessionStorage.setItem(TOKEN_KEY, token);
+      else window.sessionStorage.removeItem(TOKEN_KEY);
+    } catch (_e) {}
+  }
   var EVENTS = ["이중뛰기", "모아뛰기", "구보뛰기", "번갈아뛰기", "8자마라톤"];
   var DURATIONS = ["30초", "60초", "120초"];
 
@@ -108,8 +124,7 @@
   }
 
   function annualRequest(payload) {
-    var token = "";
-    try { token = window.sessionStorage.getItem(TOKEN_KEY) || ""; } catch (_e) {}
+    var token = readSpecToken();
     if (!token) {
       state.needsLogin = true; state.records = []; state.students = [];
       return Promise.reject(new Error("코치 PIN으로 기록실을 열어 주세요."));
@@ -125,9 +140,7 @@
       return response.json().catch(function () { return {}; }).then(function (data) {
         if (response.status === 401 || response.status === 403) {
           state.needsLogin = true; state.records = []; state.students = [];
-          try {
-            if (window.sessionStorage.getItem(TOKEN_KEY) === token) window.sessionStorage.removeItem(TOKEN_KEY);
-          } catch (_e) {}
+          if (readSpecToken() === token) writeSpecToken("");
         }
         if (!response.ok || !data.ok) throw new Error(data.error || "해당 연도 기록 연결을 확인해 주세요.");
         state.needsLogin = false;
@@ -510,7 +523,7 @@
           if (!res.ok || !res.data.token || (res.data.scope && res.data.scope !== "coach")) {
             throw new Error("코치 PIN과 연결 설정을 확인해 주세요.");
           }
-          try { window.sessionStorage.setItem(TOKEN_KEY, res.data.token); } catch (_e) {}
+          writeSpecToken(res.data.token);
           state.needsLogin = false;
           Core.audio.click();
           syncSheetData();

@@ -1274,3 +1274,46 @@
 .sbw-fri-chip.is-correct { background: rgba(52, 211, 153, 0.2); color: #6ee7b7; }
 .sbw-fri-chip.is-pass { background: rgba(251, 146, 60, 0.18); color: #fdba74; }
 .sbw-fri-chip.is-empty { background: rgba(255, 255, 255, 0.08); color: #94a3b8; }
+
+/* ── v98 재검수: 목요일 6종 + 몸으로 말해요 ─────────────────────────────── */
+/* 심판 10경기장 동시 채점 스트립 + 감점 사유 */
+.sbw-ref-courts{flex:0 0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.sbw-ref-court-btn{height:44px;padding:0 8px;border-radius:12px;border:1.5px solid rgba(255,255,255,.22);background:#121a2e;color:#cbd5e1;font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.sbw-ref-court-btn.is-active{background:#2563eb;border-color:#60a5fa;color:#fff}
+.sbw-penalty-guide{flex:0 0 auto;width:100%;padding:12px 18px;border-radius:16px;background:#121a2e;border:1.5px solid rgba(250,204,21,.45);color:#e2e8f0;text-align:left}
+.sbw-penalty-guide h3{margin:0 0 4px;font-size:22px;font-weight:800;color:#fde047}
+.sbw-penalty-guide p{margin:0 0 8px;font-size:17px;font-weight:800;color:#cbd5e1}
+.sbw-penalty-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.sbw-penalty-grid h4{margin:0 0 4px;font-size:17px;font-weight:800;color:#7dd3fc}
+.sbw-penalty-grid ul{margin:0;padding-left:18px}
+.sbw-penalty-grid li{font-size:15px;font-weight:800;line-height:1.35;color:#e2e8f0}
+.sb-setting-card .sbw-penalty-guide{margin-top:12px}
+/* 발차기 프리셋 현재 표시·이름 변경·삭제 */
+.sbw-preset-group{align-items:center;flex-wrap:wrap;gap:8px}
+.sbw-preset-chip{display:inline-flex;align-items:center;gap:6px}
+.sbw-preset-mini{height:38px;padding:0 12px;font-size:16px}
+.sbe-input.is-invalid{border-color:#fb7185;box-shadow:0 0 0 2px rgba(251,113,133,.35)}
+/* 보스 설명·빠른 버튼·피격 반응 */
+.sbw-boss-desc{flex:0 0 auto;font-size:19px;font-weight:800;line-height:1.35;color:#fde68a;word-break:keep-all}
+.sbw-boss-quick{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.sbw-boss-quick-btn{height:46px;padding:0 16px;font-size:19px}
+.sbw-boss-avatar{position:relative}
+.sbw-boss-avatar.is-hit{animation:sbw-boss-shake .42s ease}
+.sbw-boss-avatar.is-blocked{animation:sbw-boss-blocked .42s ease}
+@keyframes sbw-boss-shake{0%{transform:translateX(0) scale(1)}25%{transform:translateX(-14px) scale(.95)}55%{transform:translateX(12px) scale(.97)}80%{transform:translateX(-6px)}100%{transform:translateX(0) scale(1)}}
+@keyframes sbw-boss-blocked{0%{transform:scale(1);filter:brightness(1)}40%{transform:scale(1.03);filter:brightness(1.5)}100%{transform:scale(1);filter:brightness(1)}}
+.sbw-boss-float{position:absolute;z-index:3;transform:translate(-50%,-50%);font-size:44px;font-weight:800;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.55),0 0 22px rgba(249,115,22,.8);white-space:nowrap;pointer-events:none;animation:sbw-boss-float .9s ease-out forwards;font-variant-numeric:tabular-nums}
+.sbw-boss-float.is-crit{color:#fed7aa;font-size:54px}
+.sbw-boss-float.is-super{color:#e9d5ff;font-size:60px}
+.sbw-boss-float.is-blocked{color:#bae6fd;font-size:36px;text-shadow:0 3px 0 rgba(0,0,0,.55),0 0 22px rgba(56,189,248,.8)}
+@keyframes sbw-boss-float{0%{opacity:0;transform:translate(-50%,-30%) scale(.8)}18%{opacity:1;transform:translate(-50%,-60%) scale(1.08)}100%{opacity:0;transform:translate(-50%,-160%) scale(1)}}
+/* 릴레이 선두 표시·정정 버튼 */
+.sbw-relay-lead{font-size:28px;font-weight:800;color:#fde047;line-height:1.1}
+.sbw-ref-side.is-leading{box-shadow:0 0 0 3px #facc15,0 0 34px rgba(250,204,21,.4)}
+.sbw-relay-btns{display:flex;gap:10px;justify-content:center}
+/* 몸으로 말해요 추천 조합 */
+.sbw-recipe-group{align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px}
+.sbw-recipe-btn{white-space:normal;text-align:left;line-height:1.3}
+
+.sbw-ref-wrap.is-guide-open .sbw-ref-score{font-size:92px}
+.sbw-ref-wrap.is-guide-open .sbw-ref-pts .sb-btn{height:40px;font-size:17px}
