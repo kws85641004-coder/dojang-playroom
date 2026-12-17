@@ -1228,9 +1228,15 @@
                   rolling = false;
                   rollBtn.disabled = false;
                   Core.audio.fanfare();
-                  // RULES 예외: 팝업으로 덮지 않고 주사위 눈과 결과를 함께 유지한다.
                   resultBar.textContent = eqText + " · " + mission;
-                  Core.fitTextInBox(resultBar, big.stage, { min: 28, max: 72, singleLine: true, padX: 0.92, padY: 0.9 });
+                  /* 결과 팝업은 전체화면으로 크게 (주사위를 가려도 된다).
+                     뒤 아이들도 보이게 핵심 문구 1줄 자동 축소, '다시'=다시 굴리기. */
+                  big.showResult({
+                    sub: eqText,
+                    title: mission,
+                    singleLine: true,
+                    onRetry: function () { doRoll(); }
+                  });
                 }, 1600);
               }
             });

@@ -1,11 +1,11 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 공통 코어 엔진 (sb-core.js)
- * 기준: RULES.md (v99 / 20261217-sb18)
+ * 기준: RULES.md (v100 / 20261217-sb19)
  * ========================================================================== */
 (function () {
   "use strict";
 
-  var VERSION = "20261217-sb18";
+  var VERSION = "20261217-sb19";
   var STAGE_W = 1280;
   var STAGE_H = 800;
   var PREF_KEY = "ifirst_sb_prefs_v2";
@@ -56,7 +56,8 @@
     speechVolume: 100,
     speechRate: 1,
     voiceURI: "",
-    bgmEnabled: true,
+    bgmEnabled: false, /* 기본 꺼짐: 사용자가 직접 켜지 않으면 절대 재생 금지 */
+    bgmManual: false,
     bgmVolume: 45,
     bgmPreset: "auto",
     textScale: 100,
@@ -83,7 +84,7 @@
       }
       var bgm = JSON.parse(window.localStorage.getItem("dojang_arcade_bgm_v1") || "null");
       if (bgm && typeof bgm === "object") {
-        out.bgmEnabled = bgm.enabled !== false;
+        /* 옛 설정의 켜짐은 가져오지 않는다. BGM 기본 꺼짐, 직접 켤 때만. */
         if (bgm.volume != null) out.bgmVolume = clampNum(bgm.volume, 0, 400, 45);
         if (typeof bgm.preset === "string") out.bgmPreset = bgm.preset;
       }
@@ -103,6 +104,7 @@
       var saved = JSON.parse(raw) || {};
       /* 스케치북에 아직 없던 항목은 옛 설정에서 복원하고, 있던 항목은 스케치북 값을 유지 */
       var merged = Object.assign({}, DEFAULT_PREFS, legacy, saved);
+      if (saved.bgmManual !== true) merged.bgmEnabled = false;
       ["speechVolume", "speechRate", "voiceURI", "bgmEnabled", "bgmVolume", "bgmPreset", "textScale"].forEach(function (k) {
         if (!(k in saved) && k in legacy) merged[k] = legacy[k];
       });
@@ -113,6 +115,15 @@
   }
 
   var prefs = loadPrefs();
+  /* BGM 기본 꺼짐 강제: 직접 켜지 않았으면 옛 엔진 자동 재생 경로도 막는다 */
+  if (!prefs.bgmEnabled) {
+    try {
+      var _bgmOld = JSON.parse(window.localStorage.getItem("dojang_arcade_bgm_v1") || "{}") || {};
+      _bgmOld.enabled = false;
+      window.localStorage.setItem("dojang_arcade_bgm_v1", JSON.stringify(_bgmOld));
+    } catch (_e) {}
+    if (window.DojangBGM && window.DojangBGM.stop) window.DojangBGM.stop();
+  }
   function savePrefs() {
     try { window.localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch (_e) {}
     try {
@@ -250,6 +261,8 @@
       }
       if (!isFinite(pct) || pct < 0 || pct > 200) pct = 100;
       if (pct <= 0) return;
+      /* 효과음 우선: 펑 소리가 BGM에 묻히지 않게 BGM부터 멈춘다 */
+      if (window.DojangBGM && window.DojangBGM.stop) window.DojangBGM.stop();
       try {
         var c = ensureAudio();
         if (!c) return;
@@ -266,7 +279,7 @@
         filter.frequency.setValueAtTime(900, c.currentTime);
         filter.frequency.exponentialRampToValueAtTime(70, c.currentTime + 0.8);
         var g = c.createGain();
-        g.gain.setValueAtTime(1.1 * pct / 100, c.currentTime);
+        g.gain.setValueAtTime(1.5 * pct / 100, c.currentTime);
         g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.85);
         src.connect(filter);
         filter.connect(g);
@@ -677,15 +690,14 @@
       try { inst.onCleanup(); } catch (_e) {}
     }
     SB_Audio.stopSpeech();
-    if (window.DojangBGM && window.DojangBGM.stop) window.DojangBGM.stop();
+    /* BGM은 사용자가 직접 켠 경우에만 재생·정지한다. 큰화면 나가기로 끄지 않는다. */
     if (inst.el && inst.el.parentNode) inst.el.remove();
   }
 
   function openBigScreen(opts) {
     closeBigScreen();
-    if (prefs.bgmEnabled && window.DojangBGM && window.DojangBGM.play) {
-      try { window.DojangBGM.play(); } catch (_e) {}
-    }
+    /* 화면 전환만으로 BGM을 자동 재생하지 않는다 (제5 원칙 소리 보호).
+       BGM은 설정의 미리 듣기 버튼으로 사용자가 직접 켤 때만 재생한다. */
     var o = opts || {};
     var overlay = document.createElement("div");
     overlay.className = "sb-big-overlay";
@@ -743,6 +755,15 @@
 
       if (typeof r.render === "function") {
         r.render(resMain);
+        /* 전체화면 결과 팝업 통일: 뒤 아이들도 보이게 핵심 문구는 크게, 1줄 자동 축소 */
+        window.requestAnimationFrame(function () {
+          resMain.querySelectorAll(".sb-result-sub").forEach(function (el) {
+            fitTextInBox(el, resMain, { min: 18, max: 44, singleLine: true, padX: 0.94, padY: 0.16 });
+          });
+          resMain.querySelectorAll(".sb-result-title").forEach(function (el) {
+            fitTextInBox(el, resMain, { min: 48, max: 340, singleLine: "auto", padX: 0.88, padY: 0.78 });
+          });
+        });
       } else {
         if (r.sub) {
           var subEl = document.createElement("div");
@@ -980,13 +1001,14 @@
     bgmBtn.textContent = prefs.bgmEnabled ? "켜짐" : "꺼짐";
     bgmBtn.addEventListener("click", function () {
       prefs.bgmEnabled = !prefs.bgmEnabled;
+      prefs.bgmManual = prefs.bgmEnabled;
       savePrefs();
       bgmBtn.textContent = prefs.bgmEnabled ? "켜짐" : "꺼짐";
       bgmBtn.classList.toggle("is-active", prefs.bgmEnabled);
       if (!prefs.bgmEnabled && window.DojangBGM && window.DojangBGM.stop) window.DojangBGM.stop();
       SB_Audio.click();
     });
-    addRow("게임 배경음악 (BGM)", "옛 화면과 같은 설정을 씁니다. 게임 시작 시 자동 재생돼요.", bgmBtn);
+    addRow("게임 배경음악 (BGM)", "옛 화면과 같은 설정을 씁니다. 직접 켤 때만 재생돼요. 화면 전환만으로는 나오지 않아요.", bgmBtn);
 
     var bgmSel = document.createElement("select");
     bgmSel.className = "sbe-input";
@@ -1153,7 +1175,7 @@
     verNote.style.fontWeight = "800";
     verNote.style.color = "#64748b";
     verNote.style.marginTop = "4px";
-    verNote.textContent = "새 스케치북 v99 (" + VERSION + ") · 1280×800 고정 무대";
+    verNote.textContent = "새 스케치북 v100 (" + VERSION + ") · 1280×800 고정 무대";
     body.appendChild(verNote);
 
     card.append(head, body);
