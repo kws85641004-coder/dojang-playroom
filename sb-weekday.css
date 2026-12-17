@@ -628,6 +628,23 @@
 }
 
 /* 듣고 맞추기 */
+/* 품새 퀴즈 정답: 상단 번호 / 중앙 이름·사진 여백 없이 / 하단 버튼 영역 분리 */
+.sb-result-main.sbw-quiz-answer {
+  padding: 16px 24px 8px;
+  gap: 4px;
+  justify-content: flex-start;
+}
+.sbw-quiz-answer .sbw-slide-number {
+  flex: 0 0 44px;
+  display: flex;
+  align-items: center;
+}
+.sbw-quiz-answer .sbw-slide-photos {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+}
+
 .sbw-listen-grid {
   width: 100%;
   display: grid;
@@ -638,17 +655,18 @@
 }
 
 .sbw-listen-opt {
+  font-size: 120px;
   border-radius: 20px;
   border: 2px solid rgba(255, 255, 255, 0.2);
   background: #141d33;
   color: #ffffff;
   font-family: inherit;
-  font-size: 44px;
   font-weight: 800;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
+  white-space: nowrap;
 }
 
 .sbw-listen-opt.is-correct {
@@ -670,6 +688,14 @@
 }
 
 /* 보고 맞추기: 정답 칸은 사진 아래 전용 자리 (사진 안 가림) */
+/* 보고 맞추기 이름(???): 중앙 영역 사진 위, 정답 전에는 회색 */
+.sbw-look-name {
+  color: #475569;
+}
+.sbw-look-name.is-revealed {
+  color: #facc15;
+}
+
 .sbw-look-answer {
   flex: 0 0 88px;
   width: 100%;

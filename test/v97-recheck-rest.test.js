@@ -14,11 +14,11 @@ const records = read('sb-records.js');
 const recordsCss = read('sb-records.css');
 const index = read('index.html');
 
-test('cache sb39, live if104 preserved, version label v100', () => {
-  assert.match(index, /sb-core\.js\?v=20261217-sb39/);
+test('cache sb40, live if104 preserved, version label v100', () => {
+  assert.match(index, /sb-core\.js\?v=20261217-sb40/);
   assert.match(index, /if104/);
-  assert.match(core, /VERSION = "20261217-sb39"/);
-  assert.match(core, /새 스케치북 v120/);
+  assert.match(core, /VERSION = "20261217-sb40"/);
+  assert.match(core, /새 스케치북 v121/);
 });
 
 test('font weight 800 everywhere in sketchbook, big stage symmetric padding', () => {

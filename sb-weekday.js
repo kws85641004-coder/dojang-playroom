@@ -42,7 +42,8 @@
 
   /* 준비 단계 통일: 처음 시작할 때만 '준비 음성·텍스트 → 큰 휘슬 1초 → 바로 진행'을 거치고, 일시정지 후 계속은 바로 잇는다.
      gate()가 true를 돌려주면 준비 중/취소로 처리된 것이니 호출 쪽은 시작하지 않는다. */
-  function createPrep() {
+  function createPrep(opts) {
+    var noStartSound = !!(opts && opts.noStartSound);
     var preparing = false;
     var cancelFn = null;
     var startedOnce = false;
@@ -64,6 +65,7 @@
         preparing = true;
         if (btn) { btn.textContent = "준비 취소"; btn.className = "sb-btn sb-btn-warn"; }
         cancelFn = Core.prepareReadyStart({
+          noStartSound: noStartSound,
           onPhase: function (ph) { if (ph === "ready" && onReady) onReady(); },
           onStart: function () {
             preparing = false;
@@ -1877,11 +1879,37 @@
       });
     }
 
+    /* 시작 화면: 제목만 크게, 설명 텍스트 없음 */
+    function titleOnlyScreen(stageWrap, title) {
+      stageWrap.innerHTML = "";
+      var wrap = mk("div", "sbw-start-wrap");
+      var titleEl = mk("div", "sbw-start-title sbw-quiz-start-title", title);
+      wrap.appendChild(titleEl);
+      stageWrap.appendChild(wrap);
+      window.requestAnimationFrame(function () {
+        Core.fitTextInBox(titleEl, stageWrap, { min: 80, max: 340, singleLine: true, padX: 0.94, padY: 0.8 });
+      });
+    }
+
     function startScreen(stageWrap, title, guide) {
       stageWrap.innerHTML = "";
       var wrap = mk("div", "sbw-start-wrap");
       wrap.append(mk("div", "sbw-start-title", title), mk("div", "sbw-start-guide", guide));
       stageWrap.appendChild(wrap);
+    }
+
+    /* 품새 음성 숫자 읽기: 개수(두 개)로 들리지 않게 한자어 번호(일·이·삼)로 읽는다.
+       예: 태극 2장 → 태극 이장, 2동작 → 이동작, 막기 1 → 막기 일 */
+    function sinoNum(n) {
+      var d = ["", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"];
+      n = parseInt(n, 10);
+      if (!isFinite(n) || n <= 0) return String(n);
+      if (n < 10) return d[n];
+      if (n < 100) return (Math.floor(n / 10) > 1 ? d[Math.floor(n / 10)] : "") + "십" + d[n % 10];
+      return String(n).split("").map(function (c) { return d[Number(c)] || "영"; }).join("");
+    }
+    function speakPoomsae(text, cb) {
+      Core.audio.speak(String(text).replace(/\d+/g, function (m) { return sinoNum(m); }), cb);
     }
 
     /* 수요일 슬라이드 공통 (기본동작·품새배우기·유급자·띠묶기·도복정리):
@@ -2044,7 +2072,7 @@
         readBtn.blur();
         var e = entries[idx];
         if (!e) return;
-        Core.audio.speak((e.num ? (e.num + (opts.unitLabel || "동작") + ". ") : "") + (e.stance ? (e.stance + ", ") : "") +
+        speakPoomsae((e.num ? (e.num + (opts.unitLabel || "동작") + ". ") : "") + (e.stance ? (e.stance + ", ") : "") +
           e.label.replace(/→/g, ", ") + (e.desc ? (". " + e.desc) : ""));
       });
       paint();
@@ -2087,14 +2115,16 @@
         qCount++;
         actionBtn.textContent = "정답 보기";
         paint();
-        if (cur) Core.audio.speak(cur.form + " " + cur.entry.num + "동작은 무엇일까요?");
+        if (cur) speakPoomsae(cur.form + " " + cur.entry.num + "번 동작은 무엇일까요?");
       }
 
       function paint() {
         if (!started) {
-          startScreen(stageWrap, "품새 퀴즈",
-            bank.length ? ("출제 범위에서 " + bank.length + "문제가 준비됐어요. 시작을 누르면 문제가 나와요.")
-                        : "선택된 품새 문제가 없습니다. 설정에서 출제 범위를 골라주세요.");
+          if (bank.length) {
+            titleOnlyScreen(stageWrap, "품새 퀴즈");
+          } else {
+            startScreen(stageWrap, "품새 퀴즈", "선택된 품새 문제가 없습니다. 설정에서 출제 범위를 골라주세요.");
+          }
           actionBtn.disabled = !bank.length;
           return;
         }
@@ -2104,7 +2134,7 @@
           return;
         }
         var wrap = mk("div", "sbw-start-wrap");
-        var qEl = mk("div", "sbw-quiz-question", cur.form + " " + cur.entry.num + "동작은?");
+        var qEl = mk("div", "sbw-quiz-question", cur.form + " " + cur.entry.num + "번 동작은?");
         wrap.append(mk("div", "sbw-poomsae-meta", qCount + "번째 문제"), qEl);
         stageWrap.appendChild(wrap);
         window.requestAnimationFrame(function () {
@@ -2115,15 +2145,19 @@
       function reveal() {
         if (!cur) return;
         Core.audio.fanfare();
-        Core.audio.speak("정답은 " + cur.entry.label.replace(/→/g, ", ") + "입니다.");
+        speakPoomsae("정답은 " + cur.entry.label.replace(/→/g, ", ") + "입니다.");
         big.showResult({
           /* 결과 팝업 '다시' = 재시작으로 통일 (문제 수 처음부터) */
           onRetry: function () { qCount = 0; lastKey = ""; nextQ(); },
           render: function (resMain) {
-            resMain.appendChild(mk("div", "sb-result-sub",
-              cur.form + " " + cur.entry.num + "동작 정답" + (cur.entry.stance ? (" · " + cur.entry.stance) : "")));
-            var labelEl = mk("div", "sbw-poomsae-label", cur.entry.label);
-            resMain.append(labelEl, makePhotoNodes(cur.entry.cards, false));
+            /* 수요일 슬라이드 원칙: 상단 번호 / 중앙 이름·사진만 여백 없이 / 하단 버튼 분리 */
+            resMain.classList.add("sbw-quiz-answer");
+            var topEl = mk("div", "sbw-slide-number",
+              cur.form + " " + cur.entry.num + "번 동작 정답" + (cur.entry.stance ? (" · " + cur.entry.stance) : ""));
+            var labelEl = mk("div", "sbw-poomsae-label sbw-slide-label", cur.entry.label);
+            var photos = makePhotoNodes(cur.entry.cards, false);
+            photos.classList.add("sbw-slide-photos");
+            resMain.append(topEl, labelEl, photos);
             fitOneLine(labelEl, resMain, 96);
           }
         });
@@ -2158,7 +2192,8 @@
       var paused = false;
       var answered = false;
       var speakGen = 0;
-      var prep = createPrep();
+      /* 듣고 맞추기 예외: 준비 음성 후 출발음 없음 (RULES 제5 원칙) */
+      var prep = createPrep({ noStartSound: true });
       var CUE_MAX = listenCueCount; /* 0이면 전 동작 */
 
       var big = Core.openBigScreen({
@@ -2227,7 +2262,7 @@
           }, Math.max(listenGapMs, 1200));
           return;
         }
-        Core.audio.speak(e.num + "동작. " + (e.stance ? (e.stance + ", ") : "") + e.label.replace(/→/g, ", "), function () {
+        speakPoomsae(e.num + "동작. " + (e.stance ? (e.stance + ", ") : "") + e.label.replace(/→/g, ", "), function () {
           if (gen !== speakGen || answered || paused) return;
           cueIdx++;
           if (cueIdx < cueTotal()) {
@@ -2292,6 +2327,11 @@
             syncButtons();
           });
           grid.appendChild(btn);
+        });
+        window.requestAnimationFrame(function () {
+          grid.querySelectorAll(".sbw-listen-opt").forEach(function (b) {
+            Core.fitTextInBox(b, b, { min: 44, max: 150, singleLine: true, padX: 0.94, padY: 0.8 });
+          });
         });
         hud.textContent = started ? "잘 들어보세요!" : "▶ 시작을 누르면 동작을 읽어줘요";
         syncButtons();
@@ -2431,7 +2471,7 @@
       });
       readBtn.addEventListener("click", function () {
         var cur = history[histIdx];
-        if (cur && revealed) Core.audio.speak(cur.label);
+        if (cur && revealed) speakPoomsae(cur.label);
       });
       paint();
     }
@@ -2474,7 +2514,7 @@
       var autoGroup = mk("div", "sbw-foot-group");
       autoGroup.append(autoBtn, secBtn);
       big.foot.classList.add("sbw-foot-spread");
-      big.foot.append(prevBtn, ansBtn, autoGroup);
+      big.foot.append(prevBtn, autoGroup, ansBtn);
 
       function clearTimers() {
         window.clearTimeout(revealTimer);
@@ -2516,17 +2556,26 @@
           return;
         }
         if (!started) {
-          startScreen(stageWrap, "보고 맞추기", "시작을 누르면 사진이 나와요. 동작 이름을 맞혀보세요!");
+          titleOnlyScreen(stageWrap, "보고 맞추기");
           ansBtn.textContent = "▶ 시작";
           return;
         }
         var card = history[histIdx];
         ansBtn.textContent = revealed ? "다음 문제 ▶" : "정답 보기";
-        /* 정답은 사진을 가리는 팝업이 아니라 사진 아래 전용 칸에 표시 */
-        var answerEl = mk("div", "sbw-look-answer" + (revealed ? " is-revealed" : ""),
+        /* 수요일 슬라이드 원칙: 상단 번호 / 중앙 사진·이름 여백 없이 / 하단 버튼 분리 */
+        stageWrap.classList.add("sbw-slide-stage");
+        var topBar = mk("div", "sbw-slide-top");
+        topBar.append(mk("div", "sbw-slide-top-left"),
+          mk("div", "sbw-slide-number", "보고 맞추기 · " + (histIdx + 1) + "번째 문제"));
+        var mainWrap = mk("div", "sbw-gallery-main sbw-slide-main");
+        /* 중앙 영역: 이름(정답 전 ???)과 사진만 여백 없이 */
+        var answerEl = mk("div", "sbw-poomsae-label sbw-slide-label sbw-look-name" + (revealed ? " is-revealed" : ""),
           revealed ? card.label : "? ? ?");
-        stageWrap.append(makePhotoNodes([card], true), answerEl);
-        if (revealed) fitOneLine(answerEl, stageWrap, 72);
+        var photos = makePhotoNodes([card], true);
+        photos.classList.add("sbw-slide-photos");
+        mainWrap.append(answerEl, photos);
+        stageWrap.append(topBar, mainWrap);
+        fitOneLine(answerEl, mainWrap, 84);
       }
 
       function reveal(fromAuto) {

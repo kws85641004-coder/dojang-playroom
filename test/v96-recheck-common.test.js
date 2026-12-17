@@ -8,11 +8,11 @@ const equip = fs.readFileSync(path.join(root, 'sb-equip.js'), 'utf8');
 const weekday = fs.readFileSync(path.join(root, 'sb-weekday.js'), 'utf8');
 const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
-test('cache sb39, live if104 preserved, version label v100', () => {
-  assert.match(index, /sb-core\.js\?v=20261217-sb39/);
+test('cache sb40, live if104 preserved, version label v100', () => {
+  assert.match(index, /sb-core\.js\?v=20261217-sb40/);
   assert.match(index, /if104/);
-  assert.match(core, /VERSION = "20261217-sb39"/);
-  assert.match(core, /새 스케치북 v120/);
+  assert.match(core, /VERSION = "20261217-sb40"/);
+  assert.match(core, /새 스케치북 v121/);
   assert.doesNotMatch(core, /새 스케치북 v88/);
 });
 
@@ -32,8 +32,8 @@ test('result popup retry label unified to 다시, subtitle auto-fits', () => {
 
 test('prepare phase unified (listen/dodge/referee/strike/boss/relay) + timer +-30', () => {
   assert.match(core, /prepareReadyStart: prepareReadyStart/);
-  assert.match(weekday, /function createPrep\(\)/);
-  assert.ok((weekday.match(/createPrep\(\)/g) || []).length >= 7); // 정의 + 듣고/심판/타격/보스/릴레이/피구
+  assert.match(weekday, /function createPrep\(opts\)/);
+  assert.ok((weekday.match(/createPrep\(/g) || []).length >= 7); // 정의 + 듣고/심판/타격/보스/릴레이/피구
   assert.match(equip, /var isFresh = !started;/); // 타이머 ±30초와 무관하게 처음만 준비
   assert.match(weekday, /음성이 꺼져 있어도 안내가 연속으로 쏟아지지 않게/);
 });
