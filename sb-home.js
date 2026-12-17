@@ -209,11 +209,8 @@
       nm.className = "sb-cat-item-name";
       nm.textContent = item.title;
 
-      var ds = document.createElement("div");
-      ds.className = "sb-cat-item-desc";
-      ds.textContent = item.desc;
-
-      btn.append(ic, nm, ds);
+      /* 카테고리 카드: 주요 이미지와 제목만, 설명 텍스트 없음 (RULES 제3 원칙 8번) */
+      btn.append(ic, nm);
       if (!item.ready) {
         var bdg = document.createElement("span");
         bdg.className = "sb-cat-item-badge";

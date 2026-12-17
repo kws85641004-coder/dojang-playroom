@@ -305,23 +305,15 @@
 }
 
 .sbw-tue-day-icon {
-  font-size: 68px;
+  font-size: 96px;
   line-height: 1;
 }
 
 .sbw-tue-day-name {
-  font-size: 27px;
+  font-size: 32px;
   font-weight: 800;
   white-space: nowrap;
   word-break: keep-all;
-}
-
-.sbw-tue-day-desc {
-  font-size: 20px;
-  line-height: 1.4;
-  word-break: keep-all;
-  font-weight: 800;
-  color: #94a3b8;
 }
 
 /* ── 수요일: 품새 스튜디오 (이름·사진 크게 + 하단 좌우 이동 + 썸네일) ────── */
@@ -486,6 +478,104 @@
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+/* ── 수요일 슬라이드 큰화면 (제3 원칙 7번): 상단·중앙·하단 영역 분리 ── */
+.sbw-slide-stage {
+  justify-content: flex-start;
+  gap: 6px;
+}
+/* 상단: 품새 전환(왼쪽) · 동작 번호(가운데) · 구령 읽기(나가기 옆).
+   나가기 버튼(우측 상단 오버레이) 자리를 비워 겹치지 않는다. */
+.sbw-slide-top {
+  flex: 0 0 48px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 104px;
+  box-sizing: border-box;
+}
+.sbw-slide-top-left {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+.sbw-slide-forms {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sbw-slide-number {
+  flex: 0 0 auto;
+  font-size: 22px;
+  font-weight: 800;
+  color: #38bdf8;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.sbw-slide-read {
+  flex: 0 0 auto;
+  margin-left: auto;
+  height: 44px;
+  font-size: 17px;
+}
+/* 구령 읽기는 눌러도 주황색으로 돌아온다 (터치 뒤 hover 잔상 방지) */
+.sb-btn.sbw-slide-read:hover,
+.sb-btn.sbw-slide-read:active,
+.sb-btn.sbw-slide-read:focus {
+  background: linear-gradient(180deg, #d97706 0%, #b45309 100%);
+  border-color: #fbbf24;
+  color: #ffffff;
+}
+/* 중앙: 동작 이름과 사진만, 여백 없이 채운다 */
+.sbw-slide-main {
+  gap: 4px;
+}
+.sbw-slide-label {
+  flex: 0 0 auto;
+  width: 100%;
+}
+.sbw-slide-photos {
+  gap: 12px;
+  align-items: stretch;
+}
+.sbw-slide-photos .sbw-poomsae-img-box {
+  flex: 0 1 auto;
+  width: auto;
+  max-width: 100%;
+  border: none;
+  background: transparent;
+}
+.sbw-slide-photos .sbw-poomsae-img-box img {
+  width: auto;
+  max-width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* 하단: 이전 왼쪽 끝 · 사진들만 가운데 · 다음 오른쪽 끝 */
+.sb-big-foot.sbw-slide-foot {
+  gap: 14px;
+  padding: 0 18px;
+}
+.sbw-slide-thumbs {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  align-items: center;
+  padding: 6px 2px;
+  box-sizing: border-box;
+}
+.sbw-slide-thumbs .sbw-thumb {
+  width: 76px;
+  height: 64px;
+  padding: 3px;
+  box-sizing: border-box;
+}
+.sbw-slide-thumbs .sbw-thumb img {
+  height: 100%;
+  background: #141c2f;
 }
 
 /* 시작 전 화면 (퀴즈·보고 맞추기·로딩) */

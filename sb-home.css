@@ -277,20 +277,20 @@
 }
 
 .sb-cat-item-icon {
-  font-size: 66px;
+  font-size: 96px;
   line-height: 1;
   display: grid;
   place-items: center;
 }
 
 .sb-cat-item-icon svg {
-  width: 66px;
-  height: 66px;
+  width: 96px;
+  height: 96px;
   display: block;
 }
 
 .sb-cat-item-name {
-  font-size: 29px;
+  font-size: 34px;
   white-space: nowrap;
   word-break: keep-all;
   font-weight: 800;
@@ -298,16 +298,6 @@
   letter-spacing: -0.02em;
   color: #ffffff;
   text-wrap: balance;
-}
-
-.sb-cat-item-desc {
-  font-size: 20px;
-  word-break: keep-all;
-  font-weight: 800;
-  line-height: 1.35;
-  color: #a6b2cc;
-  text-wrap: balance;
-  font-variant-numeric: tabular-nums;
 }
 
 .sb-cat-item-badge {

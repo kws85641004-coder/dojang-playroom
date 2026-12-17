@@ -5,13 +5,13 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('cache sb37, live if104 preserved, version label v100', () => {
+test('cache sb38, live if104 preserved, version label v100', () => {
   const index = read('index.html');
   const core = read('sb-core.js');
-  assert.match(index, /sb-core\.js\?v=20261217-sb37/);
+  assert.match(index, /sb-core\.js\?v=20261217-sb38/);
   assert.match(index, /if104/);
-  assert.match(core, /VERSION = "20261217-sb37"/);
-  assert.match(core, /새 스케치북 v118/);
+  assert.match(core, /VERSION = "20261217-sb38"/);
+  assert.match(core, /새 스케치북 v119/);
 });
 
 test('제1 원칙: 항상 가로 고정 — 세로 기기에서 무대 90도 회전', () => {

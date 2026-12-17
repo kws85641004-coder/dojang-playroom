@@ -1695,10 +1695,10 @@
           var card = mk("button", "sbw-tue-day-card");
           card.type = "button";
           card.style.setProperty("--t-accent", d.accent);
+          /* 카테고리 카드: 주요 이미지와 제목만 (RULES 제3 원칙 8번) */
           card.append(
             mk("div", "sbw-tue-day-icon", d.icon),
-            mk("div", "sbw-tue-day-name", d.name),
-            mk("div", "sbw-tue-day-desc", d.desc)
+            mk("div", "sbw-tue-day-name", d.name)
           );
           card.addEventListener("click", function () {
             Core.openTool("weekday", d.id);
@@ -1883,8 +1883,9 @@
       stageWrap.appendChild(wrap);
     }
 
-    /* 갤러리 공통 (기본동작·품새배우기·유급자·띠묶기·도복정리):
-       이전/다음 하단 좌우, 이름·사진 크게, 썸네일 클릭 이동, 키보드 ←/→ */
+    /* 수요일 슬라이드 공통 (기본동작·품새배우기·유급자·띠묶기·도복정리):
+       상단(번호·구령 읽기·나가기) / 중앙(이름·사진만) / 하단(이전·사진들·다음)
+       세 영역은 서로 침범하지 않는다 (RULES 제3 원칙 7번). */
     /* 옛 poomsae-study.js warning() 그대로: uncertain 우선, 그다음 incomplete */
     function warningText(entry) {
       var cards = (entry && entry.cards) || [];
@@ -1906,20 +1907,31 @@
         onExit: onExit,
         onCleanup: function () { document.removeEventListener("keydown", onKey); }
       });
-      var stageWrap = mk("div", "sbw-poomsae-stage");
+      var stageWrap = mk("div", "sbw-poomsae-stage sbw-slide-stage");
       big.stage.appendChild(stageWrap);
+
+      /* 상단 영역: 왼쪽 품새 전환(있을 때만) · 가운데 동작 번호 · 오른쪽 구령 읽기(나가기 옆) */
+      var topBar = mk("div", "sbw-slide-top");
+      var topLeft = mk("div", "sbw-slide-top-left");
+      var numberEl = mk("div", "sbw-slide-number");
+      var readBtn = mk("button", "sb-btn sb-btn-warn sbw-slide-read", "🔊 구령 읽기");
+      readBtn.type = "button";
+      topBar.append(topLeft, numberEl, readBtn);
+      stageWrap.appendChild(topBar);
 
       var prevBtn = mk("button", "sb-btn sbw-nav-btn", "◀ 이전");
       prevBtn.type = "button";
-      var readBtn = mk("button", "sb-btn sb-btn-warn", "🔊 구령 읽기");
-      readBtn.type = "button";
       var nextBtn = mk("button", "sb-btn sb-btn-primary sbw-nav-btn", "다음 ▶");
       nextBtn.type = "button";
-      big.foot.classList.add("sbw-foot-spread");
-      big.foot.append(prevBtn, readBtn, nextBtn);
 
-      var mainWrap = mk("div", "sbw-gallery-main");
-      var thumbStrip = mk("div", "sbw-thumb-strip");
+      /* 중앙 영역: 동작 이름과 사진만 */
+      var mainWrap = mk("div", "sbw-gallery-main sbw-slide-main");
+      stageWrap.appendChild(mainWrap);
+
+      /* 하단 영역: 이전·다음 사이에는 슬라이드 사진들만 */
+      var thumbStrip = mk("div", "sbw-thumb-strip sbw-slide-thumbs");
+      big.foot.classList.add("sbw-foot-spread", "sbw-slide-foot");
+      big.foot.append(prevBtn, thumbStrip, nextBtn);
       var thumbBtns = [];
       function buildThumbs() {
         thumbStrip.innerHTML = "";
@@ -1933,7 +1945,8 @@
           img.src = (e.cards && e.cards[0] && e.cards[0].image) || "";
           img.alt = "";
           img.addEventListener("error", function () { img.remove(); }, { once: true });
-          b.append(img, mk("span", "sbw-thumb-label", (warn ? "⚠ " : "") + (e.num ? e.num + " · " : "") + e.label));
+          b.setAttribute("aria-label", (e.num ? e.num + (opts.unitLabel || "동작") + " " : "") + e.label);
+          b.appendChild(img);
           b.addEventListener("click", function () {
             if (i === idx) return;
             idx = i;
@@ -1949,8 +1962,7 @@
       var formRow = null;
       var formBtns = [];
       if (opts.formSwitch) {
-        formRow = mk("div", "");
-        formRow.style.cssText = "flex:0 0 auto;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;";
+        formRow = mk("div", "sbw-slide-forms");
         var formLabel = mk("span", "", "태극");
         formLabel.style.cssText = "font-size:19px;font-weight:800;color:#94a3b8;white-space:nowrap;";
         formRow.appendChild(formLabel);
@@ -1959,7 +1971,7 @@
             var fid = "taegeuk-" + n;
             var fb = mk("button", "sb-btn", n + "장");
             fb.type = "button";
-            fb.style.cssText = "flex:1 1 0;max-width:118px;height:44px;font-size:19px;font-weight:800;padding:0;";
+            fb.style.cssText = "flex:0 0 auto;width:54px;height:42px;font-size:17px;font-weight:800;padding:0;";
             fb.setAttribute("aria-label", "태극 " + n + "장으로 전환");
             fb.addEventListener("click", function () {
               if (opts.formSwitch.current === fid) return;
@@ -1976,9 +1988,8 @@
             formRow.appendChild(fb);
           })(fn);
         }
-        stageWrap.appendChild(formRow);
+        topLeft.appendChild(formRow);
       }
-      stageWrap.append(mainWrap, thumbStrip);
 
       function paint() {
         mainWrap.innerHTML = "";
@@ -1999,30 +2010,19 @@
           try { activeThumb.scrollIntoView({ block: "nearest", inline: "center" }); } catch (_e) {}
         }
         if (!e) {
+          numberEl.textContent = titlePrefix;
           mainWrap.appendChild(mk("div", "sbw-start-guide", "보여줄 사진이 없습니다."));
           return;
         }
-        var cap = mk("div", "sbw-poomsae-caption");
-        var metaText = titlePrefix + " · " + (idx + 1) + "/" + entries.length + (e.stance ? (" · " + e.stance) : "");
-        var labelEl = mk("div", "sbw-poomsae-label", (e.num ? (e.num + (opts.unitLabel || "동작") + " · ") : "") + e.label);
-        cap.append(mk("div", "sbw-poomsae-meta", metaText), labelEl);
+        /* 상단: 동작 번호만. 중앙: 동작 이름과 사진만 (설명·안내 문구 없음) */
         var warn = warningText(e);
-        if ((e.cards && e.cards.length > 1) || warn) {
-          var pillRow = mk("div", "");
-          pillRow.style.cssText = "display:flex;gap:8px;justify-content:center;align-items:center;";
-          if (e.cards && e.cards.length > 1) pillRow.appendChild(pill("연결 " + e.cards.length + "동작", "#164e63", "#67e8f9"));
-          if (warn) pillRow.appendChild(pill("⚠ " + warn, "#713f12", "#fde68a"));
-          cap.appendChild(pillRow);
-        }
-        if (e.desc) cap.appendChild(mk("div", "sbw-poomsae-desc", e.desc));
-        if (opts.showNext) {
-          var nx = entries[idx + 1];
-          var nextEl = mk("div", "", nx ? ("다음 " + (opts.unitLabel || "동작") + ": " + (nx.num ? nx.num + (opts.unitLabel || "동작") + " · " : "") + nx.label) : "마지막 " + (opts.unitLabel || "동작") + "이에요");
-          nextEl.style.cssText = "max-width:96%;font-size:21px;font-weight:800;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
-          cap.appendChild(nextEl);
-        }
-        mainWrap.append(cap, makePhotoNodes(e.cards, false));
-        fitOneLine(labelEl, stageWrap, 84);
+        numberEl.textContent = titlePrefix + " · " + (e.num ? (e.num + (opts.unitLabel || "동작") + " · ") : "") +
+          (idx + 1) + "/" + entries.length + (warn ? " · ⚠" : "");
+        var labelEl = mk("div", "sbw-poomsae-label sbw-slide-label", e.label);
+        var photos = makePhotoNodes(e.cards, false);
+        photos.classList.add("sbw-slide-photos");
+        mainWrap.append(labelEl, photos);
+        fitOneLine(labelEl, mainWrap, 84);
       }
 
       function go(delta) {
@@ -2040,6 +2040,7 @@
       prevBtn.addEventListener("click", function () { go(-1); });
       nextBtn.addEventListener("click", function () { go(1); });
       readBtn.addEventListener("click", function () {
+        readBtn.blur();
         var e = entries[idx];
         if (!e) return;
         Core.audio.speak((e.num ? (e.num + (opts.unitLabel || "동작") + ". ") : "") + (e.stance ? (e.stance + ", ") : "") +
@@ -2735,7 +2736,6 @@
           if (sub === "learn") {
             var s = findSet(selectedForm);
             mountGalleryBig(buildGroupedEntries(s), (s && s.heading) || "품새 배우기", onExit, {
-              showNext: true,
               formSwitch: {
                 current: selectedForm,
                 onChange: function (fid) {
