@@ -8,11 +8,11 @@ const equip = fs.readFileSync(path.join(root, 'sb-equip.js'), 'utf8');
 const weekday = fs.readFileSync(path.join(root, 'sb-weekday.js'), 'utf8');
 const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
-test('cache sb35, live if104 preserved, version label v100', () => {
-  assert.match(index, /sb-core\.js\?v=20261217-sb35/);
+test('cache sb36, live if104 preserved, version label v100', () => {
+  assert.match(index, /sb-core\.js\?v=20261217-sb36/);
   assert.match(index, /if104/);
-  assert.match(core, /VERSION = "20261217-sb35"/);
-  assert.match(core, /새 스케치북 v116/);
+  assert.match(core, /VERSION = "20261217-sb36"/);
+  assert.match(core, /새 스케치북 v117/);
   assert.doesNotMatch(core, /새 스케치북 v88/);
 });
 

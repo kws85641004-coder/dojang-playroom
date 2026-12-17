@@ -639,7 +639,7 @@
         if (phase !== "leg") return;
         completed++;
         var cnt = shownCount();
-        /* 셔틀런은 음성으로 숫자를 읽지 않고 큰 휘슬 1초 신호만 준다. */
+        /* 셔틀런은 음성으로 숫자를 읽지 않고 출발음 신호만 준다. */
         Core.audio.whistleLong();
         paint();
         if (shuttleSt.goal > 0 && cnt >= shuttleSt.goal) {
