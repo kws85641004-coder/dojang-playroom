@@ -264,15 +264,25 @@
   color: #94a3b8;
 }
 
-/* ── 수요일: 품새 스튜디오 (상단 중앙 텍스트 + 대형 실사진) ─────────────────── */
+/* ── 수요일: 품새 스튜디오 (이름·사진 크게 + 하단 좌우 이동 + 썸네일) ────── */
 .sbw-poomsae-stage {
   width: 100%;
   height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 14px;
+  justify-content: center;
+  gap: 10px;
+}
+
+.sbw-gallery-main {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
 }
 
 .sbw-poomsae-caption {
@@ -282,20 +292,32 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
 }
 
 .sbw-poomsae-meta {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 800;
   color: #38bdf8;
+  white-space: nowrap;
 }
 
 .sbw-poomsae-label {
-  font-size: 46px;
+  font-size: 64px;
   font-weight: 800;
   color: #facc15;
   line-height: 1.12;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.sbw-poomsae-desc {
+  font-size: 25px;
+  font-weight: 700;
+  color: #e2e8f0;
+  line-height: 1.25;
+  word-break: keep-all;
+  max-width: 96%;
 }
 
 .sbw-poomsae-photos {
@@ -303,15 +325,15 @@
   min-height: 0;
   width: 100%;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
-  gap: 20px;
+  gap: 18px;
 }
 
 .sbw-poomsae-img-box {
+  flex: 1 1 0;
+  min-width: 0;
   height: 100%;
-  max-height: 450px;
-  aspect-ratio: 1 / 1;
   border-radius: 20px;
   overflow: hidden;
   border: 2px solid rgba(255, 255, 255, 0.2);
@@ -329,11 +351,128 @@
 }
 
 .sbw-poomsae-arrow {
+  flex: 0 0 auto;
+  align-self: center;
   font-size: 48px;
   font-weight: 800;
   color: #facc15;
 }
 
+/* 썸네일 이동 줄 */
+.sbw-thumb-strip {
+  flex: 0 0 auto;
+  width: 100%;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 2px;
+  scrollbar-width: thin;
+}
+
+.sbw-thumb {
+  flex: 0 0 auto;
+  width: 82px;
+  padding: 4px 4px 2px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  background: #141c2f;
+  color: #cbd5e1;
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.sbw-thumb img {
+  width: 100%;
+  height: 52px;
+  object-fit: contain;
+  background: #ffffff;
+  border-radius: 8px;
+  display: block;
+}
+
+.sbw-thumb-label {
+  width: 100%;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+.sbw-thumb.is-active {
+  border-color: #facc15;
+  background: #1e293b;
+  color: #facc15;
+}
+
+/* 하단 바: 이전 왼쪽 · 가운데 · 다음 오른쪽 */
+.sb-big-foot.sbw-foot-spread {
+  justify-content: space-between;
+}
+
+.sb-big-foot .sbw-nav-btn {
+  min-width: 168px;
+  height: 58px;
+  font-size: 21px;
+}
+
+.sbw-foot-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 시작 전 화면 (퀴즈·보고 맞추기·로딩) */
+.sbw-start-wrap {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  text-align: center;
+}
+
+.sbw-start-title {
+  font-size: 76px;
+  font-weight: 800;
+  color: #facc15;
+  line-height: 1.1;
+  word-break: keep-all;
+}
+
+.sbw-start-guide {
+  font-size: 28px;
+  font-weight: 800;
+  color: #cbd5e1;
+  line-height: 1.35;
+  word-break: keep-all;
+  max-width: 92%;
+}
+
+.sbw-quiz-question {
+  font-weight: 800;
+  color: #facc15;
+  line-height: 1.08;
+  text-align: center;
+  word-break: keep-all;
+}
+
+.sbw-data-loading {
+  margin-top: 14px;
+  font-size: 17px;
+  font-weight: 800;
+  color: #38bdf8;
+}
+
+/* 듣고 맞추기 */
 .sbw-listen-grid {
   width: 100%;
   display: grid;
@@ -365,6 +504,33 @@
 .sbw-listen-opt.is-wrong {
   background: #be123c;
   border-color: #fda4af;
+}
+
+.sbw-listen-opt:disabled {
+  cursor: default;
+}
+
+.sbw-listen-opt:disabled:not(.is-correct):not(.is-wrong) {
+  opacity: 0.5;
+}
+
+/* 보고 맞추기: 정답 칸은 사진 아래 전용 자리 (사진 안 가림) */
+.sbw-look-answer {
+  flex: 0 0 88px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34px;
+  font-weight: 800;
+  color: #475569;
+  white-space: nowrap;
+  overflow: hidden;
+  text-align: center;
+}
+
+.sbw-look-answer.is-revealed {
+  color: #facc15;
 }
 
 /* ── 목요일: 겨루기 전광판 · 콤보 · 타격/파워 · 보스 · 릴레이 ─────────────── */

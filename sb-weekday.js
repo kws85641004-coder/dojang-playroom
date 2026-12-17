@@ -161,6 +161,25 @@
       goal: 0,
       voiceMode: "leg"
     });
+    /* 배속은 0.50~1.50 범위에서 0.05 단위로만 저장한다(부동소수점 오차 정리 포함). */
+    function normSpeedMult(v) {
+      var n = Number(v);
+      if (!isFinite(n)) n = 1;
+      n = Math.max(0.5, Math.min(1.5, n));
+      return Math.round(Math.round(n / 0.05) * 0.05 * 100) / 100;
+    }
+    function normShuttle() {
+      if ([5, 8, 10, 15, 20].indexOf(shuttleSt.distance) === -1) shuttleSt.distance = 10;
+      shuttleSt.speedMult = normSpeedMult(shuttleSt.speedMult);
+      shuttleSt.startLevel = clampNum(shuttleSt.startLevel, 1, 21, 1);
+      shuttleSt.goal = clampNum(shuttleSt.goal, 0, 1000, 0);
+      if (shuttleSt.voiceMode !== "round") shuttleSt.voiceMode = "leg";
+    }
+    function saveShuttle() {
+      normShuttle();
+      writeStore("ifirst_sb_mon_shuttle_v1", shuttleSt);
+    }
+    normShuttle();
     var SHUTTLE_COUNTS = [7, 8, 8, 9, 9, 10, 10, 11, 11, 11, 12, 12, 13, 13, 13, 14, 14, 15, 15, 16, 16];
     var SHUTTLE_SPEEDS = [8, 9, 9.5, 10, 10.5, 11, 11.5, 12, 12.5, 13, 13.5, 14, 14.5, 15, 15.5, 16, 16.5, 17, 17.5, 18, 18.5];
 
@@ -215,10 +234,42 @@
       return JSON.stringify(wheelSt.byPreset[pk]) !== JSON.stringify(WHEEL_PRESETS[pk].items);
     }
 
+    var KING_MIN_MOVES = 1;
+    var KING_MAX_MOVES = 12;
     var kingSt = readStore("ifirst_sb_mon_king_v1", {
       stepSec: 30,
-      moves: ["모아뛰기", "번갈아뛰기", "이중뛰기"]
+      moves: ["모아뛰기", "번갈아뛰기", "이중뛰기"],
+      rosterText: "",
+      randomOrder: false
     });
+    function normKing() {
+      if ([15, 20, 30, 45, 60].indexOf(kingSt.stepSec) === -1) kingSt.stepSec = 30;
+      if (!Array.isArray(kingSt.moves) || !kingSt.moves.length) {
+        kingSt.moves = ["모아뛰기", "번갈아뛰기", "이중뛰기"];
+      }
+      kingSt.moves = kingSt.moves.slice(0, KING_MAX_MOVES)
+        .map(function (x) { return String(x == null ? "" : x).slice(0, 40); });
+      if (kingSt.moves.length < KING_MIN_MOVES) kingSt.moves = ["모아뛰기"];
+      kingSt.rosterText = String(kingSt.rosterText || "").slice(0, 4000);
+      kingSt.randomOrder = kingSt.randomOrder === true;
+    }
+    function saveKing() {
+      normKing();
+      writeStore("ifirst_sb_mon_king_v1", kingSt);
+    }
+    /* 참가자 명단: 줄바꿈/쉼표로 나누고, 같은 이름은 한 번만 참여한다. */
+    function parseKingRoster(txt) {
+      var seen = {};
+      return String(txt || "")
+        .split(/[\n,]+/)
+        .map(function (x) { return x.trim().slice(0, 20); })
+        .filter(function (nm) {
+          if (!nm || seen[nm]) return false;
+          seen[nm] = true;
+          return true;
+        });
+    }
+    normKing();
 
     var SUBS = [
       ["interval", "🔥 인터벌"],
@@ -392,9 +443,17 @@
     }
 
     function mountShuttleBig(onExit) {
-      var running = false;
+      /* phase: idle(시작 전) → prep(준비) → leg(구간 진행) → done(종료)
+         일시정지하면 현재 단계의 남은 시간(remainMs)을 그대로 보존해,
+         재개할 때 구간을 처음부터 다시 세지 않고 남은 만큼만 이어서 센다. */
+      var running = false;   // 세션 진행 중(일시정지 포함) — 나가기 확인 기준
+      var paused = false;
+      var phase = "idle";
       var completed = 0;
-      var legTimer = null;
+      var timer = null;
+      var endsAt = 0;
+      var remainMs = null;
+      var PREP_MS = 1800;
 
       function currentLevelInfo(done) {
         var off = done;
@@ -406,7 +465,13 @@
         return null;
       }
 
+      function legMs(info) {
+        return Math.max(1200, Math.round((shuttleSt.distance * 3600) / info.speed / shuttleSt.speedMult));
+      }
+
       var hudPill = mk("div", "sb-big-hud-pill", "");
+      var hudSpeed = mk("div", "sb-big-hud-pill", "");
+      hudSpeed.style.color = "#38bdf8";
       var display = mk("div", "sb-big-display", "0");
       var toggleBtn = mk("button", "sb-btn sb-btn-primary", "시작");
       toggleBtn.type = "button";
@@ -419,7 +484,8 @@
         onExit: onExit,
         onCleanup: function () {
           running = false;
-          window.clearTimeout(legTimer);
+          paused = false;
+          window.clearTimeout(timer);
         }
       });
 
@@ -429,64 +495,108 @@
 
       function paint() {
         var info = currentLevelInfo(completed) || { level: 21, speed: 18.5, idx: 1, legs: 16 };
-        hudPill.textContent = info.level + "단계 · " + shuttleSt.distance + "m · " + info.speed + "km/h" + (shuttleSt.goal > 0 ? (" · 목표 " + shuttleSt.goal) : "");
-        display.textContent = String(shownCount());
+        hudPill.textContent = info.level + "단계 · " + shuttleSt.distance + "m · " + info.speed + "km/h"
+          + (shuttleSt.goal > 0 ? (" · 목표 " + shuttleSt.goal) : "");
+        hudSpeed.textContent = "배속 " + shuttleSt.speedMult.toFixed(2) + "×"
+          + (phase === "prep" ? " · 준비" : (paused ? " · 일시정지" : ""));
+        display.textContent = phase === "prep" ? "준비" : String(shownCount());
         display.style.color = "#facc15";
         Core.fitTextInBox(display, big.stage, { min: 90, max: 420, singleLine: true, padX: 0.9, padY: 0.82 });
       }
 
+      function setToggle(label, cls) {
+        toggleBtn.textContent = label;
+        toggleBtn.className = "sb-btn " + cls;
+      }
+
       function resetAll() {
         running = false;
-        window.clearTimeout(legTimer);
+        paused = false;
+        phase = "idle";
+        window.clearTimeout(timer);
+        remainMs = null;
         completed = 0;
-        toggleBtn.textContent = "시작";
-        toggleBtn.className = "sb-btn sb-btn-primary";
+        setToggle("시작", "sb-btn-primary");
         paint();
       }
 
-      function scheduleNext() {
-        if (!running) return;
+      function schedule(ms) {
+        window.clearTimeout(timer);
+        remainMs = null;
+        endsAt = Date.now() + ms;
+        timer = window.setTimeout(onPhaseEnd, ms);
+      }
+
+      function finish(title, sub) {
+        running = false;
+        paused = false;
+        phase = "done";
+        window.clearTimeout(timer);
+        remainMs = null;
+        Core.audio.fanfare();
+        big.showResult({ title: title, sub: sub, singleLine: true, onRetry: resetAll });
+      }
+
+      function startLeg() {
         var info = currentLevelInfo(completed);
         if (!info) {
-          running = false;
-          Core.audio.fanfare();
-          big.showResult({ title: "완주 축하!", sub: "총 " + shownCount() + "회 달성", onRetry: resetAll });
+          finish("완주 축하!", "총 " + shownCount() + "회 달성");
           return;
         }
-        var ms = Math.max(1200, Math.round((shuttleSt.distance * 3600) / info.speed / shuttleSt.speedMult));
-        legTimer = window.setTimeout(function () {
-          if (!running) return;
-          completed++;
-          var cnt = shownCount();
-          Core.audio.whistle();
-          if (shuttleSt.voiceMode === "leg" || completed % 2 === 0) {
-            Core.audio.speak(String(cnt));
-          }
-          paint();
-          if (shuttleSt.goal > 0 && cnt >= shuttleSt.goal) {
-            running = false;
-            Core.audio.fanfare();
-            big.showResult({ title: "목표 달성!", sub: cnt + "회 완료!", onRetry: resetAll });
-            return;
-          }
-          scheduleNext();
-        }, ms);
+        phase = "leg";
+        paint();
+        schedule(legMs(info));
+      }
+
+      function onPhaseEnd() {
+        if (!running || paused) return;
+        if (phase === "prep") {
+          /* 출발 신호: 긴 신호음 + "출발" 음성 뒤에 첫 구간을 센다. */
+          Core.audio.whistleLong();
+          Core.audio.speak("출발");
+          startLeg();
+          return;
+        }
+        if (phase !== "leg") return;
+        completed++;
+        var cnt = shownCount();
+        Core.audio.whistle();
+        if (shuttleSt.voiceMode === "leg" || completed % 2 === 0) {
+          Core.audio.speak(String(cnt));
+        }
+        paint();
+        if (shuttleSt.goal > 0 && cnt >= shuttleSt.goal) {
+          finish("목표 달성!", cnt + "회 완료!");
+          return;
+        }
+        startLeg();
       }
 
       toggleBtn.addEventListener("click", function () {
-        if (running) {
-          running = false;
-          window.clearTimeout(legTimer);
-          toggleBtn.textContent = "계속";
-          toggleBtn.className = "sb-btn sb-btn-primary";
+        if (running && !paused) {
+          /* 일시정지: 남은 구간 시간을 ms 단위로 보존한다. */
+          paused = true;
+          remainMs = Math.max(0, endsAt - Date.now());
+          window.clearTimeout(timer);
+          setToggle("계속", "sb-btn-primary");
           Core.audio.click();
+          paint();
+        } else if (running && paused) {
+          /* 재개: 보존한 남은 시간만큼만 이어서 센다(구간 전체 재시작 아님). */
+          paused = false;
+          setToggle("일시정지", "sb-btn-danger");
+          Core.audio.click();
+          paint();
+          schedule(remainMs == null ? 0 : remainMs);
         } else {
+          /* 처음 시작: "준비" 표시·음성 뒤 출발 신호로 첫 구간을 시작한다. */
           running = true;
-          toggleBtn.textContent = "일시정지";
-          toggleBtn.className = "sb-btn sb-btn-danger";
-          Core.audio.start();
-          if (completed === 0) Core.audio.speak("시작");
-          scheduleNext();
+          paused = false;
+          phase = "prep";
+          setToggle("일시정지", "sb-btn-danger");
+          Core.audio.speak("준비하세요");
+          paint();
+          schedule(PREP_MS);
         }
       });
 
@@ -495,7 +605,7 @@
         resetAll();
       });
 
-      big.hud.appendChild(hudPill);
+      big.hud.append(hudPill, hudSpeed);
       big.stage.appendChild(display);
       big.foot.append(toggleBtn, resetBtn);
       window.requestAnimationFrame(paint);
@@ -641,17 +751,83 @@
     }
 
     function mountKingBig(onExit) {
-      var moves = kingSt.moves.filter(Boolean);
-      if (!moves.length) moves = ["모아뛰기", "번갈아뛰기", "이중뛰기"];
-      var running = false;
+      var baseMoves = kingSt.moves.map(function (x) { return String(x || "").trim(); }).filter(Boolean);
+      if (!baseMoves.length) baseMoves = ["모아뛰기", "번갈아뛰기", "이중뛰기"];
+      var moves = baseMoves.slice();
+      var roster = parseKingRoster(kingSt.rosterText);
+      var alive = roster.slice();
+      var eliminated = []; /* { name, order(탈락 순서), elapsed(경과 초) } */
+      var running = false; /* 세션 진행 중(일시정지 포함) */
+      var paused = false;
+      var pickingWinner = false;
+      var wasRunningBeforePick = false;
+      var finished = false;
       var elapsed = 0;
       var timer = null;
 
       var hudElapsed = mk("div", "sb-big-hud-pill", "경과 00:00");
       var hudNext = mk("div", "sb-big-hud-pill", "다음 동작까지 " + kingSt.stepSec + "초");
       hudNext.style.color = "#38bdf8";
+      var hudAlive = mk("div", "sb-big-hud-pill", "");
+      hudAlive.style.color = "#34d399";
+
+      var wrap = mk("div", "");
+      wrap.style.width = "100%";
+      wrap.style.height = "100%";
+      wrap.style.minHeight = "0";
+      wrap.style.display = "flex";
+      wrap.style.flexDirection = "column";
+      wrap.style.alignItems = "center";
+      wrap.style.gap = "10px";
 
       var display = mk("div", "sb-big-display", moves[0]);
+      display.style.flex = "1 1 0";
+      display.style.height = "auto";
+      display.style.minHeight = "0";
+
+      /* 생존자 탈락 버튼 + 탈락 순서·순위 패널 (명단이 있을 때만 크게 차지한다) */
+      var panel = mk("div", "");
+      panel.style.flex = "0 1 auto";
+      panel.style.width = "min(980px, 100%)";
+      panel.style.maxHeight = "44%";
+      panel.style.overflowY = "auto";
+      panel.style.boxSizing = "border-box";
+      panel.style.padding = "10px 14px";
+      panel.style.borderRadius = "16px";
+      panel.style.border = "1px solid rgba(255, 255, 255, 0.14)";
+      panel.style.background = "rgba(13, 19, 35, 0.92)";
+      panel.style.display = "flex";
+      panel.style.flexDirection = "column";
+      panel.style.alignItems = "center";
+      panel.style.gap = "8px";
+
+      var panelTitle = mk("div", "", "");
+      panelTitle.style.maxWidth = "100%";
+      panelTitle.style.whiteSpace = "nowrap";
+      panelTitle.style.overflow = "hidden";
+      panelTitle.style.textOverflow = "ellipsis";
+      panelTitle.style.fontSize = "16px";
+      panelTitle.style.fontWeight = "800";
+      panelTitle.style.color = "#cbd5e1";
+
+      var aliveRow = mk("div", "");
+      aliveRow.style.display = "flex";
+      aliveRow.style.flexWrap = "wrap";
+      aliveRow.style.justifyContent = "center";
+      aliveRow.style.gap = "8px";
+      aliveRow.style.width = "100%";
+
+      var rankLine = mk("div", "", "");
+      rankLine.style.maxWidth = "100%";
+      rankLine.style.textAlign = "center";
+      rankLine.style.fontSize = "15px";
+      rankLine.style.fontWeight = "700";
+      rankLine.style.lineHeight = "1.45";
+      rankLine.style.color = "#94a3b8";
+
+      panel.append(panelTitle, aliveRow, rankLine);
+      wrap.append(display, panel);
+
       var toggleBtn = mk("button", "sb-btn sb-btn-primary", "시작");
       toggleBtn.type = "button";
       var resetBtn = mk("button", "sb-btn", "리셋");
@@ -665,65 +841,266 @@
         onExit: onExit,
         onCleanup: function () {
           running = false;
+          paused = false;
           window.clearInterval(timer);
         }
       });
 
+      function stepSec() { return Math.max(5, kingSt.stepSec); }
+
+      /* 탈락자 순위: 생존자가 모두 위에 남으므로 탈락 시점에 순위가 확정된다. */
+      function eliminatedRank(rec) {
+        return roster.length - rec.order + 1;
+      }
+
+      function rankingRows(winner) {
+        var rows = [];
+        if (winner) rows.push({ rank: 1, label: "1위", name: winner, note: "" });
+        var others = alive.filter(function (nm) { return nm !== winner; });
+        others.forEach(function (nm) {
+          rows.push({
+            rank: winner ? 2 : null,
+            label: winner ? (others.length > 1 ? "공동 2위" : "2위") : "생존",
+            name: nm,
+            note: ""
+          });
+        });
+        eliminated.slice().reverse().forEach(function (rec) {
+          rows.push({
+            rank: eliminatedRank(rec),
+            label: eliminatedRank(rec) + "위",
+            name: rec.name,
+            note: "탈락 " + rec.order + "번째 · " + formatMMSS(rec.elapsed)
+          });
+        });
+        return rows;
+      }
+
       function paint() {
-        var idx = Math.floor(elapsed / Math.max(5, kingSt.stepSec)) % moves.length;
-        var rem = Math.max(5, kingSt.stepSec) - (elapsed % Math.max(5, kingSt.stepSec));
+        var idx = Math.floor(elapsed / stepSec()) % moves.length;
+        var rem = stepSec() - (elapsed % stepSec());
         hudElapsed.textContent = "경과 " + formatMMSS(elapsed);
         hudNext.textContent = "다음 동작까지 " + rem + "초";
-        display.textContent = moves[idx];
+        hudAlive.textContent = roster.length ? ("생존 " + alive.length + "명") : "";
+        hudAlive.style.display = roster.length ? "" : "none";
+        display.textContent = pickingWinner ? "우승자를 선택하세요" : moves[idx];
         display.style.color = "#facc15";
-        Core.fitTextInBox(display, big.stage, { min: 64, max: 320, singleLine: "auto", padX: 0.88, padY: 0.8 });
+        Core.fitTextInBox(display, display, { min: 48, max: 320, singleLine: true, padX: 0.92, padY: 0.9 });
+      }
+
+      function paintPanel() {
+        aliveRow.innerHTML = "";
+        if (!roster.length) {
+          panelTitle.textContent = "설정에서 참가자 명단을 넣으면 탈락·순위를 기록할 수 있어요";
+          rankLine.textContent = "";
+          return;
+        }
+        if (pickingWinner) {
+          panelTitle.textContent = "👑 우승자 이름을 누르세요 (생존 " + alive.length + "명)";
+        } else if (alive.length === 1) {
+          panelTitle.textContent = "생존 1명 · " + alive[0] + " — 우승 확정을 누르면 자동 우승이에요";
+        } else {
+          panelTitle.textContent = "탈락한 친구 이름을 누르세요 · 생존 " + alive.length + "명 / 탈락 " + eliminated.length + "명";
+        }
+        alive.forEach(function (nm) {
+          var b = mk("button", "sb-btn" + (pickingWinner ? " sb-btn-primary" : ""),
+            (pickingWinner ? "👑 " : "✕ ") + nm);
+          b.type = "button";
+          b.style.height = "40px";
+          b.style.padding = "0 14px";
+          b.style.fontSize = "15px";
+          /* 마지막 1명은 탈락시킬 수 없다(그 친구가 우승자). */
+          b.disabled = finished || (!pickingWinner && alive.length <= 1);
+          b.setAttribute("aria-label", pickingWinner ? (nm + " 우승 확정") : (nm + " 탈락 기록"));
+          b.addEventListener("click", function () {
+            if (pickingWinner) confirmWinner(nm);
+            else eliminate(nm);
+          });
+          aliveRow.appendChild(b);
+        });
+        if (pickingWinner) {
+          var cancel = mk("button", "sb-btn", "선택 취소");
+          cancel.type = "button";
+          cancel.style.height = "40px";
+          cancel.style.fontSize = "15px";
+          cancel.addEventListener("click", function () {
+            Core.audio.click();
+            pickingWinner = false;
+            paint();
+            paintPanel();
+            if (wasRunningBeforePick && running) resumeTimer();
+          });
+          aliveRow.appendChild(cancel);
+        } else if (eliminated.length && !finished) {
+          var undo = mk("button", "sb-btn", "↩ 탈락 취소");
+          undo.type = "button";
+          undo.style.height = "40px";
+          undo.style.fontSize = "15px";
+          undo.addEventListener("click", function () {
+            Core.audio.click();
+            var rec = eliminated.pop();
+            if (rec) alive.push(rec.name);
+            paint();
+            paintPanel();
+          });
+          aliveRow.appendChild(undo);
+        }
+        if (eliminated.length) {
+          rankLine.textContent = "순위  " + eliminated.slice().reverse().map(function (rec) {
+            return eliminatedRank(rec) + "위 " + rec.name + " (" + formatMMSS(rec.elapsed) + ")";
+          }).join(" · ");
+        } else {
+          rankLine.textContent = "아직 탈락한 친구가 없어요";
+        }
+      }
+
+      function eliminate(nm) {
+        if (finished || alive.length <= 1) return;
+        var i = alive.indexOf(nm);
+        if (i === -1) return;
+        alive.splice(i, 1);
+        eliminated.push({ name: nm, order: eliminated.length + 1, elapsed: elapsed });
+        Core.audio.click();
+        if (alive.length === 1) Core.audio.speak("생존 한 명");
+        paint();
+        paintPanel();
+      }
+
+      function stopTimer() {
+        window.clearInterval(timer);
+        timer = null;
+      }
+
+      function resumeTimer() {
+        paused = false;
+        toggleBtn.textContent = "일시정지";
+        toggleBtn.className = "sb-btn sb-btn-danger";
+        stopTimer();
+        timer = window.setInterval(function () {
+          elapsed++;
+          if (elapsed % stepSec() === 0) Core.audio.whistle();
+          paint();
+        }, 1000);
       }
 
       function resetAll() {
         running = false;
-        window.clearInterval(timer);
+        paused = false;
+        pickingWinner = false;
+        finished = false;
+        stopTimer();
         elapsed = 0;
+        moves = baseMoves.slice();
+        alive = roster.slice();
+        eliminated = [];
         toggleBtn.textContent = "시작";
         toggleBtn.className = "sb-btn sb-btn-primary";
         paint();
+        paintPanel();
+      }
+
+      function confirmWinner(winner) {
+        running = false;
+        paused = false;
+        pickingWinner = false;
+        finished = true;
+        stopTimer();
+        Core.audio.fanfare();
+        if (winner) Core.audio.speak(winner + " 우승 축하합니다");
+        var rows = winner ? rankingRows(winner) : [];
+        big.showResult({
+          render: function (resMain) {
+            var sub = mk("div", "sb-result-sub",
+              "줄넘기 왕중왕전 (" + formatMMSS(elapsed) + ")");
+            var title = mk("div", "sb-result-title",
+              winner ? ("👑 " + winner + " 우승!") : "👑 우승 축하!");
+            title.style.flex = "0 1 auto";
+            title.style.whiteSpace = "nowrap";
+            resMain.append(sub, title);
+            if (rows.length) {
+              var list = mk("div", "");
+              list.style.width = "min(760px, 92%)";
+              list.style.maxHeight = "42%";
+              list.style.overflowY = "auto";
+              list.style.display = "flex";
+              list.style.flexDirection = "column";
+              list.style.gap = "4px";
+              list.style.fontSize = "20px";
+              list.style.fontWeight = "800";
+              list.style.color = "#e2e8f0";
+              list.style.textAlign = "center";
+              rows.forEach(function (r) {
+                var medal = r.rank === 1 ? "🥇 " : (r.rank === 2 ? "🥈 " : (r.rank === 3 ? "🥉 " : ""));
+                var row = mk("div", "",
+                  medal + r.label + " " + r.name + (r.note ? (" · " + r.note) : ""));
+                row.style.whiteSpace = "nowrap";
+                row.style.overflow = "hidden";
+                row.style.textOverflow = "ellipsis";
+                list.appendChild(row);
+              });
+              resMain.appendChild(list);
+            }
+            window.requestAnimationFrame(function () {
+              Core.fitTextInBox(title, resMain,
+                { min: 40, max: 220, singleLine: true, padX: 0.88, padY: 0.5 });
+            });
+          },
+          onRetry: resetAll
+        });
+        paint();
+        paintPanel();
       }
 
       toggleBtn.addEventListener("click", function () {
-        if (running) {
-          running = false;
-          window.clearInterval(timer);
+        if (finished) return;
+        if (running && !paused) {
+          paused = true;
+          stopTimer();
           toggleBtn.textContent = "계속";
           toggleBtn.className = "sb-btn sb-btn-primary";
           Core.audio.click();
+        } else if (running && paused) {
+          Core.audio.click();
+          resumeTimer();
         } else {
+          /* 시작 시점에 랜덤 순서 토글이 켜져 있으면 동작 순서를 섞는다. */
+          if (kingSt.randomOrder) moves = shuffle(baseMoves);
           running = true;
-          toggleBtn.textContent = "일시정지";
-          toggleBtn.className = "sb-btn sb-btn-danger";
           Core.audio.start();
-          timer = window.setInterval(function () {
-            elapsed++;
-            if (elapsed % Math.max(5, kingSt.stepSec) === 0) Core.audio.whistle();
-            paint();
-          }, 1000);
+          resumeTimer();
+          paint();
         }
       });
 
       resetBtn.addEventListener("click", function () { Core.audio.click(); resetAll(); });
       winBtn.addEventListener("click", function () {
-        running = false;
-        window.clearInterval(timer);
-        Core.audio.fanfare();
-        big.showResult({
-          sub: "줄넘기 왕중왕전 (" + formatMMSS(elapsed) + ")",
-          title: "👑 우승 축하!",
-          singleLine: true,
-          onRetry: resetAll
-        });
+        if (finished) return;
+        if (!roster.length) {
+          confirmWinner("");
+          return;
+        }
+        if (alive.length === 1) {
+          confirmWinner(alive[0]); /* 생존 1명이면 자동 우승 */
+          return;
+        }
+        /* 생존자가 여럿이면 우승자 이름을 골라 확정한다(타이머는 잠시 멈춤). */
+        wasRunningBeforePick = running && !paused;
+        if (wasRunningBeforePick) {
+          paused = true;
+          stopTimer();
+          toggleBtn.textContent = "계속";
+          toggleBtn.className = "sb-btn sb-btn-primary";
+        }
+        pickingWinner = true;
+        Core.audio.click();
+        paint();
+        paintPanel();
       });
 
-      big.hud.append(hudElapsed, hudNext);
-      big.stage.appendChild(display);
+      big.hud.append(hudElapsed, hudNext, hudAlive);
+      big.stage.appendChild(wrap);
       big.foot.append(toggleBtn, resetBtn, winBtn);
+      paintPanel();
       window.requestAnimationFrame(paint);
     }
 
@@ -912,29 +1289,71 @@
           host.append(c1, c2);
         } else if (activeSub === "shuttle") {
           var cs = mk("div", "sb-setting-card");
-          cs.appendChild(mk("h3", "sb-setting-card-title", "셔틀런 거리 · 배속 · 목표 설정"));
+          cs.appendChild(mk("h3", "sb-setting-card-title", "셔틀런 거리 · 배속 · 시작 단계 · 목표 설정"));
           var rd = mk("div", "sbe-btn-group");
           [5, 8, 10, 15, 20].forEach(function (d) {
             var b = mk("button", "sb-btn sbe-chip-btn" + (shuttleSt.distance === d ? " is-active" : ""), d + "m");
             b.type = "button";
-            b.addEventListener("click", function () { Core.audio.click(); shuttleSt.distance = d; writeStore("ifirst_sb_mon_shuttle_v1", shuttleSt); rerender(); });
+            b.addEventListener("click", function () { Core.audio.click(); shuttleSt.distance = d; saveShuttle(); rerender(); });
             rd.appendChild(b);
           });
+          /* 배속(0.50~1.50, 0.05 단위) · 시작 단계(1~21) 조절 */
+          var rSpin = mk("div", "sbe-btn-group");
+          function mkShuttleSpin(label, valueText, unit, aria, step, min, max, onStep, onDirect) {
+            var box = mk("div", "sbe-timer-direct");
+            var bm = mk("button", "sb-btn", "-");
+            bm.type = "button"; bm.style.height = "38px";
+            bm.setAttribute("aria-label", label + " 줄이기");
+            var lab = mk("span", "sbw-spin-label", label);
+            var inp = mk("input", "sbe-input sbw-spin-input");
+            inp.type = "number"; inp.min = String(min); inp.max = String(max);
+            inp.step = String(step); inp.value = valueText;
+            inp.setAttribute("aria-label", aria);
+            var un = mk("span", "sbw-spin-label", unit);
+            var bp = mk("button", "sb-btn", "+");
+            bp.type = "button"; bp.style.height = "38px";
+            bp.setAttribute("aria-label", label + " 늘리기");
+            bm.addEventListener("click", function () { Core.audio.click(); onStep(-step); saveShuttle(); rerender(); });
+            bp.addEventListener("click", function () { Core.audio.click(); onStep(step); saveShuttle(); rerender(); });
+            inp.addEventListener("change", function () { onDirect(inp.value); saveShuttle(); rerender(); });
+            box.append(bm, lab, inp, un, bp);
+            return box;
+          }
+          rSpin.appendChild(mkShuttleSpin(
+            "배속", shuttleSt.speedMult.toFixed(2), "×", "배속 (0.50에서 1.50, 0.05 단위)",
+            0.05, 0.5, 1.5,
+            function (d) { shuttleSt.speedMult = normSpeedMult(shuttleSt.speedMult + d); },
+            function (v) { shuttleSt.speedMult = normSpeedMult(v); }
+          ));
+          rSpin.appendChild(mkShuttleSpin(
+            "시작 단계", String(shuttleSt.startLevel), "단계", "시작 단계 (1에서 21)",
+            1, 1, 21,
+            function (d) { shuttleSt.startLevel = clampNum(shuttleSt.startLevel + d, 1, 21, 1); },
+            function (v) { shuttleSt.startLevel = clampNum(v, 1, 21, shuttleSt.startLevel); }
+          ));
+          var speedReset = mk("button", "sb-btn sbe-chip-btn" + (shuttleSt.speedMult === 1 ? " is-active" : ""), "배속 1.00 초기화");
+          speedReset.type = "button";
+          speedReset.addEventListener("click", function () {
+            Core.audio.click(); shuttleSt.speedMult = 1; saveShuttle(); rerender();
+          });
+          rSpin.appendChild(speedReset);
           var rg = mk("div", "sbe-btn-group");
           [[0, "목표 없음"], [20, "20회"], [30, "30회"], [50, "50회"], [100, "100회"]].forEach(function (g) {
             var b = mk("button", "sb-btn sbe-chip-btn" + (shuttleSt.goal === g[0] ? " is-active" : ""), g[1]);
             b.type = "button";
-            b.addEventListener("click", function () { Core.audio.click(); shuttleSt.goal = g[0]; writeStore("ifirst_sb_mon_shuttle_v1", shuttleSt); rerender(); });
+            b.addEventListener("click", function () { Core.audio.click(); shuttleSt.goal = g[0]; saveShuttle(); rerender(); });
             rg.appendChild(b);
           });
           var rv = mk("div", "sbe-btn-group");
           [["leg", "편도 카운트"], ["round", "왕복 카운트"]].forEach(function (m) {
             var b = mk("button", "sb-btn sbe-mode-btn" + (shuttleSt.voiceMode === m[0] ? " is-active" : ""), m[1]);
             b.type = "button";
-            b.addEventListener("click", function () { Core.audio.click(); shuttleSt.voiceMode = m[0]; writeStore("ifirst_sb_mon_shuttle_v1", shuttleSt); rerender(); });
+            b.addEventListener("click", function () { Core.audio.click(); shuttleSt.voiceMode = m[0]; saveShuttle(); rerender(); });
             rv.appendChild(b);
           });
-          cs.append(rd, rg, rv);
+          var shuttleHint = mk("p", "sbe-hint",
+            "배속 0.50~1.50 (0.05 단위) · 시작 단계 1~21단계부터 시작해요. 큰화면에서 준비 후 출발 신호가 울리고, 일시정지하면 남은 구간 시간부터 이어져요.");
+          cs.append(rd, rSpin, rg, rv, shuttleHint);
           host.appendChild(cs);
         } else if (activeSub === "wheel") {
           var cw = mk("div", "sb-setting-card");
@@ -1009,26 +1428,96 @@
           host.appendChild(cw);
         } else {
           var ck = mk("div", "sb-setting-card");
-          ck.appendChild(mk("h3", "sb-setting-card-title", "왕중왕전 3동작 및 전환 간격"));
+          ck.appendChild(mk("h3", "sb-setting-card-title", "왕중왕전 동작 · 전환 간격 · 랜덤 순서"));
           var rk = mk("div", "sbe-btn-group");
           [15, 20, 30, 45, 60].forEach(function (sec) {
             var b = mk("button", "sb-btn sbe-chip-btn" + (kingSt.stepSec === sec ? " is-active" : ""), sec + "초마다 전환");
             b.type = "button";
-            b.addEventListener("click", function () { Core.audio.click(); kingSt.stepSec = sec; writeStore("ifirst_sb_mon_king_v1", kingSt); rerender(); });
+            b.addEventListener("click", function () { Core.audio.click(); kingSt.stepSec = sec; saveKing(); rerender(); });
             rk.appendChild(b);
           });
+          var randBtn = mk("button", "sb-btn sbe-mode-btn" + (kingSt.randomOrder ? " is-active" : ""),
+            kingSt.randomOrder ? "🔀 랜덤 순서 켜짐" : "🔀 랜덤 순서 꺼짐");
+          randBtn.type = "button";
+          randBtn.addEventListener("click", function () {
+            Core.audio.click();
+            kingSt.randomOrder = !kingSt.randomOrder;
+            saveKing();
+            rerender();
+          });
+          rk.appendChild(randBtn);
           var gk = mk("div", "sbw-grid-3");
           kingSt.moves.forEach(function (mv, i) {
+            var cell = mk("div", "sbw-ex-cell");
             var inp = mk("input", "sbe-input");
             inp.value = mv;
+            inp.maxLength = 40;
+            inp.placeholder = "동작 이름";
+            inp.setAttribute("aria-label", (i + 1) + "번째 왕중왕전 동작");
             inp.addEventListener("input", function () {
               kingSt.moves[i] = inp.value;
-              writeStore("ifirst_sb_mon_king_v1", kingSt);
+              saveKing();
             });
-            gk.appendChild(inp);
+            var delB = mk("button", "sbw-ex-del", "✕");
+            delB.type = "button";
+            delB.disabled = kingSt.moves.length <= KING_MIN_MOVES;
+            delB.setAttribute("aria-label", (i + 1) + "번째 동작 삭제");
+            delB.addEventListener("click", function () {
+              Core.audio.click();
+              kingSt.moves.splice(i, 1);
+              saveKing();
+              rerender();
+            });
+            cell.append(inp, delB);
+            gk.appendChild(cell);
           });
-          ck.append(rk, gk);
+          var addMove = mk("button", "sb-btn sb-btn-primary",
+            kingSt.moves.length >= KING_MAX_MOVES ? "최대 " + KING_MAX_MOVES + "개예요" : "+ 동작 추가");
+          addMove.type = "button";
+          addMove.disabled = kingSt.moves.length >= KING_MAX_MOVES;
+          addMove.addEventListener("click", function () {
+            Core.audio.click();
+            kingSt.moves.push("새 동작 " + (kingSt.moves.length + 1));
+            saveKing();
+            rerender();
+          });
+          var kingHint = mk("p", "sbe-hint",
+            "동작은 " + KING_MIN_MOVES + "~" + KING_MAX_MOVES + "개까지예요. 랜덤 순서를 켜면 시작할 때 동작 순서를 섞어요.");
+          ck.append(rk, gk, addMove, kingHint);
           host.appendChild(ck);
+
+          var ck2 = mk("div", "sb-setting-card");
+          var rosterTitle = mk("h3", "sb-setting-card-title",
+            "참가자 명단 (현재 " + parseKingRoster(kingSt.rosterText).length + "명 · 중복 자동 제거)");
+          var rosterTa = mk("textarea", "sbe-textarea");
+          rosterTa.value = kingSt.rosterText;
+          rosterTa.placeholder = "참가자 이름을 줄바꿈 또는 쉼표(,)로 입력하세요. 같은 이름은 한 번만 참여해요.";
+          rosterTa.maxLength = 4000;
+          rosterTa.style.width = "100%";
+          rosterTa.style.minHeight = "96px";
+          rosterTa.style.boxSizing = "border-box";
+          rosterTa.style.resize = "vertical";
+          rosterTa.setAttribute("aria-label", "왕중왕전 참가자 명단");
+          rosterTa.addEventListener("input", function () {
+            kingSt.rosterText = rosterTa.value;
+            saveKing();
+            rosterTitle.textContent =
+              "참가자 명단 (현재 " + parseKingRoster(kingSt.rosterText).length + "명 · 중복 자동 제거)";
+          });
+          var rosterBtns = mk("div", "sbe-btn-group");
+          var clearRoster = mk("button", "sb-btn", "명단 비우기");
+          clearRoster.type = "button";
+          clearRoster.addEventListener("click", function () {
+            Core.audio.click();
+            kingSt.rosterText = "";
+            saveKing();
+            rerender();
+          });
+          rosterBtns.appendChild(clearRoster);
+          var rosterHint = mk("p", "sbe-hint",
+            "큰화면에서 탈락한 친구 이름을 누르면 탈락 순서·경과 시간과 순위가 기록돼요. 생존 1명이면 우승이 자동 확정되고, 여럿이면 우승자 이름을 골라요.");
+          ck2.append(rosterTitle, rosterTa, rosterBtns, rosterHint);
+          host.appendChild(ck2);
         }
         return null;
       },
@@ -1127,46 +1616,59 @@
       ["dobok", "도복 정리"]
     ];
 
+    /* 단계 설명은 옛 poomsae-study.js 캡션 그대로 계승. 세 번째 값은 사진 장수
+       (띠 7단계·도복 8단계만 두 번째 사진이 있다: belt-07-2 / dobok-08-2). */
     var CARE_STEPS = {
       belt: [
-        ["허리에 띠 감기", "띠 가운데를 허리에 대고 양 끝을 앞으로 가져옵니다."],
-        ["양 끝 맞추기", "양 끝의 길이를 맞추고 꼬인 곳을 폅니다."],
-        ["띠 겹쳐 매듭 만들기", "왼쪽 띠 위에 오른쪽 띠를 올려 아래에서 위로 통과시킵니다."],
-        ["위쪽 띠 내리기", "위로 올라간 띠를 자연스럽게 아래로 내립니다."],
-        ["아래쪽 띠 구부리기", "아래쪽 띠를 둥글게 고리 모양으로 잡습니다."],
-        ["위쪽 띠 고리에 넣기", "위쪽 띠 끝을 고리에 넣어 통과시킵니다."],
-        ["양 끝 당기기", "양 끝을 옆으로 힘껏 당겨 매듭을 고정합니다."],
-        ["도복 정리하기", "도복 깃과 옷매무새를 단정히 정리합니다."]
+        ["허리에 띠 감기", "띠 가운데를 허리에 대고 감싼 뒤, 양 끝을 앞으로 가져와요."],
+        ["양 끝 맞추기", "양 끝의 길이를 맞추고 꼬인 곳을 펴요."],
+        ["띠 겹쳐 매듭 만들기", "왼쪽 띠 위에 오른쪽 띠를 올려요. 위쪽 띠를 아래에서 위로 넣어 쭉 당겨요."],
+        ["위쪽 띠 내리기", "가운데 매듭이 꼬이지 않았는지 보고, 위로 올라간 띠를 아래로 내려요."],
+        ["아래쪽 띠 구부리기", "아래쪽 띠를 둥글게 구부려요."],
+        ["위쪽 띠 고리에 넣기", "위쪽 띠 끝을 고리에 넣어 통과시켜요."],
+        ["양 끝 당기기", "양 끝을 옆으로 당겨 매듭을 단단하게 만들어요.", 2],
+        ["도복 정리하기", "구겨진 도복을 가지런히 정리해요."]
       ],
       dobok: [
-        ["상의 펼치기", "도복 상의를 바닥에 가지런히 펼칩니다."],
-        ["소매 접기", "양 소매를 몸통 안쪽으로 접습니다."],
-        ["바지 올리기", "반으로 접은 바지를 상의 위에 올립니다."],
-        ["상의 양옆 접기", "상의 양옆을 안쪽으로 접어 직사각형으로 만듭니다."],
-        ["위아래로 반 접기", "도복을 위아래로 반 접습니다."],
-        ["한 번 더 접기", "접은 도복을 다시 반으로 접어 크기를 줄입니다."],
-        ["띠 위에 놓기", "띠를 펴고 그 위에 접은 도복을 올립니다."],
-        ["띠로 묶기", "띠로 도복을 단단하게 묶어 완성합니다."],
-        ["가방에 넣기", "정리한 도복을 가방에 넣습니다."]
+        ["상의 펼치기", "도복 상의를 펼쳐 놓아요."],
+        ["소매 접기", "양 소매를 안쪽으로 접어요."],
+        ["바지 올리기", "도복 바지를 상의 위에 올려요."],
+        ["상의 양옆 접기", "상의 양옆을 안쪽으로 접어요."],
+        ["위아래로 반 접기", "도복을 위아래로 반 접어요."],
+        ["한 번 더 접기", "접은 도복을 다시 반으로 접어요."],
+        ["띠 위에 놓기", "띠를 깔고 그 위에 접은 도복을 올려요."],
+        ["띠로 묶기", "띠로 도복을 묶어요.", 2],
+        ["가방에 넣기", "묶은 도복을 가방에 넣어요."]
       ]
     };
 
+    function dataReady() {
+      return !!(window.PoomsaePhotoData && Array.isArray(window.PoomsaePhotoData.sets));
+    }
+
+    /* 데이터 로드 전 화면 전환해도 '불러오는 중'에 고정되지 않게:
+       로딩 중 재호출도 콜백을 큐에 쌓아 로드 완료 시 전부 실행하고,
+       실패하면 스크립트 태그를 지워 다시 시도할 수 있게 한다. */
+    var dataWaiters = [];
     function ensurePoomsaeData(cb) {
-      if (window.PoomsaePhotoData && Array.isArray(window.PoomsaePhotoData.sets)) {
-        if (cb) cb();
-        return;
+      if (dataReady()) { if (cb) cb(true); return; }
+      if (cb) dataWaiters.push(cb);
+      if (document.querySelector('script[data-sb-poomsae-data="1"]')) return;
+      var s = document.createElement("script");
+      s.src = "/poomsae-data.js";
+      s.setAttribute("data-sb-poomsae-data", "1");
+      function drain(ok) {
+        var waiters = dataWaiters;
+        dataWaiters = [];
+        waiters.forEach(function (fn) { fn(ok); });
       }
-      if (!document.querySelector('script[data-sb-poomsae-data="1"]')) {
-        var s = document.createElement("script");
-        s.src = "/poomsae-data.js";
-        s.setAttribute("data-sb-poomsae-data", "1");
-        s.addEventListener("load", function () { if (cb) cb(); }, { once: true });
-        document.head.appendChild(s);
-      }
+      s.addEventListener("load", function () { drain(dataReady()); }, { once: true });
+      s.addEventListener("error", function () { s.remove(); drain(false); }, { once: true });
+      document.head.appendChild(s);
     }
 
     function getSets() {
-      return (window.PoomsaePhotoData && Array.isArray(window.PoomsaePhotoData.sets)) ? window.PoomsaePhotoData.sets : [];
+      return dataReady() ? window.PoomsaePhotoData.sets : [];
     }
 
     function findSet(id) {
@@ -1230,42 +1732,108 @@
       return wrap;
     }
 
+    /* 긴 동작 이름도 한 줄로: 길이에 따라 자동 축소 (줄바꿈 금지) */
+    function fitOneLine(el, box, maxPx) {
+      window.requestAnimationFrame(function () {
+        Core.fitTextInBox(el, box, { min: 24, max: maxPx || 84, singleLine: true, padX: 0.97, padY: 0.2 });
+      });
+    }
+
+    function startScreen(stageWrap, title, guide) {
+      stageWrap.innerHTML = "";
+      var wrap = mk("div", "sbw-start-wrap");
+      wrap.append(mk("div", "sbw-start-title", title), mk("div", "sbw-start-guide", guide));
+      stageWrap.appendChild(wrap);
+    }
+
+    /* 갤러리 공통 (기본동작·품새배우기·유급자·띠묶기·도복정리):
+       이전/다음 하단 좌우, 이름·사진 크게, 썸네일 클릭 이동, 키보드 ←/→ */
     function mountGalleryBig(entries, titlePrefix, onExit) {
       var idx = 0;
-      var big = Core.openBigScreen({ onExit: onExit });
+      var big = Core.openBigScreen({
+        tight: true,
+        onExit: onExit,
+        onCleanup: function () { document.removeEventListener("keydown", onKey); }
+      });
       var stageWrap = mk("div", "sbw-poomsae-stage");
       big.stage.appendChild(stageWrap);
 
-      var prevBtn = mk("button", "sb-btn", "◀ 이전");
+      var prevBtn = mk("button", "sb-btn sbw-nav-btn", "◀ 이전");
       prevBtn.type = "button";
       var readBtn = mk("button", "sb-btn sb-btn-warn", "🔊 구령 읽기");
       readBtn.type = "button";
-      var nextBtn = mk("button", "sb-btn sb-btn-primary", "다음 ▶");
+      var nextBtn = mk("button", "sb-btn sb-btn-primary sbw-nav-btn", "다음 ▶");
       nextBtn.type = "button";
+      big.foot.classList.add("sbw-foot-spread");
       big.foot.append(prevBtn, readBtn, nextBtn);
 
+      var mainWrap = mk("div", "sbw-gallery-main");
+      var thumbStrip = mk("div", "sbw-thumb-strip");
+      var thumbBtns = entries.map(function (e, i) {
+        var b = mk("button", "sbw-thumb");
+        b.type = "button";
+        b.title = (e.num ? e.num + "동작 · " : "") + e.label;
+        var img = document.createElement("img");
+        img.loading = "lazy";
+        img.src = (e.cards && e.cards[0] && e.cards[0].image) || "";
+        img.alt = "";
+        img.addEventListener("error", function () { img.remove(); }, { once: true });
+        b.append(img, mk("span", "sbw-thumb-label", (e.num ? e.num + " · " : "") + e.label));
+        b.addEventListener("click", function () {
+          if (i === idx) return;
+          Core.audio.click();
+          idx = i;
+          paint();
+        });
+        thumbStrip.appendChild(b);
+        return b;
+      });
+      stageWrap.append(mainWrap, thumbStrip);
+
       function paint() {
-        stageWrap.innerHTML = "";
+        mainWrap.innerHTML = "";
         var e = entries[idx];
+        prevBtn.disabled = idx <= 0;
+        nextBtn.disabled = idx >= entries.length - 1;
+        readBtn.disabled = !e;
+        thumbBtns.forEach(function (b, i) { b.classList.toggle("is-active", i === idx); });
+        var activeThumb = thumbBtns[idx];
+        if (activeThumb) {
+          try { activeThumb.scrollIntoView({ block: "nearest", inline: "center" }); } catch (_e) {}
+        }
         if (!e) {
-          stageWrap.appendChild(mk("div", "sb-big-display", "품새 데이터를 불러오는 중입니다."));
+          mainWrap.appendChild(mk("div", "sbw-start-guide", "보여줄 사진이 없습니다."));
           return;
         }
         var cap = mk("div", "sbw-poomsae-caption");
         var metaText = titlePrefix + " · " + (idx + 1) + "/" + entries.length + (e.stance ? (" · " + e.stance) : "");
-        cap.append(
-          mk("div", "sbw-poomsae-meta", metaText),
-          mk("div", "sbw-poomsae-label", (e.num ? (e.num + "동작 · ") : "") + e.label)
-        );
-        stageWrap.append(cap, makePhotoNodes(e.cards, false));
+        var labelEl = mk("div", "sbw-poomsae-label", (e.num ? (e.num + "동작 · ") : "") + e.label);
+        cap.append(mk("div", "sbw-poomsae-meta", metaText), labelEl);
+        if (e.desc) cap.appendChild(mk("div", "sbw-poomsae-desc", e.desc));
+        mainWrap.append(cap, makePhotoNodes(e.cards, false));
+        fitOneLine(labelEl, stageWrap, 84);
       }
 
-      prevBtn.addEventListener("click", function () { Core.audio.click(); idx = (idx - 1 + entries.length) % entries.length; paint(); });
-      nextBtn.addEventListener("click", function () { Core.audio.click(); idx = (idx + 1) % entries.length; paint(); });
+      function go(delta) {
+        var next = idx + delta;
+        if (next < 0 || next >= entries.length) return;
+        Core.audio.click();
+        idx = next;
+        paint();
+      }
+      function onKey(ev) {
+        if (ev.key === "ArrowLeft") go(-1);
+        else if (ev.key === "ArrowRight") go(1);
+      }
+      document.addEventListener("keydown", onKey);
+
+      prevBtn.addEventListener("click", function () { go(-1); });
+      nextBtn.addEventListener("click", function () { go(1); });
       readBtn.addEventListener("click", function () {
         var e = entries[idx];
         if (!e) return;
-        Core.audio.speak((e.num ? (e.num + "동작. ") : "") + (e.stance ? (e.stance + ", ") : "") + e.label.replace(/→/g, ", "));
+        Core.audio.speak((e.num ? (e.num + "동작. ") : "") + (e.stance ? (e.stance + ", ") : "") +
+          e.label.replace(/→/g, ", ") + (e.desc ? (". " + e.desc) : ""));
       });
       paint();
     }
@@ -1282,59 +1850,84 @@
       });
 
       var cur = null;
-      var revealed = false;
+      var lastKey = "";
+      var qCount = 0;
+      var started = false;
       var big = Core.openBigScreen({ onExit: onExit });
       var stageWrap = mk("div", "sbw-poomsae-stage");
       big.stage.appendChild(stageWrap);
 
-      var actionBtn = mk("button", "sb-btn sb-btn-primary", "정답 보기");
+      var actionBtn = mk("button", "sb-btn sb-btn-primary sbw-nav-btn", "▶ 시작");
       actionBtn.type = "button";
-      actionBtn.style.minWidth = "180px";
       big.foot.appendChild(actionBtn);
 
+      function pick() {
+        if (!bank.length) return null;
+        var candidates = bank.filter(function (q) { return (q.form + "|" + q.entry.num) !== lastKey; });
+        var pool = candidates.length ? candidates : bank;
+        var q = pool[randInt(0, pool.length - 1)];
+        lastKey = q.form + "|" + q.entry.num;
+        return q;
+      }
+
       function nextQ() {
-        cur = bank.length ? bank[randInt(0, bank.length - 1)] : null;
-        revealed = false;
+        cur = pick();
+        qCount++;
         actionBtn.textContent = "정답 보기";
         paint();
+        if (cur) Core.audio.speak(cur.form + " " + cur.entry.num + "동작은 무엇일까요?");
       }
 
       function paint() {
-        stageWrap.innerHTML = "";
-        if (!cur) {
-          stageWrap.appendChild(mk("div", "sb-big-display", "선택된 품새 문제가 없습니다."));
+        if (!started) {
+          startScreen(stageWrap, "품새 퀴즈",
+            bank.length ? ("출제 범위에서 " + bank.length + "문제가 준비됐어요. 시작을 누르면 문제가 나와요.")
+                        : "선택된 품새 문제가 없습니다. 설정에서 출제 범위를 골라주세요.");
+          actionBtn.disabled = !bank.length;
           return;
         }
-        if (!revealed) {
-          var qEl = mk("div", "sb-big-display", cur.form + " " + cur.entry.num + "동작은?");
-          qEl.style.color = "#facc15";
-          stageWrap.appendChild(qEl);
-          window.requestAnimationFrame(function () {
-            Core.fitTextInBox(qEl, stageWrap, { min: 48, max: 180, singleLine: false, padX: 0.9, padY: 0.8 });
-          });
-        } else {
-          var cap = mk("div", "sbw-poomsae-caption");
-          cap.append(
-            mk("div", "sbw-poomsae-meta", cur.form + " " + cur.entry.num + "동작 정답" + (cur.entry.stance ? (" · " + cur.entry.stance) : "")),
-            mk("div", "sbw-poomsae-label", cur.entry.label)
-          );
-          stageWrap.append(cap, makePhotoNodes(cur.entry.cards, false));
+        stageWrap.innerHTML = "";
+        if (!cur) {
+          stageWrap.appendChild(mk("div", "sbw-start-guide", "선택된 품새 문제가 없습니다."));
+          return;
         }
+        var wrap = mk("div", "sbw-start-wrap");
+        var qEl = mk("div", "sbw-quiz-question", cur.form + " " + cur.entry.num + "동작은?");
+        wrap.append(mk("div", "sbw-poomsae-meta", qCount + "번째 문제"), qEl);
+        stageWrap.appendChild(wrap);
+        window.requestAnimationFrame(function () {
+          Core.fitTextInBox(qEl, stageWrap, { min: 48, max: 180, singleLine: false, padX: 0.92, padY: 0.6 });
+        });
+      }
+
+      function reveal() {
+        if (!cur) return;
+        Core.audio.fanfare();
+        Core.audio.speak("정답은 " + cur.entry.label.replace(/→/g, ", ") + "입니다.");
+        big.showResult({
+          retryLabel: "다음 문제 ▶",
+          onRetry: function () { nextQ(); },
+          render: function (resMain) {
+            resMain.appendChild(mk("div", "sb-result-sub",
+              cur.form + " " + cur.entry.num + "동작 정답" + (cur.entry.stance ? (" · " + cur.entry.stance) : "")));
+            var labelEl = mk("div", "sbw-poomsae-label", cur.entry.label);
+            resMain.append(labelEl, makePhotoNodes(cur.entry.cards, false));
+            fitOneLine(labelEl, resMain, 96);
+          }
+        });
       }
 
       actionBtn.addEventListener("click", function () {
-        if (!revealed) {
-          revealed = true;
-          Core.audio.fanfare();
-          actionBtn.textContent = "다음 문제 ▶";
-          paint();
-        } else {
+        if (!started) {
+          started = true;
           Core.audio.click();
           nextQ();
+        } else {
+          reveal();
         }
       });
 
-      nextQ();
+      paint();
     }
 
     function mountListenBig(onExit) {
@@ -1342,55 +1935,91 @@
       if (activeIds.length < 4) activeIds = ["taegeuk-1", "taegeuk-2", "taegeuk-3", "taegeuk-4", "taegeuk-5", "taegeuk-6", "taegeuk-7", "taegeuk-8"];
 
       var targetId = "";
+      var lastTargetId = "";
       var seq = [];
       var cueIdx = 0;
       var cueTimer = null;
+      var started = false;
+      var paused = false;
       var answered = false;
+      var speakGen = 0;
+      var CUE_MAX = 6;
 
       var big = Core.openBigScreen({
         hasHud: true,
         onExit: onExit,
         onCleanup: function () {
+          speakGen++;
           window.clearTimeout(cueTimer);
           Core.audio.stopSpeech();
         }
       });
 
-      var hud = mk("div", "sb-big-hud-pill", "동작을 듣고 어떤 품새인지 맞혀보세요!");
+      var hud = mk("div", "sb-big-hud-pill", "▶ 시작을 누르면 동작을 읽어줘요");
       big.hud.appendChild(hud);
       var grid = mk("div", "sbw-listen-grid");
       big.stage.appendChild(grid);
 
-      var replayBtn = mk("button", "sb-btn sb-btn-warn", "🔊 다시 듣기");
-      replayBtn.type = "button";
-      var nextBtn = mk("button", "sb-btn sb-btn-primary", "다음 문제 ▶");
+      var startBtn = mk("button", "sb-btn sb-btn-primary sbw-nav-btn", "▶ 시작");
+      startBtn.type = "button";
+      var pauseBtn = mk("button", "sb-btn sb-btn-warn", "⏸ 일시정지");
+      pauseBtn.type = "button";
+      var nextBtn = mk("button", "sb-btn sbw-nav-btn", "다음 문제 ▶");
       nextBtn.type = "button";
-      big.foot.append(replayBtn, nextBtn);
+      big.foot.classList.add("sbw-foot-spread");
+      big.foot.append(startBtn, pauseBtn, nextBtn);
+
+      function cueTotal() { return Math.min(seq.length, CUE_MAX); }
+
+      function syncButtons() {
+        startBtn.textContent = !started ? "▶ 시작" : "🔊 다시 듣기";
+        startBtn.disabled = answered;
+        pauseBtn.textContent = paused ? "▶ 계속 듣기" : "⏸ 일시정지";
+        pauseBtn.disabled = !started || answered;
+      }
+
+      function stopCues() {
+        speakGen++;
+        window.clearTimeout(cueTimer);
+        Core.audio.stopSpeech();
+      }
 
       function speakSeq() {
         window.clearTimeout(cueTimer);
-        if (!seq.length || answered) return;
-        var e = seq[cueIdx % seq.length];
-        hud.textContent = "🔊 " + e.num + "동작 듣는 중...";
+        if (!seq.length || answered || paused || !started) return;
+        if (cueIdx >= cueTotal()) {
+          hud.textContent = "어떤 품새일까요? 골라보세요!";
+          return;
+        }
+        var gen = ++speakGen;
+        var e = seq[cueIdx];
+        hud.textContent = "🔊 " + e.num + "동작 듣는 중... (" + (cueIdx + 1) + "/" + cueTotal() + ")";
         Core.audio.speak(e.num + "동작. " + (e.stance ? (e.stance + ", ") : "") + e.label.replace(/→/g, ", "), function () {
-          if (answered) return;
+          if (gen !== speakGen || answered || paused) return;
           cueIdx++;
-          if (cueIdx < Math.min(seq.length, 6)) {
+          if (cueIdx < cueTotal()) {
             cueTimer = window.setTimeout(speakSeq, 900);
+          } else {
+            hud.textContent = "어떤 품새일까요? 골라보세요!";
           }
         });
       }
 
-      function loadRound() {
-        window.clearTimeout(cueTimer);
-        Core.audio.stopSpeech();
+      function loadRound(autoStart) {
+        stopCues();
         answered = false;
+        paused = false;
+        started = !!autoStart;
         cueIdx = 0;
         var picked = shuffle(activeIds).slice(0, 4);
+        if (picked[0] === lastTargetId && activeIds.length > 4) {
+          var rest = shuffle(activeIds.filter(function (id) { return id !== lastTargetId; }));
+          picked = [rest[0]].concat(shuffle(rest.slice(1)).slice(0, 3));
+        }
         targetId = picked[0];
+        lastTargetId = targetId;
         var opts = shuffle(picked);
-        var set = findSet(targetId);
-        seq = buildGroupedEntries(set).filter(function (e) { return e.isAction; });
+        seq = buildGroupedEntries(findSet(targetId)).filter(function (e) { return e.isAction; });
 
         grid.innerHTML = "";
         opts.forEach(function (oid) {
@@ -1400,28 +2029,62 @@
           btn.type = "button";
           btn.addEventListener("click", function () {
             if (answered) return;
+            if (!started) {
+              hud.textContent = "먼저 ▶ 시작을 눌러 동작을 들어보세요!";
+              return;
+            }
             answered = true;
-            window.clearTimeout(cueTimer);
-            Core.audio.stopSpeech();
+            stopCues();
+            grid.querySelectorAll(".sbw-listen-opt").forEach(function (b) { b.disabled = true; });
             if (oid === targetId) {
               btn.classList.add("is-correct");
               hud.textContent = "⭕ 정답! " + label;
               Core.audio.fanfare();
             } else {
               btn.classList.add("is-wrong");
-              var right = findSet(targetId);
-              hud.textContent = "❌ 아쉽네요! 정답은 " + ((right && right.heading) || targetId);
+              grid.querySelectorAll(".sbw-listen-opt").forEach(function (b) {
+                var right = findSet(targetId);
+                if (b.textContent === ((right && right.heading) || targetId)) b.classList.add("is-correct");
+              });
+              var rightSet = findSet(targetId);
+              hud.textContent = "❌ 아쉽네요! 정답은 " + ((rightSet && rightSet.heading) || targetId);
               Core.audio.hit();
             }
+            syncButtons();
           });
           grid.appendChild(btn);
         });
-        speakSeq();
+        hud.textContent = started ? "잘 들어보세요!" : "▶ 시작을 누르면 동작을 읽어줘요";
+        syncButtons();
+        if (started) speakSeq();
       }
 
-      replayBtn.addEventListener("click", function () { cueIdx = 0; answered = false; speakSeq(); });
-      nextBtn.addEventListener("click", function () { Core.audio.click(); loadRound(); });
-      loadRound();
+      startBtn.addEventListener("click", function () {
+        if (answered) return;
+        Core.audio.click();
+        started = true;
+        paused = false;
+        cueIdx = 0;
+        stopCues();
+        syncButtons();
+        speakSeq();
+      });
+      pauseBtn.addEventListener("click", function () {
+        if (!started || answered) return;
+        Core.audio.click();
+        if (paused) {
+          paused = false;
+          syncButtons();
+          speakSeq();
+        } else {
+          paused = true;
+          stopCues();
+          hud.textContent = "⏸ 일시정지 중이에요";
+          syncButtons();
+        }
+      });
+      nextBtn.addEventListener("click", function () { Core.audio.click(); loadRound(true); });
+      loadRound(false);
     }
 
     function mountLookBig(onExit) {
@@ -1433,55 +2096,160 @@
           s.cards.forEach(function (c) { if (c.label && c.image) pool.push(c); });
         }
       });
-      pool = shuffle(pool);
-      var idx = 0;
 
-      var big = Core.openBigScreen({ onExit: onExit });
+      var started = false;
+      var revealed = false;
+      var history = [];
+      var histIdx = -1;
+      var auto = false;
+      var autoSec = 4;
+      var revealTimer = null;
+      var nextTimer = null;
+
+      var big = Core.openBigScreen({
+        tight: true,
+        onExit: onExit,
+        onCleanup: function () { clearTimers(); }
+      });
       var stageWrap = mk("div", "sbw-poomsae-stage");
       big.stage.appendChild(stageWrap);
 
-      var prevBtn = mk("button", "sb-btn", "◀ 이전");
+      var prevBtn = mk("button", "sb-btn sbw-nav-btn", "◀ 이전");
       prevBtn.type = "button";
-      var ansBtn = mk("button", "sb-btn sb-btn-warn", "정답 보기");
+      var ansBtn = mk("button", "sb-btn sb-btn-primary sbw-nav-btn", "▶ 시작");
       ansBtn.type = "button";
-      var nextBtn = mk("button", "sb-btn sb-btn-primary", "다음 ▶");
-      nextBtn.type = "button";
-      big.foot.append(prevBtn, ansBtn, nextBtn);
+      var autoBtn = mk("button", "sb-btn", "자동 넘기기: 꺼짐");
+      autoBtn.type = "button";
+      var secBtn = mk("button", "sb-btn", autoSec + "초");
+      secBtn.type = "button";
+      var autoGroup = mk("div", "sbw-foot-group");
+      autoGroup.append(autoBtn, secBtn);
+      big.foot.classList.add("sbw-foot-spread");
+      big.foot.append(prevBtn, ansBtn, autoGroup);
+
+      function clearTimers() {
+        window.clearTimeout(revealTimer);
+        window.clearTimeout(nextTimer);
+        revealTimer = null;
+        nextTimer = null;
+      }
+
+      function pickCard() {
+        if (!pool.length) return null;
+        var recent = history.slice(-3);
+        var candidates = pool.filter(function (c) { return recent.indexOf(c) < 0; });
+        var src = candidates.length ? candidates : pool;
+        return src[randInt(0, src.length - 1)];
+      }
+
+      function scheduleAuto() {
+        clearTimers();
+        if (!auto || !started || !history[histIdx]) return;
+        var halfMs = autoSec * 500;
+        if (!revealed) {
+          revealTimer = window.setTimeout(function () { reveal(true); }, halfMs);
+          nextTimer = window.setTimeout(function () { advance(true); }, autoSec * 1000);
+        } else {
+          nextTimer = window.setTimeout(function () { advance(true); }, halfMs);
+        }
+      }
 
       function paint() {
         stageWrap.innerHTML = "";
-        var card = pool[idx];
-        if (!card) {
-          stageWrap.appendChild(mk("div", "sb-big-display", "기본동작 사진이 없습니다."));
+        prevBtn.disabled = !started || histIdx <= 0;
+        autoBtn.textContent = "자동 넘기기: " + (auto ? "켜짐" : "꺼짐");
+        autoBtn.classList.toggle("is-active", auto);
+        secBtn.textContent = autoSec + "초";
+        secBtn.disabled = !auto;
+        if (!pool.length) {
+          stageWrap.appendChild(mk("div", "sbw-start-guide", "기본동작 사진이 없습니다."));
+          ansBtn.disabled = true;
           return;
         }
-        stageWrap.appendChild(makePhotoNodes([card], true));
+        if (!started) {
+          startScreen(stageWrap, "보고 맞추기", "시작을 누르면 사진이 나와요. 동작 이름을 맞혀보세요!");
+          ansBtn.textContent = "▶ 시작";
+          return;
+        }
+        var card = history[histIdx];
+        ansBtn.textContent = revealed ? "다음 문제 ▶" : "정답 보기";
+        /* 정답은 사진을 가리는 팝업이 아니라 사진 아래 전용 칸에 표시 */
+        var answerEl = mk("div", "sbw-look-answer" + (revealed ? " is-revealed" : ""),
+          revealed ? card.label : "? ? ?");
+        stageWrap.append(makePhotoNodes([card], true), answerEl);
+        if (revealed) fitOneLine(answerEl, stageWrap, 72);
       }
 
-      prevBtn.addEventListener("click", function () { Core.audio.click(); idx = (idx - 1 + pool.length) % pool.length; paint(); });
-      nextBtn.addEventListener("click", function () { Core.audio.click(); idx = (idx + 1) % pool.length; paint(); });
+      function reveal(fromAuto) {
+        if (!started || revealed || !history[histIdx]) return;
+        revealed = true;
+        if (!fromAuto) Core.audio.fanfare();
+        else Core.audio.click();
+        paint();
+        if (auto && !fromAuto) scheduleAuto();
+      }
+
+      function advance(fromAuto) {
+        clearTimers();
+        if (histIdx < history.length - 1) {
+          histIdx++;
+        } else {
+          var card = pickCard();
+          if (!card) return;
+          history.push(card);
+          histIdx = history.length - 1;
+        }
+        revealed = false;
+        if (fromAuto) Core.audio.click();
+        paint();
+        scheduleAuto();
+      }
+
+      prevBtn.addEventListener("click", function () {
+        if (!started || histIdx <= 0) return;
+        Core.audio.click();
+        clearTimers();
+        histIdx--;
+        revealed = false;
+        paint();
+        scheduleAuto();
+      });
       ansBtn.addEventListener("click", function () {
-        var card = pool[idx];
-        if (!card) return;
-        Core.audio.fanfare();
-        big.showResult({
-          sub: "보고 맞추기 정답",
-          title: card.label,
-          retryLabel: "다음 문제",
-          onRetry: function () {
-            idx = (idx + 1) % pool.length;
-            paint();
-          }
-        });
+        if (!started) {
+          started = true;
+          Core.audio.click();
+          advance(false);
+          return;
+        }
+        if (revealed) {
+          Core.audio.click();
+          advance(false);
+        } else {
+          reveal(false);
+        }
+      });
+      autoBtn.addEventListener("click", function () {
+        Core.audio.click();
+        auto = !auto;
+        paint();
+        scheduleAuto();
+      });
+      secBtn.addEventListener("click", function () {
+        Core.audio.click();
+        autoSec = autoSec >= 6 ? 2 : autoSec + 1;
+        paint();
+        scheduleAuto();
       });
       paint();
     }
 
     return {
       mountSetting: function (host, opts, rerender) {
-        ensurePoomsaeData();
         host.innerHTML = "";
         opts.setFootVisible(true);
+        if (!dataReady()) {
+          ensurePoomsaeData(function () { if (host.isConnected) rerender(); });
+        }
 
         var subCard = mk("div", "sb-setting-card");
         var subRow = mk("div", "sbw-subtabs");
@@ -1545,45 +2313,88 @@
           p.style.padding = "22px 0";
           c2.appendChild(p);
         }
+        if (!dataReady() && activeSub !== "belt" && activeSub !== "dobok") {
+          var loading = mk("div", "sbw-data-loading", "사진 데이터를 불러오는 중이에요. 화면 전환을 눌러도 로딩이 끝나면 자동으로 열려요.");
+          c2.appendChild(loading);
+        }
         host.appendChild(c2);
         return null;
       },
 
       mountBig: function (onExit) {
-        if (activeSub === "learn") {
-          var s = findSet(selectedForm);
-          mountGalleryBig(buildGroupedEntries(s), (s && s.heading) || "품새 배우기", onExit);
-        } else if (activeSub === "basic") {
-          var ids = basicCat === "all" ? ["basic-stance", "basic-block", "basic-hand", "basic-kick", "basic-other"] : [basicCat];
-          var list = [];
-          ids.forEach(function (id) {
-            var set = findSet(id);
-            if (set && set.cards) set.cards.forEach(function (c) { list.push({ cards: [c], num: 0, label: c.label, stance: c.stance || "" }); });
-          });
-          mountGalleryBig(list, "기본동작", onExit);
-        } else if (activeSub === "required") {
-          var rs = findSet("required");
-          var rlist = (rs && rs.cards || []).map(function (c, i) { return { cards: [c], num: i + 1, label: c.label, stance: c.stance || "" }; });
-          mountGalleryBig(rlist, "유급자 필수 동작", onExit);
-        } else if (activeSub === "belt" || activeSub === "dobok") {
-          var steps = CARE_STEPS[activeSub];
-          var clist = steps.map(function (pair, i) {
-            var n = String(i + 1).padStart(2, "0");
-            return {
-              cards: [{ image: "/assets/poomsae/care/" + activeSub + "-" + n + "-1.webp", label: pair[0] }],
-              num: i + 1,
-              label: pair[0],
-              stance: pair[1]
-            };
-          });
-          mountGalleryBig(clist, activeSub === "belt" ? "띠 묶는 법" : "도복 정리 방법", onExit);
-        } else if (activeSub === "quiz") {
-          mountQuizBig(onExit);
-        } else if (activeSub === "listen") {
-          mountListenBig(onExit);
-        } else {
-          mountLookBig(onExit);
+        var sub = activeSub;
+        function launch() {
+          if (sub === "learn") {
+            var s = findSet(selectedForm);
+            mountGalleryBig(buildGroupedEntries(s), (s && s.heading) || "품새 배우기", onExit);
+          } else if (sub === "basic") {
+            var ids = basicCat === "all" ? ["basic-stance", "basic-block", "basic-hand", "basic-kick", "basic-other"] : [basicCat];
+            var list = [];
+            ids.forEach(function (id) {
+              var set = findSet(id);
+              if (set && set.cards) set.cards.forEach(function (c) { list.push({ cards: [c], num: 0, label: c.label, stance: c.stance || "" }); });
+            });
+            mountGalleryBig(list, "기본동작", onExit);
+          } else if (sub === "required") {
+            var rs = findSet("required");
+            var rlist = (rs && rs.cards || []).map(function (c, i) { return { cards: [c], num: i + 1, label: c.label, stance: c.stance || "" }; });
+            mountGalleryBig(rlist, "유급자 필수 동작", onExit);
+          } else if (sub === "belt" || sub === "dobok") {
+            var steps = CARE_STEPS[sub];
+            var clist = steps.map(function (pair, i) {
+              var n = String(i + 1).padStart(2, "0");
+              var views = pair[2] || 1;
+              var cards = [];
+              for (var v = 1; v <= views; v++) {
+                cards.push({ image: "/assets/poomsae/care/" + sub + "-" + n + "-" + v + ".webp", label: pair[0] });
+              }
+              return { cards: cards, num: i + 1, label: pair[0], stance: "", desc: pair[1] };
+            });
+            mountGalleryBig(clist, sub === "belt" ? "띠 묶는 법" : "도복 정리 방법", onExit);
+          } else if (sub === "quiz") {
+            mountQuizBig(onExit);
+          } else if (sub === "listen") {
+            mountListenBig(onExit);
+          } else {
+            mountLookBig(onExit);
+          }
         }
+
+        /* 띠·도복은 사진 데이터 없이 바로 열리고, 나머지는 로드 완료 후 자동 전환.
+           로딩 화면에서 나가면 뒤늦게 열리지 않는다. */
+        if (sub === "belt" || sub === "dobok" || dataReady()) {
+          launch();
+          return;
+        }
+        var cancelled = false;
+        var big = Core.openBigScreen({
+          onExit: function () { cancelled = true; if (onExit) onExit(); }
+        });
+        var stageWrap = mk("div", "sbw-poomsae-stage");
+        big.stage.appendChild(stageWrap);
+        startScreen(stageWrap, "사진 불러오는 중...", "잠시만 기다려주세요. 다 불러오면 자동으로 열려요.");
+        ensurePoomsaeData(function (ok) {
+          if (cancelled) return;
+          if (ok) {
+            launch();
+            return;
+          }
+          startScreen(stageWrap, "사진을 불러오지 못했어요", "인터넷 연결을 확인하고 다시 시도해주세요.");
+          big.foot.innerHTML = "";
+          var retryBtn = mk("button", "sb-btn sb-btn-primary sbw-nav-btn", "다시 시도");
+          retryBtn.type = "button";
+          retryBtn.addEventListener("click", function () {
+            Core.audio.click();
+            startScreen(stageWrap, "사진 불러오는 중...", "잠시만 기다려주세요. 다 불러오면 자동으로 열려요.");
+            big.foot.innerHTML = "";
+            ensurePoomsaeData(function (ok2) {
+              if (cancelled) return;
+              if (ok2) launch();
+              else startScreen(stageWrap, "사진을 불러오지 못했어요", "나가기를 눌러 설정으로 돌아가주세요.");
+            });
+          });
+          big.foot.appendChild(retryBtn);
+        });
       }
     };
   }
