@@ -5,13 +5,13 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('cache sb33, live if104 preserved, version label v106', () => {
+test('cache sb34, live if104 preserved, version label v106', () => {
   const index = read('index.html');
   const core = read('sb-core.js');
-  assert.match(index, /sb-core\.js\?v=20261217-sb33/);
+  assert.match(index, /sb-core\.js\?v=20261217-sb34/);
   assert.match(index, /if104/);
-  assert.match(core, /VERSION = "20261217-sb33"/);
-  assert.match(core, /새 스케치북 v114/);
+  assert.match(core, /VERSION = "20261217-sb34"/);
+  assert.match(core, /새 스케치북 v115/);
 });
 
 test('BGM 자동 재생 금지: 큰화면 전환만으로 재생·정지하지 않는다', () => {
@@ -58,5 +58,5 @@ test('BGM 기본 꺼짐, 폭탄 펑 효과음 우선', () => {
   assert.doesNotMatch(core, /out\.bgmEnabled = bgm\.enabled/);
   const boom = core.slice(core.indexOf('explosion: function'), core.indexOf('speak: function'));
   assert.match(boom, /DojangBGM\.stop/);
-  assert.match(boom, /1\.5 \* pct \/ 100/);
+  assert.match(boom, /decodeAudioData/);
 });
