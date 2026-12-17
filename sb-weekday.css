@@ -1,6 +1,6 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 요일별 수업 (월~금) 스타일 (sb-weekday.css)
- * 기준: RULES.md (v86 / 20261217-sb5)
+ * 기준: RULES.md (v88 / 20261217-sb7)
  * ========================================================================== */
 
 .sbw-subtabs {
@@ -66,19 +66,21 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 18px;
+  gap: 10px;
   text-align: center;
 }
 
 .sbw-phase-badge {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 22px;
+  justify-content: center;
+  height: 40px;
+  padding: 0 20px;
   border-radius: 999px;
-  font-size: 22px;
+  font-size: 18px;
   font-weight: 800;
   color: #ffffff;
+  pointer-events: auto;
 }
 
 .sbw-phase-badge.is-work {
@@ -92,8 +94,9 @@
 }
 
 .sbw-interval-name {
+  flex: 0 0 195px;
   width: 100%;
-  height: 170px;
+  height: 195px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -112,14 +115,38 @@
   color: #ffffff;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  line-height: 1;
+  line-height: 1.02;
 }
 
-/* 룰렛 */
+.sbw-ex-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sbw-ex-cell .sbe-input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.sbw-ex-del {
+  flex: 0 0 36px;
+  height: 42px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid rgba(251, 113, 133, 0.35);
+  background: rgba(190, 18, 60, 0.22);
+  color: #fda4af;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* 룰렛 (600px 대형 원판 + 1줄 중앙 버튼) */
 .sbw-wheel-wrap {
   position: relative;
-  width: 530px;
-  height: 530px;
+  width: 610px;
+  height: 610px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -127,16 +154,16 @@
 
 .sbw-wheel-pointer {
   position: absolute;
-  top: -12px;
+  top: 0;
   left: 50%;
   transform: translateX(-50%);
   z-index: 10;
   width: 0;
   height: 0;
-  border-left: 18px solid transparent;
-  border-right: 18px solid transparent;
-  border-top: 32px solid #facc15;
-  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.65));
+  border-left: 19px solid transparent;
+  border-right: 19px solid transparent;
+  border-top: 34px solid #facc15;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.7));
 }
 
 .sbw-wheel-svg {
@@ -149,17 +176,22 @@
 .sbw-wheel-spin-btn {
   position: absolute;
   z-index: 12;
-  width: 96px;
-  height: 96px;
+  width: 108px;
+  height: 108px;
+  padding: 0;
   border-radius: 50%;
   border: 4px solid #fef08a;
   background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
   color: #ffffff;
   font-family: inherit;
-  font-size: 22px;
+  font-size: 23px;
   font-weight: 800;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
 }
 
 .sbw-wheel-spin-btn:disabled {
@@ -512,13 +544,13 @@
 }
 
 .sbw-strike-name {
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 800;
   color: #e2e8f0;
 }
 
 .sbw-strike-val {
-  font-size: 76px;
+  font-size: 98px;
   font-weight: 800;
   line-height: 1;
   color: #facc15;

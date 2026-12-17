@@ -1,6 +1,6 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 공통 코어 스타일 (sb-core.css)
- * 기준: RULES.md (v86 / 20261217-sb5)
+ * 기준: RULES.md (v88 / 20261217-sb7)
  * ========================================================================== */
 
 html.sb-active,
@@ -441,13 +441,13 @@ body.sb-active > *:not(#sb-viewport) {
 .sb-big-hud {
   position: absolute;
   top: 14px;
-  left: 16px;
-  right: 140px;
+  left: 200px;
+  right: 200px;
   z-index: 70;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 12px;
   pointer-events: none;
 }
 
@@ -481,7 +481,16 @@ body.sb-active > *:not(#sb-viewport) {
 }
 
 .sb-big-stage.has-hud {
-  padding-top: 76px;
+  padding-top: 74px;
+  padding-bottom: 30px;
+}
+
+.sb-big-stage.is-tight {
+  padding: 20px 32px 20px;
+}
+
+.sb-big-stage.has-bottom-strip {
+  padding-bottom: 78px;
 }
 
 .sb-big-display {
@@ -509,6 +518,10 @@ body.sb-active > *:not(#sb-viewport) {
   align-items: center;
   justify-content: center;
   gap: 12px;
+}
+
+.sb-big-foot:empty {
+  display: none;
 }
 
 .sb-big-foot .sb-btn {

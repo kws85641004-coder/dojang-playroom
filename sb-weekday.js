@@ -1,6 +1,6 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 요일별 수업 (월~금) 통합 모듈 (sb-weekday.js)
- * 기준: RULES.md (v86 / 20261217-sb5)
+ * 기준: RULES.md (v88 / 20261217-sb7)
  * ========================================================================== */
 (function () {
   "use strict";
@@ -117,10 +117,10 @@
       var timer = null;
 
       var wrap = mk("div", "sbw-interval-stage");
-      var badge = mk("div", "sbw-phase-badge is-work", "운동");
+      var badge = mk("div", "sbw-phase-badge is-work", isCircuit ? "서킷 운동" : "운동");
       var nameEl = mk("div", "sbw-interval-name", list[0]);
       var clockEl = mk("div", "sbw-interval-clock", formatMMSS(remSec));
-      wrap.append(badge, nameEl, clockEl);
+      wrap.append(nameEl, clockEl);
 
       var hudPill = mk("div", "sb-big-hud-pill", "1/" + list.length + "번째 · 1/" + intSt.rounds + "세트");
       var toggleBtn = mk("button", "sb-btn sb-btn-primary", "시작");
@@ -145,8 +145,8 @@
         badge.textContent = phase === "work" ? (isCircuit ? "서킷 운동" : "운동") : "휴식";
         nameEl.textContent = phase === "work" ? curEx : ("다음: " + (list[(exIdx + 1) % list.length] || list[0]));
         clockEl.textContent = formatMMSS(remSec);
-        Core.fitTextInBox(nameEl, nameEl, { min: 36, max: 110, singleLine: "auto", padX: 0.92, padY: 0.85 });
-        Core.fitTextInBox(clockEl, clockEl, { min: 80, max: 320, singleLine: true, padX: 0.9, padY: 0.86 });
+        Core.fitTextInBox(nameEl, nameEl, { min: 44, max: 155, singleLine: "auto", padX: 0.94, padY: 0.88 });
+        Core.fitTextInBox(clockEl, clockEl, { min: 96, max: 350, singleLine: true, padX: 0.92, padY: 0.9, lineHeight: 1.02 });
       }
 
       function resetAll() {
@@ -228,7 +228,7 @@
         resetAll();
       });
 
-      big.hud.appendChild(hudPill);
+      big.hud.append(badge, hudPill);
       big.stage.appendChild(wrap);
       big.foot.append(toggleBtn, resetBtn);
       window.requestAnimationFrame(paint);
@@ -354,7 +354,7 @@
       var pointer = mk("div", "sbw-wheel-pointer");
       var svgNS = "http://www.w3.org/2000/svg";
       var svg = document.createElementNS(svgNS, "svg");
-      svg.setAttribute("viewBox", "0 0 520 520");
+      svg.setAttribute("viewBox", "0 0 560 560");
       svg.setAttribute("class", "sbw-wheel-svg");
 
       var spinBtn = mk("button", "sbw-wheel-spin-btn", "돌리기");
@@ -363,6 +363,7 @@
       wrap.append(pointer, svg, spinBtn);
 
       var big = Core.openBigScreen({
+        tight: true,
         isRunning: function () { return spinning; },
         onExit: onExit,
         onCleanup: function () {
@@ -378,7 +379,7 @@
 
         var count = items.length;
         var step = 360 / count;
-        var cx = 260, cy = 260, r = 242;
+        var cx = 280, cy = 280, r = 258;
 
         for (var i = 0; i < count; i++) {
           var a1 = (i * step - step / 2 - 90) * Math.PI / 180;
@@ -391,20 +392,27 @@
           path.setAttribute("d", "M " + cx + " " + cy + " L " + x1.toFixed(2) + " " + y1.toFixed(2) + " A " + r + " " + r + " 0 " + (step > 180 ? 1 : 0) + " 1 " + x2.toFixed(2) + " " + y2.toFixed(2) + " Z");
           path.setAttribute("fill", COLORS[i % COLORS.length]);
           path.setAttribute("stroke", "#0b0f1a");
-          path.setAttribute("stroke-width", "3");
+          path.setAttribute("stroke-width", "3.5");
           svg.appendChild(path);
 
+          // 방사형(안→바깥) 배치로 칸 경계선 침범 원천 차단
           var midDeg = i * step;
+          var radDeg = midDeg - 90;
+          var txt = String(items[i] || "").trim();
+          var label = txt.length > 13 ? (txt.slice(0, 12) + "…") : txt;
+          var fSize = label.length <= 7 ? 21 : (label.length <= 10 ? 18 : 16);
+          if (count >= 10) fSize = Math.min(fSize, 15);
+
           var text = document.createElementNS(svgNS, "text");
-          text.setAttribute("x", String(cx));
-          text.setAttribute("y", String(cy - r * 0.62));
+          text.setAttribute("x", String(cx + 158));
+          text.setAttribute("y", String(cy));
           text.setAttribute("text-anchor", "middle");
+          text.setAttribute("dominant-baseline", "central");
           text.setAttribute("fill", "#0b0f1a");
-          text.setAttribute("font-size", count > 8 ? "16" : "20");
+          text.setAttribute("font-size", String(fSize));
           text.setAttribute("font-weight", "800");
-          text.setAttribute("transform", "rotate(" + midDeg.toFixed(2) + " " + cx + " " + cy + ")");
-          var txt = items[i];
-          text.textContent = txt.length > 12 ? (txt.slice(0, 11) + "…") : txt;
+          text.setAttribute("transform", "rotate(" + radDeg.toFixed(2) + " " + cx + " " + cy + ")");
+          text.textContent = label;
           svg.appendChild(text);
         }
       }
@@ -623,13 +631,26 @@
           c2.appendChild(mk("h3", "sb-setting-card-title", "운동 순서 목록"));
           var g2 = mk("div", "sbw-grid-4");
           intSt.exercises.forEach(function (ex, i) {
+            var cell = mk("div", "sbw-ex-cell");
             var inp = mk("input", "sbe-input");
             inp.value = ex;
             inp.addEventListener("input", function () {
               intSt.exercises[i] = inp.value;
               writeStore("ifirst_sb_mon_int_v1", intSt);
             });
-            g2.appendChild(inp);
+            cell.appendChild(inp);
+            if (intSt.exercises.length > 1) {
+              var delB = mk("button", "sbw-ex-del", "✕");
+              delB.type = "button";
+              delB.addEventListener("click", function () {
+                Core.audio.click();
+                intSt.exercises.splice(i, 1);
+                writeStore("ifirst_sb_mon_int_v1", intSt);
+                rerender();
+              });
+              cell.appendChild(delB);
+            }
+            g2.appendChild(cell);
           });
           var addEx = mk("button", "sb-btn sb-btn-primary", "+ 운동 추가");
           addEx.type = "button";
@@ -839,6 +860,20 @@
       ]
     };
 
+    function ensurePoomsaeData(cb) {
+      if (window.PoomsaePhotoData && Array.isArray(window.PoomsaePhotoData.sets)) {
+        if (cb) cb();
+        return;
+      }
+      if (!document.querySelector('script[data-sb-poomsae-data="1"]')) {
+        var s = document.createElement("script");
+        s.src = "/poomsae-data.js";
+        s.setAttribute("data-sb-poomsae-data", "1");
+        s.addEventListener("load", function () { if (cb) cb(); }, { once: true });
+        document.head.appendChild(s);
+      }
+    }
+
     function getSets() {
       return (window.PoomsaePhotoData && Array.isArray(window.PoomsaePhotoData.sets)) ? window.PoomsaePhotoData.sets : [];
     }
@@ -1022,6 +1057,7 @@
       var answered = false;
 
       var big = Core.openBigScreen({
+        hasHud: true,
         onExit: onExit,
         onCleanup: function () {
           window.clearTimeout(cueTimer);
@@ -1152,6 +1188,7 @@
 
     return {
       mountSetting: function (host, opts, rerender) {
+        ensurePoomsaeData();
         host.innerHTML = "";
         opts.setFootVisible(true);
 

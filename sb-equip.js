@@ -1,6 +1,6 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 장비실 8종 모듈 (sb-equip.js)
- * 기준: RULES.md (v86 / 20261217-sb5)
+ * 기준: RULES.md (v88 / 20261217-sb7)
  * ========================================================================== */
 (function () {
   "use strict";
@@ -401,6 +401,7 @@
         resetBtn.type = "button";
 
         var big = Core.openBigScreen({
+          bottomStrip: true,
           isRunning: function () { return running; },
           onExit: onExit,
           onCleanup: function () {
@@ -660,6 +661,7 @@
         rollBtn.style.minWidth = "168px";
 
         var big = Core.openBigScreen({
+          tight: true,
           isRunning: function () { return rolling; },
           onExit: onExit,
           onCleanup: function () {
@@ -695,7 +697,7 @@
             var bounceY = 0;
             if (t < 0.5) {
               var p1 = t / 0.5;
-              bounceY = Math.sin(p1 * Math.PI) * 145;
+              bounceY = Math.sin(p1 * Math.PI) * 115;
             } else if (t < 0.78) {
               if (!bounced1) { bounced1 = true; Core.audio.diceBounce(0.45); }
               var p2 = (t - 0.5) / 0.28;
@@ -752,6 +754,7 @@
                 var mission = (st.missions[sum] || DEFAULT_MISSIONS[sum] || "운동 미션!").trim();
                 eqEl.textContent = results.length === 2 ? (results[0] + " + " + results[1] + " = " + sum) : ("나온 눈: " + sum);
                 missionEl.textContent = mission;
+                Core.fitTextInBox(missionEl, resultBar, { min: 30, max: 66, singleLine: true, padX: 0.94, padY: 0.62 });
                 Core.audio.fanfare();
               }
             });
@@ -1635,12 +1638,25 @@
         } else {
           qrCard.appendChild(mk("div", "", "QR 코드를 생성할 수 없습니다."));
         }
+        var pwLine = mk("div", "sbe-wifi-pw", st.showPw && st.password ? ("비밀번호: " + st.password) : "카메라로 QR을 스캔해 바로 접속하세요");
         wrap.append(
           qrCard,
           mk("div", "sbe-wifi-ssid", "📶 " + (st.ssid || "와이파이")),
-          mk("div", "sbe-wifi-pw", st.showPw && st.password ? ("비밀번호: " + st.password) : "카메라로 QR을 스캔해 바로 접속하세요")
+          pwLine
         );
         big.stage.appendChild(wrap);
+        if (st.password) {
+          var pwToggle = mk("button", "sb-btn", st.showPw ? "비밀번호 숨기기" : "비밀번호 보기");
+          pwToggle.type = "button";
+          pwToggle.addEventListener("click", function () {
+            Core.audio.click();
+            st.showPw = !st.showPw;
+            writeStore(KEYS.wifi, st);
+            pwLine.textContent = st.showPw ? ("비밀번호: " + st.password) : "카메라로 QR을 스캔해 바로 접속하세요";
+            pwToggle.textContent = st.showPw ? "비밀번호 숨기기" : "비밀번호 보기";
+          });
+          big.foot.appendChild(pwToggle);
+        }
       }
     };
   }

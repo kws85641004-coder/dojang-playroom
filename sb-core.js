@@ -1,11 +1,11 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 공통 코어 엔진 (sb-core.js)
- * 기준: RULES.md (v86 / 20261217-sb5)
+ * 기준: RULES.md (v88 / 20261217-sb7)
  * ========================================================================== */
 (function () {
   "use strict";
 
-  var VERSION = "20261217-sb5";
+  var VERSION = "20261217-sb7";
   var STAGE_W = 1280;
   var STAGE_H = 800;
   var PREF_KEY = "ifirst_sb_prefs_v2";
@@ -235,8 +235,25 @@
     }
   }
 
-  /* ── fitTextInBox: 제6 원칙(8자 이내 1줄 우선 · 최소 여백 · 메모이제이션) ── */
+  /* ── fitTextInBox: 제6 원칙(오프스크린 순수 텍스트 측정 · 8자 이내 1줄 우선 · 메모이제이션) ── */
   var fitMemo = new Map();
+  var measurerEl = null;
+
+  function getMeasurer() {
+    if (measurerEl && measurerEl.isConnected) return measurerEl;
+    measurerEl = document.createElement("div");
+    measurerEl.setAttribute("aria-hidden", "true");
+    measurerEl.style.cssText =
+      "position:fixed;left:-99999px;top:0;visibility:hidden;pointer-events:none;" +
+      "margin:0;padding:0;border:0;box-sizing:border-box;width:auto;height:auto;" +
+      "display:inline-block;";
+    (stageEl || document.body).appendChild(measurerEl);
+    return measurerEl;
+  }
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () { fitMemo.clear(); }).catch(function () {});
+  }
 
   function fitTextInBox(el, box, opts) {
     if (!el || !box) return;
@@ -244,14 +261,20 @@
     var text = String(el.textContent || "").trim();
     if (!text) return;
 
-    var bw = Math.floor(box.clientWidth || STAGE_W);
-    var bh = Math.floor(box.clientHeight || 560);
-    if (bw < 40 || bh < 40) return;
+    var csBox = window.getComputedStyle(box);
+    var padL = parseFloat(csBox.paddingLeft) || 0;
+    var padR = parseFloat(csBox.paddingRight) || 0;
+    var padT = parseFloat(csBox.paddingTop) || 0;
+    var padB = parseFloat(csBox.paddingBottom) || 0;
 
-    var padX = o.padX != null ? o.padX : 0.9;
-    var padY = o.padY != null ? o.padY : 0.84;
-    var maxW = Math.floor(bw * padX);
-    var maxH = Math.floor(bh * padY);
+    var innerW = Math.floor((box.clientWidth || STAGE_W) - padL - padR);
+    var innerH = Math.floor((box.clientHeight || 560) - padT - padB);
+    if (innerW < 40 || innerH < 40) return;
+
+    var padX = o.padX != null ? o.padX : 0.92;
+    var padY = o.padY != null ? o.padY : 0.88;
+    var maxW = Math.floor(innerW * padX);
+    var maxH = Math.floor(innerH * padY);
 
     // 8자 이하 짧은 핵심 문구는 억지 2줄 쪼개짐을 막기 위해 1줄 우선
     var singleLine = o.singleLine;
@@ -261,27 +284,43 @@
 
     var minPx = o.min != null ? o.min : 24;
     var maxPx = o.max != null ? o.max : 420;
-    var key = bw + "x" + bh + "|" + maxW + "x" + maxH + "|" + (singleLine ? "1" : "M") + "|" + minPx + "-" + maxPx + "|" + text;
+    var lh = o.lineHeight != null ? String(o.lineHeight) : "1.08";
+    var ls = o.letterSpacing != null ? String(o.letterSpacing) : "-0.025em";
+    var key = innerW + "x" + innerH + "|" + maxW + "x" + maxH + "|" + (singleLine ? "1" : "M") + "|" + minPx + "-" + maxPx + "|" + lh + "|" + text;
 
     el.style.whiteSpace = singleLine ? "nowrap" : "normal";
     el.style.wordBreak = "keep-all";
     el.style.overflowWrap = "anywhere";
-    el.style.maxWidth = maxW + "px";
+    el.style.lineHeight = lh;
+    el.style.letterSpacing = ls;
 
     if (fitMemo.has(key)) {
       el.style.fontSize = fitMemo.get(key) + "px";
       return;
     }
 
+    var csEl = window.getComputedStyle(el);
+    var m = getMeasurer();
+    m.style.fontFamily = csEl.fontFamily || "inherit";
+    m.style.fontWeight = csEl.fontWeight || "800";
+    m.style.fontVariantNumeric = csEl.fontVariantNumeric || "tabular-nums";
+    m.style.lineHeight = lh;
+    m.style.letterSpacing = ls;
+    m.style.whiteSpace = singleLine ? "nowrap" : "normal";
+    m.style.wordBreak = "keep-all";
+    m.style.overflowWrap = "anywhere";
+    m.style.maxWidth = singleLine ? "none" : (maxW + "px");
+    m.textContent = text;
+
     var lo = minPx;
     var hi = maxPx;
     var best = minPx;
     while (lo <= hi) {
       var mid = Math.floor((lo + hi) / 2);
-      el.style.fontSize = mid + "px";
-      var fitsW = el.scrollWidth <= maxW + 1;
-      var fitsH = el.scrollHeight <= maxH + 1;
-      if (fitsW && fitsH) {
+      m.style.fontSize = mid + "px";
+      var mw = Math.ceil(m.scrollWidth);
+      var mh = Math.ceil(m.offsetHeight);
+      if (mw <= maxW && mh <= maxH) {
         best = mid;
         lo = mid + 1;
       } else {
@@ -515,7 +554,7 @@
     hud.className = "sb-big-hud";
 
     var stage = document.createElement("div");
-    stage.className = "sb-big-stage" + (o.hasHud ? " has-hud" : "");
+    stage.className = "sb-big-stage" + (o.hasHud ? " has-hud" : "") + (o.tight ? " is-tight" : "") + (o.bottomStrip ? " has-bottom-strip" : "");
 
     var foot = document.createElement("div");
     foot.className = "sb-big-foot";
@@ -724,7 +763,7 @@
     verNote.style.fontWeight = "700";
     verNote.style.color = "#64748b";
     verNote.style.marginTop = "4px";
-    verNote.textContent = "새 스케치북 v86 (" + VERSION + ") · 1280×800 고정 무대";
+    verNote.textContent = "새 스케치북 v88 (" + VERSION + ") · 1280×800 고정 무대";
     body.appendChild(verNote);
 
     card.append(head, body);
