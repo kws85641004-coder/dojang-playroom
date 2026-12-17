@@ -489,7 +489,7 @@
     var syncBtn = mk("button", "sb-btn", state.syncing ? "불러오는 중…" : "출석부 새로고침");
     syncBtn.type = "button";
     syncBtn.disabled = state.syncing || state.saving;
-    syncBtn.addEventListener("click", function () { Core.audio.click(); syncSheetData(); });
+    syncBtn.addEventListener("click", function () { syncSheetData(); });
     statusBar.append(statusText, syncBtn);
     root.appendChild(statusBar);
 
@@ -525,7 +525,6 @@
           }
           writeSpecToken(res.data.token);
           state.needsLogin = false;
-          Core.audio.click();
           syncSheetData();
         }).catch(function (error) {
           state.statusText = error.message;
@@ -603,7 +602,7 @@
     saveBtn.type = "button";
     saveBtn.disabled = state.saving || state.syncing || state.mode === "unknown" || state.needsLogin ||
       (state.mode === "annual" && !state.students.length);
-    saveBtn.addEventListener("click", function () { Core.audio.click(); saveRecord(); });
+    saveBtn.addEventListener("click", function () { saveRecord(); });
     entry.appendChild(saveBtn);
     entry.appendChild(mk("p", "sbr-help", "출석부에서 아이를 선택하면 스프레드시트에 저장해요. 큰화면 전환을 누르면 최고 기록을 크게 보여 줘요."));
     layout.appendChild(entry);
@@ -627,7 +626,7 @@
     exportBtn.type = "button";
     exportBtn.style.height = "38px";
     exportBtn.disabled = !records.length;
-    exportBtn.addEventListener("click", function () { Core.audio.click(); exportRecords(); });
+    exportBtn.addEventListener("click", function () { exportRecords(); });
     rankHead.appendChild(exportBtn);
     rankCard.appendChild(rankHead);
 
@@ -673,12 +672,12 @@
         editBtn.type = "button";
         editBtn.disabled = state.saving || state.syncing || !canEdit(item);
         editBtn.setAttribute("aria-label", item.name + " 기록 수정");
-        editBtn.addEventListener("click", function () { Core.audio.click(); editRecord(item); });
+        editBtn.addEventListener("click", function () { editRecord(item); });
         var delBtn = mk("button", "sb-btn sb-btn-ghost sbr-mini-btn", "삭제");
         delBtn.type = "button";
         delBtn.disabled = state.saving || state.syncing || !canEdit(item);
         delBtn.setAttribute("aria-label", item.name + " 기록 삭제");
-        delBtn.addEventListener("click", function () { Core.audio.click(); removeRecord(item); });
+        delBtn.addEventListener("click", function () { removeRecord(item); });
         actions.append(editBtn, delBtn);
         row.appendChild(actions);
         list.appendChild(row);
@@ -763,24 +762,21 @@
     bigPaint = paint;
 
     eventBtn.addEventListener("click", function () {
-      Core.audio.click();
       state.bestEvent = EVENTS[(EVENTS.indexOf(state.bestEvent) + 1) % EVENTS.length];
       paint();
       render();
     });
     durBtn.addEventListener("click", function () {
-      Core.audio.click();
       state.bestDuration = DURATIONS[(DURATIONS.indexOf(state.bestDuration) + 1) % DURATIONS.length];
       paint();
       render();
     });
     scopeBtn.addEventListener("click", function () {
-      Core.audio.click();
       state.bestScope = state.bestScope === "today" ? "all" : "today";
       paint();
       render();
     });
-    syncBtn.addEventListener("click", function () { Core.audio.click(); syncSheetData(); });
+    syncBtn.addEventListener("click", function () { syncSheetData(); });
 
     paint();
     if (state.mode === "unknown") syncSheetData();
@@ -1142,7 +1138,6 @@
       var errEl = mk("div", "sbs-error-msg", specState.loginError || "");
 
       function tryLogin() {
-        Core.audio.click();
         specDoLogin(pinInput.value.trim());
       }
       loginBtn.addEventListener("click", tryLogin);
@@ -1172,14 +1167,12 @@
     syncBtn.type = "button";
     syncBtn.disabled = specState.loading;
     syncBtn.addEventListener("click", function () {
-      Core.audio.click();
       specLoadData();
     });
 
     var lockBtn = mk("button", "sb-btn sbs-chip-btn sbs-lock-btn", "🔒 잠그기");
     lockBtn.type = "button";
     lockBtn.addEventListener("click", function () {
-      Core.audio.click();
       specClearSession();
       specState.statusText = "잠금되었습니다";
       specRender();
@@ -1208,7 +1201,6 @@
       var kb = mk("button", "sbs-preset-btn" + (specState.draft.kind === k ? " is-active" : ""), k);
       kb.type = "button";
       kb.addEventListener("click", function () {
-        Core.audio.click();
         specState.draft.kind = k;
         specRender();
       });
@@ -1261,7 +1253,6 @@
           var chip = mk("button", "sbs-name-chip" + (active ? " is-active" : ""), nm);
           chip.type = "button";
           chip.addEventListener("click", function () {
-            Core.audio.click();
             if (specState.selectedNames[nm]) delete specState.selectedNames[nm];
             else specState.selectedNames[nm] = true;
             drawRosterChips();
@@ -1276,7 +1267,6 @@
         drawRosterChips();
       });
       selAllBtn.addEventListener("click", function () {
-        Core.audio.click();
         var q = specState.rosterQuery.trim().toLowerCase();
         specState.names.forEach(function (nm) {
           if (!q || nm.toLowerCase().indexOf(q) >= 0) specState.selectedNames[nm] = true;
@@ -1285,7 +1275,6 @@
         updateSubmitText();
       });
       clrSelBtn.addEventListener("click", function () {
-        Core.audio.click();
         specState.selectedNames = {};
         drawRosterChips();
         updateSubmitText();
@@ -1314,7 +1303,6 @@
     }
     updateSubmitText();
     submitBtn.addEventListener("click", function () {
-      Core.audio.click();
       specSubmitForm();
     });
     submitRow.appendChild(submitBtn);
@@ -1323,7 +1311,6 @@
       var cancelBtn = mk("button", "sb-btn sbs-chip-btn", "취소");
       cancelBtn.type = "button";
       cancelBtn.addEventListener("click", function () {
-        Core.audio.click();
         specState.editing = null;
         specState.draft = { date: todayStr().slice(0, 7) + "-01", kind: "심사", title: "", result: "" };
         specRender();
@@ -1339,14 +1326,12 @@
     var rankTab = mk("button", "sbs-preset-btn" + (specState.viewMode === "ranking" ? " is-active" : ""), "🏆 순위표");
     rankTab.type = "button";
     rankTab.addEventListener("click", function () {
-      Core.audio.click();
       specState.viewMode = "ranking";
       specRender();
     });
     var detailTab = mk("button", "sbs-preset-btn" + (specState.viewMode === "detail" ? " is-active" : ""), "📄 상세 기록");
     detailTab.type = "button";
     detailTab.addEventListener("click", function () {
-      Core.audio.click();
       specState.viewMode = "detail";
       specRender();
     });
@@ -1386,7 +1371,6 @@
       var fb = mk("button", "sbs-preset-btn sbs-filter-chip" + (specState.filterKind === k ? " is-active" : ""), label);
       fb.type = "button";
       fb.addEventListener("click", function () {
-        Core.audio.click();
         specState.filterKind = k;
         specRender();
       });
@@ -1443,7 +1427,6 @@
           var editBtn = mk("button", "sbs-chip-btn", "수정");
           editBtn.type = "button";
           editBtn.addEventListener("click", function () {
-            Core.audio.click();
             specState.editing = r;
             specState.draft = {
               date: r.date || todayStr(),
@@ -1456,7 +1439,6 @@
           var delBtn = mk("button", "sbs-chip-btn sbs-del-btn", "삭제");
           delBtn.type = "button";
           delBtn.addEventListener("click", function () {
-            Core.audio.click();
             specDeleteRecord(r);
           });
           actions.append(editBtn, delBtn);
@@ -1541,20 +1523,17 @@
     specState.bigPaint = paint;
 
     kindBtn.addEventListener("click", function () {
-      Core.audio.click();
       var kList = [""].concat(SPEC_KINDS);
       specState.bigKind = kList[(kList.indexOf(specState.bigKind) + 1) % kList.length];
       paint();
     });
     minBtn.addEventListener("click", function () {
-      Core.audio.click();
       var nextMin = specState.rankMin >= 5 ? 1 : specState.rankMin + 1;
       specSaveRankMin(nextMin);
       paint();
       specRender();
     });
     syncBtn.addEventListener("click", function () {
-      Core.audio.click();
       specLoadData();
     });
 

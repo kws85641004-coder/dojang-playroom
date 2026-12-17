@@ -7,12 +7,12 @@ const vm = require('node:vm');
 const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('cache sb23, live if104 preserved, version label v104', () => {
+test('cache sb24, live if104 preserved, version label v105', () => {
   const index = read('index.html'), core = read('sb-core.js');
-  assert.match(index, /sb-core\.js\?v=20261217-sb23/);
+  assert.match(index, /sb-core\.js\?v=20261217-sb24/);
   assert.match(index, /app\.js\?v=20261216-if104/);
-  assert.match(core, /VERSION = "20261217-sb23"/);
-  assert.match(core, /새 스케치북 v104/);
+  assert.match(core, /VERSION = "20261217-sb24"/);
+  assert.match(core, /새 스케치북 v105/);
 });
 
 test('스케치북 전용 manifest는 새 웹앱(?new=1)으로 열린다', () => {
@@ -27,7 +27,7 @@ test('스케치북 전용 manifest는 새 웹앱(?new=1)으로 열린다', () =>
   assert.equal(tv.start_url, '/');
   assert.equal(tv.id, '/');
   const index = read('index.html');
-  assert.match(index, /<link rel="alternate" data-sb-manifest href="\/sb\.webmanifest\?v=20261217-sb23"/);
+  assert.match(index, /<link rel="alternate" data-sb-manifest href="\/sb\.webmanifest\?v=20261217-sb24"/);
   assert.match(index, /<link rel="alternate" data-room-manifest href="\/app\.webmanifest\?v=20261216-if104">/);
 });
 

@@ -1,11 +1,11 @@
 /* ============================================================================
  * 아이퍼스트 플레이룸 — 새 스케치북 공통 코어 엔진 (sb-core.js)
- * 기준: RULES.md (v104 / 20261217-sb23)
+ * 기준: RULES.md (v105 / 20261217-sb24)
  * ========================================================================== */
 (function () {
   "use strict";
 
-  var VERSION = "20261217-sb23";
+  var VERSION = "20261217-sb24";
   var STAGE_W = 1280;
   var STAGE_H = 800;
   var PREF_KEY = "ifirst_sb_prefs_v2";
@@ -549,7 +549,6 @@
     closeBtn.className = "sb-btn sb-btn-ghost";
     closeBtn.textContent = "닫기 ✕";
     closeBtn.addEventListener("click", function () {
-      SB_Audio.click();
       backdrop.remove();
     });
     head.append(h, closeBtn);
@@ -599,7 +598,6 @@
     backdrop.appendChild(card);
     backdrop.addEventListener("click", function (ev) {
       if (ev.target === backdrop) {
-        SB_Audio.click();
         backdrop.remove();
       }
     });
@@ -711,7 +709,6 @@
     var exitConfirm = false;
 
     exitBtn.addEventListener("click", function () {
-      SB_Audio.click();
       /* 나가기는 전 화면 2회 터치로 통일한다 (진행 중·일시정지·대기 모두). */
       if (!exitConfirm) {
         exitConfirm = true;
@@ -797,7 +794,6 @@
       retryBtn.className = "sb-btn sb-btn-primary";
       retryBtn.textContent = "다시";
       retryBtn.addEventListener("click", function () {
-        SB_Audio.click();
         resWrap.remove();
         if (typeof r.onRetry === "function") r.onRetry();
       });
@@ -807,7 +803,6 @@
       outBtn.className = "sb-btn";
       outBtn.textContent = "나가기";
       outBtn.addEventListener("click", function () {
-        SB_Audio.click();
         resWrap.remove();
         closeBigScreen();
         if (typeof o.onExit === "function") o.onExit();
@@ -897,7 +892,6 @@
     closeBtn.className = "sb-btn sb-btn-ghost";
     closeBtn.textContent = "닫기 ✕";
     closeBtn.addEventListener("click", function () {
-      SB_Audio.click();
       backdrop.remove();
     });
     head.append(h, closeBtn);
@@ -960,8 +954,7 @@
       savePrefs();
       spBtn.textContent = prefs.speechEnabled ? "켜짐" : "꺼짐";
       spBtn.classList.toggle("is-active", prefs.speechEnabled);
-      SB_Audio.click();
-    });
+      });
     addRow("음성 안내 (TTS)", "구령·품새·카운트다운 음성을 읽어줍니다.", spBtn);
 
     // 공통 슬라이더 행 (옛 설정 복원: BGM·음성 볼륨/속도·글씨 크기)
@@ -1005,8 +998,7 @@
       bgmBtn.textContent = prefs.bgmEnabled ? "켜짐" : "꺼짐";
       bgmBtn.classList.toggle("is-active", prefs.bgmEnabled);
       if (!prefs.bgmEnabled && window.DojangBGM && window.DojangBGM.stop) window.DojangBGM.stop();
-      SB_Audio.click();
-    });
+      });
     addRow("게임 배경음악 (BGM)", "옛 화면과 같은 설정을 씁니다. 직접 켤 때만 재생돼요. 화면 전환만으로는 나오지 않아요.", bgmBtn);
 
     var bgmSel = document.createElement("select");
@@ -1024,8 +1016,7 @@
     bgmSel.addEventListener("change", function () {
       prefs.bgmPreset = bgmSel.value;
       savePrefs();
-      SB_Audio.click();
-    });
+      });
     addRow("배경음악 스타일", "옛 화면의 BGM 스타일과 동기화됩니다.", bgmSel);
 
     sliderRow("배경음악 볼륨", "기본 45%, 최대 400%까지 조절할 수 있어요.", "bgmVolume", 0, 400, 5, pctFmt);
@@ -1066,8 +1057,7 @@
         cfg.timerCountVoice = timerVoiceOn;
         window.localStorage.setItem("dojang-audio-settings-v1", JSON.stringify(cfg));
       } catch (_e) {}
-      SB_Audio.click();
-    });
+      });
     addRow("타이머 숫자 세기 음성", "피구·게임 중 숫자 음성을 켜고 끕니다. 종료음은 유지돼요.", timerVoiceBtn);
 
     // 2-2. 음성 볼륨 · 목소리 · 속도 (옛 dojang-audio-settings-v1 동기화)
@@ -1125,8 +1115,7 @@
       wkBtn.textContent = prefs.wakeLockEnabled ? "켜짐" : "꺼짐";
       wkBtn.classList.toggle("is-active", prefs.wakeLockEnabled);
       if (prefs.wakeLockEnabled) acquireWakeLock(); else releaseWakeLock();
-      SB_Audio.click();
-    });
+      });
     addRow("화면 꺼짐 방지 (WakeLock)", "수업 중 태블릿·TV가 절전되지 않게 유지합니다.", wkBtn);
 
     // 3-1. 새 웹앱 설치 (스케치북 전용 manifest로 설치돼 ?new=1로 바로 열린다)
@@ -1137,7 +1126,6 @@
     installBtn.textContent = standalone ? "설치됨" : "새 웹앱 설치";
     installBtn.disabled = !!standalone;
     installBtn.addEventListener("click", function () {
-      SB_Audio.click();
       if (installPromptEvent) {
         var pending = installPromptEvent;
         installPromptEvent = null;
@@ -1161,7 +1149,6 @@
     legacyBtn.className = "sb-btn sb-btn-danger";
     legacyBtn.textContent = "기존 화면 열기";
     legacyBtn.addEventListener("click", function () {
-      SB_Audio.click();
       try { window.localStorage.removeItem(ACTIVE_KEY); } catch (_e) {}
       window.location.href = "/?new=0";
     });
@@ -1174,14 +1161,13 @@
     verNote.style.fontWeight = "800";
     verNote.style.color = "#64748b";
     verNote.style.marginTop = "4px";
-    verNote.textContent = "새 스케치북 v104 (" + VERSION + ") · 1280×800 고정 무대";
+    verNote.textContent = "새 스케치북 v105 (" + VERSION + ") · 1280×800 고정 무대";
     body.appendChild(verNote);
 
     card.append(head, body);
     backdrop.appendChild(card);
     backdrop.addEventListener("click", function (ev) {
       if (ev.target === backdrop) {
-        SB_Audio.click();
         backdrop.remove();
         if (typeof onSyncButtons === "function") onSyncButtons();
       }
@@ -1204,6 +1190,16 @@
 
     var stage = document.createElement("div");
     stage.id = "sb-stage";
+    // 버튼음은 여기서 한 번만: 옛 전역 핸들러(gamefx)는 무대 안에서 울리지 않게 막고,
+    // 개별 버튼의 click 호출 없이 위임 핸들러 하나로 통일한다.
+    stage.setAttribute("data-no-button-sound", "");
+    stage.addEventListener("click", function (ev) {
+      if (ev.isTrusted !== true) return;
+      var t = ev.target && ev.target.closest ? ev.target : null;
+      var btn = t && t.closest('button, input[type="button"], input[type="submit"], [role="button"], [role="tab"], a[href], summary');
+      if (!btn || btn.disabled || btn.closest('[disabled], [aria-disabled="true"]')) return;
+      SB_Audio.click();
+    });
     stageEl = stage;
 
     // 상단바
@@ -1228,7 +1224,6 @@
     brandTitle.textContent = "아이퍼스트 플레이룸";
     brand.append(logoImg, brandTitle);
     brand.addEventListener("click", function () {
-      SB_Audio.click();
       closeBigScreen();
       if (typeof onGoHome === "function") onGoHome();
     });
@@ -1250,8 +1245,7 @@
       prefs.soundEnabled = !prefs.soundEnabled;
       savePrefs();
       syncSound();
-      if (prefs.soundEnabled) SB_Audio.click();
-      else SB_Audio.stopSpeech();
+      if (!prefs.soundEnabled) SB_Audio.stopSpeech();
     });
 
     // 2. TV 여백
@@ -1266,7 +1260,6 @@
     }
     syncTv();
     tvBtn.addEventListener("click", function () {
-      SB_Audio.click();
       prefs.tvMargin = !prefs.tvMargin;
       savePrefs();
       syncTv();
@@ -1287,7 +1280,6 @@
     }
     syncFs();
     fsBtn.addEventListener("click", function () {
-      SB_Audio.click();
       if (!fullscreenSupported()) { toast("전체화면 전환을 지원하지 않는 브라우저입니다."); return; }
       ensureFullscreen();
     });
@@ -1300,7 +1292,6 @@
     reloadBtn.className = "sb-ctrl-btn";
     reloadBtn.textContent = "🔄 새로고침";
     reloadBtn.addEventListener("click", function () {
-      SB_Audio.click();
       var u = new URL(window.location.href);
       u.searchParams.set("new", "1");
       u.searchParams.set("_r", String(Date.now()));
@@ -1328,7 +1319,6 @@
     cfgBtn.className = "sb-ctrl-btn";
     cfgBtn.textContent = "⚙ 설정";
     cfgBtn.addEventListener("click", function () {
-      SB_Audio.click();
       openSettingsModal(function () {
         syncSound();
         syncTv();

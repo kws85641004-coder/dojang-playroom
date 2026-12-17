@@ -147,7 +147,6 @@
 
       card.append(top, foot);
       card.addEventListener("click", function () {
-        Core.audio.click();
         openCategoryPopup(cat);
       });
       board.appendChild(card);
@@ -185,7 +184,6 @@
     closeBtn.style.height = "42px";
     closeBtn.textContent = "닫기 ✕";
     closeBtn.addEventListener("click", function () {
-      Core.audio.click();
       backdrop.remove();
     });
     head.append(titleWrap, closeBtn);
@@ -224,7 +222,6 @@
       }
 
       btn.addEventListener("click", function () {
-        Core.audio.click();
         backdrop.remove();
         openToolScreen(cat.id, item.id);
       });
@@ -235,7 +232,6 @@
     backdrop.appendChild(popup);
     backdrop.addEventListener("click", function (ev) {
       if (ev.target === backdrop) {
-        Core.audio.click();
         backdrop.remove();
       }
     });
@@ -266,7 +262,6 @@
       backBtn.className = "sb-setting-back";
       backBtn.textContent = "← 이전";
       backBtn.addEventListener("click", function () {
-        Core.audio.click();
         renderHome();
       });
 
@@ -278,7 +273,6 @@
         tb.className = "sb-setting-tab" + (item.id === current.id ? " is-active" : "");
         tb.textContent = item.short;
         tb.addEventListener("click", function () {
-          Core.audio.click();
           current = item;
           currentSub = null;
           paint();
@@ -363,7 +357,6 @@
         }
 
         launchBtn.addEventListener("click", function () {
-          Core.audio.click();
           doLaunch(mod, null);
         });
       });

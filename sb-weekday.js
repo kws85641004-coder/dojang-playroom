@@ -58,7 +58,6 @@
         if (preparing) {
           api.cancel();
           if (btn) { btn.textContent = "시작"; btn.className = "sb-btn sb-btn-primary"; }
-          Core.audio.click();
           return true;
         }
         if (startedOnce) return false;
@@ -501,17 +500,14 @@
           paused = true;
           toggleBtn.textContent = "계속";
           toggleBtn.className = "sb-btn sb-btn-primary";
-          Core.audio.click();
-        } else {
+          } else {
           paused = false;
           toggleBtn.textContent = "일시정지";
           toggleBtn.className = "sb-btn sb-btn-danger";
-          Core.audio.click();
-        }
+          }
       });
 
       resetBtn.addEventListener("click", function () {
-        Core.audio.click();
         resetAll();
       });
 
@@ -667,13 +663,11 @@
           remainMs = Math.max(0, endsAt - Date.now());
           window.clearTimeout(timer);
           setToggle("계속", "sb-btn-primary");
-          Core.audio.click();
           paint();
         } else if (running && paused) {
           /* 재개: 보존한 남은 시간만큼만 이어서 센다(구간 전체 재시작 아님). */
           paused = false;
           setToggle("일시정지", "sb-btn-danger");
-          Core.audio.click();
           paint();
           schedule(remainMs == null ? 0 : remainMs);
         } else {
@@ -682,7 +676,6 @@
       });
 
       resetBtn.addEventListener("click", function () {
-        Core.audio.click();
         resetAll();
       });
 
@@ -840,7 +833,6 @@
         b.type = "button";
         b.addEventListener("click", function () {
           if (spinning) return;
-          Core.audio.click();
           switchWheelPreset(pk); /* 편집분 보존: 프리셋별 저장 항목을 불러온다 */
           big.foot.querySelectorAll(".sb-btn").forEach(function (x) { x.classList.remove("is-active"); });
           b.classList.add("is-active");
@@ -1027,7 +1019,6 @@
           cancel.style.height = "40px";
           cancel.style.fontSize = "15px";
           cancel.addEventListener("click", function () {
-            Core.audio.click();
             pickingWinner = false;
             paint();
             paintPanel();
@@ -1040,7 +1031,6 @@
           undo.style.height = "40px";
           undo.style.fontSize = "15px";
           undo.addEventListener("click", function () {
-            Core.audio.click();
             var rec = eliminated.pop();
             if (rec) alive.push(rec.name);
             paint();
@@ -1063,7 +1053,6 @@
         if (i === -1) return;
         alive.splice(i, 1);
         eliminated.push({ name: nm, order: eliminated.length + 1, elapsed: elapsed });
-        Core.audio.click();
         if (alive.length === 1) Core.audio.speak("생존 한 명");
         paint();
         paintPanel();
@@ -1178,16 +1167,14 @@
           stopTimer();
           toggleBtn.textContent = "계속";
           toggleBtn.className = "sb-btn sb-btn-primary";
-          Core.audio.click();
-        } else if (running && paused) {
-          Core.audio.click();
+          } else if (running && paused) {
           resumeTimer();
         } else {
           startKing();
         }
       });
 
-      resetBtn.addEventListener("click", function () { Core.audio.click(); resetAll(); });
+      resetBtn.addEventListener("click", function () { resetAll(); });
       winBtn.addEventListener("click", function () {
         if (finished) return;
         if (!roster.length) {
@@ -1207,7 +1194,6 @@
           toggleBtn.className = "sb-btn sb-btn-primary";
         }
         pickingWinner = true;
-        Core.audio.click();
         paint();
         paintPanel();
       });
@@ -1234,7 +1220,6 @@
           var b = mk("button", "sbw-subtab" + (activeSub === pair[0] ? " is-active" : ""), pair[1]);
           b.type = "button";
           b.addEventListener("click", function () {
-            Core.audio.click();
             activeSub = pair[0];
             saveSbPos("mon", activeSub);
             rerender();
@@ -1265,8 +1250,8 @@
             var un = mk("span", "sbw-spin-label", unit);
             var bp = mk("button", "sb-btn", "+");
             bp.type = "button"; bp.style.height = "38px";
-            bm.addEventListener("click", function () { Core.audio.click(); fn(clampNum(val - step, min, max, val)); touch(); rerender(); });
-            bp.addEventListener("click", function () { Core.audio.click(); fn(clampNum(val + step, min, max, val)); touch(); rerender(); });
+            bm.addEventListener("click", function () { fn(clampNum(val - step, min, max, val)); touch(); rerender(); });
+            bp.addEventListener("click", function () { fn(clampNum(val + step, min, max, val)); touch(); rerender(); });
             inp.addEventListener("change", function () { fn(clampNum(inp.value, min, max, val)); touch(); rerender(); });
             box.append(bm, lab, inp, un, bp);
             return box;
@@ -1278,7 +1263,6 @@
           var vBtn = mk("button", "sb-btn" + (st.countVoice ? " is-active" : ""), st.countVoice ? "🔊 숫자 음성 켜짐" : "🔇 숫자 음성 꺼짐");
           vBtn.type = "button";
           vBtn.addEventListener("click", function () {
-            Core.audio.click();
             st.countVoice = !st.countVoice;
             saveMode(isCir);
             rerender();
@@ -1301,14 +1285,13 @@
             var chip = mk("span", "sbw-preset-chip");
             var b = mk("button", "sb-btn sbe-chip-btn" + (st.presetId === preset.id ? " is-active" : ""), preset.name);
             b.type = "button";
-            b.addEventListener("click", function () { Core.audio.click(); applyPreset(preset); });
+            b.addEventListener("click", function () { applyPreset(preset); });
             chip.appendChild(b);
             if (preset.id.indexOf("custom-") === 0) {
               var del = mk("button", "sbw-preset-del", "✕");
               del.type = "button";
               del.setAttribute("aria-label", preset.name + " 프리셋 삭제");
               del.addEventListener("click", function () {
-                Core.audio.click();
                 st.customPresets = st.customPresets.filter(function (x) { return x.id !== preset.id; });
                 if (st.presetId === preset.id) st.presetId = "";
                 saveMode(isCir);
@@ -1325,7 +1308,6 @@
           var savePresetBtn = mk("button", "sb-btn", "현재 설정 저장");
           savePresetBtn.type = "button";
           savePresetBtn.addEventListener("click", function () {
-            Core.audio.click();
             var name = presetNameInp.value.trim() || ("내 프리셋 " + (st.customPresets.length + 1));
             var id = "custom-" + Date.now();
             st.customPresets.push({
@@ -1383,7 +1365,6 @@
             delB.disabled = st.exercises.length <= 1;
             delB.setAttribute("aria-label", (i + 1) + "번째 운동 삭제");
             delB.addEventListener("click", function () {
-              Core.audio.click();
               st.exercises.splice(i, 1);
               touch();
               rerender();
@@ -1396,7 +1377,6 @@
           addEx.type = "button";
           addEx.disabled = st.exercises.length >= INT_MAX_EX;
           addEx.addEventListener("click", function () {
-            Core.audio.click();
             st.exercises.push({ name: "새 운동 " + (st.exercises.length + 1), seconds: 30, goal: "" });
             touch();
             rerender();
@@ -1410,7 +1390,7 @@
           [5, 8, 10, 15, 20].forEach(function (d) {
             var b = mk("button", "sb-btn sbe-chip-btn" + (shuttleSt.distance === d ? " is-active" : ""), d + "m");
             b.type = "button";
-            b.addEventListener("click", function () { Core.audio.click(); shuttleSt.distance = d; saveShuttle(); rerender(); });
+            b.addEventListener("click", function () { shuttleSt.distance = d; saveShuttle(); rerender(); });
             rd.appendChild(b);
           });
           /* 배속(0.50~1.50, 0.05 단위) · 시작 단계(1~21) 조절 */
@@ -1429,8 +1409,8 @@
             var bp = mk("button", "sb-btn", "+");
             bp.type = "button"; bp.style.height = "38px";
             bp.setAttribute("aria-label", label + " 늘리기");
-            bm.addEventListener("click", function () { Core.audio.click(); onStep(-step); saveShuttle(); rerender(); });
-            bp.addEventListener("click", function () { Core.audio.click(); onStep(step); saveShuttle(); rerender(); });
+            bm.addEventListener("click", function () { onStep(-step); saveShuttle(); rerender(); });
+            bp.addEventListener("click", function () { onStep(step); saveShuttle(); rerender(); });
             inp.addEventListener("change", function () { onDirect(inp.value); saveShuttle(); rerender(); });
             box.append(bm, lab, inp, un, bp);
             return box;
@@ -1450,21 +1430,21 @@
           var speedReset = mk("button", "sb-btn sbe-chip-btn" + (shuttleSt.speedMult === 1 ? " is-active" : ""), "배속 1.00 초기화");
           speedReset.type = "button";
           speedReset.addEventListener("click", function () {
-            Core.audio.click(); shuttleSt.speedMult = 1; saveShuttle(); rerender();
+            shuttleSt.speedMult = 1; saveShuttle(); rerender();
           });
           rSpin.appendChild(speedReset);
           var rg = mk("div", "sbe-btn-group");
           [[0, "목표 없음"], [20, "20회"], [30, "30회"], [50, "50회"], [100, "100회"]].forEach(function (g) {
             var b = mk("button", "sb-btn sbe-chip-btn" + (shuttleSt.goal === g[0] ? " is-active" : ""), g[1]);
             b.type = "button";
-            b.addEventListener("click", function () { Core.audio.click(); shuttleSt.goal = g[0]; saveShuttle(); rerender(); });
+            b.addEventListener("click", function () { shuttleSt.goal = g[0]; saveShuttle(); rerender(); });
             rg.appendChild(b);
           });
           var rv = mk("div", "sbe-btn-group");
           [["leg", "편도 카운트"], ["round", "왕복 카운트"]].forEach(function (m) {
             var b = mk("button", "sb-btn sbe-mode-btn" + (shuttleSt.voiceMode === m[0] ? " is-active" : ""), m[1]);
             b.type = "button";
-            b.addEventListener("click", function () { Core.audio.click(); shuttleSt.voiceMode = m[0]; saveShuttle(); rerender(); });
+            b.addEventListener("click", function () { shuttleSt.voiceMode = m[0]; saveShuttle(); rerender(); });
             rv.appendChild(b);
           });
           var shuttleHint = mk("p", "sbe-hint",
@@ -1480,7 +1460,6 @@
               WHEEL_PRESETS[pk].name + (wheelEdited(pk) ? " · 편집됨" : ""));
             b.type = "button";
             b.addEventListener("click", function () {
-              Core.audio.click();
               switchWheelPreset(pk); /* 편집분 보존: 덮어쓰지 않고 프리셋별 저장 항목으로 전환 */
               rerender();
             });
@@ -1508,7 +1487,6 @@
             delB.disabled = wheelSt.byPreset[wheelSt.preset].length <= WHEEL_MIN;
             delB.setAttribute("aria-label", (idx + 1) + "번째 룰렛 항목 삭제");
             delB.addEventListener("click", function () {
-              Core.audio.click();
               wheelSt.byPreset[wheelSt.preset].splice(idx, 1);
               saveWheel();
               rerender();
@@ -1522,7 +1500,6 @@
           addItem.type = "button";
           addItem.disabled = wheelSt.byPreset[wheelSt.preset].length >= WHEEL_MAX;
           addItem.addEventListener("click", function () {
-            Core.audio.click();
             wheelSt.byPreset[wheelSt.preset].push("새 운동 " + (wheelSt.byPreset[wheelSt.preset].length + 1));
             saveWheel();
             rerender();
@@ -1531,7 +1508,6 @@
           resetPreset.type = "button";
           var resetArmed = false;
           resetPreset.addEventListener("click", function () {
-            Core.audio.click();
             if (!wheelEdited(wheelSt.preset)) return;
             if (!resetArmed) {
               resetArmed = true;
@@ -1558,14 +1534,13 @@
           [15, 20, 30, 45, 60].forEach(function (sec) {
             var b = mk("button", "sb-btn sbe-chip-btn" + (kingSt.stepSec === sec ? " is-active" : ""), sec + "초마다 전환");
             b.type = "button";
-            b.addEventListener("click", function () { Core.audio.click(); kingSt.stepSec = sec; saveKing(); rerender(); });
+            b.addEventListener("click", function () { kingSt.stepSec = sec; saveKing(); rerender(); });
             rk.appendChild(b);
           });
           var randBtn = mk("button", "sb-btn sbe-mode-btn" + (kingSt.randomOrder ? " is-active" : ""),
             kingSt.randomOrder ? "🔀 랜덤 순서 켜짐" : "🔀 랜덤 순서 꺼짐");
           randBtn.type = "button";
           randBtn.addEventListener("click", function () {
-            Core.audio.click();
             kingSt.randomOrder = !kingSt.randomOrder;
             saveKing();
             rerender();
@@ -1588,7 +1563,6 @@
             delB.disabled = kingSt.moves.length <= KING_MIN_MOVES;
             delB.setAttribute("aria-label", (i + 1) + "번째 동작 삭제");
             delB.addEventListener("click", function () {
-              Core.audio.click();
               kingSt.moves.splice(i, 1);
               saveKing();
               rerender();
@@ -1601,7 +1575,6 @@
           addMove.type = "button";
           addMove.disabled = kingSt.moves.length >= KING_MAX_MOVES;
           addMove.addEventListener("click", function () {
-            Core.audio.click();
             kingSt.moves.push("새 동작 " + (kingSt.moves.length + 1));
             saveKing();
             rerender();
@@ -1633,7 +1606,6 @@
           var clearRoster = mk("button", "sb-btn", "명단 비우기");
           clearRoster.type = "button";
           clearRoster.addEventListener("click", function () {
-            Core.audio.click();
             kingSt.rosterText = "";
             saveKing();
             rerender();
@@ -1695,7 +1667,6 @@
             mk("div", "sbw-tue-day-desc", d.desc)
           );
           card.addEventListener("click", function () {
-            Core.audio.click();
             Core.openTool("weekday", d.id);
           });
           days.appendChild(card);
@@ -1708,7 +1679,6 @@
           var b = mk("button", "sb-btn sbe-mode-btn", pair[1]);
           b.type = "button";
           b.addEventListener("click", function () {
-            Core.audio.click();
             Core.openTool("equipment", pair[0]);
           });
           eqRow.appendChild(b);
@@ -1932,7 +1902,6 @@
           b.append(img, mk("span", "sbw-thumb-label", (warn ? "⚠ " : "") + (e.num ? e.num + " · " : "") + e.label));
           b.addEventListener("click", function () {
             if (i === idx) return;
-            Core.audio.click();
             idx = i;
             paint();
           });
@@ -1960,7 +1929,6 @@
             fb.setAttribute("aria-label", "태극 " + n + "장으로 전환");
             fb.addEventListener("click", function () {
               if (opts.formSwitch.current === fid) return;
-              Core.audio.click();
               var next = opts.formSwitch.onChange(fid);
               if (!next) return;
               opts.formSwitch.current = fid;
@@ -2026,7 +1994,6 @@
       function go(delta) {
         var next = idx + delta;
         if (next < 0 || next >= entries.length) return;
-        Core.audio.click();
         idx = next;
         paint();
       }
@@ -2129,7 +2096,6 @@
       actionBtn.addEventListener("click", function () {
         if (!started) {
           started = true;
-          Core.audio.click();
           nextQ();
         } else {
           reveal();
@@ -2310,12 +2276,10 @@
           /* 처음 시작은 준비 단계를 거친다 */
           if (prep.gate(startBtn, function () { hud.textContent = "준비"; }, beginListen)) return;
         }
-        Core.audio.click();
         beginListen();
       });
       pauseBtn.addEventListener("click", function () {
         if (!started || answered) return;
-        Core.audio.click();
         if (paused) {
           paused = false;
           syncButtons();
@@ -2340,7 +2304,6 @@
         speakSeq();
       });
       resetBtn.addEventListener("click", function () {
-        Core.audio.click();
         prep.reset();
         streak = 0;
         lastTargetId = "";
@@ -2419,13 +2382,11 @@
       }
       prevBtn.addEventListener("click", function () {
         if (!started || histIdx <= 0) return;
-        Core.audio.click();
         histIdx--;
         revealed = false;
         paint();
       });
       actionBtn.addEventListener("click", function () {
-        Core.audio.click();
         if (!started) { started = true; advance(); return; }
         if (revealed) { advance(); return; }
         revealed = true;
@@ -2536,7 +2497,7 @@
         if (!started || revealed || !history[histIdx]) return;
         revealed = true;
         if (!fromAuto) Core.audio.fanfare();
-        else Core.audio.click();
+        else {}
         paint();
         if (auto && !fromAuto) scheduleAuto();
       }
@@ -2552,14 +2513,12 @@
           histIdx = history.length - 1;
         }
         revealed = false;
-        if (fromAuto) Core.audio.click();
-        paint();
+                paint();
         scheduleAuto();
       }
 
       prevBtn.addEventListener("click", function () {
         if (!started || histIdx <= 0) return;
-        Core.audio.click();
         clearTimers();
         histIdx--;
         revealed = false;
@@ -2569,25 +2528,21 @@
       ansBtn.addEventListener("click", function () {
         if (!started) {
           started = true;
-          Core.audio.click();
           advance(false);
           return;
         }
         if (revealed) {
-          Core.audio.click();
           advance(false);
         } else {
           reveal(false);
         }
       });
       autoBtn.addEventListener("click", function () {
-        Core.audio.click();
         auto = !auto;
         paint();
         scheduleAuto();
       });
       secBtn.addEventListener("click", function () {
-        Core.audio.click();
         autoSec = autoSec >= 6 ? 2 : autoSec + 1;
         paint();
         scheduleAuto();
@@ -2612,7 +2567,7 @@
         SUBS.forEach(function (p) {
           var b = mk("button", "sbw-subtab" + (activeSub === p[0] ? " is-active" : ""), p[1]);
           b.type = "button";
-          b.addEventListener("click", function () { Core.audio.click(); activeSub = p[0]; saveSbPos("wed", activeSub); rerender(); });
+          b.addEventListener("click", function () { activeSub = p[0]; saveSbPos("wed", activeSub); rerender(); });
           subRow.appendChild(b);
         });
         subCard.appendChild(subRow);
@@ -2627,7 +2582,7 @@
               var id = "taegeuk-" + n;
               var b = mk("button", "sb-btn sbe-chip-btn" + (selectedForm === id ? " is-active" : ""), "태극 " + n + "장");
               b.type = "button";
-              b.addEventListener("click", function () { Core.audio.click(); selectedForm = id; rerender(); });
+              b.addEventListener("click", function () { selectedForm = id; rerender(); });
               r.appendChild(b);
             })(i);
           }
@@ -2638,7 +2593,7 @@
           [["all", "전체"], ["basic-stance", "서기"], ["basic-block", "막기 1"], ["basic-hand", "막기 2"], ["basic-kick", "차기"], ["basic-other", "치기·지르기"]].forEach(function (pair) {
             var b = mk("button", "sb-btn sbe-chip-btn" + (basicCat === pair[0] ? " is-active" : ""), pair[1]);
             b.type = "button";
-            b.addEventListener("click", function () { Core.audio.click(); basicCat = pair[0]; rerender(); });
+            b.addEventListener("click", function () { basicCat = pair[0]; rerender(); });
             rb.appendChild(b);
           });
           c2.appendChild(rb);
@@ -2651,7 +2606,6 @@
           var allBtn = mk("button", "sb-btn sbe-chip-btn" + (allOn ? " is-active" : ""), "전체");
           allBtn.type = "button";
           allBtn.addEventListener("click", function () {
-            Core.audio.click();
             for (var a = 1; a <= 8; a++) rangeForms["taegeuk-" + a] = true;
             rerender();
           });
@@ -2662,7 +2616,6 @@
               var b = mk("button", "sb-btn sbe-chip-btn" + (rangeForms[id] ? " is-active" : ""), "태극 " + n + "장");
               b.type = "button";
               b.addEventListener("click", function () {
-                Core.audio.click();
                 if (rangeForms[id]) {
                   var onCnt = Object.keys(rangeForms).filter(function (k) { return rangeForms[k]; }).length;
                   if (onCnt <= 1) { Core.toast("출제 범위는 최소 1장 이상 선택해 주세요."); return; }
@@ -2682,7 +2635,7 @@
             })).forEach(function (pair) {
               var b = mk("button", "sb-btn sbe-chip-btn" + (listenTarget === pair[0] ? " is-active" : ""), pair[1]);
               b.type = "button";
-              b.addEventListener("click", function () { Core.audio.click(); listenTarget = pair[0]; rerender(); });
+              b.addEventListener("click", function () { listenTarget = pair[0]; rerender(); });
               rt2.appendChild(b);
             });
             c2.appendChild(rt2);
@@ -2691,7 +2644,7 @@
             [[0, "전체"], [3, "3개"], [4, "4개"], [5, "5개"], [6, "6개"], [8, "8개"], [10, "10개"]].forEach(function (pair) {
               var b = mk("button", "sb-btn sbe-chip-btn" + (listenCueCount === pair[0] ? " is-active" : ""), pair[1]);
               b.type = "button";
-              b.addEventListener("click", function () { Core.audio.click(); listenCueCount = pair[0]; rerender(); });
+              b.addEventListener("click", function () { listenCueCount = pair[0]; rerender(); });
               rc.appendChild(b);
             });
             c2.appendChild(rc);
@@ -2700,7 +2653,7 @@
             [[1000, "1초"], [2000, "2초"], [3000, "3초"], [4000, "4초"], [5000, "5초"], [6000, "6초"]].forEach(function (pair) {
               var b = mk("button", "sb-btn sbe-chip-btn" + (listenGapMs === pair[0] ? " is-active" : ""), pair[1]);
               b.type = "button";
-              b.addEventListener("click", function () { Core.audio.click(); listenGapMs = pair[0]; rerender(); });
+              b.addEventListener("click", function () { listenGapMs = pair[0]; rerender(); });
               rg.appendChild(b);
             });
             c2.appendChild(rg);
@@ -2711,7 +2664,7 @@
           [["gallery", "함께 보기"], ["quiz", "개별 문제"]].forEach(function (pair) {
             var b = mk("button", "sb-btn sbe-chip-btn" + (requiredMode === pair[0] ? " is-active" : ""), pair[1]);
             b.type = "button";
-            b.addEventListener("click", function () { Core.audio.click(); requiredMode = pair[0]; rerender(); });
+            b.addEventListener("click", function () { requiredMode = pair[0]; rerender(); });
             rr.appendChild(b);
           });
           c2.appendChild(rr);
@@ -2817,7 +2770,6 @@
           var retryBtn = mk("button", "sb-btn sb-btn-primary sbw-nav-btn", "다시 시도");
           retryBtn.type = "button";
           retryBtn.addEventListener("click", function () {
-            Core.audio.click();
             startScreen(stageWrap, "사진 불러오는 중...", "잠시만 기다려주세요. 다 불러오면 자동으로 열려요.");
             big.foot.innerHTML = "";
             ensurePoomsaeData(function (ok2) {
@@ -2849,7 +2801,7 @@
     function chip(label, active, onClick) {
       var b = mk("button", "sb-btn sbe-chip-btn" + (active ? " is-active" : ""), label);
       b.type = "button";
-      b.addEventListener("click", function () { Core.audio.click(); onClick(); });
+      b.addEventListener("click", function () { onClick(); });
       return b;
     }
     function setRow(labelText) {
@@ -3234,8 +3186,8 @@
       qrBtn.setAttribute("aria-haspopup", "dialog");
       var resetBtn = mk("button", "sb-btn sb-btn-danger", "참가자 초기화");
       resetBtn.type = "button";
-      qrBtn.addEventListener("click", function () { Core.audio.click(); phoneShowQr(title); });
-      resetBtn.addEventListener("click", function () { Core.audio.click(); phoneResetParticipants(title); });
+      qrBtn.addEventListener("click", function () { phoneShowQr(title); });
+      resetBtn.addEventListener("click", function () { phoneResetParticipants(title); });
       bar.append(status, qrBtn, resetBtn);
       var barSeen = false;
       phoneSubscribe(function () {
@@ -3373,7 +3325,6 @@
         b.type = "button";
         b.addEventListener("click", function () {
           if (courtIdx === i) return;
-          Core.audio.click();
           courtIdx = i;
           refSt.court = i + 1;
           saveRef();
@@ -3504,7 +3455,7 @@
       }
 
       startBtn.addEventListener("click", function () {
-        if (running) { stopClock("계속"); Core.audio.click(); return; }
+        if (running) { stopClock("계속"); return; }
         if (prep.gate(startBtn, function () { clockEl.textContent = "준비"; }, function () { startBtn.click(); })) return;
         if (rem <= 0) rem = refSt.seconds;
         running = true;
@@ -3527,7 +3478,6 @@
         }, 1000);
       });
       rstClockBtn.addEventListener("click", function () {
-        Core.audio.click();
         stopClock("시작");
         rem = refSt.seconds;
         sync();
@@ -3537,7 +3487,6 @@
       undoBtn.type = "button";
       undoBtn.addEventListener("click", function () {
         if (!history.length) return;
-        Core.audio.click();
         var prev = history.pop();
         var c = refSt.courts[prev.court];
         c.blue = prev.blue; c.red = prev.red; c.bluePen = prev.bluePen; c.redPen = prev.redPen;
@@ -3550,7 +3499,6 @@
       guideBtn.type = "button";
       guideBtn.setAttribute("aria-expanded", "false");
       guideBtn.addEventListener("click", function () {
-        Core.audio.click();
         guideOpen = !guideOpen;
         guide.hidden = !guideOpen;
         wrap.classList.toggle("is-guide-open", guideOpen);
@@ -3559,7 +3507,7 @@
       });
       var allRstBtn = mk("button", "sb-btn sb-btn-danger", "이 경기장 초기화");
       allRstBtn.type = "button";
-      allRstBtn.addEventListener("click", function () { Core.audio.click(); resetAll(); });
+      allRstBtn.addEventListener("click", function () { resetAll(); });
 
       big.stage.appendChild(wrap);
       big.foot.append(undoBtn, guideBtn, allRstBtn);
@@ -3660,14 +3608,12 @@
       var autoBtn = mk("button", "sb-btn", "자동 넘기기: 꺼짐");
       autoBtn.type = "button";
       autoBtn.addEventListener("click", function () {
-        Core.audio.click();
         if (autoRunning) { comboSt.autoOn = false; saveCombo(); stopAuto(); }
         else { comboSt.autoOn = true; saveCombo(); if (!seq.length) rollCombo(); startAuto(); }
       });
       var rstBtn = mk("button", "sb-btn sb-btn-danger", "초기화");
       rstBtn.type = "button";
       rstBtn.addEventListener("click", function () {
-        Core.audio.click();
         /* 초기화해도 자동 넘김 설정은 유지한다 (표시만 실제 상태와 맞춘다) */
         stopAuto();
         seq = [];
@@ -3865,7 +3811,7 @@
       var rstBtn = mk("button", "sb-btn", "리셋");
       rstBtn.type = "button";
       startBtn.addEventListener("click", function () {
-        if (running) { stopClock("계속"); Core.audio.click(); return; }
+        if (running) { stopClock("계속"); return; }
         if (prep.gate(startBtn, function () { hudTime.textContent = "준비"; }, function () { startBtn.click(); })) return;
         if (!unlimited && rem <= 0) rem = strikeSt.seconds;
         running = true;
@@ -3886,7 +3832,7 @@
       });
       /* 무제한일 때 끝내는 길 (제한 시간이어도 중간 종료 가능) */
       finishBtn.addEventListener("click", function () { finishStrike(); });
-      rstBtn.addEventListener("click", function () { Core.audio.click(); resetAll(); });
+      rstBtn.addEventListener("click", function () { resetAll(); });
 
       big.hud.append(hudMode, hudTime);
       big.stage.appendChild(wrap);
@@ -4101,7 +4047,7 @@
       rstBtn.type = "button";
 
       startBtn.addEventListener("click", function () {
-        if (running) { stopClock("계속"); Core.audio.click(); return; }
+        if (running) { stopClock("계속"); return; }
         if (prep.gate(startBtn, function () { hudTime.textContent = "준비"; }, function () { startBtn.click(); })) return;
         if (rem <= 0 || hp <= 0) { resetAll(); prep.markStarted(); }
         running = true;
@@ -4127,7 +4073,7 @@
         quickRow.appendChild(qb);
       });
       powerIn.addEventListener("keydown", function (e) { if (e.key === "Enter") applyPower(powerIn.value); });
-      rstBtn.addEventListener("click", function () { Core.audio.click(); resetAll(); });
+      rstBtn.addEventListener("click", function () { resetAll(); });
 
       big.hud.append(hudMode, hudTime);
       big.stage.appendChild(wrap);
@@ -4258,7 +4204,6 @@
         if (finished) return;
         if (side === "blue") { if (bCnt <= 0) return; bCnt--; }
         else { if (rCnt <= 0) return; rCnt--; }
-        Core.audio.click();
         sync();
       }
 
@@ -4267,7 +4212,7 @@
       var rstBtn = mk("button", "sb-btn", "초기화");
       rstBtn.type = "button";
       startBtn.addEventListener("click", function () {
-        if (running) { stopClock("계속"); Core.audio.click(); sync(); return; }
+        if (running) { stopClock("계속"); sync(); return; }
         if (prep.gate(startBtn, function () { hudTime.textContent = "준비"; }, function () { startBtn.click(); })) return;
         if (finished || (!unlimited && remainSec() <= 0)) { resetAll(); prep.markStarted(); }
         running = true;
@@ -4288,7 +4233,7 @@
           }
         }, 100);
       });
-      rstBtn.addEventListener("click", function () { Core.audio.click(); resetAll(); });
+      rstBtn.addEventListener("click", function () { resetAll(); });
 
       big.hud.appendChild(hudTime);
       big.stage.appendChild(wrap);
@@ -4435,7 +4380,6 @@
       });
       skipBtn.addEventListener("click", function () {
         if (index + 1 >= cfg.items.length) return;
-        Core.audio.click();
         var wasRunning = status === "running" || status === "resting";
         stopTimers();
         /* 건너뛰기: 지금까지 한 횟수만 총횟수에 넣고 남은 목표는 제외한다 */
@@ -4446,7 +4390,7 @@
         else if (status !== "idle") { status = "paused"; pausedPhase = "running"; remainingMs = cfg.intervalSec * 1000; }
         paint();
       });
-      resetBtn.addEventListener("click", function () { Core.audio.click(); resetAll(); });
+      resetBtn.addEventListener("click", function () { resetAll(); });
 
       big.stage.appendChild(wrap);
       big.foot.append(toggleBtn, skipBtn, resetBtn);
@@ -4463,7 +4407,7 @@
         SUBS.forEach(function (p) {
           var b = mk("button", "sbw-subtab" + (activeSub === p[0] ? " is-active" : ""), p[1]);
           b.type = "button";
-          b.addEventListener("click", function () { Core.audio.click(); activeSub = p[0]; rerender(); });
+          b.addEventListener("click", function () { activeSub = p[0]; rerender(); });
           subRow.appendChild(b);
         });
         subCard.appendChild(subRow);
@@ -4541,7 +4485,6 @@
             b.type = "button";
             b.setAttribute("aria-pressed", String(isCurrent));
             b.addEventListener("click", function () {
-              Core.audio.click();
               kickSt = cloneKickCfg(pr.cfg);
               kickPresetRenameId = null;
               saveKickCfg();
@@ -4553,7 +4496,6 @@
               renBtn.type = "button";
               renBtn.setAttribute("aria-label", pr.name + " 프리셋 이름 변경");
               renBtn.addEventListener("click", function () {
-                Core.audio.click();
                 kickPresetRenameId = kickPresetRenameId === pr.id ? null : pr.id;
                 rerender();
               });
@@ -4561,7 +4503,6 @@
               delPBtn.type = "button";
               delPBtn.setAttribute("aria-label", pr.name + " 프리셋 삭제");
               delPBtn.addEventListener("click", function () {
-                Core.audio.click();
                 saveKickPresets(loadUserKickPresets().filter(function (x) { return x.id !== pr.id; }));
                 if (kickPresetRenameId === pr.id) kickPresetRenameId = null;
                 rerender();
@@ -4588,7 +4529,6 @@
               renSave.addEventListener("click", function () {
                 var nm = renIn.value.trim().slice(0, 24);
                 if (!nm) { Core.toast("프리셋 이름을 입력해 주세요."); return; }
-                Core.audio.click();
                 saveKickPresets(loadUserKickPresets().map(function (x) {
                   return x.id === targetPreset.id ? { id: x.id, name: nm, cfg: cloneKickCfg(x.cfg) } : x;
                 }));
@@ -4611,7 +4551,6 @@
           savePresetBtn.addEventListener("click", function () {
             var name = presetNameIn.value.trim().slice(0, 24)
               || ("내 프리셋 " + new Date().toLocaleDateString("ko-KR"));
-            Core.audio.click();
             var arr = loadUserKickPresets().filter(function (x) { return x.name !== name; });
             arr.push({ id: "user-" + Date.now(), name: name, cfg: cloneKickCfg(kickSt) });
             saveKickPresets(arr);
@@ -4625,14 +4564,14 @@
           [1, 1.5, 2, 2.5, 3].forEach(function (sec) {
             var b = mk("button", "sb-btn sbe-chip-btn" + (kickSt.intervalSec === sec ? " is-active" : ""), sec + "초");
             b.type = "button";
-            b.addEventListener("click", function () { Core.audio.click(); kickSt.intervalSec = sec; saveKickCfg(); rerender(); });
+            b.addEventListener("click", function () { kickSt.intervalSec = sec; saveKickCfg(); rerender(); });
             ki.appendChild(b);
           });
           ki.appendChild(mk("span", "sbe-timer-unit", "종목 사이 휴식"));
           [0, 3, 5, 10].forEach(function (sec) {
             var b = mk("button", "sb-btn sbe-chip-btn" + (kickSt.restSec === sec ? " is-active" : ""), sec === 0 ? "없음" : sec + "초");
             b.type = "button";
-            b.addEventListener("click", function () { Core.audio.click(); kickSt.restSec = sec; saveKickCfg(); rerender(); });
+            b.addEventListener("click", function () { kickSt.restSec = sec; saveKickCfg(); rerender(); });
             ki.appendChild(b);
           });
           c.appendChild(ki);
@@ -4657,7 +4596,6 @@
             delBtn.type = "button";
             delBtn.disabled = kickSt.items.length <= 1;
             delBtn.addEventListener("click", function () {
-              Core.audio.click();
               kickSt.items.splice(i, 1);
               saveKickCfg();
               rerender();
@@ -4668,7 +4606,6 @@
           var addBtn = mk("button", "sb-btn", "+ 종목 추가");
           addBtn.type = "button";
           addBtn.addEventListener("click", function () {
-            Core.audio.click();
             kickSt.items.push({ name: "앞차기", target: 50 });
             saveKickCfg();
             rerender();
@@ -4715,7 +4652,6 @@
             del.type = "button";
             del.disabled = comboSt.items.length <= 1;
             del.addEventListener("click", function () {
-              Core.audio.click();
               comboSt.items.splice(i, 1);
               saveCombo();
               rerender();
@@ -4731,7 +4667,6 @@
           function addItem() {
             var txt = addIn.value.trim();
             if (!txt) return;
-            Core.audio.click();
             comboSt.items.push(txt);
             saveCombo();
             rerender();
@@ -5217,7 +5152,6 @@
               } else {
                 chosen = card;
                 startBtn.disabled = false;
-                Core.audio.click();
                 paintCards(null);
               }
             });
@@ -5287,7 +5221,6 @@
           minus.addEventListener("click", function () {
             if (get() <= 0) return;
             set(get() - 1);
-            Core.audio.click();
             val.textContent = label + " 아웃 " + get();
           });
           plus.addEventListener("click", function () {
@@ -5338,8 +5271,7 @@
             paintClock();
             toggleBtn.textContent = "계속";
             toggleBtn.className = "sb-btn sb-btn-primary";
-            Core.audio.click();
-          } else if (prep.gate(toggleBtn, function () { clockEl.textContent = "준비"; }, function () { toggleBtn.click(); })) {
+            } else if (prep.gate(toggleBtn, function () { clockEl.textContent = "준비"; }, function () { toggleBtn.click(); })) {
             if (!prep.isPreparing()) { toggleBtn.textContent = "경기 시작"; paintClock(); }
             return;
           } else {
@@ -5375,7 +5307,6 @@
         });
         repickBtn.addEventListener("click", function () { Core.audio.cardFlip(); showPickStage(); });
         rstBtn.addEventListener("click", function () {
-          Core.audio.click();
           prep.reset();
           running = false;
           window.clearInterval(timer);
@@ -5509,8 +5440,7 @@
         } else {
           passedWords.push(card.word);
           streak = 0;
-          Core.audio.click();
-        }
+          }
         idx++;
         paintCard();
       }
@@ -5634,13 +5564,11 @@
           window.clearInterval(timer);
           pauseBtn.textContent = "계속";
           showWord("일시정지", "#ffffff");
-          Core.audio.click();
-        } else if (phase === "paused") {
+          } else if (phase === "paused") {
           phase = "playing";
           pauseBtn.textContent = "일시정지";
           var card = currentCard();
           if (card) showWord(card.word, "#facc15");
-          Core.audio.click();
           timer = window.setInterval(tick, 1000);
         }
       });
@@ -5687,7 +5615,6 @@
       apply.type = "button";
       apply.addEventListener("click", function () {
         var total = clampSec((Number(minInp.value) || 0) * 60 + (Number(secInp.value) || 0), min, max, currentSec);
-        Core.audio.click();
         onApply(total);
       });
       row.append(minInp, mk("span", "sbw-fri-unit", "분"), secInp, mk("span", "sbw-fri-unit", "초"), apply);
@@ -5706,7 +5633,7 @@
         var b = mk("button", "sb-btn sbe-chip-btn" + (dodgeSt.seconds === s ? " is-active" : ""), (s / 60) + "분");
         b.type = "button";
         b.addEventListener("click", function () {
-          Core.audio.click(); dodgeSt.seconds = s; saveDodgeSt(); rerender();
+          dodgeSt.seconds = s; saveDodgeSt(); rerender();
         });
         r.appendChild(b);
       });
@@ -5714,7 +5641,6 @@
         dodgeSt.countVoice ? "🔊 숫자 음성 켜짐" : "🔇 숫자 음성 꺼짐");
       voiceBtn.type = "button";
       voiceBtn.addEventListener("click", function () {
-        Core.audio.click();
         dodgeSt.countVoice = !dodgeSt.countVoice;
         saveDodgeSt();
         try {
@@ -5732,7 +5658,7 @@
         powerEditorOpen ? "능력 편집기 닫기" : "✏️ 능력 편집기 (추가·수정·삭제)");
       editBtn.type = "button";
       editBtn.addEventListener("click", function () {
-        Core.audio.click(); powerEditorOpen = !powerEditorOpen; rerender();
+        powerEditorOpen = !powerEditorOpen; rerender();
       });
       c.appendChild(editBtn);
       host.appendChild(c);
@@ -5793,7 +5719,7 @@
         var b = mk("button", "sb-btn sbe-mode-btn" + (charSt.mode === p[0] ? " is-active" : ""), p[1]);
         b.type = "button";
         b.addEventListener("click", function () {
-          Core.audio.click(); charSt.mode = p[0]; saveCharSt(); rerender();
+          charSt.mode = p[0]; saveCharSt(); rerender();
         });
         rm.appendChild(b);
       });
@@ -5814,7 +5740,6 @@
         rb.type = "button";
         rb.setAttribute("aria-pressed", String(isOn));
         rb.addEventListener("click", function () {
-          Core.audio.click();
           charSt.selected = r.topics.slice();
           charSt.seconds = r.duration;
           saveCharSt();
@@ -5838,7 +5763,6 @@
           window.clearTimeout(pressTimer);
           pressTimer = window.setTimeout(function () {
             longPressed = true;
-            Core.audio.click();
             topicEditId = t.id;
             rerender();
           }, 420);
@@ -5855,7 +5779,6 @@
         b.addEventListener("contextmenu", function (e) { e.preventDefault(); });
         b.addEventListener("click", function () {
           if (longPressed) { longPressed = false; return; }
-          Core.audio.click();
           if (on) {
             if (charSt.selected.length <= 1) return;
             charSt.selected = charSt.selected.filter(function (id) { return id !== t.id; });
@@ -5873,7 +5796,7 @@
         var b = mk("button", "sb-btn sbe-chip-btn" + (charSt.seconds === sec ? " is-active" : ""), sec + "초");
         b.type = "button";
         b.addEventListener("click", function () {
-          Core.audio.click(); charSt.seconds = sec; saveCharSt(); rerender();
+          charSt.seconds = sec; saveCharSt(); rerender();
         });
         rs.appendChild(b);
       });
@@ -5884,7 +5807,7 @@
       var newBtn = mk("button", "sb-btn sbe-chip-btn" + (topicEditId === "new" ? " is-active" : ""), "＋ 새 주제");
       newBtn.type = "button";
       newBtn.addEventListener("click", function () {
-        Core.audio.click(); topicEditId = topicEditId === "new" ? null : "new"; rerender();
+        topicEditId = topicEditId === "new" ? null : "new"; rerender();
       });
       editRow.appendChild(newBtn);
       selectedTopics().forEach(function (t) {
@@ -5892,7 +5815,7 @@
           "✏️ " + t.name + " 수정");
         b.type = "button";
         b.addEventListener("click", function () {
-          Core.audio.click(); topicEditId = topicEditId === t.id ? null : t.id; rerender();
+          topicEditId = topicEditId === t.id ? null : t.id; rerender();
         });
         editRow.appendChild(b);
       });
@@ -5903,7 +5826,6 @@
       recentResetBtn.type = "button";
       recentResetBtn.disabled = recentCnt === 0;
       recentResetBtn.addEventListener("click", function () {
-        Core.audio.click();
         try { window.localStorage.setItem(CHAR_RECENT_KEY, JSON.stringify([])); } catch (_e) {}
         rerender();
       });
@@ -5912,7 +5834,6 @@
       resetBtn.type = "button";
       var resetArmed = false;
       resetBtn.addEventListener("click", function () {
-        Core.audio.click();
         if (!resetArmed) {
           /* 확인 없이 사용자 주제가 사라지지 않게 한 번 더 묻는다 */
           resetArmed = true;
@@ -5980,7 +5901,6 @@
           saveCharSt();
           delete preservedDrafts["topic:" + topicEditId];
           topicEditId = null;
-          Core.audio.click();
           rerender();
         });
         btnRow.appendChild(saveBtn);
@@ -5995,7 +5915,6 @@
             saveCharSt();
             delete preservedDrafts["topic:" + topicEditId];
             topicEditId = null;
-            Core.audio.click();
             rerender();
           });
           btnRow.appendChild(delBtn);
@@ -6003,7 +5922,6 @@
         var cancelBtn = mk("button", "sb-btn sbe-chip-btn", "취소");
         cancelBtn.type = "button";
         cancelBtn.addEventListener("click", function () {
-          Core.audio.click();
           delete preservedDrafts["topic:" + topicEditId];
           topicEditId = null; rerender();
         });
@@ -6033,7 +5951,6 @@
           var b = mk("button", "sbw-subtab" + (activeSub === p[0] ? " is-active" : ""), p[1]);
           b.type = "button";
           b.addEventListener("click", function () {
-            Core.audio.click();
             preserveDraft(host);
             activeSub = p[0];
             saveSbPos("fri", activeSub);

@@ -184,7 +184,6 @@
     closeBtn.type = "button";
     closeBtn.style.height = "38px";
     closeBtn.addEventListener("click", function () {
-      Core.audio.click();
       backdrop.remove();
     });
     head.appendChild(closeBtn);
@@ -243,7 +242,6 @@
             return;
           }
           try { sessionStorage.setItem("dojo-spec-session", res.data.token); } catch (_e) {}
-          Core.audio.click();
           backdrop.remove();
           if (typeof onUnlocked === "function") onUnlocked(res.data.token);
         })
@@ -263,7 +261,6 @@
     backdrop.appendChild(card);
     backdrop.addEventListener("click", function (ev) {
       if (ev.target === backdrop) {
-        Core.audio.click();
         backdrop.remove();
       }
     });
@@ -320,7 +317,6 @@
         applyBtn.type = "button";
         applyBtn.style.height = "40px";
         applyBtn.addEventListener("click", function () {
-          Core.audio.click();
           applyInputs();
           rerender();
         });
@@ -333,7 +329,6 @@
           var b = mk("button", "sb-btn sbe-chip-btn", pair[1]);
           b.type = "button";
           b.addEventListener("click", function () {
-            Core.audio.click();
             st.seconds = Math.max(5, Math.min(5999, st.seconds + pair[0]));
             writeStore(KEYS.timer, st);
             rerender();
@@ -349,7 +344,6 @@
           var b = mk("button", "sb-btn sbe-chip-btn" + (st.seconds === p[0] ? " is-active" : ""), p[1]);
           b.type = "button";
           b.addEventListener("click", function () {
-            Core.audio.click();
             st.seconds = p[0];
             writeStore(KEYS.timer, st);
             rerender();
@@ -365,7 +359,6 @@
         var workBtn = mk("button", "sb-btn sbe-mode-btn" + (st.mode === "work" ? " is-active" : ""), "🔥 운동 타이머");
         workBtn.type = "button";
         workBtn.addEventListener("click", function () {
-          Core.audio.click();
           st.mode = "work";
           writeStore(KEYS.timer, st);
           rerender();
@@ -374,7 +367,6 @@
         var restBtn = mk("button", "sb-btn sbe-mode-btn" + (st.mode === "rest" ? " is-active" : ""), "💧 휴식 타이머");
         restBtn.type = "button";
         restBtn.addEventListener("click", function () {
-          Core.audio.click();
           st.mode = "rest";
           writeStore(KEYS.timer, st);
           rerender();
@@ -383,7 +375,6 @@
         var cntBtn = mk("button", "sb-btn sbe-mode-btn" + (st.countSound ? " is-active" : ""), st.countSound ? "🔔 3초 카운트음 켜짐" : "🔕 3초 카운트음 꺼짐");
         cntBtn.type = "button";
         cntBtn.addEventListener("click", function () {
-          Core.audio.click();
           st.countSound = !st.countSound;
           writeStore(KEYS.timer, st);
           rerender();
@@ -392,7 +383,6 @@
         var readyBtn = mk("button", "sb-btn sbe-mode-btn" + (st.readyVoice ? " is-active" : ""), st.readyVoice ? "🗣️ 준비·시작 음성 켜짐" : "🔇 준비·시작 음성 꺼짐");
         readyBtn.type = "button";
         readyBtn.addEventListener("click", function () {
-          Core.audio.click();
           st.readyVoice = !st.readyVoice;
           writeStore(KEYS.timer, st);
           rerender();
@@ -428,7 +418,6 @@
         resetBtn.type = "button";
 
         function adjustSeconds(delta) {
-          Core.audio.click();
           var next = Math.max(1000, Math.min(5999000, remMs + delta * 1000));
           remMs = next;
           if (running) endAt = performance.now() + remMs;
@@ -443,7 +432,7 @@
           if (ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) return;
           if (isEditableTarget(ev.target)) return;
           if (ev.code === "Space") { ev.preventDefault(); toggleRun(); }
-          else if (ev.key && ev.key.toLowerCase() === "r") { ev.preventDefault(); Core.audio.click(); resetAll(); }
+          else if (ev.key && ev.key.toLowerCase() === "r") { ev.preventDefault(); resetAll(); }
         }
 
         var big = Core.openBigScreen({
@@ -533,7 +522,6 @@
             if (cancelPrep) { cancelPrep(); cancelPrep = null; }
             toggleBtn.textContent = remMs < totalMs ? "계속" : "시작";
             toggleBtn.className = "sb-btn sb-btn-primary";
-            Core.audio.click();
             paintClock();
             return;
           }
@@ -543,7 +531,6 @@
             raf = null;
             toggleBtn.textContent = "계속";
             toggleBtn.className = "sb-btn sb-btn-primary";
-            Core.audio.click();
             return;
           }
           /* ±30초 조절과 무관하게, 처음 시작할 때만 준비 단계를 거친다 */
@@ -562,14 +549,12 @@
               onStart: beginCountdown
             });
           } else {
-            Core.audio.click();
             beginCountdown();
           }
         }
 
         toggleBtn.addEventListener("click", toggleRun);
         resetBtn.addEventListener("click", function () {
-          Core.audio.click();
           resetAll();
         });
 
@@ -608,7 +593,6 @@
         var bSec = mk("button", "sb-btn sbe-mode-btn" + (!st.showDecimals ? " is-active" : ""), "분:초 (00:00)");
         bSec.type = "button";
         bSec.addEventListener("click", function () {
-          Core.audio.click();
           st.showDecimals = false;
           writeStore(KEYS.sw, st);
           rerender();
@@ -617,7 +601,6 @@
         var bDec = mk("button", "sb-btn sbe-mode-btn" + (st.showDecimals ? " is-active" : ""), "소수점 (00:00.00)");
         bDec.type = "button";
         bDec.addEventListener("click", function () {
-          Core.audio.click();
           st.showDecimals = true;
           writeStore(KEYS.sw, st);
           rerender();
@@ -626,7 +609,6 @@
         var bTen = mk("button", "sb-btn sbe-mode-btn" + (st.tenSecVoice ? " is-active" : ""), st.tenSecVoice ? "🗣️ 10초마다 음성 켜짐" : "🔇 10초마다 음성 꺼짐");
         bTen.type = "button";
         bTen.addEventListener("click", function () {
-          Core.audio.click();
           st.tenSecVoice = !st.tenSecVoice;
           writeStore(KEYS.sw, st);
           rerender();
@@ -635,7 +617,6 @@
         var bReady = mk("button", "sb-btn sbe-mode-btn" + (st.readyVoice ? " is-active" : ""), st.readyVoice ? "🗣️ 준비·시작 음성 켜짐" : "🔇 준비·시작 음성 꺼짐");
         bReady.type = "button";
         bReady.addEventListener("click", function () {
-          Core.audio.click();
           st.readyVoice = !st.readyVoice;
           writeStore(KEYS.sw, st);
           rerender();
@@ -655,7 +636,6 @@
           clearBtn.style.fontSize = "14px";
           var clearArmed = false;
           clearBtn.addEventListener("click", function () {
-            Core.audio.click();
             if (!clearArmed) {
               clearArmed = true;
               clearBtn.textContent = "한 번 더 누르면 삭제";
@@ -814,7 +794,6 @@
             if (cancelPrep) { cancelPrep(); cancelPrep = null; }
             toggleBtn.textContent = elapsedMs > 0 ? "계속" : "시작";
             toggleBtn.className = "sb-btn sb-btn-primary";
-            Core.audio.click();
             paintClock();
             return;
           }
@@ -825,7 +804,6 @@
             toggleBtn.textContent = "계속";
             toggleBtn.className = "sb-btn sb-btn-primary";
             lapBtn.disabled = true;
-            Core.audio.click();
             return;
           }
           var isFresh = elapsedMs === 0;
@@ -848,7 +826,6 @@
               onStart: beginMeasure
             });
           } else {
-            Core.audio.click();
             beginMeasure();
           }
         }
@@ -920,7 +897,6 @@
           }
           resetArmed = false;
           resetBtn.textContent = "리셋";
-          Core.audio.click();
           running = false;
           preparing = false;
           if (cancelPrep) { cancelPrep(); cancelPrep = null; }
@@ -941,7 +917,6 @@
         toggleBtn.addEventListener("click", toggleRun);
         lapBtn.addEventListener("click", recordLap);
         decBtn.addEventListener("click", function () {
-          Core.audio.click();
           st.showDecimals = !st.showDecimals;
           writeStore(KEYS.sw, st);
           decBtn.textContent = st.showDecimals ? "소수점 ON" : "소수점 OFF";
@@ -1044,7 +1019,6 @@
         var b1 = mk("button", "sb-btn sbe-mode-btn" + (st.count === 1 ? " is-active" : ""), "🎲 주사위 1개 (1~6)");
         b1.type = "button";
         b1.addEventListener("click", function () {
-          Core.audio.click();
           st.count = 1;
           writeStore(KEYS.dice, st);
           rerender();
@@ -1052,7 +1026,6 @@
         var b2 = mk("button", "sb-btn sbe-mode-btn" + (st.count === 2 ? " is-active" : ""), "🎲🎲 주사위 2개 (2~12)");
         b2.type = "button";
         b2.addEventListener("click", function () {
-          Core.audio.click();
           st.count = 2;
           writeStore(KEYS.dice, st);
           rerender();
@@ -1068,7 +1041,6 @@
         rstBtn.style.height = "36px";
         rstBtn.style.fontSize = "14px";
         rstBtn.addEventListener("click", function () {
-          Core.audio.click();
           st.missions = Object.assign({}, DEFAULT_MISSIONS);
           writeStore(KEYS.dice, st);
           rerender();
@@ -1399,7 +1371,6 @@
         var bSingle = mk("button", "sb-btn sbe-mode-btn" + (st.mode === "single" ? " is-active" : ""), "🎯 한 명 뽑기");
         bSingle.type = "button";
         bSingle.addEventListener("click", function () {
-          Core.audio.click();
           st.mode = "single";
           persistDraw();
           rerender();
@@ -1408,7 +1379,6 @@
         var bTeam = mk("button", "sb-btn sbe-mode-btn" + (st.mode === "team" ? " is-active" : ""), "👥 팀 나누기");
         bTeam.type = "button";
         bTeam.addEventListener("click", function () {
-          Core.audio.click();
           st.mode = "team";
           persistDraw();
           rerender();
@@ -1420,7 +1390,6 @@
           var bEx = mk("button", "sb-btn sbe-mode-btn" + (st.excludePicked ? " is-active" : ""), st.excludePicked ? "뽑힌 사람 제외 켜짐" : "뽑힌 사람 제외 꺼짐");
           bEx.type = "button";
           bEx.addEventListener("click", function () {
-            Core.audio.click();
             st.excludePicked = !st.excludePicked;
             persistDraw();
             rerender();
@@ -1432,7 +1401,6 @@
             var bPickedReset = mk("button", "sb-btn sb-btn-ghost sbe-mode-btn", "뽑힌 " + pickedCnt + "명 기록 초기화");
             bPickedReset.type = "button";
             bPickedReset.addEventListener("click", function () {
-              Core.audio.click();
               st.pickedNames = [];
               persistDraw();
               Core.toast("뽑힌 사람 기록을 초기화했어요.");
@@ -1446,7 +1414,6 @@
             bt.type = "button";
             bt.style.minWidth = "72px";
             bt.addEventListener("click", function () {
-              Core.audio.click();
               st.teamCount = cnt;
               persistDraw();
               rerender();
@@ -1466,7 +1433,6 @@
         var sampleBtn = mk("button", "sb-btn sb-btn-ghost sbe-att-btn", "샘플 12명");
         sampleBtn.type = "button";
         sampleBtn.addEventListener("click", function () {
-          Core.audio.click();
           if (!st.rosterIsSample) realRosterText = String(st.rosterText || "");
           st.sourceFilter = "";
           st.rosterText = SAMPLE_12.join(", ");
@@ -1478,7 +1444,6 @@
         var clearBtn = mk("button", "sb-btn sb-btn-ghost sbe-att-btn", "명단 비우기");
         clearBtn.type = "button";
         clearBtn.addEventListener("click", function () {
-          Core.audio.click();
           st.sourceFilter = "";
           st.rosterText = "";
           st.rosterIsSample = false;
@@ -1504,7 +1469,6 @@
           var b = mk("button", "sb-btn sbe-att-btn" + (st.sourceFilter === pair[0] ? " is-active" : ""), pair[1]);
           b.type = "button";
           b.addEventListener("click", function () {
-            Core.audio.click();
             loadAttendanceByFilter(pair[0], rerender);
           });
           attRow.appendChild(b);
@@ -1740,7 +1704,6 @@
         var bMinus = mk("button", "sb-btn sbe-chip-btn", "- 10초");
         bMinus.type = "button";
         bMinus.addEventListener("click", function () {
-          Core.audio.click();
           st.duration = Math.max(10, st.duration - 10);
           writeStore(KEYS.reaction, st);
           rerender();
@@ -1749,7 +1712,6 @@
         var bPlus = mk("button", "sb-btn sbe-chip-btn", "+ 10초");
         bPlus.type = "button";
         bPlus.addEventListener("click", function () {
-          Core.audio.click();
           st.duration = Math.min(600, st.duration + 10);
           writeStore(KEYS.reaction, st);
           rerender();
@@ -1777,7 +1739,6 @@
         var readyBtn = mk("button", "sb-btn sbe-mode-btn" + (st.readyVoice ? " is-active" : ""), st.readyVoice ? "🗣️ 준비·시작 음성 켜짐" : "🔇 준비·시작 음성 꺼짐");
         readyBtn.type = "button";
         readyBtn.addEventListener("click", function () {
-          Core.audio.click();
           st.readyVoice = !st.readyVoice;
           writeStore(KEYS.reaction, st);
           rerender();
@@ -1792,7 +1753,6 @@
           var b = mk("button", "sb-btn sbe-chip-btn" + (st.speedMode === sm.id ? " is-active" : ""), sm.label);
           b.type = "button";
           b.addEventListener("click", function () {
-            Core.audio.click();
             st.speedMode = sm.id;
             writeStore(KEYS.reaction, st);
             rerender();
@@ -1825,7 +1785,7 @@
             okB.style.height = "32px";
             okB.style.padding = "0 10px";
             okB.style.fontSize = "13px";
-            okB.addEventListener("click", function () { Core.audio.click(); saveEdit(); });
+            okB.addEventListener("click", function () { saveEdit(); });
             edIn.addEventListener("keydown", function (ev) {
               if (ev.key === "Enter") saveEdit();
               else if (ev.key === "Escape") { editingIdx = -1; rerender(); }
@@ -1837,7 +1797,6 @@
             nmBtn.type = "button";
             nmBtn.title = "클릭해 동작 이름 수정";
             nmBtn.addEventListener("click", function () {
-              Core.audio.click();
               editingIdx = idx;
               rerender();
             });
@@ -1845,7 +1804,6 @@
             del.type = "button";
             del.addEventListener("click", function () {
               if (st.moves.length <= 2) return;
-              Core.audio.click();
               st.moves.splice(idx, 1);
               writeStore(KEYS.reaction, st);
               rerender();
@@ -1868,7 +1826,6 @@
             Core.toast("이미 목록에 있는 동작이에요.");
             return;
           }
-          Core.audio.click();
           st.moves.push(v);
           editingIdx = -1;
           writeStore(KEYS.reaction, st);
@@ -1882,7 +1839,6 @@
         var rstBtn = mk("button", "sb-btn sb-btn-ghost", "기본값 복원");
         rstBtn.type = "button";
         rstBtn.addEventListener("click", function () {
-          Core.audio.click();
           editingIdx = -1;
           st.moves = DEFAULT_MOVES.slice();
           writeStore(KEYS.reaction, st);
@@ -2097,7 +2053,6 @@
             toggleBtn.textContent = elapsedMs > 0 ? "계속하기" : "시작";
             toggleBtn.className = "sb-btn sb-btn-primary";
             stopBtn.disabled = elapsedMs <= 0;
-            Core.audio.click();
             updateHud();
             paintText(curMove || "준비", !!curMove);
             return;
@@ -2109,7 +2064,6 @@
             raf = null;
             toggleBtn.textContent = "계속하기";
             toggleBtn.className = "sb-btn sb-btn-primary";
-            Core.audio.click();
             updateHud();
             return;
           }
@@ -2118,7 +2072,6 @@
         });
 
         resetBtn.addEventListener("click", function () {
-          Core.audio.click();
           resetGame();
         });
 
@@ -2127,7 +2080,6 @@
           if (moveCount > 0 && state !== "idle") {
             finishWithResult("수고했어요!", false);
           } else {
-            Core.audio.click();
             resetGame();
           }
         });
@@ -2168,7 +2120,6 @@
           var b = mk("button", "sb-btn sbe-mode-btn" + (active ? " is-active" : ""), p[2]);
           b.type = "button";
           b.addEventListener("click", function () {
-            Core.audio.click();
             st.minSec = p[0];
             st.maxSec = p[1];
             writeStore(KEYS.bomb, st);
@@ -2182,7 +2133,6 @@
           var b = mk("button", "sb-btn sbe-chip-btn", label);
           b.type = "button";
           b.addEventListener("click", function () {
-            Core.audio.click();
             fn();
             normalizeRange();
             writeStore(KEYS.bomb, st);
@@ -2237,7 +2187,6 @@
         var tickBtn = mk("button", "sb-btn sbe-mode-btn" + (st.tickSound ? " is-active" : ""), st.tickSound ? "🔔 째깍 소리 켜짐" : "🔕 째깍 소리 꺼짐");
         tickBtn.type = "button";
         tickBtn.addEventListener("click", function () {
-          Core.audio.click();
           st.tickSound = !st.tickSound;
           writeStore(KEYS.bomb, st);
           rerender();
@@ -2248,7 +2197,6 @@
         var readyBtn = mk("button", "sb-btn sbe-mode-btn" + (st.readyVoice ? " is-active" : ""), st.readyVoice ? "🗣️ 준비·시작 음성 켜짐" : "🔇 준비·시작 음성 꺼짐");
         readyBtn.type = "button";
         readyBtn.addEventListener("click", function () {
-          Core.audio.click();
           st.readyVoice = !st.readyVoice;
           writeStore(KEYS.bomb, st);
           rerender();
@@ -2399,7 +2347,6 @@
 
         toggleBtn.addEventListener("click", function () {
           if (running || preparing) {
-            Core.audio.click();
             resetBomb();
             return;
           }
@@ -2407,7 +2354,6 @@
         });
 
         resetBtn.addEventListener("click", function () {
-          Core.audio.click();
           resetBomb();
         });
 
@@ -2913,7 +2859,7 @@
       var closeBtn = mk("button", "sb-btn sb-btn-ghost", "닫기 ✕");
       closeBtn.type = "button";
       closeBtn.style.height = "38px";
-      closeBtn.addEventListener("click", function () { Core.audio.click(); backdrop.remove(); });
+      closeBtn.addEventListener("click", function () { backdrop.remove(); });
       head.appendChild(closeBtn);
 
       var body = mk("div", "sb-modal-body");
@@ -2958,12 +2904,11 @@
           ? "1) [QR 사진 저장]으로 이미지를 저장해 기사님께 카톡으로 보내거나, 공기계 카메라로 바로 촬영해 주소를 복사하세요. 2) 공기계 Traccar Client 앱의 서버 URL 칸에 복사한 주소를 그대로 붙여넣으세요. 3) 빈도 1~3초 · 위치 항상 허용 · 배터리 제한 없음으로 두면 화면을 꺼도 계속 추적돼요."
           : "1) [QR 사진 저장]으로 이미지를 저장해 기사님께 카톡으로 보내고, 기사님 폰 화면에 띄운 QR을 공기계 카메라로 찍어도 바로 접속돼요. 2) 공기계로 QR을 스캔하면 1초 실시간 GPS가 자동 연결됩니다. 3) 웹 화면은 화면이 꺼지면 GPS가 멈추므로 충전선 연결 후 절전 화면 켜기를 유지해 주세요.";
       }
-      tracBtn.addEventListener("click", function () { Core.audio.click(); qrMode = "traccar"; renderQrView(); });
-      webBtn.addEventListener("click", function () { Core.audio.click(); qrMode = "web"; renderQrView(); });
+      tracBtn.addEventListener("click", function () { qrMode = "traccar"; renderQrView(); });
+      webBtn.addEventListener("click", function () { qrMode = "web"; renderQrView(); });
 
       // QR 사진 저장: 제목·안내가 들어간 카드 이미지로 내려받는다 (카톡 전송용).
       dlBtn.addEventListener("click", function () {
-        Core.audio.click();
         var modeTitle = qrMode === "traccar" ? "Traccar Client 앱 연동 QR" : "공기계 웹 바로 접속 QR";
         var footerNote = qrMode === "traccar"
           ? "공기계 카메라로 촬영 → 주소 복사 → Traccar 앱 서버 URL 붙여넣기"
@@ -3013,7 +2958,6 @@
       });
 
       copyBtn.addEventListener("click", function () {
-        Core.audio.click();
         var target = currentUrl();
         function done() {
           Core.toast(qrMode === "traccar"
@@ -3031,7 +2975,6 @@
 
       regenBtn.addEventListener("click", function () {
         if (!window.confirm("'" + vehicle.name + "'의 기존 공기계 연결을 끊고 새 QR을 발급할까요?")) return;
-        Core.audio.click();
         regenBtn.disabled = true;
         apiFetch("/api/vehicles/" + encodeURIComponent(vehicle.id), {
           method: "PUT",
@@ -3056,7 +2999,7 @@
       card.append(head, body);
       backdrop.appendChild(card);
       backdrop.addEventListener("click", function (ev) {
-        if (ev.target === backdrop) { Core.audio.click(); backdrop.remove(); }
+        if (ev.target === backdrop) { backdrop.remove(); }
       });
       stageEl.appendChild(backdrop);
       renderQrView();
@@ -3079,7 +3022,7 @@
       var closeBtn = mk("button", "sb-btn sb-btn-ghost", "닫기 ✕");
       closeBtn.type = "button";
       closeBtn.style.height = "38px";
-      closeBtn.addEventListener("click", function () { Core.audio.click(); backdrop.remove(); });
+      closeBtn.addEventListener("click", function () { backdrop.remove(); });
       head.appendChild(closeBtn);
 
       var body = mk("div", "sb-modal-body");
@@ -3103,7 +3046,6 @@
         sw.type = "button";
         sw.style.background = c;
         sw.addEventListener("click", function () {
-          Core.audio.click();
           chosenColor = c;
           swatches.forEach(function (x) { x.classList.toggle("is-active", x === sw); });
         });
@@ -3117,7 +3059,6 @@
       saveBtn.addEventListener("click", function () {
         var nm = nameIn.value.trim();
         if (!nm) { Core.toast("차량 이름을 입력해 주세요."); return; }
-        Core.audio.click();
         saveBtn.disabled = true;
         var req = isEdit
           ? apiFetch("/api/vehicles/" + encodeURIComponent(existing.id), {
@@ -3144,7 +3085,7 @@
       card.append(head, body);
       backdrop.appendChild(card);
       backdrop.addEventListener("click", function (ev) {
-        if (ev.target === backdrop) { Core.audio.click(); backdrop.remove(); }
+        if (ev.target === backdrop) { backdrop.remove(); }
       });
       stageEl.appendChild(backdrop);
       window.setTimeout(function () { nameIn.focus(); }, 0);
@@ -3164,7 +3105,7 @@
       var closeBtn = mk("button", "sb-btn sb-btn-ghost", "닫기 ✕");
       closeBtn.type = "button";
       closeBtn.style.height = "38px";
-      closeBtn.addEventListener("click", function () { Core.audio.click(); backdrop.remove(); });
+      closeBtn.addEventListener("click", function () { backdrop.remove(); });
       head.appendChild(closeBtn);
 
       var body = mk("div", "sb-modal-body");
@@ -3190,7 +3131,6 @@
       var gpsBtn = mk("button", "sb-btn sb-btn-success", "📍 현재 기기 GPS로 채우기");
       gpsBtn.type = "button";
       gpsBtn.addEventListener("click", function () {
-        Core.audio.click();
         if (!navigator.geolocation) { Core.toast("이 기기는 GPS 위치 조회를 지원하지 않아요."); return; }
         Core.toast("현재 위치를 불러오는 중이에요…");
         navigator.geolocation.getCurrentPosition(
@@ -3207,7 +3147,6 @@
       var pickBtn = mk("button", "sb-btn", "🗺️ 지도에서 직접 찍기");
       pickBtn.type = "button";
       pickBtn.addEventListener("click", function () {
-        Core.audio.click();
         backdrop.remove();
         if (typeof onPickOnMap === "function") onPickOnMap();
       });
@@ -3217,7 +3156,6 @@
       var saveBtn = mk("button", "sb-btn sb-btn-primary", "도장 위치 저장");
       saveBtn.type = "button";
       saveBtn.addEventListener("click", function () {
-        Core.audio.click();
         apiFetch("/api/vehicles/home", {
           method: "POST",
           body: JSON.stringify({
@@ -3240,7 +3178,7 @@
       card.append(head, body);
       backdrop.appendChild(card);
       backdrop.addEventListener("click", function (ev) {
-        if (ev.target === backdrop) { Core.audio.click(); backdrop.remove(); }
+        if (ev.target === backdrop) { backdrop.remove(); }
       });
       stageEl.appendChild(backdrop);
     }
@@ -3300,7 +3238,6 @@
         openAllBtn.type = "button";
         openAllBtn.style.height = "40px";
         openAllBtn.addEventListener("click", function () {
-          Core.audio.click();
           selectedLaunchId = vehicles[0] ? vehicles[0].id : null;
           selectedLaunchMode = "all";
           selectedPickHome = false;
@@ -3311,7 +3248,6 @@
         homeBtn.type = "button";
         homeBtn.style.height = "40px";
         homeBtn.addEventListener("click", function () {
-          Core.audio.click();
           openHomeModal(
             function () { if (alive) paintCards(); },
             function () {
@@ -3327,7 +3263,6 @@
         addBtn.type = "button";
         addBtn.style.height = "40px";
         addBtn.addEventListener("click", function () {
-          Core.audio.click();
           openVehicleEditModal(null, function () { if (alive) paintCards(); });
         });
 
@@ -3392,7 +3327,6 @@
             var mapBtn = mk("button", "sb-btn sb-btn-primary", "🗺️ 지도 추적");
             mapBtn.type = "button";
             mapBtn.addEventListener("click", function () {
-              Core.audio.click();
               selectedLaunchId = v.id;
               selectedLaunchMode = "single";
               selectedPickHome = false;
@@ -3402,14 +3336,12 @@
             var qrBtn = mk("button", "sb-btn sb-btn-success", "📱 공기계 QR");
             qrBtn.type = "button";
             qrBtn.addEventListener("click", function () {
-              Core.audio.click();
               openVehicleQrModal(v, paintCards);
             });
 
             var editBtn = mk("button", "sb-btn", "✏ 수정");
             editBtn.type = "button";
             editBtn.addEventListener("click", function () {
-              Core.audio.click();
               openVehicleEditModal(v, paintCards);
             });
 
@@ -3417,7 +3349,6 @@
             delBtn.type = "button";
             delBtn.addEventListener("click", function () {
               if (!window.confirm("'" + v.name + "' 차량을 삭제할까요?\n연결된 공기계 QR 링크도 함께 해제돼요.")) return;
-              Core.audio.click();
               apiFetch("/api/vehicles/" + encodeURIComponent(v.id), { method: "DELETE" })
                 .then(function () {
                   vehicles = vehicles.filter(function (x) { return x.id !== v.id; });
@@ -3605,7 +3536,6 @@
           var allPill = mk("button", "sbe-map-pill" + (mapMode === "all" ? " is-active" : ""), "전체 (" + vehicles.length + ")");
           allPill.type = "button";
           allPill.addEventListener("click", function () {
-            Core.audio.click();
             mapMode = "all";
             autoFollow = false;
             fitAll();
@@ -3626,7 +3556,6 @@
             var txt = v.name + " · " + (stInfo.key === "live" ? (v.live.speedKmh + "km/h") : stInfo.label);
             p.append(d, document.createTextNode(txt));
             p.addEventListener("click", function () {
-              Core.audio.click();
               mapMode = "single";
               activeVehicleId = v.id;
               autoFollow = true;
@@ -3723,17 +3652,14 @@
         });
 
         zIn.addEventListener("click", function () {
-          Core.audio.click();
           var c = mapInst.getCenter();
           mapInst.setView(c.lat, c.lng, mapInst.getZoom() + 1);
         });
         zOut.addEventListener("click", function () {
-          Core.audio.click();
           var c = mapInst.getCenter();
           mapInst.setView(c.lat, c.lng, mapInst.getZoom() - 1);
         });
         followBtn.addEventListener("click", function () {
-          Core.audio.click();
           autoFollow = !autoFollow;
           if (autoFollow) {
             if (mapMode === "all") fitAll();
@@ -3745,27 +3671,23 @@
           updateControls();
         });
         homeBtn.addEventListener("click", function () {
-          Core.audio.click();
           autoFollow = false;
           mapInst.setView(home.lat, home.lng, 16);
           updateControls();
         });
         layerBtn.addEventListener("click", function () {
-          Core.audio.click();
           var keys = Object.keys(TILE_LAYERS);
           layerKey = keys[(keys.indexOf(layerKey) + 1) % keys.length];
           mapInst.setLayer(layerKey);
           updateControls();
         });
         pickBtn.addEventListener("click", function () {
-          Core.audio.click();
           pickingHome = !pickingHome;
           updateOverlay();
         });
         clearBtn.addEventListener("click", function () {
           var v = getVehicle(activeVehicleId) || vehicles[0];
           if (!v) return;
-          Core.audio.click();
           apiFetch("/api/vehicles/" + encodeURIComponent(v.id) + "/clear-trail", { method: "POST", body: "{}" })
             .then(function () {
               v.trail = [];
@@ -3777,7 +3699,6 @@
         demoBtn.addEventListener("click", function () {
           var tid = activeVehicleId || (vehicles[0] && vehicles[0].id);
           if (!tid) { Core.toast("먼저 차량을 1대 이상 등록해 주세요."); return; }
-          Core.audio.click();
           if (demoVehicleId === tid) {
             stopDemo();
             Core.toast("가상 주행 테스트를 중지했어요.");
@@ -3792,7 +3713,6 @@
         qrBtn.addEventListener("click", function () {
           var v = getVehicle(activeVehicleId) || vehicles[0];
           if (!v) { Core.toast("먼저 차량을 등록해 주세요."); return; }
-          Core.audio.click();
           openVehicleQrModal(v, updateOverlay);
         });
 
@@ -3873,7 +3793,6 @@
           var b = mk("button", "sb-btn sbe-mode-btn" + (st.security === opt[0] ? " is-active" : ""), opt[1]);
           b.type = "button";
           b.addEventListener("click", function () {
-            Core.audio.click();
             st.security = opt[0];
             writeStore(KEYS.wifi, st);
             rerender();
@@ -3911,7 +3830,6 @@
         syncPw();
 
         togglePwBtn.addEventListener("click", function () {
-          Core.audio.click();
           showPwNow = !showPwNow;
           syncPw();
         });
