@@ -156,7 +156,7 @@
       masterGain.connect(compressor);
       compressor.connect(audioCtx.destination);
     }
-    if (audioCtx.state === "suspended") {
+    if (audioCtx.state === "suspended" || audioCtx.state === "interrupted") {
       audioCtx.resume().catch(function () {});
     }
     var vol = prefs.soundEnabled ? clampNum(prefs.effectVolume, 0, 500, 100) / 100 : 0;
@@ -186,7 +186,19 @@
   }
 
   var SB_Audio = {
-    unlock: function () { ensureAudio(); },
+    unlock: function () {
+      var c = ensureAudio();
+      try {
+        if (c) {
+          var buf = c.createBuffer(1, 1, c.sampleRate);
+          var src = c.createBufferSource();
+          src.buffer = buf;
+          src.connect(c.destination);
+          src.start(0);
+        }
+        if (window.speechSynthesis && window.speechSynthesis.paused) window.speechSynthesis.resume();
+      } catch (_e) {}
+    },
     tone: tone,
     click: function () { tone(740, 0.055, "triangle", 0, 0.22); },
     tick: function () { tone(880, 0.07, "sine", 0, 0.28); },
@@ -270,6 +282,7 @@
       }
       try {
         window.speechSynthesis.cancel();
+        if (window.speechSynthesis.paused) window.speechSynthesis.resume();
         var u = new SpeechSynthesisUtterance(String(text));
         u.lang = "ko-KR";
         u.rate = clampNum(prefs.speechRate, 0.6, 1.4, 1);
@@ -302,12 +315,15 @@
 
   /* ── WakeLock (제7 원칙) ───────────────────────────────────────────────── */
   var wakeSentinel = null;
+  var wakeRequesting = false;
   function acquireWakeLock() {
-    if (!prefs.wakeLockEnabled || !navigator.wakeLock) return;
+    if (!prefs.wakeLockEnabled || !navigator.wakeLock || wakeSentinel || wakeRequesting) return;
+    wakeRequesting = true;
     navigator.wakeLock.request("screen").then(function (s) {
+      wakeRequesting = false;
       wakeSentinel = s;
       s.addEventListener("release", function () { wakeSentinel = null; });
-    }).catch(function () {});
+    }).catch(function () { wakeRequesting = false; });
   }
 
   function releaseWakeLock() {
@@ -435,7 +451,9 @@
     var ratio = portrait
       ? Math.min(vw / STAGE_H, vh / STAGE_W)
       : Math.min(vw / STAGE_W, vh / STAGE_H);
+    var fitRatio = ratio;
     ratio *= clampNum(prefs.textScale, 85, 125, 100) / 100;
+    if (ratio > fitRatio) ratio = fitRatio;
     if (prefs.tvMargin) ratio *= 0.93;
     stageEl.style.transform = (portrait ? "rotate(90deg) " : "") + "scale(" + ratio.toFixed(5) + ")";
     document.documentElement.classList.toggle("sb-portrait-rotated", portrait);
@@ -622,6 +640,10 @@
     var s = document.createElement("script");
     s.src = src + "?v=" + VERSION;
     s.defer = true;
+    s.onerror = function () {
+      loadedAssets[src] = false;
+      toast("화면을 불러오지 못했어요. 새로고침해 주세요.");
+    };
     document.head.appendChild(s);
   }
 
@@ -655,11 +677,15 @@
       try { inst.onCleanup(); } catch (_e) {}
     }
     SB_Audio.stopSpeech();
+    if (window.DojangBGM && window.DojangBGM.stop) window.DojangBGM.stop();
     if (inst.el && inst.el.parentNode) inst.el.remove();
   }
 
   function openBigScreen(opts) {
     closeBigScreen();
+    if (prefs.bgmEnabled && window.DojangBGM && window.DojangBGM.play) {
+      try { window.DojangBGM.play(); } catch (_e) {}
+    }
     var o = opts || {};
     var overlay = document.createElement("div");
     overlay.className = "sb-big-overlay";
@@ -1195,6 +1221,7 @@
     soundBtn.className = "sb-ctrl-btn";
     function syncSound() {
       soundBtn.classList.toggle("is-on", !!prefs.soundEnabled);
+      soundBtn.setAttribute("aria-pressed", prefs.soundEnabled ? "true" : "false");
       soundBtn.textContent = prefs.soundEnabled ? "🔊 소리 켜짐" : "🔇 소리 꺼짐";
     }
     syncSound();
@@ -1212,6 +1239,7 @@
     tvBtn.className = "sb-ctrl-btn";
     function syncTv() {
       tvBtn.classList.toggle("is-on", !!prefs.tvMargin);
+      tvBtn.setAttribute("aria-pressed", prefs.tvMargin ? "true" : "false");
       tvBtn.textContent = prefs.tvMargin ? "📺 TV 여백 켬" : "📺 TV 여백 끔";
       updateStageScale();
     }
@@ -1230,6 +1258,7 @@
     function syncFs() {
       var isFs = isFullscreen();
       fsBtn.classList.toggle("is-on", isFs);
+      fsBtn.setAttribute("aria-pressed", isFs ? "true" : "false");
       fsBtn.textContent = isFs ? "⛶ 전체화면" : "⛶ 전체화면으로";
       if (isFs) lockLandscape();
       syncFsPrompt();
@@ -1254,7 +1283,22 @@
       var u = new URL(window.location.href);
       u.searchParams.set("new", "1");
       u.searchParams.set("_r", String(Date.now()));
-      window.location.replace(u.href);
+      var go = function () { window.location.replace(u.href); };
+      var jobs = [];
+      try {
+        if (window.caches && caches.keys) {
+          jobs.push(caches.keys().then(function (keys) {
+            return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+          }));
+        }
+        if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+          jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+            return Promise.all(regs.map(function (r) { return r.unregister(); }));
+          }));
+        }
+      } catch (_e) {}
+      if (jobs.length) Promise.all(jobs).then(go).catch(go);
+      window.setTimeout(go, 1200);
     });
 
     // 5. 설정
@@ -1278,6 +1322,8 @@
 
     toastEl = document.createElement("div");
     toastEl.className = "sb-toast";
+    toastEl.setAttribute("role", "status");
+    toastEl.setAttribute("aria-live", "polite");
 
     stage.append(topbar, main, toastEl);
     viewport.appendChild(stage);
@@ -1305,16 +1351,31 @@
     // 진입 즉시 전체화면 시도(제스처 없으면 브라우저가 막음 → 첫 터치에서 강제)
     ensureFullscreen();
     document.addEventListener("visibilitychange", function () {
-      if (document.visibilityState === "visible" && prefs.wakeLockEnabled) {
-        acquireWakeLock();
+      if (document.visibilityState === "visible") {
+        SB_Audio.unlock();
+        if (prefs.wakeLockEnabled) acquireWakeLock();
+        updateStageScale();
       }
     });
-    document.addEventListener("pointerdown", function () {
+    document.addEventListener("pointerdown", function (ev) {
       SB_Audio.unlock();
       if (prefs.wakeLockEnabled) acquireWakeLock();
-      ensureFullscreen();
+      if (!ev.target.closest || !ev.target.closest("input, textarea, select")) ensureFullscreen();
     }, { passive: true });
-    document.addEventListener("keydown", function () { ensureFullscreen(); });
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") {
+        var modal = stageEl && stageEl.querySelector(".sb-modal-backdrop");
+        if (modal) { modal.remove(); return; }
+        if (stageEl && stageEl.querySelector(".sb-big-overlay")) { closeBigScreen(); return; }
+      }
+      if (!ev.target.closest || !ev.target.closest("input, textarea, select")) ensureFullscreen();
+    });
+    window.addEventListener("storage", function (ev) {
+      if (ev.key === PREF_KEY) {
+        try { prefs = loadPrefs(); } catch (_e) {}
+        syncSound(); syncTv(); updateStageScale();
+      }
+    });
     // 수업 중 오터치 기본 동작 차단: 길게 누르기 메뉴·핀치 줌 (입력칸 제외)
     viewport.addEventListener("contextmenu", function (ev) {
       if (!ev.target.closest || !ev.target.closest("input, textarea, select")) ev.preventDefault();

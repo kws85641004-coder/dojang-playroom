@@ -14,7 +14,8 @@ body.sb-active {
   overscroll-behavior: none !important;
   -webkit-text-size-adjust: 100% !important;
   text-size-adjust: 100% !important;
-  touch-action: manipulation;
+  touch-action: none;
+  -webkit-touch-callout: none;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -751,3 +752,7 @@ body.sb-active > *:not(#sb-viewport) {
 .sb-fs-prompt.is-show {
   display: block;
 }
+
+#sb-viewport input, #sb-viewport textarea, #sb-viewport select { touch-action: auto; }
+.sb-settings-body, .sb-category-grid { touch-action: pan-y; }
+.sb-fs-prompt { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
