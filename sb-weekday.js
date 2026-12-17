@@ -405,11 +405,12 @@
           : "";
         clockEl.textContent = formatMMSS(remSec);
         clockEl.classList.toggle("is-countdown", counting);
-        Core.fitTextInBox(nameEl, nameEl, { min: 44, max: 155, singleLine: "auto", padX: 0.94, padY: 0.88 });
+        Core.fitTextInBox(nameEl, nameEl, { min: 44, max: 195, singleLine: "auto", padX: 0.94, padY: 0.88 });
+        goalEl.style.display = goalEl.textContent ? "flex" : "none";
         if (goalEl.textContent) {
           Core.fitTextInBox(goalEl, goalEl, { min: 22, max: 46, singleLine: true, padX: 0.94, padY: 0.9 });
         }
-        Core.fitTextInBox(clockEl, clockEl, { min: 96, max: 350, singleLine: true, padX: 0.92, padY: 0.9, lineHeight: 1.02 });
+        Core.fitTextInBox(clockEl, clockEl, { min: 96, max: 430, singleLine: true, padX: 0.92, padY: 0.9, lineHeight: 1.02 });
       }
 
       function resetAll() {
@@ -576,7 +577,7 @@
           + (phase === "prep" ? " · 준비" : (paused ? " · 일시정지" : ""));
         display.textContent = phase === "prep" ? "준비" : String(shownCount());
         display.style.color = "#facc15";
-        Core.fitTextInBox(display, big.stage, { min: 90, max: 420, singleLine: true, padX: 0.9, padY: 0.82 });
+        Core.fitTextInBox(display, big.stage, { min: 90, max: 580, singleLine: true, padX: 0.94, padY: 0.94 });
       }
 
       function setToggle(label, cls) {

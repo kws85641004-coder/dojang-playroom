@@ -456,12 +456,12 @@ body.sb-active > *:not(#sb-viewport) {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 40px;
-  padding: 0 18px;
+  height: 48px;
+  padding: 0 22px;
   border-radius: 999px;
   background: #141c2f;
   border: 1px solid rgba(255, 255, 255, 0.2);
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 800;
   color: #facc15;
   font-variant-numeric: tabular-nums;
@@ -483,8 +483,8 @@ body.sb-active > *:not(#sb-viewport) {
 }
 
 .sb-big-stage.has-hud {
-  padding-top: 64px;
-  padding-bottom: 64px;
+  padding-top: 72px;
+  padding-bottom: 72px;
 }
 
 .sb-big-stage.is-tight {
