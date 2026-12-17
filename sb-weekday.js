@@ -3636,6 +3636,8 @@
       }
       function stopClock(label) {
         running = false;
+        phaseText = label === "계속" ? "일시정지" : "시작 대기";
+        paintClock();
         window.clearInterval(timer);
         timer = null;
         startBtn.textContent = label;
@@ -3848,6 +3850,11 @@
         scores.push({ id: i + 1, name: (i + 1) + "팀", side: (i + 1) % 2 === 1 ? "blue" : "red", count: 0, maxPower: 0, totalPower: 0, lastPower: 0 });
       }
       var modeTitle = strikeSt.mode === "count" ? "횟수 챌린지" : (strikeSt.mode === "power" ? "최고 파워전" : "청·홍 파워전");
+      /* 최고 파워전·청·홍 파워전은 횟수 챌린지 레이아웃(상단 타이머 바 +
+         10팀 카드 5×2, 큰 숫자, 하단 점수)에 텍스트만 바꿔 적용한다.
+         횟수 챌린지 화면 자체는 그대로 둔다. */
+      var powerLayout = strikeSt.mode !== "count";
+      var phaseText = "시작 대기";
 
       var hudMode = mk("div", "sb-big-hud-pill", modeTitle);
       hudMode.style.color = "#38bdf8";
@@ -3855,10 +3862,18 @@
         return unlimited ? "무제한 · 경과 시간 " + formatMMSS(elapsed) : "남은 시간 " + formatMMSS(rem);
       }
       var hudTime = mk("div", "sb-big-hud-pill", strikeClockText());
+      var phaseEl = mk("span", "sbw-strike-phase", phaseText);
+      var clockEl = mk("span", "sbw-strike-clock", formatMMSS(unlimited ? elapsed : rem));
+      function paintClock() {
+        hudTime.textContent = strikeClockText();
+        phaseEl.textContent = phaseText;
+        clockEl.textContent = formatMMSS(unlimited ? elapsed : rem);
+      }
 
       var unsubPhone = null;
       var big = Core.openBigScreen({
-        hasHud: true,
+        hasHud: !powerLayout,
+        tight: powerLayout,
         isRunning: function () { return running; },
         onExit: onExit,
         onCleanup: function () {
@@ -3868,13 +3883,22 @@
         }
       });
 
-      var wrap = mk("div", "sbw-strike-wrap");
+      var wrap = mk("div", "sbw-strike-wrap" + (powerLayout ? " is-power-layout" : ""));
       var grid = mk("div", "sbw-strike-grid");
       var cols = Math.min(5, tCount);
       grid.style.gridTemplateColumns = "repeat(" + cols + ", minmax(0, 1fr))";
       grid.style.gridTemplateRows = "repeat(" + Math.ceil(tCount / cols) + ", minmax(0, 1fr))";
-      var notice = makePhoneBar("📱 타격·파워 참가 QR", tCount);
-      wrap.append(grid, notice);
+      var topBar = null;
+      if (powerLayout) {
+        /* 상단 바: 상태 · 타이머 · 시작/초기화/참가자 초기화/순위 (+ 참가 QR) */
+        topBar = mk("div", "sbw-strike-topbar");
+        topBar.append(phaseEl, clockEl);
+        wrap.append(topBar, grid);
+        ensurePhone().then(function () { phoneSync({ teamCount: tCount }); }).catch(function () {});
+      } else {
+        var notice = makePhoneBar("📱 타격·파워 참가 QR", tCount);
+        wrap.append(grid, notice);
+      }
 
       /* 학생 폰 기록 반영: 횟수·최고·최근 파워는 서버 people에서 읽고,
          파워 합계만 킥 이벤트로 쌓는다 (옛 파워 대결 방식). */
@@ -3905,11 +3929,34 @@
             ? "● 연결됨 · 최근 파워 " + t.lastPower + " · 최고 " + t.maxPower
               + (t.battery !== null && t.battery <= 20 && !t.batteryCharging ? " · 🪫 " + t.battery + "%" : "")
             : "QR 대기 중 · " + (ownSensor ? "개별 센서 " + sensorSummaryOf(ownSensor) : "전체 센서 적용");
-          card.append(
-            mk("div", "sbw-strike-name", (strikeSt.mode === "vs" ? (isRed ? "🔴 홍 " : "🔵 청 ") : "") + t.name),
-            mk("div", "sbw-strike-val", mainVal),
-            mk("div", "sbw-strike-sub", sub)
-          );
+          if (powerLayout) {
+            card.classList.add("is-power");
+            var head = mk("div", "sbw-strike-head");
+            head.append(
+              mk("span", "sbw-strike-name",
+                (strikeSt.mode === "vs" ? (isRed ? "홍 " : "청 ") : "") + t.name + (t.connected ? "" : " 대기")),
+              mk("span", "sbw-strike-status",
+                t.connected
+                  ? "● 연결" + (t.battery !== null && t.battery <= 20 && !t.batteryCharging ? " · 🪫 " + t.battery + "%" : "")
+                  : "대기")
+            );
+            var valRow = mk("div", "sbw-strike-valrow");
+            valRow.append(mk("span", "sbw-strike-val", mainVal), mk("span", "sbw-strike-unit", "점"));
+            var foot = mk("div", "sbw-strike-sub");
+            foot.append(
+              mk("span", "", strikeSt.mode === "vs" ? "파워 합계 " : "최근 파워 "),
+              mk("b", "", strikeSt.mode === "vs"
+                ? t.totalPower.toLocaleString() + "점"
+                : t.lastPower + " / 500점 · " + t.count + "회")
+            );
+            card.append(head, valRow, foot);
+          } else {
+            card.append(
+              mk("div", "sbw-strike-name", (strikeSt.mode === "vs" ? (isRed ? "🔴 홍 " : "🔵 청 ") : "") + t.name),
+              mk("div", "sbw-strike-val", mainVal),
+              mk("div", "sbw-strike-sub", sub)
+            );
+          }
           grid.appendChild(card);
         });
       }
@@ -3938,7 +3985,7 @@
         rem = strikeSt.seconds;
         elapsed = 0;
         scores.forEach(function (t) { t.baseHits = 0; t.count = 0; t.maxPower = 0; t.totalPower = 0; t.lastPower = 0; });
-        hudTime.textContent = strikeClockText();
+        paintClock();
         paintGrid();
         /* 서버 기록도 비워 학생 폰 누적 횟수와 맞춘다 (연결은 유지) */
         phoneResetScores().then(paintGrid);
@@ -4009,19 +4056,27 @@
 
       var startBtn = mk("button", "sb-btn sb-btn-primary", "시작");
       startBtn.type = "button";
-      var finishBtn = mk("button", "sb-btn sb-btn-success", "종료 · 결과");
+      var finishBtn = mk("button", "sb-btn sb-btn-success", powerLayout ? "순위" : "종료 · 결과");
       finishBtn.type = "button";
-      var rstBtn = mk("button", "sb-btn", "리셋");
+      var rstBtn = mk("button", "sb-btn", powerLayout ? "초기화" : "리셋");
       rstBtn.type = "button";
+      var qrBtn = mk("button", "sb-btn", "참가 QR");
+      qrBtn.type = "button";
+      qrBtn.setAttribute("aria-haspopup", "dialog");
+      qrBtn.addEventListener("click", function () { phoneShowQr("📱 타격·파워 참가 QR"); });
+      var partBtn = mk("button", "sb-btn", "참가자 초기화");
+      partBtn.type = "button";
+      partBtn.addEventListener("click", function () { phoneResetParticipants("📱 타격·파워 참가 QR"); });
       startBtn.addEventListener("click", function () {
         if (running) { stopClock("계속"); return; }
-        if (prep.gate(startBtn, function () { hudTime.textContent = "준비"; }, function () { startBtn.click(); })) return;
+        if (prep.gate(startBtn, function () { phaseText = "준비 중"; hudTime.textContent = "준비"; phaseEl.textContent = phaseText; }, function () { startBtn.click(); })) return;
         if (!unlimited && rem <= 0) rem = strikeSt.seconds;
         running = true;
+        phaseText = "측정 중";
         phoneSetRunning(true, tCount);
         startBtn.textContent = "일시정지";
         startBtn.className = "sb-btn sb-btn-danger";
-        hudTime.textContent = strikeClockText();
+        paintClock();
         window.clearInterval(timer);
         timer = window.setInterval(function () {
           elapsed++;
@@ -4029,7 +4084,7 @@
             rem--;
             if (rem <= 3 && rem > 0) Core.audio.warnTick();
           }
-          hudTime.textContent = strikeClockText();
+          paintClock();
           if (!unlimited && rem <= 0) finishStrike();
         }, 1000);
       });
@@ -4037,9 +4092,14 @@
       finishBtn.addEventListener("click", function () { finishStrike(); });
       rstBtn.addEventListener("click", function () { resetAll(); });
 
-      big.hud.append(hudMode, hudTime);
+      if (powerLayout) {
+        topBar.append(startBtn, rstBtn, partBtn, qrBtn, finishBtn);
+      } else {
+        big.hud.append(hudMode, hudTime);
+        big.foot.append(startBtn, finishBtn, rstBtn);
+      }
       big.stage.appendChild(wrap);
-      big.foot.append(startBtn, finishBtn, rstBtn);
+      paintClock();
       paintGrid();
     }
 

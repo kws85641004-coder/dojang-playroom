@@ -6,9 +6,9 @@ const root = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
 test('v113 sb32, live if104 preserved', () => {
-  assert.match(read('index.html'), /sb-core\.js\?v=20261217-sb44/);
+  assert.match(read('index.html'), /sb-core\.js\?v=20261217-sb45/);
   assert.match(read('index.html'), /if104/);
-  assert.match(read('sb-core.js'), /새 스케치북 v125/);
+  assert.match(read('sb-core.js'), /새 스케치북 v126/);
 });
 
 test('다시 규칙이 RULES.md 원칙에 명시', () => {

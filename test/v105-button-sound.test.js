@@ -6,12 +6,12 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('cache sb44, live if104 preserved, version label v106', () => {
+test('cache sb45, live if104 preserved, version label v106', () => {
   const index = read('index.html'), core = read('sb-core.js');
-  assert.match(index, /sb-core\.js\?v=20261217-sb44/);
+  assert.match(index, /sb-core\.js\?v=20261217-sb45/);
   assert.match(index, /app\.js\?v=20261216-if104/);
-  assert.match(core, /VERSION = "20261217-sb44"/);
-  assert.match(core, /새 스케치북 v125/);
+  assert.match(core, /VERSION = "20261217-sb45"/);
+  assert.match(core, /새 스케치북 v126/);
 });
 
 test('버튼음 없음: 개별 click 호출도 위임 핸들러도 없음 (v112)', () => {
