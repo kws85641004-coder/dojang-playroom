@@ -12,11 +12,11 @@ const core = fs.readFileSync(path.join(root, 'sb-core.js'), 'utf8');
 const home = fs.readFileSync(path.join(root, 'sb-home.js'), 'utf8');
 const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
-test('cache sb15, live if104 preserved, records assets wired', () => {
-  assert.match(index, /sb-records\.js\?v=20261217-sb15/);
-  assert.match(index, /sb-records\.css\?v=20261217-sb15/);
+test('cache sb16, live if104 preserved, records assets wired', () => {
+  assert.match(index, /sb-records\.js\?v=20261217-sb16/);
+  assert.match(index, /sb-records\.css\?v=20261217-sb16/);
   assert.match(index, /if104/);
-  assert.match(core, /VERSION = "20261217-sb15"/);
+  assert.match(core, /VERSION = "20261217-sb16"/);
   assert.match(core, /name === "records"/);
   assert.match(home, /id: "jump"[^}]*ready: true/);
 });

@@ -102,7 +102,7 @@
 .sbr-help {
   margin: 0;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 800;
   line-height: 1.5;
   color: #94a3b8;
   text-align: center;
@@ -205,7 +205,7 @@
 
 .sbr-rank-person span {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 800;
   color: #94a3b8;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -280,13 +280,12 @@
   flex: 1 1 auto;
   min-height: 0;
   width: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+  display: grid;
   gap: 8px;
 }
 
 .sbr-big-row {
+  min-height: 0;
   display: flex;
   align-items: center;
   gap: 18px;
@@ -323,7 +322,7 @@
 .sbr-big-meta {
   flex: 0 0 auto;
   font-size: 17px;
-  font-weight: 700;
+  font-weight: 800;
   color: #94a3b8;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -338,7 +337,16 @@
   white-space: nowrap;
 }
 
+/* 10행까지 한 화면에 들어가게 줄 높이·글자를 줄인다 */
+.sbr-big-list.is-dense { gap: 6px; }
+.sbr-big-list.is-dense .sbr-big-row { padding: 4px 18px; gap: 14px; }
+.sbr-big-list.is-dense .sbr-big-place { flex-basis: 64px; font-size: 24px; }
+.sbr-big-list.is-dense .sbr-big-name { font-size: 28px; }
+.sbr-big-list.is-dense .sbr-big-meta { font-size: 15px; }
+.sbr-big-list.is-dense .sbr-big-score { font-size: 30px; }
+
 .sbr-big-empty {
+  align-self: center;
   text-align: center;
   font-size: 40px;
   font-weight: 800;

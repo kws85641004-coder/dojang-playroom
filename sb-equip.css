@@ -54,7 +54,7 @@
 .sbe-hint {
   margin: 0;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 800;
   color: #94a3b8;
   text-align: center;
 }
@@ -629,7 +629,7 @@
 
 .sbe-veh-memo {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 800;
   color: #94a3b8;
   min-height: 18px;
 }
@@ -709,7 +709,8 @@
 
 /* 차량 큰화면 지도 전용 */
 .sb-big-stage.sbe-map-big-stage {
-  padding: 68px 16px 12px;
+  /* 상·하 대칭 여백: HUD는 지도 위에 오버레이로 얹힌다 */
+  padding: 16px;
 }
 
 /* 큰화면 HUD는 좌우 대칭(200px) 정중앙 안전 구역에 둔다 (RULES 제3 원칙). */
@@ -739,7 +740,7 @@
   border: 1px solid rgba(255, 255, 255, 0.18);
   color: #bae6fd;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 800;
   line-height: 1.45;
   word-break: break-all;
   text-align: center;

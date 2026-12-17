@@ -472,7 +472,8 @@ body.sb-active > *:not(#sb-viewport) {
   flex: 1 1 0;
   min-height: 0;
   width: 100%;
-  padding: 64px 36px 40px;
+  /* 상·하 대칭 여백 (나가기/HUD 오버레이와 겹치지 않는 최소값으로 통일) */
+  padding: 56px 36px 56px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -481,8 +482,8 @@ body.sb-active > *:not(#sb-viewport) {
 }
 
 .sb-big-stage.has-hud {
-  padding-top: 74px;
-  padding-bottom: 30px;
+  padding-top: 64px;
+  padding-bottom: 64px;
 }
 
 .sb-big-stage.is-tight {
@@ -490,6 +491,7 @@ body.sb-active > *:not(#sb-viewport) {
 }
 
 .sb-big-stage.has-bottom-strip {
+  padding-top: 78px;
   padding-bottom: 78px;
 }
 
@@ -673,7 +675,7 @@ body.sb-active > *:not(#sb-viewport) {
   display: block;
   margin-top: 4px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 800;
   color: #94a3b8;
 }
 

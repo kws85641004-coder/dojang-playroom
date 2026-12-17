@@ -79,6 +79,14 @@
     return api;
   }
 
+  /* 새로고침 위치 유지: 요일 내부 서브탭까지 저장한다 (sb-home POS_KEY와 동일). */
+  function saveSbPos(toolId, subId) {
+    try {
+      window.sessionStorage.setItem("ifirst_sb_pos_v1",
+        JSON.stringify({ cat: "weekday", tool: toolId, sub: subId || null }));
+    } catch (_e) {}
+  }
+
   function shuffle(arr) {
     var c = arr.slice();
     for (var i = c.length - 1; i > 0; i--) {
@@ -241,10 +249,14 @@
     var WHEEL_MIN = 2;
     var WHEEL_MAX = 12;
     function normWheelItems(raw, pk) {
-      var list = Array.isArray(raw)
-        ? raw.map(function (x) { return String(x == null ? "" : x).slice(0, 40); }).slice(0, WHEEL_MAX)
-        : [];
-      return list.length >= WHEEL_MIN ? list : WHEEL_PRESETS[pk].items.slice();
+      /* 저장된 편집분은 항목이 1개 이하여도 그대로 둔다.
+         프리셋으로 몰래 대체하지 않고, 설정·큰화면에서 부족함을 알린다. */
+      if (!Array.isArray(raw)) return WHEEL_PRESETS[pk].items.slice();
+      return raw.map(function (x) { return String(x == null ? "" : x).slice(0, 40); }).slice(0, WHEEL_MAX);
+    }
+    function wheelValidItems() {
+      return wheelSt.byPreset[wheelSt.preset]
+        .map(function (x) { return String(x || "").trim(); }).filter(Boolean);
     }
     var wheelSt = (function () {
       var raw = null;
@@ -362,11 +374,26 @@
         return exIdx === list.length - 1 && roundIdx === st.repeats - 1;
       }
 
+      /* 전체 남은 시간: 현재 구간 + 남은 운동 + (서킷) 사이 휴식 전부 포함 */
+      function totalRemainSec() {
+        var workSum = list.reduce(function (a, x) { return a + x.seconds; }, 0);
+        var roundsAfter = Math.max(0, st.repeats - 1 - roundIdx);
+        var afterInRound = list.slice(exIdx + 1).reduce(function (a, x) { return a + x.seconds; }, 0);
+        var worksAfter = (list.length - 1 - exIdx) + roundsAfter * list.length;
+        if (phase === "rest") {
+          var restsAfter = isCircuit ? Math.max(0, worksAfter - 1) * st.restSec : 0;
+          return Math.max(0, remSec) + afterInRound + roundsAfter * workSum + restsAfter;
+        }
+        var rests = isCircuit ? Math.max(0, worksAfter) * st.restSec : 0;
+        return Math.max(0, remSec) + afterInRound + roundsAfter * workSum + rests;
+      }
+
       function paint() {
         var cur = list[exIdx] || list[0];
         var nxt = list[nextPos().idx] || list[0];
         var counting = isCircuit && phase === "rest" && remSec <= 5 && remSec >= 1;
-        hudPill.textContent = (exIdx + 1) + "/" + list.length + "번째 · " + (roundIdx + 1) + "/" + st.repeats + "반복";
+        hudPill.textContent = (exIdx + 1) + "/" + list.length + "번째 · " + (roundIdx + 1) + "/" + st.repeats + "반복"
+          + " · 전체 남은 " + formatMMSS(totalRemainSec());
         badge.className = "sbw-phase-badge " + (phase === "work" ? "is-work" : "is-rest");
         badge.textContent = phase === "work" ? (isCircuit ? "서킷 운동" : "운동") : (counting ? "준비하세요" : "휴식");
         nameEl.textContent = phase === "work" ? cur.name : ("다음: " + nxt.name);
@@ -689,9 +716,26 @@
       });
 
       function drawWheel() {
-        var items = wheelSt.items.filter(Boolean);
-        if (items.length < 2) items = WHEEL_PRESETS.run.items.slice();
+        var items = wheelValidItems();
         while (svg.firstChild) svg.removeChild(svg.firstChild);
+        if (items.length < WHEEL_MIN) {
+          /* 프리셋으로 몰래 바꾸지 않고 부족한 상태를 그대로 보여 준다. */
+          var msg = document.createElementNS(svgNS, "text");
+          msg.setAttribute("x", "280");
+          msg.setAttribute("y", "280");
+          msg.setAttribute("text-anchor", "middle");
+          msg.setAttribute("dominant-baseline", "central");
+          msg.setAttribute("fill", "#facc15");
+          msg.setAttribute("font-size", "30");
+          msg.setAttribute("font-weight", "800");
+          msg.textContent = "항목이 " + WHEEL_MIN + "개 이상 필요해요";
+          svg.appendChild(msg);
+          spinBtn.disabled = true;
+          spinBtn.textContent = "항목 부족";
+          return;
+        }
+        spinBtn.disabled = false;
+        spinBtn.textContent = "돌리기";
 
         var count = items.length;
         var step = 360 / count;
@@ -737,8 +781,11 @@
 
       function spin() {
         if (spinning) return;
-        var items = wheelSt.items.filter(Boolean);
-        if (items.length < 2) items = WHEEL_PRESETS.run.items.slice();
+        var items = wheelValidItems();
+        if (items.length < WHEEL_MIN) {
+          Core.toast("룰렛 항목이 " + WHEEL_MIN + "개 이상 필요해요. 설정에서 항목을 채워 주세요.");
+          return;
+        }
         spinning = true;
         spinBtn.disabled = true;
         Core.audio.start();
@@ -869,7 +916,7 @@
       rankLine.style.maxWidth = "100%";
       rankLine.style.textAlign = "center";
       rankLine.style.fontSize = "15px";
-      rankLine.style.fontWeight = "700";
+      rankLine.style.fontWeight = "800";
       rankLine.style.lineHeight = "1.45";
       rankLine.style.color = "#94a3b8";
 
@@ -1174,6 +1221,7 @@
           b.addEventListener("click", function () {
             Core.audio.click();
             activeSub = pair[0];
+            saveSbPos("mon", activeSub);
             rerender();
           });
           subRow.appendChild(b);
@@ -1433,6 +1481,12 @@
             inp.addEventListener("input", function () {
               wheelSt.byPreset[wheelSt.preset][idx] = inp.value;
               saveWheel();
+              var cnt = wheelValidItems().length;
+              if (typeof wheelHint !== "undefined" && wheelHint) {
+                wheelHint.textContent = cnt < WHEEL_MIN
+                  ? "⚠ 채워진 항목이 " + cnt + "개예요. " + WHEEL_MIN + "개 이상 채워야 룰렛을 돌릴 수 있어요. (프리셋으로 자동 대체하지 않아요)"
+                  : "프리셋을 바꿔도 편집한 항목은 그대로 남아요. 항목은 " + WHEEL_MIN + "~" + WHEEL_MAX + "칸까지예요.";
+              }
             });
             var delB = mk("button", "sbw-ex-del", "✕");
             delB.type = "button";
@@ -1475,8 +1529,11 @@
             rerender();
           });
           wheelBtns.append(addItem, resetPreset);
+          var wheelValidCnt = wheelValidItems().length;
           var wheelHint = mk("p", "sbe-hint",
-            "프리셋을 바꿔도 편집한 항목은 그대로 남아요. 항목은 " + WHEEL_MIN + "~" + WHEEL_MAX + "칸까지예요.");
+            wheelValidCnt < WHEEL_MIN
+              ? "⚠ 채워진 항목이 " + wheelValidCnt + "개예요. " + WHEEL_MIN + "개 이상 채워야 룰렛을 돌릴 수 있어요. (프리셋으로 자동 대체하지 않아요)"
+              : "프리셋을 바꿔도 편집한 항목은 그대로 남아요. 항목은 " + WHEEL_MIN + "~" + WHEEL_MAX + "칸까지예요.");
           cw.append(rp, gw, wheelBtns, wheelHint);
           host.appendChild(cw);
         } else {
@@ -1601,7 +1658,9 @@
       ["dice", "🎲 운동 주사위"],
       ["draw", "🎯 추첨·조 편성"],
       ["reaction", "⚡ 반응 도전"],
-      ["bomb", "💣 폭탄 게임"]
+      ["bomb", "💣 폭탄 게임"],
+      ["vehicle", "🚌 차량 추적"],
+      ["wifi", "📶 와이파이 QR"]
     ];
 
     return {
@@ -1657,9 +1716,12 @@
     var selectedForm = "taegeuk-1";
     var basicCat = "all";
     var quizForms = { "taegeuk-1": true, "taegeuk-2": true, "taegeuk-3": true, "taegeuk-4": true, "taegeuk-5": true, "taegeuk-6": true, "taegeuk-7": true, "taegeuk-8": true };
+    /* 듣고 맞추기 범위는 품새 퀴즈와 따로 둔다 (옛 listenRange 분리 계승) */
+    var listenForms = { "taegeuk-1": true, "taegeuk-2": true, "taegeuk-3": true, "taegeuk-4": true, "taegeuk-5": true, "taegeuk-6": true, "taegeuk-7": true, "taegeuk-8": true };
+    var listenTarget = "random";  /* random | taegeuk-N 직접 선택 (옛 기능) */
     var requiredMode = "gallery"; /* gallery=함께 보기, quiz=개별 문제 */
-    var listenCueCount = 6;       /* 듣고 맞추기: 읽어줄 동작 수 (옛 기본 6) */
-    var listenGapMs = 900;        /* 듣고 맞추기: 동작 사이 간격 (옛 기본 0.9초) */
+    var listenCueCount = 0;       /* 듣고 맞추기: 읽어줄 동작 수 (0=전체, 옛 기본은 전 동작) */
+    var listenGapMs = 3000;       /* 듣고 맞추기: 동작 사이 간격 (옛 기본 3초) */
 
     var SUBS = [
       ["basic", "기본동작"],
@@ -1846,7 +1908,7 @@
           var b = mk("button", "sbw-thumb");
           b.type = "button";
           var warn = warningText(e);
-          b.title = (e.num ? e.num + "동작 · " : "") + e.label + (warn ? (" · ⚠ " + warn) : "");
+          b.title = (e.num ? e.num + (opts.unitLabel || "동작") + " · " : "") + e.label + (warn ? (" · ⚠ " + warn) : "");
           var img = document.createElement("img");
           img.loading = "lazy";
           img.src = (e.cards && e.cards[0] && e.cards[0].image) || "";
@@ -1925,7 +1987,7 @@
         }
         var cap = mk("div", "sbw-poomsae-caption");
         var metaText = titlePrefix + " · " + (idx + 1) + "/" + entries.length + (e.stance ? (" · " + e.stance) : "");
-        var labelEl = mk("div", "sbw-poomsae-label", (e.num ? (e.num + "동작 · ") : "") + e.label);
+        var labelEl = mk("div", "sbw-poomsae-label", (e.num ? (e.num + (opts.unitLabel || "동작") + " · ") : "") + e.label);
         cap.append(mk("div", "sbw-poomsae-meta", metaText), labelEl);
         var warn = warningText(e);
         if ((e.cards && e.cards.length > 1) || warn) {
@@ -1938,7 +2000,7 @@
         if (e.desc) cap.appendChild(mk("div", "sbw-poomsae-desc", e.desc));
         if (opts.showNext) {
           var nx = entries[idx + 1];
-          var nextEl = mk("div", "", nx ? ("다음 동작: " + (nx.num ? nx.num + "동작 · " : "") + nx.label) : "마지막 동작이에요");
+          var nextEl = mk("div", "", nx ? ("다음 " + (opts.unitLabel || "동작") + ": " + (nx.num ? nx.num + (opts.unitLabel || "동작") + " · " : "") + nx.label) : "마지막 " + (opts.unitLabel || "동작") + "이에요");
           nextEl.style.cssText = "max-width:96%;font-size:21px;font-weight:800;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
           cap.appendChild(nextEl);
         }
@@ -1964,7 +2026,7 @@
       readBtn.addEventListener("click", function () {
         var e = entries[idx];
         if (!e) return;
-        Core.audio.speak((e.num ? (e.num + "동작. ") : "") + (e.stance ? (e.stance + ", ") : "") +
+        Core.audio.speak((e.num ? (e.num + (opts.unitLabel || "동작") + ". ") : "") + (e.stance ? (e.stance + ", ") : "") +
           e.label.replace(/→/g, ", ") + (e.desc ? (". " + e.desc) : ""));
       });
       paint();
@@ -2063,8 +2125,12 @@
     }
 
     function mountListenBig(onExit) {
-      var activeIds = Object.keys(quizForms).filter(function (k) { return quizForms[k]; });
-      if (activeIds.length < 4) activeIds = ["taegeuk-1", "taegeuk-2", "taegeuk-3", "taegeuk-4", "taegeuk-5", "taegeuk-6", "taegeuk-7", "taegeuk-8"];
+      /* 범위가 3장 이하여도 전체로 강제하지 않는다.
+         정답은 범위 안에서, 오답 보기는 범위 밖에서 채운다 (옛 방식). */
+      var activeIds = Object.keys(listenForms).filter(function (k) { return listenForms[k]; });
+      if (!activeIds.length) activeIds = ["taegeuk-1"];
+      var ALL_IDS = ["taegeuk-1", "taegeuk-2", "taegeuk-3", "taegeuk-4", "taegeuk-5", "taegeuk-6", "taegeuk-7", "taegeuk-8"];
+      var streak = 0;
 
       var targetId = "";
       var lastTargetId = "";
@@ -2076,7 +2142,7 @@
       var answered = false;
       var speakGen = 0;
       var prep = createPrep();
-      var CUE_MAX = listenCueCount;
+      var CUE_MAX = listenCueCount; /* 0이면 전 동작 */
 
       var big = Core.openBigScreen({
         hasHud: true,
@@ -2100,10 +2166,12 @@
       pauseBtn.type = "button";
       var nextBtn = mk("button", "sb-btn sbw-nav-btn", "다음 문제 ▶");
       nextBtn.type = "button";
+      var resetBtn = mk("button", "sb-btn sbw-nav-btn", "초기화");
+      resetBtn.type = "button";
       big.foot.classList.add("sbw-foot-spread");
-      big.foot.append(startBtn, pauseBtn, nextBtn);
+      big.foot.append(startBtn, pauseBtn, resetBtn, nextBtn);
 
-      function cueTotal() { return Math.min(seq.length, CUE_MAX); }
+      function cueTotal() { return CUE_MAX > 0 ? Math.min(seq.length, CUE_MAX) : seq.length; }
 
       function syncButtons() {
         startBtn.textContent = !started ? "▶ 시작" : "🔊 다시 듣기";
@@ -2159,14 +2227,18 @@
         paused = false;
         started = !!autoStart;
         cueIdx = 0;
-        var picked = shuffle(activeIds).slice(0, 4);
-        if (picked[0] === lastTargetId && activeIds.length > 4) {
-          var rest = shuffle(activeIds.filter(function (id) { return id !== lastTargetId; }));
-          picked = [rest[0]].concat(shuffle(rest.slice(1)).slice(0, 3));
+        if (listenTarget !== "random" && ALL_IDS.indexOf(listenTarget) !== -1) {
+          targetId = listenTarget; /* 직접 선택한 품새로 출제 */
+        } else {
+          var candidates = activeIds.filter(function (id) { return id !== lastTargetId; });
+          targetId = shuffle(candidates.length ? candidates : activeIds)[0];
         }
-        targetId = picked[0];
         lastTargetId = targetId;
-        var opts = shuffle(picked);
+        var inRangeWrongs = shuffle(activeIds.filter(function (id) { return id !== targetId; }));
+        var otherWrongs = shuffle(ALL_IDS.filter(function (id) {
+          return id !== targetId && inRangeWrongs.indexOf(id) === -1;
+        }));
+        var opts = shuffle([targetId].concat(inRangeWrongs.concat(otherWrongs).slice(0, 3)));
         seq = buildGroupedEntries(findSet(targetId)).filter(function (e) { return e.isAction; });
 
         grid.innerHTML = "";
@@ -2185,10 +2257,12 @@
             stopCues();
             grid.querySelectorAll(".sbw-listen-opt").forEach(function (b) { b.disabled = true; });
             if (oid === targetId) {
+              streak++;
               btn.classList.add("is-correct");
-              hud.textContent = "⭕ 정답! " + label;
+              hud.textContent = "⭕ 정답! " + label + (streak >= 2 ? " · 🔥 " + streak + "연속 정답!" : "");
               Core.audio.fanfare();
             } else {
+              streak = 0;
               btn.classList.add("is-wrong");
               grid.querySelectorAll(".sbw-listen-opt").forEach(function (b) {
                 var right = findSet(targetId);
@@ -2249,6 +2323,14 @@
         started = true;
         syncButtons();
         speakSeq();
+      });
+      resetBtn.addEventListener("click", function () {
+        Core.audio.click();
+        prep.reset();
+        streak = 0;
+        lastTargetId = "";
+        loadRound(false);
+        hud.textContent = "초기화했어요. ▶ 시작을 누르면 동작을 읽어줘요";
       });
       loadRound(false);
     }
@@ -2357,7 +2439,7 @@
       var history = [];
       var histIdx = -1;
       var auto = false;
-      var autoSec = 4;
+      var autoSec = 3; /* 옛 기본 3초 */
       var revealTimer = null;
       var nextTimer = null;
 
@@ -2415,7 +2497,7 @@
         autoBtn.textContent = "자동 넘기기: " + (auto ? "켜짐" : "꺼짐");
         autoBtn.classList.toggle("is-active", auto);
         secBtn.textContent = autoSec + "초";
-        secBtn.disabled = !auto;
+        secBtn.disabled = false; /* 자동을 켜기 전에도 시간을 정할 수 있다 */
         if (!pool.length) {
           stageWrap.appendChild(mk("div", "sbw-start-guide", "기본동작 사진이 없습니다."));
           ansBtn.disabled = true;
@@ -2500,6 +2582,10 @@
 
     return {
       mountSetting: function (host, opts, rerender) {
+        if (opts.subId && SUBS.some(function (s) { return s[0] === opts.subId; })) {
+          activeSub = opts.subId;
+          opts.subId = null;
+        }
         host.innerHTML = "";
         opts.setFootVisible(true);
         if (!dataReady()) {
@@ -2511,7 +2597,7 @@
         SUBS.forEach(function (p) {
           var b = mk("button", "sbw-subtab" + (activeSub === p[0] ? " is-active" : ""), p[1]);
           b.type = "button";
-          b.addEventListener("click", function () { Core.audio.click(); activeSub = p[0]; rerender(); });
+          b.addEventListener("click", function () { Core.audio.click(); activeSub = p[0]; saveSbPos("wed", activeSub); rerender(); });
           subRow.appendChild(b);
         });
         subCard.appendChild(subRow);
@@ -2542,31 +2628,61 @@
           });
           c2.appendChild(rb);
         } else if (activeSub === "quiz" || activeSub === "listen") {
-          c2.appendChild(mk("h3", "sb-setting-card-title", "출제 범위 선택 (복수 선택 가능)"));
+          var rangeForms = activeSub === "listen" ? listenForms : quizForms;
+          c2.appendChild(mk("h3", "sb-setting-card-title",
+            (activeSub === "listen" ? "듣고 맞추기" : "품새 퀴즈") + " 출제 범위 선택 (복수 선택 가능 · 최소 1장)"));
           var rq = mk("div", "sbe-btn-group");
+          var allOn = [1, 2, 3, 4, 5, 6, 7, 8].every(function (n) { return rangeForms["taegeuk-" + n]; });
+          var allBtn = mk("button", "sb-btn sbe-chip-btn" + (allOn ? " is-active" : ""), "전체");
+          allBtn.type = "button";
+          allBtn.addEventListener("click", function () {
+            Core.audio.click();
+            for (var a = 1; a <= 8; a++) rangeForms["taegeuk-" + a] = true;
+            rerender();
+          });
+          rq.appendChild(allBtn);
           for (var j = 1; j <= 8; j++) {
             (function (n) {
               var id = "taegeuk-" + n;
-              var b = mk("button", "sb-btn sbe-chip-btn" + (quizForms[id] ? " is-active" : ""), "태극 " + n + "장");
+              var b = mk("button", "sb-btn sbe-chip-btn" + (rangeForms[id] ? " is-active" : ""), "태극 " + n + "장");
               b.type = "button";
-              b.addEventListener("click", function () { Core.audio.click(); quizForms[id] = !quizForms[id]; rerender(); });
+              b.addEventListener("click", function () {
+                Core.audio.click();
+                if (rangeForms[id]) {
+                  var onCnt = Object.keys(rangeForms).filter(function (k) { return rangeForms[k]; }).length;
+                  if (onCnt <= 1) { Core.toast("출제 범위는 최소 1장 이상 선택해 주세요."); return; }
+                }
+                rangeForms[id] = !rangeForms[id];
+                rerender();
+              });
               rq.appendChild(b);
             })(j);
           }
           c2.appendChild(rq);
           if (activeSub === "listen") {
+            c2.appendChild(mk("h3", "sb-setting-card-title", "출제 품새 (랜덤 또는 직접 선택)"));
+            var rt2 = mk("div", "sbe-btn-group");
+            [["random", "랜덤"]].concat([1, 2, 3, 4, 5, 6, 7, 8].map(function (n) {
+              return ["taegeuk-" + n, n + "장 직접"];
+            })).forEach(function (pair) {
+              var b = mk("button", "sb-btn sbe-chip-btn" + (listenTarget === pair[0] ? " is-active" : ""), pair[1]);
+              b.type = "button";
+              b.addEventListener("click", function () { Core.audio.click(); listenTarget = pair[0]; rerender(); });
+              rt2.appendChild(b);
+            });
+            c2.appendChild(rt2);
             c2.appendChild(mk("h3", "sb-setting-card-title", "읽어줄 동작 수"));
             var rc = mk("div", "sbe-btn-group");
-            [3, 4, 5, 6, 8, 10].forEach(function (n) {
-              var b = mk("button", "sb-btn sbe-chip-btn" + (listenCueCount === n ? " is-active" : ""), n + "개");
+            [[0, "전체"], [3, "3개"], [4, "4개"], [5, "5개"], [6, "6개"], [8, "8개"], [10, "10개"]].forEach(function (pair) {
+              var b = mk("button", "sb-btn sbe-chip-btn" + (listenCueCount === pair[0] ? " is-active" : ""), pair[1]);
               b.type = "button";
-              b.addEventListener("click", function () { Core.audio.click(); listenCueCount = n; rerender(); });
+              b.addEventListener("click", function () { Core.audio.click(); listenCueCount = pair[0]; rerender(); });
               rc.appendChild(b);
             });
             c2.appendChild(rc);
             c2.appendChild(mk("h3", "sb-setting-card-title", "동작 사이 간격"));
             var rg = mk("div", "sbe-btn-group");
-            [[300, "0.3초"], [900, "0.9초"], [1500, "1.5초"], [2500, "2.5초"]].forEach(function (pair) {
+            [[1000, "1초"], [2000, "2초"], [3000, "3초"], [4000, "4초"], [5000, "5초"], [6000, "6초"]].forEach(function (pair) {
               var b = mk("button", "sb-btn sbe-chip-btn" + (listenGapMs === pair[0] ? " is-active" : ""), pair[1]);
               b.type = "button";
               b.addEventListener("click", function () { Core.audio.click(); listenGapMs = pair[0]; rerender(); });
@@ -2652,7 +2768,7 @@
               }
               return { cards: cards, num: i + 1, label: pair[0], stance: "", desc: pair[1] };
             });
-            mountGalleryBig(clist, sub === "belt" ? "띠 묶는 법" : "도복 정리 방법", onExit);
+            mountGalleryBig(clist, sub === "belt" ? "띠 묶는 법" : "도복 정리 방법", onExit, { unitLabel: "단계" });
           } else if (sub === "quiz") {
             mountQuizBig(onExit);
           } else if (sub === "listen") {
@@ -4114,8 +4230,15 @@
       try { window.localStorage.setItem(POWER_KEY, JSON.stringify(list.map(normPower))); } catch (_e) {}
     }
 
-    var dodgeSt = readStore("ifirst_sb_fri_dodge_v1", { seconds: 180 });
+    var dodgeSt = readStore("ifirst_sb_fri_dodge_v1", { seconds: 180, countVoice: true });
     dodgeSt.seconds = clampSec(dodgeSt.seconds, 10, 1800, 180);
+    if (typeof dodgeSt.countVoice !== "boolean") {
+      /* 옛 타이머 숫자 음성 설정(timerCountVoice)을 이어받는다 */
+      try {
+        var legacyAudio = JSON.parse(window.localStorage.getItem("dojang-audio-settings-v1") || "null");
+        dodgeSt.countVoice = !(legacyAudio && legacyAudio.timerCountVoice === false);
+      } catch (_e) { dodgeSt.countVoice = true; }
+    }
     function saveDodgeSt() { writeStore("ifirst_sb_fri_dodge_v1", dodgeSt); }
 
     /* ── 몸으로 말해요: 옛 주제·설정 계승 ── */
@@ -4189,6 +4312,24 @@
 
     var powerEditorOpen = false;
     var topicEditId = null; /* null | "new" | topic id */
+    /* 편집 초안 보호: 설정값을 바꿔 화면이 다시 그려져도 편집 중 DOM을 그대로 옮긴다.
+       (능력 편집기 내부 초안·주제 입력값이 rerender로 사라지는 문제 방지) */
+    var preservedDrafts = {};
+    function draftKey() {
+      if (activeSub === "dodge" && powerEditorOpen) return "power";
+      if (activeSub === "charades" && topicEditId) return "topic:" + topicEditId;
+      return null;
+    }
+    function preserveDraft(host) {
+      if (!host) return;
+      var node = host.querySelector(".sbw-fri-editor-card, .sbw-topic-editor-card");
+      if (!node) return;
+      /* 편집 대상이 바뀐 경우에도 초안은 원래 키로 보관한다 */
+      var key = node.dataset.draftKey || draftKey();
+      if (!key) return;
+      node.remove();
+      preservedDrafts[key] = node;
+    }
 
     /* ── 능력 피구 큰화면: 뒤집기 → 선택 → 경기 → 승패 판정 ── */
     function mountDodgeBig(onExit) {
@@ -4256,6 +4397,13 @@
                 mk("span", "sbw-dodge-action", isSel ? "✦ 이번 판 능력 확정 ✦" : "이 능력 선택하기 →")
               );
             }
+            /* 긴 이름·설명도 카드 밖으로 잘리지 않게 자동 축소한다 */
+            window.requestAnimationFrame(function () {
+              var nm = el.querySelector(".sbw-dodge-name");
+              if (nm) Core.fitTextInBox(nm, nm, { min: 20, max: 44, singleLine: false, padX: 0.96, padY: 0.94 });
+              var ds = el.querySelector(".sbw-dodge-desc");
+              if (ds && ds.textContent) Core.fitTextInBox(ds, ds, { min: 15, max: 26, singleLine: false, padX: 0.96, padY: 0.94 });
+            });
             el.addEventListener("click", function () {
               if (!revealed[card.id]) {
                 revealed[card.id] = true;
@@ -4313,8 +4461,10 @@
         var bLeft = mk("div", "");
         var bNm = mk("div", "", "⚡ " + chosen.name);
         bNm.style.fontSize = "34px"; bNm.style.fontWeight = "800"; bNm.style.color = "#facc15";
+        bNm.style.wordBreak = "keep-all"; bNm.style.overflowWrap = "anywhere";
         var bDs = mk("div", "", chosen.desc || "");
         bDs.style.fontSize = "22px"; bDs.style.fontWeight = "800"; bDs.style.color = "#e2e8f0";
+        bDs.style.wordBreak = "keep-all"; bDs.style.overflowWrap = "anywhere";
         bLeft.append(bNm, bDs);
         banner.appendChild(bLeft);
 
@@ -4358,6 +4508,14 @@
           Core.fitTextInBox(clockEl, clockEl, { min: 80, max: 280, singleLine: true, padX: 0.9, padY: 0.86 });
         }
 
+        var endAt = 0;
+        var remMs = rem * 1000;
+        var lastSpokenSec = -1;
+        function speakCount(sec) {
+          if (!dodgeSt.countVoice || sec === lastSpokenSec) return;
+          if (sec >= 1 && sec <= 10) { lastSpokenSec = sec; Core.audio.speak(String(sec)); }
+          else if (sec === 30 || sec === 60) { lastSpokenSec = sec; Core.audio.speak(sec + "초 남았어요"); }
+        }
         var toggleBtn = mk("button", "sb-btn sb-btn-primary", "경기 시작");
         toggleBtn.type = "button";
         var finishBtn = mk("button", "sb-btn sb-btn-success", "종료 · 승패 판정");
@@ -4371,6 +4529,9 @@
           if (running) {
             running = false;
             window.clearInterval(timer);
+            remMs = Math.max(0, endAt - Date.now());
+            rem = Math.ceil(remMs / 1000);
+            paintClock();
             toggleBtn.textContent = "계속";
             toggleBtn.className = "sb-btn sb-btn-primary";
             Core.audio.click();
@@ -4378,21 +4539,31 @@
             if (!prep.isPreparing()) { toggleBtn.textContent = "경기 시작"; paintClock(); }
             return;
           } else {
-            if (rem <= 0) rem = dodgeSt.seconds;
+            if (rem <= 0) { rem = dodgeSt.seconds; remMs = rem * 1000; }
             running = true;
             toggleBtn.textContent = "일시정지";
             toggleBtn.className = "sb-btn sb-btn-danger";
             Core.audio.start();
+            /* setInterval 누적 오차를 막기 위해 종료 시각 기준으로 센다 */
+            endAt = Date.now() + remMs;
+            window.clearInterval(timer);
             timer = window.setInterval(function () {
-              rem--;
-              paintClock();
-              if (rem <= 3 && rem > 0) Core.audio.warnTick();
-              if (rem <= 0) {
+              remMs = Math.max(0, endAt - Date.now());
+              var nextRem = Math.ceil(remMs / 1000);
+              if (nextRem !== rem) {
+                rem = nextRem;
+                paintClock();
+                if (rem <= 3 && rem > 0) Core.audio.warnTick();
+                speakCount(rem);
+              }
+              if (remMs <= 0) {
+                rem = 0;
+                paintClock();
                 /* 시간 종료 시 안내 음성 없이 3배 증폭 종료 신호음만 재생 */
                 Core.audio.endChime(true);
                 finishMatch();
               }
-            }, 1000);
+            }, 100);
           }
         });
         finishBtn.addEventListener("click", function () {
@@ -4406,6 +4577,8 @@
           running = false;
           window.clearInterval(timer);
           rem = dodgeSt.seconds;
+          remMs = rem * 1000;
+          lastSpokenSec = -1;
           toggleBtn.textContent = "경기 시작";
           toggleBtn.className = "sb-btn sb-btn-primary";
           paintClock();
@@ -4428,8 +4601,15 @@
     function mountCharadesBig(onExit) {
       var sel = selectedTopics();
       var pool = [];
+      var seenWords = {};
       sel.forEach(function (t) {
-        t.words.forEach(function (w) { pool.push({ word: w, topic: t.name }); });
+        t.words.forEach(function (w) {
+          var word = String(w || "").trim();
+          /* 주제가 겹쳐도 같은 단어는 한 번만 출제한다 */
+          if (!word || seenWords[word]) return;
+          seenWords[word] = true;
+          pool.push({ word: word, topic: t.name });
+        });
       });
       /* 최근 3판에 나온 단어는 풀에 여유가 있을 때 제외(옛 방식 계승) */
       var recentWords = {};
@@ -4493,7 +4673,11 @@
       function currentCard() {
         if (idx >= deck.length) {
           var last = deck.length ? deck[deck.length - 1].word : null;
-          deck = shuffle(pool);
+          /* 이번 판에 이미 나온 단어는 새 단어가 남아 있을 때 뒤로 미룬다 */
+          var shown = {};
+          shownWords.forEach(function (w) { shown[w] = true; });
+          var freshPool = pool.filter(function (c) { return !shown[c.word]; });
+          deck = shuffle(freshPool.length ? freshPool : pool);
           if (deck.length > 1 && deck[0].word === last) {
             var t = deck[0]; deck[0] = deck[1]; deck[1] = t;
           }
@@ -4559,7 +4743,7 @@
         window.clearInterval(timer);
         window.removeEventListener("deviceorientation", onTilt);
         var rounds = loadRecent();
-        rounds.push(shownWords.slice());
+        rounds.push(Array.from(new Set(shownWords)));
         try {
           window.localStorage.setItem(CHAR_RECENT_KEY, JSON.stringify(rounds.slice(-3)));
         } catch (_e) {}
@@ -4715,6 +4899,21 @@
         });
         r.appendChild(b);
       });
+      var voiceBtn = mk("button", "sb-btn sbe-mode-btn" + (dodgeSt.countVoice ? " is-active" : ""),
+        dodgeSt.countVoice ? "🔊 숫자 음성 켜짐" : "🔇 숫자 음성 꺼짐");
+      voiceBtn.type = "button";
+      voiceBtn.addEventListener("click", function () {
+        Core.audio.click();
+        dodgeSt.countVoice = !dodgeSt.countVoice;
+        saveDodgeSt();
+        try {
+          var audioCfg = JSON.parse(window.localStorage.getItem("dojang-audio-settings-v1") || "{}") || {};
+          audioCfg.timerCountVoice = dodgeSt.countVoice;
+          window.localStorage.setItem("dojang-audio-settings-v1", JSON.stringify(audioCfg));
+        } catch (_e) {}
+        rerender();
+      });
+      r.appendChild(voiceBtn);
       c.append(r, timeDirectRow(dodgeSt.seconds, 10, 1800, function (total) {
         dodgeSt.seconds = total; saveDodgeSt(); rerender();
       }));
@@ -4728,22 +4927,44 @@
       host.appendChild(c);
 
       if (powerEditorOpen) {
+        if (preservedDrafts.power) {
+          host.appendChild(preservedDrafts.power);
+          delete preservedDrafts.power;
+          return;
+        }
         var ec = mk("div", "sb-setting-card sbw-fri-editor-card");
+        ec.dataset.draftKey = "power";
         if (window.DodgeEditor && typeof window.DodgeEditor.mount === "function") {
           /* 옛 dodge-editor.js 재사용: 저장 키가 같아 옛 라이브와 편집분이 공유된다 */
           window.DodgeEditor.mount(ec, {
             cards: loadPowers(),
             onSave: function (cards) {
-              savePowers(cards);
+              /* 편집 검증: 사용 중 능력이 3개 미만이면 저장하지 않는다
+                 (예외를 던지면 편집기가 초안을 유지한 채 오류를 보여 준다). */
+              var list = Array.isArray(cards) ? cards : [];
+              var enabledCnt = list.filter(function (x) { return x && x.enabled !== false; }).length;
+              if (enabledCnt < 3) {
+                throw new Error("사용 중인 능력이 " + enabledCnt + "개예요. 최소 3개 이상 켜 주세요.");
+              }
+              var seenNames = {};
+              for (var ci = 0; ci < list.length; ci++) {
+                var nm = String(list[ci] && list[ci].name || "").trim();
+                if (!nm) throw new Error("이름이 빈 능력이 있어요. 이름을 입력해 주세요.");
+                if (seenNames[nm]) throw new Error("같은 이름의 능력이 있어요: " + nm);
+                seenNames[nm] = true;
+              }
+              savePowers(list);
+              delete preservedDrafts.power;
               powerEditorOpen = false;
               rerender();
             },
             onReset: function () {
               savePowers(DEFAULT_POWERS);
+              delete preservedDrafts.power;
               powerEditorOpen = false;
               rerender();
             },
-            onCancel: function () { powerEditorOpen = false; rerender(); }
+            onCancel: function () { delete preservedDrafts.power; powerEditorOpen = false; rerender(); }
           });
         } else {
           ec.appendChild(mk("p", "sbe-hint", "능력 편집기를 불러오지 못했어요. 새로고침 후 다시 열어 주세요."));
@@ -4820,8 +5041,17 @@
       });
       var resetBtn = mk("button", "sb-btn sbe-chip-btn", "기본 주제 복원");
       resetBtn.type = "button";
+      var resetArmed = false;
       resetBtn.addEventListener("click", function () {
         Core.audio.click();
+        if (!resetArmed) {
+          /* 확인 없이 사용자 주제가 사라지지 않게 한 번 더 묻는다 */
+          resetArmed = true;
+          resetBtn.textContent = "내가 만든 주제가 사라져요 · 한 번 더 누르면 복원";
+          resetBtn.classList.add("sb-btn-danger");
+          return;
+        }
+        preservedDrafts = {};
         topics = defaultTopics();
         saveTopics(topics);
         charSt.selected = charSt.selected.filter(function (id) {
@@ -4836,10 +5066,17 @@
       host.appendChild(c);
 
       if (topicEditId) {
+        var draftNode = preservedDrafts["topic:" + topicEditId];
+        if (draftNode) {
+          host.appendChild(draftNode);
+          delete preservedDrafts["topic:" + topicEditId];
+          return;
+        }
         var existing = topicEditId === "new" ? null
           : topics.filter(function (t) { return t.id === topicEditId; })[0];
         if (topicEditId !== "new" && !existing) { topicEditId = null; return; }
-        var ec = mk("div", "sb-setting-card");
+        var ec = mk("div", "sb-setting-card sbw-topic-editor-card");
+        ec.dataset.draftKey = "topic:" + topicEditId;
         ec.appendChild(mk("h3", "sb-setting-card-title",
           existing ? "「" + existing.name + "」 주제 수정" : "새 주제 만들기"));
         var nameInp = mk("input", "sbe-input sbw-fri-topic-name");
@@ -4872,6 +5109,7 @@
           }
           saveTopics(topics);
           saveCharSt();
+          delete preservedDrafts["topic:" + topicEditId];
           topicEditId = null;
           Core.audio.click();
           rerender();
@@ -4886,6 +5124,7 @@
             if (!charSt.selected.length && topics.length) charSt.selected = [topics[0].id];
             saveTopics(topics);
             saveCharSt();
+            delete preservedDrafts["topic:" + topicEditId];
             topicEditId = null;
             Core.audio.click();
             rerender();
@@ -4895,7 +5134,9 @@
         var cancelBtn = mk("button", "sb-btn sbe-chip-btn", "취소");
         cancelBtn.type = "button";
         cancelBtn.addEventListener("click", function () {
-          Core.audio.click(); topicEditId = null; rerender();
+          Core.audio.click();
+          delete preservedDrafts["topic:" + topicEditId];
+          topicEditId = null; rerender();
         });
         btnRow.appendChild(cancelBtn);
         ec.append(nameInp, wordsTa, msg, btnRow);
@@ -4905,22 +5146,37 @@
 
     return {
       mountSetting: function (host, opts, rerender) {
+        if (opts.subId === "dodge" || opts.subId === "charades") {
+          activeSub = opts.subId;
+          opts.subId = null;
+        }
         host.innerHTML = "";
         opts.setFootVisible(true);
+        /* 다시 그리기 전에 편집 초안을 떼어 보관한다 */
+        function safeRerender() {
+          preserveDraft(host);
+          rerender();
+        }
 
         var subCard = mk("div", "sb-setting-card");
         var subRow = mk("div", "sbw-subtabs");
         [["dodge", "🏐 능력 피구"], ["charades", "🎭 몸으로 말해요"]].forEach(function (p) {
           var b = mk("button", "sbw-subtab" + (activeSub === p[0] ? " is-active" : ""), p[1]);
           b.type = "button";
-          b.addEventListener("click", function () { Core.audio.click(); activeSub = p[0]; rerender(); });
+          b.addEventListener("click", function () {
+            Core.audio.click();
+            preserveDraft(host);
+            activeSub = p[0];
+            saveSbPos("fri", activeSub);
+            rerender();
+          });
           subRow.appendChild(b);
         });
         subCard.appendChild(subRow);
         host.appendChild(subCard);
 
-        if (activeSub === "dodge") mountDodgeSetting(host, rerender);
-        else mountCharSetting(host, rerender);
+        if (activeSub === "dodge") mountDodgeSetting(host, safeRerender);
+        else mountCharSetting(host, safeRerender);
         return null;
       },
 

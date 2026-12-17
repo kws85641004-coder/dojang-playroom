@@ -559,14 +559,13 @@
     dateWrap.appendChild(dateIn);
     fields.appendChild(dateWrap);
 
+    /* 입력 종목·시간과 순위 필터는 따로 둔다 (입력 변경이 순위 화면을 바꾸지 않음) */
     fields.appendChild(labeledSelect("줄넘기 종목", EVENTS, state.selectedEvent, function (sel) {
       state.selectedEvent = sel.value;
-      state.bestEvent = sel.value;
       render();
     }));
     fields.appendChild(labeledSelect("측정 시간", DURATIONS, state.selectedDuration, function (sel) {
       state.selectedDuration = sel.value;
-      state.bestDuration = sel.value;
       render();
     }));
 
@@ -727,11 +726,17 @@
       durBtn.textContent = "시간: " + state.bestDuration;
       scopeBtn.textContent = state.bestScope === "today" ? "오늘 기록" : "전체 기간";
       listEl.innerHTML = "";
+      window.requestAnimationFrame(function () {
+        Core.fitTextInBox(title, wrap, { min: 36, max: 72, singleLine: true, padX: 0.9, padY: 0.14 });
+      });
+      var shown = bestList.slice(0, 10);
+      listEl.className = "sbr-big-list" + (shown.length > 6 ? " is-dense" : "");
+      listEl.style.gridTemplateRows = "repeat(" + Math.max(1, shown.length) + ", minmax(0, 1fr))";
       if (!bestList.length) {
         listEl.appendChild(mk("div", "sbr-big-empty", "아직 기록이 없어요"));
         return;
       }
-      bestList.slice(0, 10).forEach(function (item, index) {
+      shown.forEach(function (item, index) {
         var row = mk("div", "sbr-big-row" + (index < 3 ? " is-top" + (index + 1) : ""));
         row.append(
           mk("span", "sbr-big-place", (index + 1) + "위"),
@@ -740,9 +745,6 @@
           mk("span", "sbr-big-score", item.value + item.unit)
         );
         listEl.appendChild(row);
-      });
-      window.requestAnimationFrame(function () {
-        Core.fitTextInBox(title, wrap, { min: 36, max: 72, singleLine: true, padX: 0.9, padY: 0.14 });
       });
     }
     bigPaint = paint;

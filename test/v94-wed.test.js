@@ -22,8 +22,8 @@ test('품새 배우기: 큰화면 안 태극 1~8장 전환 + 연결/다음 동�
   assert.match(wed, /buildThumbs\(\);\s*\n\s*paint\(\);/); // 나가지 않고 그 자리 교체
   assert.match(wed, /"연결 " \+ e\.cards\.length \+ "동작"/); // 옛 ps-linked-pill 문구
   assert.match(wed, /showNext: true/);
-  assert.match(wed, /"다음 동작: "/);
-  assert.match(wed, /마지막 동작이에요/);
+  assert.match(wed, /"다음 " \+ \(opts\.unitLabel \|\| "동작"\) \+ ": "/); // 띠·도복은 단계 표기
+  assert.match(wed, /"마지막 " \+ \(opts\.unitLabel \|\| "동작"\) \+ "이에요"/);
 });
 
 test('유급자 필수: 개별 문제 모드 (함께 보기 기본 유지)', () => {
@@ -50,12 +50,13 @@ test('기본동작 등 갤러리: 원본 확인 경고 (옛 warning 문구·조�
 });
 
 test('듣고 맞추기: 동작 수·간격 조절 설정이 실제 재생에 반영', () => {
-  assert.match(wed, /var listenCueCount = 6;/);
-  assert.match(wed, /var listenGapMs = 900;/);
+  // v97: 옛 기본값 복원 (전 동작 · 간격 3초, 간격 선택 1~6초)
+  assert.match(wed, /var listenCueCount = 0;/);
+  assert.match(wed, /var listenGapMs = 3000;/);
   assert.match(wed, /읽어줄 동작 수/);
-  assert.match(wed, /\[3, 4, 5, 6, 8, 10\]/);
+  assert.match(wed, /\[\[0, "전체"\], \[3, "3개"\]/);
   assert.match(wed, /동작 사이 간격/);
-  assert.match(wed, /\[\[300, "0\.3초"\], \[900, "0\.9초"\], \[1500, "1\.5초"\], \[2500, "2\.5초"\]\]/);
+  assert.match(wed, /\[\[1000, "1초"\], \[2000, "2초"\], \[3000, "3초"\], \[4000, "4초"\], \[5000, "5초"\], \[6000, "6초"\]\]/);
   const listen = section('function mountListenBig', 'function mountRequiredQuizBig');
   assert.match(listen, /var CUE_MAX = listenCueCount;/);
   assert.match(listen, /setTimeout\(speakSeq, listenGapMs\)/);

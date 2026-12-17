@@ -69,6 +69,24 @@
 
   var refs = null;
   var activeCleanup = null;
+  /* 새로고침해도 보던 화면으로 돌아온다 (같은 탭 세션 안에서만 유지). */
+  var POS_KEY = "ifirst_sb_pos_v1";
+  function savePos(catId, toolId, subId) {
+    try {
+      if (!catId) window.sessionStorage.removeItem(POS_KEY);
+      else window.sessionStorage.setItem(POS_KEY, JSON.stringify({ cat: catId, tool: toolId, sub: subId || null }));
+    } catch (_e) {}
+  }
+  function loadPos() {
+    try {
+      var raw = window.sessionStorage.getItem(POS_KEY);
+      var pos = raw ? JSON.parse(raw) : null;
+      if (!pos || !pos.cat || !pos.tool) return null;
+      var cat = CATEGORIES.find(function (c) { return c.id === pos.cat; });
+      if (!cat || !cat.items.some(function (i) { return i.id === pos.tool; })) return null;
+      return pos;
+    } catch (_e) { return null; }
+  }
 
   function clearCleanup() {
     if (typeof activeCleanup === "function") {
@@ -78,6 +96,7 @@
   }
 
   function renderHome() {
+    savePos(null);
     clearCleanup();
     Core.closeBigScreen();
     refs.main.innerHTML = "";
@@ -229,6 +248,9 @@
     var currentSub = subId || null;
 
     function paint() {
+      var prevPos = loadPos();
+      var keepSub = currentSub || (prevPos && prevPos.cat === cat.id && prevPos.tool === current.id ? prevPos.sub : null);
+      savePos(cat.id, current.id, keepSub);
       clearCleanup();
       Core.closeBigScreen();
       refs.main.innerHTML = "";
@@ -299,7 +321,7 @@
         sTitle.textContent = current.title + " — 4단계 이식 예정";
         var sDesc = document.createElement("div");
         sDesc.style.fontSize = "18px";
-        sDesc.style.fontWeight = "700";
+        sDesc.style.fontWeight = "800";
         sDesc.style.color = "#94a3b8";
         sDesc.textContent = "출석·기록 메뉴는 기존 라이브 화면(설정 → 기존 화면 열기)에서 바로 사용하실 수 있습니다.";
         soon.append(sIcon, sTitle, sDesc);
@@ -326,6 +348,10 @@
 
         function doLaunch(m, overrideSub) {
           if (typeof m.mountBig === "function") {
+            /* 큰화면으로 넘어가면 설정 화면의 연결·타이머를 끊는다
+               (예: 차량추적 설정 쪽 SSE가 큰화면과 이중으로 도는 문제 방지).
+               나가면 paint()가 설정 화면을 다시 마운트한다. */
+            clearCleanup();
             m.mountBig({
               toolId: current.id,
               subId: overrideSub || currentSub,
@@ -349,7 +375,9 @@
   function boot() {
     refs = Core.mountShell(renderHome);
     Core.setOpenToolHandler(openToolScreen);
-    renderHome();
+    var pos = loadPos();
+    if (pos) openToolScreen(pos.cat, pos.tool, pos.sub);
+    else renderHome();
   }
 
   if (document.readyState === "loading") {

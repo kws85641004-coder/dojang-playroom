@@ -1268,13 +1268,27 @@
 
     // 샘플 명단은 실제 명단으로 영구 저장하지 않는다.
     // (예전에 저장된 샘플 명단도 불러올 때 정리한다.)
-    if (st.rosterIsSample ||
+    var wasSampleRoster = !!(st.rosterIsSample ||
         st.rosterText === SAMPLE_12.join(", ") ||
         st.rosterText === SAMPLE_12.join("\n") ||
-        st.rosterText === SAMPLE_12.slice(0, 8).join("\n")) {
+        st.rosterText === SAMPLE_12.slice(0, 8).join("\n"));
+    if (wasSampleRoster) {
       st.rosterText = "";
       st.rosterIsSample = false;
+      /* 샘플로 뽑힌 이름이 영구 기록에 남아 동명 실제 아이가 제외되지 않게 정리한다. */
+      st.pickedNames = st.pickedNames.filter(function (nm) { return SAMPLE_12.indexOf(nm) === -1; });
       writeStore(KEYS.draw, st);
+    }
+    /* 샘플 사용 중에는 실제 명단을 따로 보관하고, 저장할 때는 샘플을 빼고 쓴다.
+       샘플 뽑기 결과도 pickedNames에 넣지 않아 동명 아이 제외를 막는다. */
+    var realRosterText = st.rosterIsSample ? "" : String(st.rosterText || "");
+    function persistDraw() {
+      if (st.rosterIsSample) {
+        writeStore(KEYS.draw, Object.assign({}, st, { rosterText: realRosterText, rosterIsSample: false }));
+      } else {
+        realRosterText = String(st.rosterText || "");
+        writeStore(KEYS.draw, st);
+      }
     }
 
     // 출석부 괄호 표기(다른 요일 타임 등)는 화면 표시에서 제거한다.
@@ -1358,7 +1372,7 @@
           st.sourceFilter = filterKey;
           st.rosterText = matched.join("\n");
           st.rosterIsSample = false;
-          writeStore(KEYS.draw, st);
+          persistDraw();
           Core.toast(matched.length ? (matched.length + "명을 불러왔어요.") : "해당 타임에 출석 체크된 인원이 아직 없어요.");
           if (typeof onDone === "function") onDone();
         })
@@ -1381,7 +1395,7 @@
         bSingle.addEventListener("click", function () {
           Core.audio.click();
           st.mode = "single";
-          writeStore(KEYS.draw, st);
+          persistDraw();
           rerender();
         });
 
@@ -1390,7 +1404,7 @@
         bTeam.addEventListener("click", function () {
           Core.audio.click();
           st.mode = "team";
-          writeStore(KEYS.draw, st);
+          persistDraw();
           rerender();
         });
 
@@ -1402,19 +1416,19 @@
           bEx.addEventListener("click", function () {
             Core.audio.click();
             st.excludePicked = !st.excludePicked;
-            writeStore(KEYS.draw, st);
+            persistDraw();
             rerender();
           });
           r1.appendChild(bEx);
           // 뽑힌 기록은 새로고침·재입장 뒤에도 남으므로, 여기서 직접 초기화할 수 있게 한다.
-          var pickedCnt = pickedInRoster(names);
+          var pickedCnt = st.rosterIsSample ? 0 : pickedInRoster(names);
           if (st.excludePicked && pickedCnt > 0) {
             var bPickedReset = mk("button", "sb-btn sb-btn-ghost sbe-mode-btn", "뽑힌 " + pickedCnt + "명 기록 초기화");
             bPickedReset.type = "button";
             bPickedReset.addEventListener("click", function () {
               Core.audio.click();
               st.pickedNames = [];
-              writeStore(KEYS.draw, st);
+              persistDraw();
               Core.toast("뽑힌 사람 기록을 초기화했어요.");
               rerender();
             });
@@ -1428,7 +1442,7 @@
             bt.addEventListener("click", function () {
               Core.audio.click();
               st.teamCount = cnt;
-              writeStore(KEYS.draw, st);
+              persistDraw();
               rerender();
             });
             r1.appendChild(bt);
@@ -1447,10 +1461,11 @@
         sampleBtn.type = "button";
         sampleBtn.addEventListener("click", function () {
           Core.audio.click();
+          if (!st.rosterIsSample) realRosterText = String(st.rosterText || "");
           st.sourceFilter = "";
           st.rosterText = SAMPLE_12.join(", ");
           st.rosterIsSample = true;
-          writeStore(KEYS.draw, st);
+          persistDraw();
           rerender();
         });
 
@@ -1461,9 +1476,10 @@
           st.sourceFilter = "";
           st.rosterText = "";
           st.rosterIsSample = false;
+          realRosterText = "";
           // 명단을 비우면 뽑힌 사람 기록도 함께 정리한다.
           st.pickedNames = [];
-          writeStore(KEYS.draw, st);
+          persistDraw();
           rerender();
         });
 
@@ -1495,14 +1511,14 @@
           st.rosterText = ta.value;
           st.sourceFilter = "";
           st.rosterIsSample = false;
-          writeStore(KEYS.draw, st);
+          persistDraw();
           countTitle.textContent = "참가자 명단 (현재 " + parseRoster(st.rosterText).length + "명 · 중복 자동 제거)";
         });
 
         var chips = mk("div", "sbe-roster-chips");
         names.slice(0, 28).forEach(function (nm) {
           var label = displayName(nm);
-          if (st.excludePicked && st.pickedNames.indexOf(label) !== -1) label += " · 뽑힘";
+          if (!st.rosterIsSample && st.excludePicked && st.pickedNames.indexOf(label) !== -1) label += " · 뽑힘";
           chips.appendChild(mk("span", "sbe-roster-chip", label));
         });
 
@@ -1513,8 +1529,10 @@
 
       mountBig: function (onExit) {
         var pool = parseRoster(st.rosterText);
+        var isSample = !!st.rosterIsSample;
         // 지난 세션에서 뽑힌 사람은 제외 기록(localStorage)을 이어받아 빼고 시작한다.
-        var remaining = st.excludePicked
+        // 샘플 명단은 실제 기록과 섞지 않는다(동명 아이 제외 방지).
+        var remaining = (st.excludePicked && !isSample)
           ? pool.filter(function (nm) { return st.pickedNames.indexOf(displayName(nm)) === -1; })
           : pool.slice();
         var spinning = false;
@@ -1552,9 +1570,9 @@
           if (spinning) return;
           if (!remaining.length) {
             remaining = pool.slice();
-            if (st.excludePicked && st.pickedNames.length) {
+            if (!isSample && st.excludePicked && st.pickedNames.length) {
               st.pickedNames = [];
-              writeStore(KEYS.draw, st);
+              persistDraw();
             }
             Core.toast("모든 친구가 뽑혀 명단을 초기화했어요.");
           }
@@ -1577,10 +1595,12 @@
               var winner = remaining[winIdx];
               if (st.excludePicked) {
                 remaining.splice(winIdx, 1);
-                // 괄호 표기가 바뀌어도 같은 사람으로 이어지도록 표시 이름으로 저장한다.
-                var winnerKey = displayName(winner);
-                if (st.pickedNames.indexOf(winnerKey) === -1) st.pickedNames.push(winnerKey);
-                writeStore(KEYS.draw, st);
+                if (!isSample) {
+                  // 괄호 표기가 바뀌어도 같은 사람으로 이어지도록 표시 이름으로 저장한다.
+                  var winnerKey = displayName(winner);
+                  if (st.pickedNames.indexOf(winnerKey) === -1) st.pickedNames.push(winnerKey);
+                  persistDraw();
+                }
               }
               syncHud();
               Core.audio.fanfare();
@@ -3236,6 +3256,9 @@
     return {
       mountSetting: function (host, rerender, opts) {
         host.innerHTML = "";
+        /* 차량추적은 [전체 차량 지도]/카드 [지도 추적]이 화면 전환이라
+           하단 공통 [화면 전환] 버튼을 숨겨 중복을 없앤다. */
+        if (opts && typeof opts.setFootVisible === "function") opts.setFootVisible(false);
         var alive = true;
         var closeSse = null;
         var tick5s = null;
