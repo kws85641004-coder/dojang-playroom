@@ -827,6 +827,50 @@
   box-shadow: 0 0 40px rgba(250, 204, 21, 0.45);
 }
 
+/* 목요일 보강: 숙제 안내 · 콤보 누적 · 보스 로그 · 최종 순위표 */
+.sbw-hw-notice{flex:0 0 auto;width:100%;padding:10px 16px;border-radius:14px;background:rgba(250,204,21,.12);border:1.5px dashed rgba(250,204,21,.55);color:#fde68a;font-size:18px;font-weight:800;line-height:1.35;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-setting-card .sbw-hw-notice{margin-top:12px;white-space:normal}
+.sbw-set-row{align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px}
+.sbw-set-label{font-size:18px;font-weight:800;color:#cbd5e1;white-space:nowrap}
+.sbw-num-input{flex:0 0 150px;width:150px;text-align:center}
+.sbw-sensor-field{display:inline-flex;align-items:center;gap:8px}
+.sbw-ref-court{font-size:26px;font-weight:800;color:#38bdf8;white-space:nowrap}
+.sbw-ref-pts .sb-btn{height:46px;padding:0 14px;font-size:19px}
+.sbw-combo-wrap{width:100%;height:100%;display:flex;flex-direction:column;gap:12px}
+.sbw-combo-head{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:18px;padding:8px 20px;border-radius:16px;background:#121a2e;border:1px solid rgba(255,255,255,.16)}
+.sbw-combo-total{font-size:34px;font-weight:800;color:#fb923c;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sbw-combo-tier{font-size:24px;font-weight:800;color:#facc15;white-space:nowrap}
+.sbw-combo-wrap .sbw-combo-stack{flex:1 1 0;min-height:0;height:auto}
+.sbw-combo-empty{grid-row:1/-1;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;color:#e2e8f0;white-space:nowrap}
+.sbw-combo-text{white-space:nowrap}
+.sbw-strike-wrap,.sbw-relay-wrap{width:100%;height:100%;display:flex;flex-direction:column;gap:12px}
+.sbw-strike-wrap .sbw-strike-grid{flex:1 1 0;min-height:0;height:auto}
+.sbw-relay-wrap .sbw-ref-boards{flex:1 1 0;min-height:0}
+.sbw-boss-phase{font-size:22px;font-weight:800;color:#fde68a;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sbw-boss-mid{flex:1 1 0;min-height:0;width:100%;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}
+.sbw-boss-avatar{transition:transform .12s ease}
+.sbw-boss-img{max-height:100%;max-width:100%;object-fit:contain;border-radius:22px}
+.sbw-boss-side{min-height:0;display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:20px;background:#121a2e;border:1px solid rgba(255,255,255,.16)}
+.sbw-boss-stats{flex:0 0 auto;font-size:21px;font-weight:800;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sbw-boss-log{flex:1 1 0;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:8px}
+.sbw-boss-log-item{flex:0 0 auto;padding:8px 14px;border-radius:12px;background:rgba(255,255,255,.07);font-size:20px;font-weight:800;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sbw-boss-log-item.is-crit{background:rgba(249,115,22,.28);color:#fed7aa}
+.sbw-boss-log-item.is-super{background:rgba(168,85,247,.32);color:#e9d5ff}
+.sbw-boss-log-item.is-blocked{background:rgba(56,189,248,.18);color:#bae6fd}
+.sbw-boss-log-empty{font-size:20px;font-weight:800;color:#94a3b8}
+.sbw-vs-outer{width:100%;height:100%;display:flex;flex-direction:column;gap:14px}
+.sbw-vs-head{flex:0 0 auto;text-align:center;font-weight:800;color:#facc15;white-space:nowrap;line-height:1.1}
+.sbw-vs-outer .sbw-vs-result{flex:1 1 0;min-height:0;height:auto}
+.sbw-vs-card.is-draw{border-color:#facc15}
+.sbw-vs-sub{flex:0 0 auto;text-align:center;font-size:24px;font-weight:800;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sbw-rank-box{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;gap:14px;overflow:hidden}
+.sbw-rank-head{flex:0 0 auto;font-size:44px;font-weight:800;color:#facc15;white-space:nowrap}
+.sbw-rank-empty{font-size:36px;font-weight:800;color:#e2e8f0;white-space:nowrap}
+.sbw-rank-table{width:min(920px,100%);border-collapse:collapse;font-size:24px;font-weight:800;color:#e2e8f0;font-variant-numeric:tabular-nums}
+.sbw-rank-table th,.sbw-rank-table td{padding:8px 12px;text-align:center;border-bottom:1px solid rgba(255,255,255,.14);white-space:nowrap}
+.sbw-rank-table th{color:#7dd3fc}
+.sbw-rank-table tr.is-first td{color:#facc15;font-size:28px}
+
 /* ── 금요일: 능력 피구 카드 3장 & 경기 화면 ───────────────────────────────── */
 .sbw-dodge-pick-grid {
   width: 100%;
@@ -1107,3 +1151,115 @@
   opacity: 0.35;
   cursor: default;
 }
+
+/* ── 금요일 v94: 카드 뒤집기·선택, 직접 입력, 편집기, 몸으로 말해요 결과 ── */
+.sbw-fri-guide {
+  flex: 0 0 auto;
+  font-size: 24px;
+  font-weight: 800;
+  color: #e2e8f0;
+  text-align: center;
+  word-break: keep-all;
+}
+.sbw-fri-pick-wrap {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.sbw-fri-pick-wrap .sbw-dodge-pick-grid { flex: 1 1 auto; min-height: 0; }
+.sbw-dodge-card.is-facedown {
+  --d-accent: #38bdf8;
+  background: linear-gradient(180deg, #164e63 0%, #0c2a3a 100%);
+}
+.sbw-dodge-back-mark {
+  font-size: 120px;
+  font-weight: 800;
+  line-height: 1;
+  color: #7dd3fc;
+}
+.sbw-dodge-card.is-selected {
+  border-color: #facc15;
+  box-shadow: 0 0 36px rgba(250, 204, 21, 0.45);
+  transform: translateY(-6px);
+}
+.sbw-dodge-card.is-just-flipped { animation: sbw-fri-flip 0.45s ease; }
+@keyframes sbw-fri-flip {
+  from { transform: rotateY(88deg) scale(0.96); }
+  to { transform: rotateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sbw-dodge-card.is-just-flipped { animation: none; }
+  .sbw-dodge-card { transition: none; }
+}
+.sbw-dodge-tags {
+  font-size: 18px;
+  font-weight: 800;
+  color: #94a3b8;
+  word-break: keep-all;
+}
+.sbw-dodge-action {
+  font-size: 20px;
+  font-weight: 800;
+  color: #facc15;
+  word-break: keep-all;
+}
+.sbw-fri-step { min-width: 72px; }
+.sbw-fri-direct {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sbw-fri-num { width: 84px; text-align: center; }
+.sbw-fri-unit { font-size: 16px; font-weight: 800; color: #94a3b8; }
+.sbw-fri-editor-card { align-items: stretch; text-align: left; }
+.sbw-fri-topic-name { width: min(420px, 100%); text-align: center; }
+.sbw-fri-topic-words { width: 100%; min-height: 120px; resize: vertical; }
+.sbw-fri-char-wrap {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 0;
+}
+.sbw-fri-char-wrap .sb-big-display { flex: 1 1 auto; min-height: 0; width: 100%; }
+.sbw-fri-topic-tag {
+  flex: 0 0 auto;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 20px;
+  font-weight: 800;
+  color: #7dd3fc;
+  max-width: 92%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sbw-fri-result .sb-result-title { flex: 0 0 auto; }
+.sbw-fri-result { overflow-y: auto; justify-content: flex-start; gap: 12px; padding: 18px 28px; }
+.sbw-fri-rank { font-size: 34px; font-weight: 800; color: #facc15; text-align: center; }
+.sbw-fri-result-sec { width: 100%; }
+.sbw-fri-result-sec h3 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 800;
+  color: #e2e8f0;
+  text-align: left;
+}
+.sbw-fri-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sbw-fri-chip {
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 20px;
+  font-weight: 800;
+}
+.sbw-fri-chip.is-correct { background: rgba(52, 211, 153, 0.2); color: #6ee7b7; }
+.sbw-fri-chip.is-pass { background: rgba(251, 146, 60, 0.18); color: #fdba74; }
+.sbw-fri-chip.is-empty { background: rgba(255, 255, 255, 0.08); color: #94a3b8; }

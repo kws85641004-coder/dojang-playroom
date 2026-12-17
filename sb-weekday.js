@@ -1604,6 +1604,9 @@
     var selectedForm = "taegeuk-1";
     var basicCat = "all";
     var quizForms = { "taegeuk-1": true, "taegeuk-2": true, "taegeuk-3": true, "taegeuk-4": true, "taegeuk-5": true, "taegeuk-6": true, "taegeuk-7": true, "taegeuk-8": true };
+    var requiredMode = "gallery"; /* gallery=함께 보기, quiz=개별 문제 */
+    var listenCueCount = 6;       /* 듣고 맞추기: 읽어줄 동작 수 (옛 기본 6) */
+    var listenGapMs = 900;        /* 듣고 맞추기: 동작 사이 간격 (옛 기본 0.9초) */
 
     var SUBS = [
       ["basic", "기본동작"],
@@ -1748,7 +1751,21 @@
 
     /* 갤러리 공통 (기본동작·품새배우기·유급자·띠묶기·도복정리):
        이전/다음 하단 좌우, 이름·사진 크게, 썸네일 클릭 이동, 키보드 ←/→ */
-    function mountGalleryBig(entries, titlePrefix, onExit) {
+    /* 옛 poomsae-study.js warning() 그대로: uncertain 우선, 그다음 incomplete */
+    function warningText(entry) {
+      var cards = (entry && entry.cards) || [];
+      if (cards.some(function (c) { return c && c.uncertain; })) return "원본 글씨 확인 필요";
+      if (cards.some(function (c) { return c && c.incomplete; })) return "원본 일부 잘림";
+      return "";
+    }
+    function pill(text, bg, fg) {
+      var el = mk("span", "", text);
+      el.style.cssText = "display:inline-block;padding:3px 14px;border-radius:999px;font-size:18px;font-weight:800;white-space:nowrap;background:" + bg + ";color:" + fg + ";";
+      return el;
+    }
+
+    function mountGalleryBig(entries, titlePrefix, onExit, opts) {
+      opts = opts || {};
       var idx = 0;
       var big = Core.openBigScreen({
         tight: true,
@@ -1769,25 +1786,66 @@
 
       var mainWrap = mk("div", "sbw-gallery-main");
       var thumbStrip = mk("div", "sbw-thumb-strip");
-      var thumbBtns = entries.map(function (e, i) {
-        var b = mk("button", "sbw-thumb");
-        b.type = "button";
-        b.title = (e.num ? e.num + "동작 · " : "") + e.label;
-        var img = document.createElement("img");
-        img.loading = "lazy";
-        img.src = (e.cards && e.cards[0] && e.cards[0].image) || "";
-        img.alt = "";
-        img.addEventListener("error", function () { img.remove(); }, { once: true });
-        b.append(img, mk("span", "sbw-thumb-label", (e.num ? e.num + " · " : "") + e.label));
-        b.addEventListener("click", function () {
-          if (i === idx) return;
-          Core.audio.click();
-          idx = i;
-          paint();
+      var thumbBtns = [];
+      function buildThumbs() {
+        thumbStrip.innerHTML = "";
+        thumbBtns = entries.map(function (e, i) {
+          var b = mk("button", "sbw-thumb");
+          b.type = "button";
+          var warn = warningText(e);
+          b.title = (e.num ? e.num + "동작 · " : "") + e.label + (warn ? (" · ⚠ " + warn) : "");
+          var img = document.createElement("img");
+          img.loading = "lazy";
+          img.src = (e.cards && e.cards[0] && e.cards[0].image) || "";
+          img.alt = "";
+          img.addEventListener("error", function () { img.remove(); }, { once: true });
+          b.append(img, mk("span", "sbw-thumb-label", (warn ? "⚠ " : "") + (e.num ? e.num + " · " : "") + e.label));
+          b.addEventListener("click", function () {
+            if (i === idx) return;
+            Core.audio.click();
+            idx = i;
+            paint();
+          });
+          thumbStrip.appendChild(b);
+          return b;
         });
-        thumbStrip.appendChild(b);
-        return b;
-      });
+      }
+      buildThumbs();
+
+      /* 품새 배우기: 큰화면 안에서 태극 1~8장 전환 (설정으로 나가지 않음) */
+      var formRow = null;
+      var formBtns = [];
+      if (opts.formSwitch) {
+        formRow = mk("div", "");
+        formRow.style.cssText = "flex:0 0 auto;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;";
+        var formLabel = mk("span", "", "태극");
+        formLabel.style.cssText = "font-size:19px;font-weight:800;color:#94a3b8;white-space:nowrap;";
+        formRow.appendChild(formLabel);
+        for (var fn = 1; fn <= 8; fn++) {
+          (function (n) {
+            var fid = "taegeuk-" + n;
+            var fb = mk("button", "sb-btn", n + "장");
+            fb.type = "button";
+            fb.style.cssText = "flex:1 1 0;max-width:118px;height:44px;font-size:19px;font-weight:800;padding:0;";
+            fb.setAttribute("aria-label", "태극 " + n + "장으로 전환");
+            fb.addEventListener("click", function () {
+              if (opts.formSwitch.current === fid) return;
+              Core.audio.click();
+              var next = opts.formSwitch.onChange(fid);
+              if (!next) return;
+              opts.formSwitch.current = fid;
+              entries = next.entries || [];
+              titlePrefix = next.title || titlePrefix;
+              idx = 0;
+              buildThumbs();
+              paint();
+            });
+            formBtns.push({ id: fid, btn: fb });
+            formRow.appendChild(fb);
+          })(fn);
+        }
+        stageWrap.appendChild(formRow);
+      }
       stageWrap.append(mainWrap, thumbStrip);
 
       function paint() {
@@ -1797,6 +1855,13 @@
         nextBtn.disabled = idx >= entries.length - 1;
         readBtn.disabled = !e;
         thumbBtns.forEach(function (b, i) { b.classList.toggle("is-active", i === idx); });
+        formBtns.forEach(function (f) {
+          var on = opts.formSwitch && opts.formSwitch.current === f.id;
+          f.btn.classList.toggle("is-active", !!on);
+          f.btn.style.background = on ? "#2563eb" : "";
+          f.btn.style.color = on ? "#ffffff" : "";
+          f.btn.setAttribute("aria-pressed", String(!!on));
+        });
         var activeThumb = thumbBtns[idx];
         if (activeThumb) {
           try { activeThumb.scrollIntoView({ block: "nearest", inline: "center" }); } catch (_e) {}
@@ -1809,7 +1874,21 @@
         var metaText = titlePrefix + " · " + (idx + 1) + "/" + entries.length + (e.stance ? (" · " + e.stance) : "");
         var labelEl = mk("div", "sbw-poomsae-label", (e.num ? (e.num + "동작 · ") : "") + e.label);
         cap.append(mk("div", "sbw-poomsae-meta", metaText), labelEl);
+        var warn = warningText(e);
+        if ((e.cards && e.cards.length > 1) || warn) {
+          var pillRow = mk("div", "");
+          pillRow.style.cssText = "display:flex;gap:8px;justify-content:center;align-items:center;";
+          if (e.cards && e.cards.length > 1) pillRow.appendChild(pill("연결 " + e.cards.length + "동작", "#164e63", "#67e8f9"));
+          if (warn) pillRow.appendChild(pill("⚠ " + warn, "#713f12", "#fde68a"));
+          cap.appendChild(pillRow);
+        }
         if (e.desc) cap.appendChild(mk("div", "sbw-poomsae-desc", e.desc));
+        if (opts.showNext) {
+          var nx = entries[idx + 1];
+          var nextEl = mk("div", "", nx ? ("다음 동작: " + (nx.num ? nx.num + "동작 · " : "") + nx.label) : "마지막 동작이에요");
+          nextEl.style.cssText = "max-width:96%;font-size:21px;font-weight:800;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
+          cap.appendChild(nextEl);
+        }
         mainWrap.append(cap, makePhotoNodes(e.cards, false));
         fitOneLine(labelEl, stageWrap, 84);
       }
@@ -1943,7 +2022,7 @@
       var paused = false;
       var answered = false;
       var speakGen = 0;
-      var CUE_MAX = 6;
+      var CUE_MAX = listenCueCount;
 
       var big = Core.openBigScreen({
         hasHud: true,
@@ -1998,7 +2077,7 @@
           if (gen !== speakGen || answered || paused) return;
           cueIdx++;
           if (cueIdx < cueTotal()) {
-            cueTimer = window.setTimeout(speakSeq, 900);
+            cueTimer = window.setTimeout(speakSeq, listenGapMs);
           } else {
             hud.textContent = "어떤 품새일까요? 골라보세요!";
           }
@@ -2085,6 +2164,95 @@
       });
       nextBtn.addEventListener("click", function () { Core.audio.click(); loadRound(true); });
       loadRound(false);
+    }
+
+
+    /* 유급자 필수 개별 문제: 18동작을 한 장씩 사진만 보고 이름 맞히기.
+       같은 동작은 18개를 다 돌기 전에는 다시 나오지 않는다. */
+    function mountRequiredQuizBig(onExit) {
+      var rs = findSet("required");
+      var pool = (rs && rs.cards || []).map(function (c, i) {
+        return { cards: [c], num: i + 1, label: c.label, stance: c.stance || "" };
+      });
+      var queue = shuffle(pool.slice());
+      var history = [];
+      var histIdx = -1;
+      var started = false;
+      var revealed = false;
+
+      var big = Core.openBigScreen({ tight: true, onExit: onExit });
+      var stageWrap = mk("div", "sbw-poomsae-stage");
+      big.stage.appendChild(stageWrap);
+
+      var prevBtn = mk("button", "sb-btn sbw-nav-btn", "◀ 이전");
+      prevBtn.type = "button";
+      var actionBtn = mk("button", "sb-btn sb-btn-primary sbw-nav-btn", "▶ 시작");
+      actionBtn.type = "button";
+      var readBtn = mk("button", "sb-btn sb-btn-warn", "🔊 이름 읽기");
+      readBtn.type = "button";
+      big.foot.classList.add("sbw-foot-spread");
+      big.foot.append(prevBtn, actionBtn, readBtn);
+
+      function paint() {
+        stageWrap.innerHTML = "";
+        prevBtn.disabled = !started || histIdx <= 0;
+        var cur = history[histIdx];
+        readBtn.disabled = !cur || !revealed;
+        if (!pool.length) {
+          stageWrap.appendChild(mk("div", "sbw-start-guide", "유급자 필수 동작 사진이 없습니다."));
+          actionBtn.disabled = true;
+          return;
+        }
+        if (!started) {
+          startScreen(stageWrap, "유급자 필수 개별 문제",
+            "필수 " + pool.length + "동작을 한 장씩 보여줘요. 시작을 누르면 첫 문제가 나와요.");
+          actionBtn.textContent = "▶ 시작";
+          return;
+        }
+        actionBtn.textContent = revealed ? "다음 문제 ▶" : "정답 보기";
+        var cap = mk("div", "sbw-poomsae-caption");
+        cap.appendChild(mk("div", "sbw-poomsae-meta",
+          "유급자 필수 · " + (histIdx + 1) + "번째 문제" + (revealed && cur.num ? (" · " + cur.num + "번 동작") : "")));
+        var warn = warningText(cur);
+        if (warn) cap.appendChild(pill("⚠ " + warn, "#713f12", "#fde68a"));
+        var answerEl = mk("div", "sbw-look-answer" + (revealed ? " is-revealed" : ""),
+          revealed ? cur.label : "? ? ?");
+        stageWrap.append(cap, makePhotoNodes(cur.cards, true), answerEl);
+        if (revealed) fitOneLine(answerEl, stageWrap, 72);
+      }
+      function advance() {
+        if (histIdx < history.length - 1) {
+          histIdx++;
+        } else {
+          if (!queue.length) queue = shuffle(pool.slice());
+          var last = history[history.length - 1];
+          if (queue.length > 1 && last && queue[0] === last) queue.push(queue.shift());
+          history.push(queue.shift());
+          histIdx = history.length - 1;
+        }
+        revealed = false;
+        paint();
+      }
+      prevBtn.addEventListener("click", function () {
+        if (!started || histIdx <= 0) return;
+        Core.audio.click();
+        histIdx--;
+        revealed = false;
+        paint();
+      });
+      actionBtn.addEventListener("click", function () {
+        Core.audio.click();
+        if (!started) { started = true; advance(); return; }
+        if (revealed) { advance(); return; }
+        revealed = true;
+        Core.audio.fanfare();
+        paint();
+      });
+      readBtn.addEventListener("click", function () {
+        var cur = history[histIdx];
+        if (cur && revealed) Core.audio.speak(cur.label);
+      });
+      paint();
     }
 
     function mountLookBig(onExit) {
@@ -2299,6 +2467,41 @@
             })(j);
           }
           c2.appendChild(rq);
+          if (activeSub === "listen") {
+            c2.appendChild(mk("h3", "sb-setting-card-title", "읽어줄 동작 수"));
+            var rc = mk("div", "sbe-btn-group");
+            [3, 4, 5, 6, 8, 10].forEach(function (n) {
+              var b = mk("button", "sb-btn sbe-chip-btn" + (listenCueCount === n ? " is-active" : ""), n + "개");
+              b.type = "button";
+              b.addEventListener("click", function () { Core.audio.click(); listenCueCount = n; rerender(); });
+              rc.appendChild(b);
+            });
+            c2.appendChild(rc);
+            c2.appendChild(mk("h3", "sb-setting-card-title", "동작 사이 간격"));
+            var rg = mk("div", "sbe-btn-group");
+            [[300, "0.3초"], [900, "0.9초"], [1500, "1.5초"], [2500, "2.5초"]].forEach(function (pair) {
+              var b = mk("button", "sb-btn sbe-chip-btn" + (listenGapMs === pair[0] ? " is-active" : ""), pair[1]);
+              b.type = "button";
+              b.addEventListener("click", function () { Core.audio.click(); listenGapMs = pair[0]; rerender(); });
+              rg.appendChild(b);
+            });
+            c2.appendChild(rg);
+          }
+        } else if (activeSub === "required") {
+          c2.appendChild(mk("h3", "sb-setting-card-title", "유급자 필수 방식"));
+          var rr = mk("div", "sbe-btn-group");
+          [["gallery", "함께 보기"], ["quiz", "개별 문제"]].forEach(function (pair) {
+            var b = mk("button", "sb-btn sbe-chip-btn" + (requiredMode === pair[0] ? " is-active" : ""), pair[1]);
+            b.type = "button";
+            b.addEventListener("click", function () { Core.audio.click(); requiredMode = pair[0]; rerender(); });
+            rr.appendChild(b);
+          });
+          c2.appendChild(rr);
+          var rp = mk("div", "", requiredMode === "quiz"
+            ? "필수 18동작을 한 장씩 사진만 보고 이름을 맞혀요."
+            : "유급자 승급 심사 필수 18동작을 큰 사진으로 함께 확인합니다.");
+          rp.style.cssText = "font-size:19px;font-weight:800;color:#cbd5e1;padding:14px 0 4px;";
+          c2.appendChild(rp);
         } else {
           var infoMap = {
             look: "기본동작 실사진을 보고 동작 이름을 맞히는 순발력 퀴즈입니다.",
@@ -2326,7 +2529,17 @@
         function launch() {
           if (sub === "learn") {
             var s = findSet(selectedForm);
-            mountGalleryBig(buildGroupedEntries(s), (s && s.heading) || "품새 배우기", onExit);
+            mountGalleryBig(buildGroupedEntries(s), (s && s.heading) || "품새 배우기", onExit, {
+              showNext: true,
+              formSwitch: {
+                current: selectedForm,
+                onChange: function (fid) {
+                  selectedForm = fid;
+                  var ns = findSet(fid);
+                  return { entries: buildGroupedEntries(ns), title: (ns && ns.heading) || "품새 배우기" };
+                }
+              }
+            });
           } else if (sub === "basic") {
             var ids = basicCat === "all" ? ["basic-stance", "basic-block", "basic-hand", "basic-kick", "basic-other"] : [basicCat];
             var list = [];
@@ -2335,6 +2548,8 @@
               if (set && set.cards) set.cards.forEach(function (c) { list.push({ cards: [c], num: 0, label: c.label, stance: c.stance || "" }); });
             });
             mountGalleryBig(list, "기본동작", onExit);
+          } else if (sub === "required" && requiredMode === "quiz") {
+            mountRequiredQuizBig(onExit);
           } else if (sub === "required") {
             var rs = findSet("required");
             var rlist = (rs && rs.cards || []).map(function (c, i) { return { cards: [c], num: i + 1, label: c.label, stance: c.stance || "" }; });
@@ -2401,15 +2616,125 @@
 
   /* ==========================================================================
    * 4. 목요일 (겨루기) — 심판 전광판 · 발차기 콤보 · 타격/파워 · 보스 · 릴레이
+   * 옛 화면 규칙 계승: app.js(전광판·콤보·센서) · boss-raid.js · power-battle.js · relay-race.js
+   * 학생 폰 실연결(QR 참여코드·초기화 차단·배터리)은 제미나이 숙제 — 가짜 동작 없이 대기/안내만 표시한다.
    * ======================================================================== */
   function buildThursday() {
     var activeSub = "referee";
 
-    var refSt = readStore("ifirst_sb_thu_ref_v1", { court: 1, seconds: 60, blueName: "청팀", redName: "홍팀" });
-    var comboSt = readStore("ifirst_sb_thu_combo_v1", { items: ["앞차기", "돌려차기", "옆차기", "내려차기", "뒤차기", "뒤후려차기"] });
+    function clampNum(v, lo, hi, fallback) {
+      var n = Number(v);
+      if (!isFinite(n)) n = fallback;
+      return Math.max(lo, Math.min(hi, n));
+    }
+    function chip(label, active, onClick) {
+      var b = mk("button", "sb-btn sbe-chip-btn" + (active ? " is-active" : ""), label);
+      b.type = "button";
+      b.addEventListener("click", function () { Core.audio.click(); onClick(); });
+      return b;
+    }
+    function setRow(labelText) {
+      var row = mk("div", "sbe-btn-group sbw-set-row");
+      if (labelText) row.appendChild(mk("span", "sbw-set-label", labelText));
+      return row;
+    }
+    function hwNotice(text) {
+      return mk("div", "sbw-hw-notice", text);
+    }
+    var HW_PHONE = "📱 학생 폰 실시간 연결은 준비 중이에요 (제미나이 숙제)";
+
+    /* ── 심판 전광판 설정: 경기장 1~10 (옛 전광판 10경기장) ── */
+    var refSt = readStore("ifirst_sb_thu_ref_v1", { court: 1, seconds: 90, blueName: "청팀", redName: "홍팀" });
+    refSt.court = Math.round(clampNum(refSt.court, 1, 10, 1));
+    refSt.seconds = Math.round(clampNum(refSt.seconds, 10, 600, 90));
+
+    /* ── 발차기 콤보: 옛 항목 키(dojang_thursday_combos_v1)와 동기화 ── */
+    var COMBO_DEFAULT = ["앞차기", "돌려차기", "옆차기", "내려차기", "뒤차기", "뒤후려차기"];
+    var comboSt = readStore("ifirst_sb_thu_combo_v1", { items: null, total: 0, autoOn: false, autoSec: 4 });
+    (function loadComboItems() {
+      var items = null;
+      try {
+        var raw = JSON.parse(window.localStorage.getItem("dojang_thursday_combos_v1") || "null");
+        if (Array.isArray(raw) && raw.length) items = raw;
+      } catch (_e) {}
+      if (!items && Array.isArray(comboSt.items) && comboSt.items.length) items = comboSt.items;
+      comboSt.items = (items || COMBO_DEFAULT).map(function (x) { return String(x).trim(); }).filter(Boolean);
+      if (!comboSt.items.length) comboSt.items = COMBO_DEFAULT.slice();
+    })();
+    comboSt.total = Math.max(0, Math.round(Number(comboSt.total) || 0));
+    comboSt.autoOn = !!comboSt.autoOn;
+    comboSt.autoSec = [2, 3, 4, 5, 6, 8, 10].indexOf(Number(comboSt.autoSec)) !== -1 ? Number(comboSt.autoSec) : 4;
+    function saveCombo() {
+      writeStore("ifirst_sb_thu_combo_v1", comboSt);
+      try { window.localStorage.setItem("dojang_thursday_combos_v1", JSON.stringify(comboSt.items)); } catch (_e) {}
+    }
+    /* 옛 콤보 등급: 누적 10/19/28/37/49 경계 */
+    function comboTier(total) {
+      if (total >= 49) return "👑 LEGENDARY MASTER!";
+      if (total >= 37) return "🔴 SUPER NOVA!";
+      if (total >= 28) return "🟠 FIRE COMBO!";
+      if (total >= 19) return "🟣 HYPER COMBO!";
+      if (total >= 10) return "🔵 SPEED COMBO!";
+      return "🟢 WARM-UP COMBO";
+    }
+
+    /* ── 타격·파워: 센서 설정은 옛 전역 키(dojang_kick_global_settings_v1)와 동기화
+       감도 threshold 1~150(기본 18) · 중복 방지 cooldown 100~2000ms(기본 450) · 파워 배율 0.01~3(기본 1) ── */
     var strikeSt = readStore("ifirst_sb_thu_strike_v1", { mode: "count", teams: 10, seconds: 30 });
-    var bossSt = readStore("ifirst_sb_thu_boss_v1", { name: "드래곤 보스", hp: 500, seconds: 60 });
-    var relaySt = readStore("ifirst_sb_thu_relay_v1", { target: 100, seconds: 60 });
+    if (["count", "power", "vs"].indexOf(strikeSt.mode) === -1) strikeSt.mode = "count";
+    strikeSt.teams = Math.round(clampNum(strikeSt.teams, 1, 10, 10));
+    strikeSt.seconds = Math.round(clampNum(strikeSt.seconds, 5, 600, 30));
+    var sensorSt = { threshold: 18, cooldown: 450, powerScale: 1 };
+    (function loadSensor() {
+      try {
+        var v = JSON.parse(window.localStorage.getItem("dojang_kick_global_settings_v1") || "null");
+        if (v && typeof v.threshold === "number" && typeof v.cooldown === "number" && typeof v.powerScale === "number") {
+          sensorSt = {
+            threshold: clampNum(v.threshold, 1, 150, 18),
+            cooldown: clampNum(v.cooldown, 100, 2000, 450),
+            powerScale: clampNum(v.powerScale, 0.01, 3, 1)
+          };
+        }
+      } catch (_e) {}
+    })();
+    function saveSensor() {
+      try { window.localStorage.setItem("dojang_kick_global_settings_v1", JSON.stringify(sensorSt)); } catch (_e) {}
+    }
+    function sensorSummary() {
+      return "감도 " + sensorSt.threshold + " · 중복 방지 " + (sensorSt.cooldown / 1000).toFixed(2) + "초 · 파워 " + Number(sensorSt.powerScale).toFixed(2) + "x";
+    }
+    /* 옛 파워 등급 (power-battle.js) */
+    function powerGrade(p) {
+      if (p >= 430) return "👑 전설";
+      if (p >= 350) return "🐉 드래곤";
+      if (p >= 260) return "💥 폭파";
+      if (p >= 180) return "⚡ 번개";
+      if (p >= 100) return "🔥 강타";
+      return "💨 워밍업";
+    }
+
+    /* ── 보스 격파: 옛 보스 4종 · 모드 · 방어막 (boss-raid.js) ── */
+    var BOSSES = [
+      { id: "golem", name: "바위 골렘", emoji: "🪨", sprite: "/boss-golem-char.png", tier: "입문", hp: 3000, sec: 30 },
+      { id: "tiger", name: "화염 타이거", emoji: "🐯", sprite: "/boss-tiger-char.png", tier: "중급", hp: 6000, sec: 45 },
+      { id: "dragon", name: "강철 드래곤", emoji: "🐉", sprite: "/boss-dragon-char.png", tier: "고급", hp: 10000, sec: 60 },
+      { id: "demon", name: "암흑 대마왕", emoji: "👑", sprite: "/boss-demon-char.png", tier: "전설", hp: 18000, sec: 60 }
+    ];
+    var bossSt = readStore("ifirst_sb_thu_boss_v1", { bossId: "golem", mode: "normal", minPower: 180, hp: 3000, seconds: 30 });
+    function curBoss() {
+      for (var i = 0; i < BOSSES.length; i++) if (BOSSES[i].id === bossSt.bossId) return BOSSES[i];
+      return BOSSES[0];
+    }
+    bossSt.bossId = curBoss().id;
+    if (bossSt.mode !== "power") bossSt.mode = "normal";
+    bossSt.minPower = Math.round(clampNum(bossSt.minPower, 50, 450, 180));
+    bossSt.hp = Math.round(clampNum(bossSt.hp, 500, 99999, curBoss().hp));
+    bossSt.seconds = Math.round(clampNum(bossSt.seconds, 10, 300, curBoss().sec));
+
+    /* ── 릴레이: 목표 20/30/50/100 · 제한 시간 0=무제한 (relay-race.js) ── */
+    var relaySt = readStore("ifirst_sb_thu_relay_v1", { target: 30, seconds: 60 });
+    relaySt.target = Math.round(clampNum(relaySt.target, 5, 999, 30));
+    relaySt.seconds = Math.round(clampNum(relaySt.seconds, 0, 600, 60));
 
     /* 발차기 카운트: 옛 설정(ifirst_kick_count_v1)·프리셋을 그대로 계승하고 같은 키에 저장해 옛 화면과 동기화 */
     var KICK_BUILTIN = [
@@ -2460,6 +2785,30 @@
       ["relay", "🏁 릴레이 대결"]
     ];
 
+    /* 청·홍 2분할 결과 (동점 무승부 포함) — 결과는 큰화면 안 팝업 */
+    function vsResult(big, blueName, blueVal, redName, redVal, subText, onRetry) {
+      big.showResult({
+        render: function (resMain) {
+          var wrap = mk("div", "sbw-vs-outer");
+          var head = mk("div", "sbw-vs-head",
+            blueVal > redVal ? "🏆 " + blueName + " 승리!" : redVal > blueVal ? "🏆 " + redName + " 승리!" : "🤝 동점 무승부!");
+          var vs = mk("div", "sbw-vs-result");
+          var bc = mk("div", "sbw-vs-card is-blue" + (blueVal > redVal ? " is-win" : blueVal === redVal ? " is-draw" : ""));
+          bc.append(mk("div", "sbw-ref-name", blueName), mk("div", "sbw-ref-score", String(blueVal)));
+          var rc = mk("div", "sbw-vs-card is-red" + (redVal > blueVal ? " is-win" : blueVal === redVal ? " is-draw" : ""));
+          rc.append(mk("div", "sbw-ref-name", redName), mk("div", "sbw-ref-score", String(redVal)));
+          vs.append(bc, rc);
+          wrap.append(head, vs);
+          if (subText) wrap.appendChild(mk("div", "sbw-vs-sub", subText));
+          resMain.appendChild(wrap);
+          window.requestAnimationFrame(function () {
+            Core.fitTextInBox(head, wrap, { min: 28, max: 84, singleLine: true, padX: 0.94, padY: 0.2 });
+          });
+        },
+        onRetry: onRetry
+      });
+    }
+
     function mountRefereeBig(onExit) {
       var blue = 0, red = 0, bluePen = 0, redPen = 0;
       var history = [];
@@ -2475,8 +2824,7 @@
 
       var wrap = mk("div", "sbw-ref-wrap");
       var clockbar = mk("div", "sbw-ref-clockbar");
-      var courtLbl = mk("span", "", refSt.court + "경기장");
-      courtLbl.style.fontSize = "24px"; courtLbl.style.fontWeight = "800"; courtLbl.style.color = "#38bdf8";
+      var courtLbl = mk("span", "sbw-ref-court", refSt.court + "경기장");
       var clockEl = mk("span", "sbw-ref-clock", formatMMSS(rem));
       var startBtn = mk("button", "sb-btn sb-btn-primary", "시작");
       startBtn.type = "button";
@@ -2485,33 +2833,49 @@
       clockbar.append(courtLbl, clockEl, startBtn, rstClockBtn);
 
       var boards = mk("div", "sbw-ref-boards");
+      function pushHistory() { history.push([blue, red, bluePen, redPen]); }
+      /* 옛 득점 기준: 주먹 몸통 1 · 발 몸통 2 · 발 머리 3 · 몸통 회전 4 · 머리 회전 6 (+5 없음) */
+      var POINTS = [[1, "+1 주먹"], [2, "+2 몸통"], [3, "+3 상단"], [4, "+4 몸통회전"], [6, "+6 머리회전"]];
       function makeSide(sideKey, cls, title) {
         var box = mk("div", "sbw-ref-side " + cls);
         var nm = mk("div", "sbw-ref-name", title);
         var sc = mk("div", "sbw-ref-score", "0");
         var pen = mk("div", "sbw-ref-pen", "감점 0");
         var pts = mk("div", "sbw-ref-pts");
-        [1, 2, 3, 4, 5, 6].forEach(function (pt) {
-          var b = mk("button", "sb-btn", "+" + pt);
+        POINTS.forEach(function (p) {
+          var b = mk("button", "sb-btn", p[1]);
           b.type = "button";
-          b.style.height = "42px";
-          b.style.padding = "0 14px";
           b.addEventListener("click", function () {
             Core.audio.tick();
-            history.push([blue, red, bluePen, redPen]);
-            if (sideKey === "blue") blue += pt; else red += pt;
+            pushHistory();
+            if (sideKey === "blue") blue += p[0]; else red += p[0];
             sync();
           });
           pts.appendChild(b);
         });
-        var penBtn = mk("button", "sb-btn sb-btn-warn", "감점");
+        /* 감점 복원(옛 규칙): 반칙한 쪽을 짧게 누르면 상대 +1, 0.55초 길게 누르면 상대 +2 */
+        var penBtn = mk("button", "sb-btn sb-btn-warn", "감점 (상대 +1 · 길게 +2)");
         penBtn.type = "button";
-        penBtn.style.height = "42px";
-        penBtn.addEventListener("click", function () {
+        penBtn.setAttribute("aria-label", title + " 감점, 짧게 누르면 상대 1점, 길게 누르면 상대 2점");
+        var longTimer = null, longFired = false;
+        function applyPenalty(ptsToOpp) {
           Core.audio.warnTick();
-          history.push([blue, red, bluePen, redPen]);
-          if (sideKey === "blue") { bluePen++; red++; } else { redPen++; blue++; }
+          pushHistory();
+          if (sideKey === "blue") { bluePen++; red += ptsToOpp; } else { redPen++; blue += ptsToOpp; }
           sync();
+        }
+        penBtn.addEventListener("pointerdown", function () {
+          longFired = false;
+          window.clearTimeout(longTimer);
+          longTimer = window.setTimeout(function () { longFired = true; applyPenalty(2); }, 550);
+        });
+        ["pointerup", "pointercancel", "pointerleave"].forEach(function (ev) {
+          penBtn.addEventListener(ev, function () { window.clearTimeout(longTimer); });
+        });
+        penBtn.addEventListener("click", function (e) {
+          window.clearTimeout(longTimer);
+          if (longFired) { longFired = false; return; }
+          applyPenalty(e && e.shiftKey ? 2 : 1);
         });
         pts.appendChild(penBtn);
         box.append(nm, sc, pen, pts);
@@ -2521,7 +2885,8 @@
       var bSide = makeSide("blue", "is-blue", refSt.blueName || "청팀");
       var rSide = makeSide("red", "is-red", refSt.redName || "홍팀");
       boards.append(bSide.box, rSide.box);
-      wrap.append(clockbar, boards);
+      var notice = hwNotice(HW_PHONE + " · 지금은 이 화면에서 직접 점수를 입력하세요");
+      wrap.append(clockbar, boards, notice);
 
       function sync() {
         bSide.sc.textContent = String(blue);
@@ -2530,62 +2895,44 @@
         rSide.pen.textContent = "감점 " + redPen;
         clockEl.textContent = formatMMSS(rem);
       }
-
-      function resetAll() {
+      function stopClock(label) {
         running = false;
         window.clearInterval(timer);
+        timer = null;
+        startBtn.textContent = label;
+        startBtn.className = "sb-btn sb-btn-primary";
+      }
+      function resetAll() {
+        stopClock("시작");
         blue = 0; red = 0; bluePen = 0; redPen = 0; history = [];
         rem = refSt.seconds;
-        startBtn.textContent = "시작";
-        startBtn.className = "sb-btn sb-btn-primary";
         sync();
       }
 
       startBtn.addEventListener("click", function () {
-        if (running) {
-          running = false;
-          window.clearInterval(timer);
-          startBtn.textContent = "계속";
-          startBtn.className = "sb-btn sb-btn-primary";
-          Core.audio.click();
-        } else {
-          if (rem <= 0) rem = refSt.seconds;
-          running = true;
-          startBtn.textContent = "일시정지";
-          startBtn.className = "sb-btn sb-btn-danger";
-          Core.audio.start();
-          timer = window.setInterval(function () {
-            rem--;
-            sync();
-            if (rem <= 3 && rem > 0) Core.audio.warnTick();
-            if (rem <= 0) {
-              running = false;
-              window.clearInterval(timer);
-              Core.audio.endChime(true);
-              big.showResult({
-                render: function (resMain) {
-                  var vs = mk("div", "sbw-vs-result");
-                  var bc = mk("div", "sbw-vs-card is-blue" + (blue > red ? " is-win" : ""));
-                  bc.append(mk("div", "sbw-ref-name", (refSt.blueName || "청팀") + (blue > red ? " 👑 승리!" : "")), mk("div", "sbw-ref-score", String(blue)));
-                  var rc = mk("div", "sbw-vs-card is-red" + (red > blue ? " is-win" : ""));
-                  rc.append(mk("div", "sbw-ref-name", (refSt.redName || "홍팀") + (red > blue ? " 👑 승리!" : "")), mk("div", "sbw-ref-score", String(red)));
-                  vs.append(bc, rc);
-                  resMain.appendChild(vs);
-                },
-                onRetry: resetAll
-              });
-            }
-          }, 1000);
-        }
+        if (running) { stopClock("계속"); Core.audio.click(); return; }
+        if (rem <= 0) rem = refSt.seconds;
+        running = true;
+        startBtn.textContent = "일시정지";
+        startBtn.className = "sb-btn sb-btn-danger";
+        Core.audio.start();
+        window.clearInterval(timer);
+        timer = window.setInterval(function () {
+          rem--;
+          sync();
+          if (rem <= 3 && rem > 0) Core.audio.warnTick();
+          if (rem <= 0) {
+            stopClock("시작");
+            Core.audio.endChime(true);
+            vsResult(big, refSt.blueName || "청팀", blue, refSt.redName || "홍팀", red,
+              "감점 청 " + bluePen + " : 홍 " + redPen, resetAll);
+          }
+        }, 1000);
       });
-
       rstClockBtn.addEventListener("click", function () {
         Core.audio.click();
-        running = false;
-        window.clearInterval(timer);
+        stopClock("시작");
         rem = refSt.seconds;
-        startBtn.textContent = "시작";
-        startBtn.className = "sb-btn sb-btn-primary";
         sync();
       });
 
@@ -2598,66 +2945,134 @@
         blue = prev[0]; red = prev[1]; bluePen = prev[2]; redPen = prev[3];
         sync();
       });
-
-      var qrBtn = mk("button", "sb-btn sb-btn-primary", "📱 심판 QR 연결");
-      qrBtn.type = "button";
-      qrBtn.addEventListener("click", function () {
-        Core.audio.click();
-        var u = new URL("/join", window.location.origin);
-        u.searchParams.set("court", String(refSt.court));
-        Core.showQrModal("⚖️ " + refSt.court + "경기장 심판 QR", u.href, "심판 휴대폰으로 스캔해 점수를 입력할 수 있습니다");
-      });
-
       var allRstBtn = mk("button", "sb-btn sb-btn-danger", "전체 초기화");
       allRstBtn.type = "button";
       allRstBtn.addEventListener("click", function () { Core.audio.click(); resetAll(); });
 
       big.stage.appendChild(wrap);
-      big.foot.append(undoBtn, qrBtn, allRstBtn);
+      big.foot.append(undoBtn, allRstBtn);
       sync();
     }
 
     function mountComboBig(onExit) {
-      var list = comboSt.items.filter(Boolean);
-      if (list.length < 3) list = ["앞차기", "돌려차기", "옆차기", "내려차기", "뒤차기", "뒤후려차기"];
+      var seq = [];
+      var autoRunning = false;
+      var autoTimer = null;
 
-      var big = Core.openBigScreen({ onExit: onExit });
+      var big = Core.openBigScreen({
+        isRunning: function () { return autoRunning; },
+        onExit: onExit,
+        onCleanup: function () { autoRunning = false; window.clearInterval(autoTimer); }
+      });
+
+      var wrap = mk("div", "sbw-combo-wrap");
+      var head = mk("div", "sbw-combo-head");
+      var totalEl = mk("div", "sbw-combo-total", "");
+      var tierEl = mk("div", "sbw-combo-tier", "");
+      head.append(totalEl, tierEl);
       var stack = mk("div", "sbw-combo-stack");
-      big.stage.appendChild(stack);
+      wrap.append(head, stack);
+      big.stage.appendChild(wrap);
 
-      function rollCombo() {
+      function paintHead() {
+        totalEl.textContent = "🔥 " + comboSt.total + " COMBO";
+        tierEl.textContent = comboTier(comboSt.total);
+      }
+      function paintEmpty() {
         stack.innerHTML = "";
-        var picks = shuffle(list).slice(0, 3);
-        picks.forEach(function (mv, i) {
-          var card = mk("div", "sbw-combo-card");
-          card.append(mk("div", "sbw-combo-num", String(i + 1)), mk("div", "sbw-combo-text", mv));
-          stack.appendChild(card);
+        var hint = mk("div", "sbw-combo-empty",
+          comboSt.autoOn ? "⚡ [3동작 콤보 뽑기]를 누르면 자동 넘기기가 시작돼요!" : "⚡ [3동작 콤보 뽑기]를 누르면 연속 발차기 미션이 등장해요!");
+        stack.appendChild(hint);
+        window.requestAnimationFrame(function () {
+          Core.fitTextInBox(hint, stack, { min: 24, max: 64, singleLine: true, padX: 0.94, padY: 0.6 });
         });
+      }
+      /* 옛 뽑기: 항목에서 중복 허용 3동작, 누적 +3 */
+      function rollCombo() {
+        var list = comboSt.items.filter(Boolean);
+        if (!list.length) return;
+        var base = comboSt.total;
+        seq = [0, 1, 2].map(function () { return list[Math.floor(Math.random() * list.length)]; });
+        comboSt.total += seq.length;
+        saveCombo();
+        stack.innerHTML = "";
+        seq.forEach(function (mv, i) {
+          var card = mk("div", "sbw-combo-card");
+          var txt = mk("div", "sbw-combo-text", mv);
+          card.append(mk("div", "sbw-combo-num", String(base + i + 1)), txt);
+          stack.appendChild(card);
+          window.requestAnimationFrame(function () {
+            Core.fitTextInBox(txt, card, { min: 32, max: 120, singleLine: true, padX: 0.72, padY: 0.8 });
+          });
+        });
+        paintHead();
         Core.audio.fanfare();
       }
+      function stopAuto() {
+        autoRunning = false;
+        window.clearInterval(autoTimer);
+        autoTimer = null;
+        autoBtn.textContent = "자동 넘기기: 꺼짐";
+        autoBtn.className = "sb-btn";
+      }
+      function startAuto() {
+        window.clearInterval(autoTimer);
+        autoRunning = true;
+        autoBtn.textContent = "자동 넘기기: 켜짐 (" + comboSt.autoSec + "초)";
+        autoBtn.className = "sb-btn sb-btn-primary";
+        autoTimer = window.setInterval(function () {
+          if (document.hidden) return;
+          rollCombo();
+        }, comboSt.autoSec * 1000);
+      }
 
-      var drawBtn = mk("button", "sb-btn sb-btn-primary", "🦶 새 콤보 뽑기");
+      var drawBtn = mk("button", "sb-btn sb-btn-primary", "🦶 3동작 콤보 뽑기");
       drawBtn.type = "button";
-      drawBtn.style.minWidth = "180px";
-      drawBtn.addEventListener("click", rollCombo);
-      big.foot.appendChild(drawBtn);
-      rollCombo();
+      drawBtn.addEventListener("click", function () {
+        rollCombo();
+        if (comboSt.autoOn && !autoRunning) startAuto();
+      });
+      var autoBtn = mk("button", "sb-btn", "자동 넘기기: 꺼짐");
+      autoBtn.type = "button";
+      autoBtn.addEventListener("click", function () {
+        Core.audio.click();
+        if (autoRunning) { comboSt.autoOn = false; saveCombo(); stopAuto(); }
+        else { comboSt.autoOn = true; saveCombo(); if (!seq.length) rollCombo(); startAuto(); }
+      });
+      var rstBtn = mk("button", "sb-btn sb-btn-danger", "초기화");
+      rstBtn.type = "button";
+      rstBtn.addEventListener("click", function () {
+        Core.audio.click();
+        stopAuto();
+        seq = [];
+        comboSt.total = 0;
+        saveCombo();
+        paintHead();
+        paintEmpty();
+      });
+
+      big.foot.append(drawBtn, autoBtn, rstBtn);
+      /* 진입 즉시 자동 뽑기 금지: 빈 안내 상태로 시작한다 */
+      paintHead();
+      paintEmpty();
+      if (comboSt.autoOn) autoBtn.textContent = "자동 넘기기: 켜짐 (뽑기 후 시작)";
     }
 
     function mountStrikeBig(onExit) {
-      var tCount = Math.max(1, Math.min(10, strikeSt.teams || 10));
+      var tCount = strikeSt.teams;
       var rem = strikeSt.seconds;
       var running = false;
       var timer = null;
+      /* 청·홍 홀짝 규칙(옛 규칙): 홀수 팀 = 청, 짝수 팀 = 홍 */
       var scores = [];
       for (var i = 0; i < tCount; i++) {
-        scores.push({ id: i + 1, name: (i + 1) + "팀", side: i < Math.ceil(tCount / 2) ? "blue" : "red", connected: false, count: 0, maxPower: 0 });
+        scores.push({ id: i + 1, name: (i + 1) + "팀", side: (i + 1) % 2 === 1 ? "blue" : "red", count: 0, maxPower: 0, totalPower: 0, lastPower: 0 });
       }
-
-      var hudTime = mk("div", "sb-big-hud-pill", "남은 시간 " + formatMMSS(rem));
       var modeTitle = strikeSt.mode === "count" ? "횟수 챌린지" : (strikeSt.mode === "power" ? "최고 파워전" : "청·홍 파워전");
+
       var hudMode = mk("div", "sb-big-hud-pill", modeTitle);
       hudMode.style.color = "#38bdf8";
+      var hudTime = mk("div", "sb-big-hud-pill", "남은 시간 " + formatMMSS(rem));
 
       var big = Core.openBigScreen({
         hasHud: true,
@@ -2666,353 +3081,419 @@
         onCleanup: function () { running = false; window.clearInterval(timer); }
       });
 
+      var wrap = mk("div", "sbw-strike-wrap");
       var grid = mk("div", "sbw-strike-grid");
+      var cols = Math.min(5, tCount);
+      grid.style.gridTemplateColumns = "repeat(" + cols + ", minmax(0, 1fr))";
+      grid.style.gridTemplateRows = "repeat(" + Math.ceil(tCount / cols) + ", minmax(0, 1fr))";
+      var notice = hwNotice(HW_PHONE + " · 센서 설정(" + sensorSummary() + ")은 연결되면 그대로 적용돼요");
+      wrap.append(grid, notice);
 
+      /* 터치 랜덤 가짜 파워 없음: 실연결 전에는 전 팀 QR 대기 상태 */
       function paintGrid() {
         grid.innerHTML = "";
         scores.forEach(function (t) {
           var isRed = strikeSt.mode === "vs" && t.side === "red";
-          var card = mk("div", "sbw-strike-card" + (isRed ? " is-red" : "") + (!t.connected ? " is-waiting" : ""));
+          var card = mk("div", "sbw-strike-card is-waiting" + (isRed ? " is-red" : ""));
           var mainVal = strikeSt.mode === "count" ? String(t.count) : String(t.maxPower);
-          var subTxt = strikeSt.mode === "count" ? (t.connected ? ("최고 " + t.maxPower + "P") : "QR 대기 (터치 테스트)") : (t.connected ? (t.count + "회 타격") : "QR 대기 (터치 테스트)");
           card.append(
-            mk("div", "sbw-strike-name", (strikeSt.mode === "vs" ? (isRed ? "홍 " : "청 ") : "") + t.name),
+            mk("div", "sbw-strike-name", (strikeSt.mode === "vs" ? (isRed ? "🔴 홍 " : "🔵 청 ") : "") + t.name),
             mk("div", "sbw-strike-val", mainVal),
-            mk("div", "sbw-strike-sub", subTxt)
+            mk("div", "sbw-strike-sub", "QR 대기 중")
           );
-          card.addEventListener("click", function () {
-            if (!running) {
-              t.connected = !t.connected;
-              Core.audio.click();
-              paintGrid();
-              return;
-            }
-            t.connected = true;
-            t.count++;
-            var pwr = randInt(45, 99);
-            if (pwr > t.maxPower) t.maxPower = pwr;
-            Core.audio.hit();
-            paintGrid();
-          });
           grid.appendChild(card);
         });
       }
-
-      function resetAll() {
+      function stopClock(label) {
         running = false;
         window.clearInterval(timer);
-        rem = strikeSt.seconds;
-        scores.forEach(function (t) { t.count = 0; t.maxPower = 0; });
-        hudTime.textContent = "남은 시간 " + formatMMSS(rem);
-        startBtn.textContent = "시작";
+        timer = null;
+        startBtn.textContent = label;
         startBtn.className = "sb-btn sb-btn-primary";
+      }
+      function resetAll() {
+        stopClock("시작");
+        rem = strikeSt.seconds;
+        scores.forEach(function (t) { t.count = 0; t.maxPower = 0; t.totalPower = 0; t.lastPower = 0; });
+        hudTime.textContent = "남은 시간 " + formatMMSS(rem);
         paintGrid();
       }
-
-      var startBtn = mk("button", "sb-btn sb-btn-primary", "시작");
-      startBtn.type = "button";
-      var qrBtn = mk("button", "sb-btn sb-btn-warn", "📱 참가 QR");
-      qrBtn.type = "button";
-      var rstBtn = mk("button", "sb-btn", "리셋");
-      rstBtn.type = "button";
-
-      qrBtn.addEventListener("click", function () {
-        Core.audio.click();
-        Core.showQrModal("💥 " + modeTitle + " QR 참가", window.location.origin + "/join", "센서 휴대폰으로 QR을 스캔해 팀에 참가하세요");
-      });
-
-      startBtn.addEventListener("click", function () {
-        if (running) {
-          running = false;
-          window.clearInterval(timer);
-          startBtn.textContent = "계속";
-          startBtn.className = "sb-btn sb-btn-primary";
-          Core.audio.click();
-          return;
-        }
-        if (rem <= 0) rem = strikeSt.seconds;
-        running = true;
-        startBtn.textContent = "일시정지";
-        startBtn.className = "sb-btn sb-btn-danger";
-        Core.audio.start();
-        timer = window.setInterval(function () {
-          rem--;
-          hudTime.textContent = "남은 시간 " + formatMMSS(rem);
-          if (rem <= 3 && rem > 0) Core.audio.warnTick();
-          if (rem <= 0) {
-            running = false;
-            window.clearInterval(timer);
-            Core.audio.fanfare();
-            big.showResult({
-              render: function (resMain) {
-                if (strikeSt.mode === "vs") {
-                  var bSum = scores.filter(function (x) { return x.side === "blue"; }).reduce(function (a, b) { return a + b.maxPower; }, 0);
-                  var rSum = scores.filter(function (x) { return x.side === "red"; }).reduce(function (a, b) { return a + b.maxPower; }, 0);
-                  var vs = mk("div", "sbw-vs-result");
-                  var bc = mk("div", "sbw-vs-card is-blue" + (bSum >= rSum ? " is-win" : ""));
-                  bc.append(mk("div", "sbw-ref-name", "청팀" + (bSum > rSum ? " 👑 승리!" : "")), mk("div", "sbw-ref-score", String(bSum)));
-                  var rc = mk("div", "sbw-vs-card is-red" + (rSum > bSum ? " is-win" : ""));
-                  rc.append(mk("div", "sbw-ref-name", "홍팀" + (rSum > bSum ? " 👑 승리!" : "")), mk("div", "sbw-ref-score", String(rSum)));
-                  vs.append(bc, rc);
-                  resMain.appendChild(vs);
-                } else {
-                  var sorted = scores.slice().sort(function (a, b) {
-                    return strikeSt.mode === "count" ? (b.count - a.count) : (b.maxPower - a.maxPower);
-                  });
-                  var top = sorted[0];
-                  var val = strikeSt.mode === "count" ? (top.count + "회") : (top.maxPower + "P");
-                  var sub = mk("div", "sb-result-sub", "🏆 1위 우승 (" + modeTitle + ")");
-                  var tit = mk("div", "sb-result-title", top.name + " · " + val);
-                  resMain.append(sub, tit);
-                  window.requestAnimationFrame(function () {
-                    Core.fitTextInBox(tit, resMain, { min: 48, max: 220, singleLine: true, padX: 0.9, padY: 0.7 });
-                  });
-                }
-              },
-              onRetry: resetAll
-            });
-          }
-        }, 1000);
-      });
-
-      rstBtn.addEventListener("click", function () { Core.audio.click(); resetAll(); });
-
-      big.hud.append(hudMode, hudTime);
-      big.stage.appendChild(grid);
-      big.foot.append(startBtn, qrBtn, rstBtn);
-      paintGrid();
-    }
-
-    function mountBossBig(onExit) {
-      var hp = bossSt.hp;
-      var maxHp = bossSt.hp;
-      var rem = bossSt.seconds;
-      var running = false;
-      var timer = null;
-
-      var big = Core.openBigScreen({
-        hasHud: true,
-        isRunning: function () { return running; },
-        onExit: onExit,
-        onCleanup: function () { running = false; window.clearInterval(timer); }
-      });
-
-      var hudTime = mk("div", "sb-big-hud-pill", "남은 시간 " + formatMMSS(rem));
-      var wrap = mk("div", "sbw-boss-wrap");
-
-      // 제8 원칙 유일 예외: 보스 격파 HP 게이지
-      var hpWrap = mk("div", "sbw-boss-hp-wrap");
-      var hpHead = mk("div", "sbw-boss-hp-head");
-      var hpName = mk("span", "", "🐉 " + (bossSt.name || "보스 몬스터"));
-      var hpNum = mk("span", "", hp + " / " + maxHp + " HP");
-      hpNum.style.color = "#facc15";
-      hpHead.append(hpName, hpNum);
-
-      var track = mk("div", "sbw-boss-hp-track");
-      var fill = mk("div", "sbw-boss-hp-fill");
-      fill.style.width = "100%";
-      track.appendChild(fill);
-      hpWrap.append(hpHead, track);
-
-      var avatar = mk("div", "sbw-boss-avatar");
-      var em = mk("div", "sbw-boss-emoji", "🐉");
-      avatar.appendChild(em);
-
-      function syncBoss() {
-        var pct = Math.max(0, Math.min(100, (hp / maxHp) * 100));
-        fill.style.width = pct.toFixed(1) + "%";
-        hpNum.textContent = Math.max(0, hp) + " / " + maxHp + " HP";
-        hudTime.textContent = "남은 시간 " + formatMMSS(rem);
-      }
-
-      function hitBoss(dmg) {
-        if (!running) return;
-        hp = Math.max(0, hp - dmg);
-        Core.audio.hit();
-        em.style.transform = "scale(0.9)";
-        window.setTimeout(function () { em.style.transform = "scale(1)"; }, 100);
-        syncBoss();
-        if (hp <= 0) {
-          running = false;
-          window.clearInterval(timer);
-          Core.audio.fanfare();
-          big.showResult({
-            sub: (bossSt.name || "보스") + " 클리어!",
-            title: "보스 격파 성공!",
-            singleLine: true,
-            onRetry: resetAll
-          });
-        }
-      }
-
-      avatar.addEventListener("click", function () { hitBoss(25); });
-
-      function resetAll() {
-        running = false;
-        window.clearInterval(timer);
-        hp = maxHp;
-        rem = bossSt.seconds;
-        startBtn.textContent = "시작";
-        startBtn.className = "sb-btn sb-btn-primary";
-        syncBoss();
-      }
-
-      var startBtn = mk("button", "sb-btn sb-btn-primary", "시작");
-      startBtn.type = "button";
-      var hitBtn = mk("button", "sb-btn sb-btn-danger", "💥 타격 (+25)");
-      hitBtn.type = "button";
-      var qrBtn = mk("button", "sb-btn sb-btn-warn", "📱 참가 QR");
-      qrBtn.type = "button";
-
-      startBtn.addEventListener("click", function () {
-        if (running) {
-          running = false;
-          window.clearInterval(timer);
-          startBtn.textContent = "계속";
-          startBtn.className = "sb-btn sb-btn-primary";
-          return;
-        }
-        running = true;
-        startBtn.textContent = "일시정지";
-        startBtn.className = "sb-btn sb-btn-danger";
-        Core.audio.start();
-        timer = window.setInterval(function () {
-          rem--;
-          syncBoss();
-          if (rem <= 0) {
-            running = false;
-            window.clearInterval(timer);
-            Core.audio.endChime(true);
-            big.showResult({ title: "시간 종료!", sub: "남은 HP " + hp, onRetry: resetAll });
-          }
-        }, 1000);
-      });
-
-      hitBtn.addEventListener("click", function () { hitBoss(25); });
-      qrBtn.addEventListener("click", function () {
-        Core.audio.click();
-        Core.showQrModal("🐉 보스 격파 QR 참가", window.location.origin + "/join", "모두 함께 보스를 공격해 쓰러뜨리세요!");
-      });
-
-      wrap.append(hpWrap, avatar);
-      big.hud.appendChild(hudTime);
-      big.stage.appendChild(wrap);
-      big.foot.append(startBtn, hitBtn, qrBtn);
-      syncBoss();
-    }
-
-    function mountRelayBig(onExit) {
-      var bCnt = 0, rCnt = 0;
-      var rem = relaySt.seconds;
-      var running = false;
-      var timer = null;
-
-      var big = Core.openBigScreen({
-        hasHud: true,
-        isRunning: function () { return running; },
-        onExit: onExit,
-        onCleanup: function () { running = false; window.clearInterval(timer); }
-      });
-
-      var hudTime = mk("div", "sb-big-hud-pill", "목표 " + relaySt.target + "회 · 남은 시간 " + formatMMSS(rem));
-      var boards = mk("div", "sbw-ref-boards");
-      boards.style.width = "100%";
-      boards.style.height = "100%";
-
-      var bBox = mk("div", "sbw-ref-side is-blue");
-      var bSc = mk("div", "sbw-ref-score", "0");
-      var bBtn = mk("button", "sb-btn sb-btn-primary", "청팀 +1");
-      bBtn.type = "button";
-      bBox.append(mk("div", "sbw-ref-name", "청팀 릴레이"), bSc, bBtn);
-
-      var rBox = mk("div", "sbw-ref-side is-red");
-      var rSc = mk("div", "sbw-ref-score", "0");
-      var rBtn = mk("button", "sb-btn sb-btn-danger", "홍팀 +1");
-      rBtn.type = "button";
-      rBox.append(mk("div", "sbw-ref-name", "홍팀 릴레이"), rSc, rBtn);
-      boards.append(bBox, rBox);
-
-      function finishRelay() {
-        running = false;
-        window.clearInterval(timer);
+      function finishStrike() {
+        stopClock("시작");
         Core.audio.fanfare();
+        if (strikeSt.mode === "vs") {
+          /* 옛 청·홍 파워전: 팀 파워 합계 대결, 동점은 무승부 */
+          var bSum = scores.filter(function (x) { return x.side === "blue"; }).reduce(function (a, b) { return a + b.totalPower; }, 0);
+          var rSum = scores.filter(function (x) { return x.side === "red"; }).reduce(function (a, b) { return a + b.totalPower; }, 0);
+          vsResult(big, "청팀 (홀수 팀)", bSum, "홍팀 (짝수 팀)", rSum,
+            bSum === 0 && rSum === 0 ? "연결된 기록이 없어요 · " + HW_PHONE : "파워 합계 대결", resetAll);
+          return;
+        }
         big.showResult({
           render: function (resMain) {
-            var vs = mk("div", "sbw-vs-result");
-            var bc = mk("div", "sbw-vs-card is-blue" + (bCnt >= rCnt ? " is-win" : ""));
-            bc.append(mk("div", "sbw-ref-name", "청팀" + (bCnt > rCnt ? " 👑 승리!" : "")), mk("div", "sbw-ref-score", String(bCnt)));
-            var rc = mk("div", "sbw-vs-card is-red" + (rCnt > bCnt ? " is-win" : ""));
-            rc.append(mk("div", "sbw-ref-name", "홍팀" + (rCnt > bCnt ? " 👑 승리!" : "")), mk("div", "sbw-ref-score", String(rCnt)));
-            vs.append(bc, rc);
-            resMain.appendChild(vs);
+            var hasRecord = scores.some(function (t) { return strikeSt.mode === "count" ? t.count > 0 : t.maxPower > 0; });
+            var box = mk("div", "sbw-rank-box");
+            box.appendChild(mk("div", "sbw-rank-head", "🏆 최종 순위표 (" + modeTitle + ")"));
+            if (!hasRecord) {
+              box.appendChild(mk("div", "sbw-rank-empty", "측정된 기록이 없어요"));
+              box.appendChild(hwNotice(HW_PHONE));
+            } else {
+              var sorted = scores.slice().sort(function (a, b) {
+                return strikeSt.mode === "count"
+                  ? (b.count - a.count || b.maxPower - a.maxPower)
+                  : (b.maxPower - a.maxPower || b.totalPower - a.totalPower || b.lastPower - a.lastPower);
+              });
+              var table = mk("table", "sbw-rank-table");
+              var thead = mk("thead");
+              var htr = mk("tr");
+              (strikeSt.mode === "count" ? ["순위", "팀", "횟수", "최고 파워"] : ["순위", "팀", "최고 파워", "최근", "횟수", "합계", "등급"])
+                .forEach(function (h) { htr.appendChild(mk("th", "", h)); });
+              thead.appendChild(htr);
+              var tbody = mk("tbody");
+              var rank = 0;
+              sorted.forEach(function (t, idx) {
+                var key = strikeSt.mode === "count" ? t.count : t.maxPower;
+                var prevKey = idx === 0 ? null : (strikeSt.mode === "count" ? sorted[idx - 1].count : sorted[idx - 1].maxPower);
+                if (idx === 0 || prevKey !== key) rank = idx + 1;
+                var medal = rank === 1 ? "👑" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : rank + "위";
+                var tr = mk("tr", rank === 1 ? "is-first" : "");
+                var cells = strikeSt.mode === "count"
+                  ? [medal, t.name, t.count + "회", String(t.maxPower)]
+                  : [medal, t.name, String(t.maxPower), String(t.lastPower), t.count + "회", t.totalPower.toLocaleString(), powerGrade(t.maxPower)];
+                cells.forEach(function (c) { tr.appendChild(mk("td", "", c)); });
+                tbody.appendChild(tr);
+              });
+              table.append(thead, tbody);
+              box.appendChild(table);
+            }
+            resMain.appendChild(box);
           },
           onRetry: resetAll
         });
       }
 
-      function sync() {
-        bSc.textContent = String(bCnt);
-        rSc.textContent = String(rCnt);
-        hudTime.textContent = "목표 " + relaySt.target + "회 · 남은 시간 " + formatMMSS(rem);
-      }
-
-      function resetAll() {
-        running = false;
-        window.clearInterval(timer);
-        bCnt = 0; rCnt = 0; rem = relaySt.seconds;
-        startBtn.textContent = "시작";
-        startBtn.className = "sb-btn sb-btn-primary";
-        sync();
-      }
-
-      bBtn.addEventListener("click", function () {
-        if (!running) return;
-        bCnt++;
-        Core.audio.hit();
-        sync();
-        if (bCnt >= relaySt.target) finishRelay();
-      });
-
-      rBtn.addEventListener("click", function () {
-        if (!running) return;
-        rCnt++;
-        Core.audio.hit();
-        sync();
-        if (rCnt >= relaySt.target) finishRelay();
-      });
-
       var startBtn = mk("button", "sb-btn sb-btn-primary", "시작");
       startBtn.type = "button";
-      var qrBtn = mk("button", "sb-btn sb-btn-warn", "📱 참가 QR");
-      qrBtn.type = "button";
-
+      var rstBtn = mk("button", "sb-btn", "리셋");
+      rstBtn.type = "button";
       startBtn.addEventListener("click", function () {
-        if (running) {
-          running = false;
-          window.clearInterval(timer);
-          startBtn.textContent = "계속";
-          startBtn.className = "sb-btn sb-btn-primary";
-          return;
-        }
+        if (running) { stopClock("계속"); Core.audio.click(); return; }
+        if (rem <= 0) rem = strikeSt.seconds;
         running = true;
         startBtn.textContent = "일시정지";
         startBtn.className = "sb-btn sb-btn-danger";
         Core.audio.start();
+        window.clearInterval(timer);
         timer = window.setInterval(function () {
           rem--;
-          sync();
-          if (rem <= 0) finishRelay();
+          hudTime.textContent = "남은 시간 " + formatMMSS(rem);
+          if (rem <= 3 && rem > 0) Core.audio.warnTick();
+          if (rem <= 0) finishStrike();
         }, 1000);
       });
+      rstBtn.addEventListener("click", function () { Core.audio.click(); resetAll(); });
 
-      qrBtn.addEventListener("click", function () {
-        Core.audio.click();
-        Core.showQrModal("🏁 릴레이 대결 QR 참가", window.location.origin + "/join", "청팀·홍팀으로 나뉘어 목표 횟수를 먼저 채우세요!");
+      big.hud.append(hudMode, hudTime);
+      big.stage.appendChild(wrap);
+      big.foot.append(startBtn, rstBtn);
+      paintGrid();
+    }
+
+    function mountBossBig(onExit) {
+      var boss = curBoss();
+      var maxHp = bossSt.hp;
+      var hp = maxHp;
+      var rem = bossSt.seconds;
+      var running = false;
+      var timer = null;
+      var totalHits = 0, blockedHits = 0, totalDamage = 0, bestShot = 0;
+      var feed = [];
+
+      var hudMode = mk("div", "sb-big-hud-pill",
+        bossSt.mode === "power" ? "⚡ 파워 모드 · 방어막 " + bossSt.minPower + "+" : "⚔️ 일반 모드 (연타 협동)");
+      hudMode.style.color = "#facc15";
+      var hudTime = mk("div", "sb-big-hud-pill", "남은 시간 " + formatMMSS(rem));
+
+      var big = Core.openBigScreen({
+        hasHud: true,
+        isRunning: function () { return running; },
+        onExit: onExit,
+        onCleanup: function () { running = false; window.clearInterval(timer); }
       });
 
+      var wrap = mk("div", "sbw-boss-wrap");
+      var hpWrap = mk("div", "sbw-boss-hp-wrap");
+      var hpHead = mk("div", "sbw-boss-hp-head");
+      var hpName = mk("span", "", boss.emoji + " " + boss.name + " (" + boss.tier + ")");
+      var hpNum = mk("span", "", "");
+      hpNum.style.color = "#facc15";
+      hpHead.append(hpName, hpNum);
+      var track = mk("div", "sbw-boss-hp-track");
+      var fill = mk("div", "sbw-boss-hp-fill");
+      track.appendChild(fill);
+      var phaseEl = mk("div", "sbw-boss-phase", "");
+      hpWrap.append(hpHead, track, phaseEl);
+
+      var mid = mk("div", "sbw-boss-mid");
+      var avatar = mk("div", "sbw-boss-avatar");
+      var img = mk("img", "sbw-boss-img");
+      img.src = boss.sprite;
+      img.alt = boss.name;
+      img.addEventListener("error", function () {
+        img.remove();
+        avatar.appendChild(mk("div", "sbw-boss-emoji", boss.emoji));
+      });
+      avatar.appendChild(img);
+      var side = mk("div", "sbw-boss-side");
+      var statsEl = mk("div", "sbw-boss-stats", "");
+      var logEl = mk("div", "sbw-boss-log");
+      side.append(statsEl, logEl);
+      mid.append(avatar, side);
+
+      var notice = hwNotice(HW_PHONE + " · 지금은 사범님이 파워를 입력해 적용하세요");
+      wrap.append(hpWrap, mid, notice);
+
+      function phaseText() {
+        var pct = maxHp > 0 ? (hp / maxHp) * 100 : 0;
+        if (hp <= 0) return "🏆 보스 격파 대성공!!";
+        if (pct <= 20) return "🔴 빈사 상태! 최후의 일격!";
+        if (pct <= 50) return "🟠 보스 분노 모드! 전력 질주!";
+        if (pct <= 75) return "🩹 상처 입은 보스! 계속 공격!";
+        return bossSt.mode === "power" ? "🛡️ 파워 방어막 (" + bossSt.minPower + "+ 관통 · 260+ 1.5배 · 350+ 2.2배 필살기)" : "🟢 협동 공격 개시!";
+      }
+      function syncBoss() {
+        var pct = Math.max(0, Math.min(100, (hp / maxHp) * 100));
+        fill.style.width = pct.toFixed(1) + "%";
+        hpNum.textContent = Math.max(0, hp).toLocaleString() + " / " + maxHp.toLocaleString() + " HP (" + Math.ceil(pct) + "%)";
+        hudTime.textContent = "남은 시간 " + formatMMSS(rem);
+        phaseEl.textContent = phaseText();
+        statsEl.textContent = (bossSt.mode === "power"
+          ? "강타 " + totalHits + "회 · 막힘 " + blockedHits + "회"
+          : "타격 " + totalHits + "회") + " · 총 데미지 " + totalDamage.toLocaleString()
+          + (bestShot > 0 ? " · 👑 최고 일격 " + bestShot : "");
+        logEl.innerHTML = "";
+        if (!feed.length) {
+          logEl.appendChild(mk("div", "sbw-boss-log-empty",
+            bossSt.mode === "power" ? "파워 " + bossSt.minPower + " 이상 강타로 방어막을 뚫어 보세요!" : "타격하면 데미지 로그가 여기에 떠요!"));
+        } else {
+          feed.forEach(function (f) {
+            logEl.appendChild(mk("div", "sbw-boss-log-item" + (f.cls ? " " + f.cls : ""), f.text));
+          });
+        }
+      }
+      function pushFeed(text, cls) {
+        feed.unshift({ text: text, cls: cls || "" });
+        if (feed.length > 20) feed.length = 20;
+      }
+      function stopClock(label) {
+        running = false;
+        window.clearInterval(timer);
+        timer = null;
+        startBtn.textContent = label;
+        startBtn.className = "sb-btn sb-btn-primary";
+      }
+      function resetAll() {
+        stopClock("시작");
+        hp = maxHp;
+        rem = bossSt.seconds;
+        totalHits = 0; blockedHits = 0; totalDamage = 0; bestShot = 0; feed = [];
+        syncBoss();
+      }
+      function finishVictory() {
+        stopClock("시작");
+        Core.audio.fanfare();
+        syncBoss();
+        big.showResult({
+          sub: boss.name + " 클리어! · 타격 " + totalHits + "회 · 총 데미지 " + totalDamage.toLocaleString(),
+          title: "보스 격파 성공!",
+          singleLine: true,
+          onRetry: resetAll
+        });
+      }
+      function finishDefeat() {
+        stopClock("시작");
+        Core.audio.endChime(true);
+        syncBoss();
+        big.showResult({
+          sub: "남은 HP " + hp.toLocaleString() + " · 타격 " + totalHits + "회 · 총 데미지 " + totalDamage.toLocaleString()
+            + (bossSt.mode === "power" ? " · 튕겨냄 " + blockedHits + "회" : ""),
+          title: "😈 " + boss.name + " 승리!",
+          singleLine: true,
+          onRetry: resetAll
+        });
+      }
+      /* 옛 데미지 규칙: 일반 = max(40, 파워×0.65), 데미지 180+ 크리티컬.
+         파워 모드 = 방어막 미만 튕겨냄, 260+ 1.5배 크리티컬, 350+ 2.2배 필살기 */
+      function applyPower(power) {
+        if (!running) { pushFeed("시작을 먼저 눌러 주세요", "is-blocked"); syncBoss(); return; }
+        var p = Math.max(0, Math.round(Number(power) || 0));
+        if (p <= 0) return;
+        if (bossSt.mode === "power" && p < bossSt.minPower) {
+          blockedHits++;
+          pushFeed("🛡️ 튕겨냄! (파워 " + p + " < " + bossSt.minPower + ")", "is-blocked");
+          Core.audio.warnTick();
+          syncBoss();
+          return;
+        }
+        var dmg, label, cls = "";
+        if (bossSt.mode === "power" && p >= 350) { dmg = Math.round(p * 2.2); label = "🐉 필살기!! (파워 " + p + ")"; cls = "is-super"; }
+        else if (bossSt.mode === "power" && p >= 260) { dmg = Math.round(p * 1.5); label = "💥 강타 크리티컬! (파워 " + p + ")"; cls = "is-crit"; }
+        else if (bossSt.mode === "power") { dmg = p; label = "⚡ 방어막 관통! (파워 " + p + ")"; }
+        else {
+          dmg = Math.max(40, Math.round(p * 0.65));
+          label = dmg >= 180 ? "💥 크리티컬! (파워 " + p + ")" : "타격! (파워 " + p + ")";
+          if (dmg >= 180) cls = "is-crit";
+        }
+        dmg = Math.max(15, dmg);
+        hp = Math.max(0, hp - dmg);
+        totalHits++;
+        totalDamage += dmg;
+        if (p > bestShot) bestShot = p;
+        pushFeed(label + " -" + dmg.toLocaleString(), cls);
+        Core.audio.hit();
+        avatar.style.transform = "scale(0.94)";
+        window.setTimeout(function () { avatar.style.transform = "scale(1)"; }, 120);
+        syncBoss();
+        if (hp <= 0) finishVictory();
+      }
+
+      var startBtn = mk("button", "sb-btn sb-btn-primary", "시작");
+      startBtn.type = "button";
+      var powerIn = mk("input", "sbe-input sbw-num-input");
+      powerIn.type = "number";
+      powerIn.min = "1";
+      powerIn.max = "999";
+      powerIn.placeholder = "파워 입력";
+      powerIn.setAttribute("aria-label", "수동 파워 입력");
+      var hitBtn = mk("button", "sb-btn sb-btn-danger", "💥 타격 적용");
+      hitBtn.type = "button";
+      var rstBtn = mk("button", "sb-btn", "리셋");
+      rstBtn.type = "button";
+
+      startBtn.addEventListener("click", function () {
+        if (running) { stopClock("계속"); Core.audio.click(); return; }
+        if (rem <= 0 || hp <= 0) resetAll();
+        running = true;
+        startBtn.textContent = "일시정지";
+        startBtn.className = "sb-btn sb-btn-danger";
+        Core.audio.start();
+        window.clearInterval(timer);
+        timer = window.setInterval(function () {
+          rem--;
+          syncBoss();
+          if (rem <= 3 && rem > 0) Core.audio.warnTick();
+          if (rem <= 0) finishDefeat();
+        }, 1000);
+      });
+      hitBtn.addEventListener("click", function () { applyPower(powerIn.value); });
+      powerIn.addEventListener("keydown", function (e) { if (e.key === "Enter") applyPower(powerIn.value); });
+      rstBtn.addEventListener("click", function () { Core.audio.click(); resetAll(); });
+
+      big.hud.append(hudMode, hudTime);
+      big.stage.appendChild(wrap);
+      big.foot.append(startBtn, powerIn, hitBtn, rstBtn);
+      syncBoss();
+    }
+
+    function mountRelayBig(onExit) {
+      var bCnt = 0, rCnt = 0;
+      var unlimited = relaySt.seconds <= 0;
+      var rem = relaySt.seconds;
+      var elapsed = 0;
+      var running = false;
+      var timer = null;
+
+      var big = Core.openBigScreen({
+        hasHud: true,
+        isRunning: function () { return running; },
+        onExit: onExit,
+        onCleanup: function () { running = false; window.clearInterval(timer); }
+      });
+
+      function clockText() {
+        return "목표 " + relaySt.target + "회 · " + (unlimited ? "경과 시간 " + formatMMSS(elapsed) : "남은 시간 " + formatMMSS(rem));
+      }
+      var hudTime = mk("div", "sb-big-hud-pill", clockText());
+      var wrap = mk("div", "sbw-relay-wrap");
+      var boards = mk("div", "sbw-ref-boards");
+      var bBox = mk("div", "sbw-ref-side is-blue");
+      var bSc = mk("div", "sbw-ref-score", "0");
+      var bBtn = mk("button", "sb-btn sb-btn-primary", "청팀 +1");
+      bBtn.type = "button";
+      bBox.append(mk("div", "sbw-ref-name", "🔵 청팀 릴레이 (홀수 팀)"), bSc, mk("div", "sbw-ref-pen", "/ " + relaySt.target + "회"), bBtn);
+      var rBox = mk("div", "sbw-ref-side is-red");
+      var rSc = mk("div", "sbw-ref-score", "0");
+      var rBtn = mk("button", "sb-btn sb-btn-danger", "홍팀 +1");
+      rBtn.type = "button";
+      rBox.append(mk("div", "sbw-ref-name", "🔴 홍팀 릴레이 (짝수 팀)"), rSc, mk("div", "sbw-ref-pen", "/ " + relaySt.target + "회"), rBtn);
+      boards.append(bBox, rBox);
+      var notice = hwNotice(HW_PHONE + " · QR 팀배정(홀수 청 · 짝수 홍)도 함께 준비 중이에요 · 지금은 청·홍 버튼으로 진행하세요");
+      wrap.append(boards, notice);
+
+      function sync() {
+        bSc.textContent = String(bCnt);
+        rSc.textContent = String(rCnt);
+        hudTime.textContent = clockText();
+      }
+      function stopClock(label) {
+        running = false;
+        window.clearInterval(timer);
+        timer = null;
+        startBtn.textContent = label;
+        startBtn.className = "sb-btn sb-btn-primary";
+      }
+      function resetAll() {
+        stopClock("시작");
+        bCnt = 0; rCnt = 0; rem = relaySt.seconds; elapsed = 0;
+        sync();
+      }
+      /* 동점 처리(옛 규칙): 시간 종료 시 동점이면 무승부, 목표 도달이 먼저면 그 팀 우승 */
+      function finishRelay(reason) {
+        stopClock("시작");
+        Core.audio.fanfare();
+        var sub = reason === "goal"
+          ? "결승선 통과 · 기록 " + formatMMSS(elapsed)
+          : "제한 시간 " + relaySt.seconds + "초 종료" + (bCnt === rCnt ? " · 동점 무승부" : " · 판정승");
+        vsResult(big, "청팀", bCnt, "홍팀", rCnt, sub, resetAll);
+      }
+      function advance(side) {
+        if (!running) return;
+        if (side === "blue") bCnt = Math.min(relaySt.target, bCnt + 1);
+        else rCnt = Math.min(relaySt.target, rCnt + 1);
+        Core.audio.hit();
+        sync();
+        if (bCnt >= relaySt.target || rCnt >= relaySt.target) finishRelay("goal");
+      }
+      bBtn.addEventListener("click", function () { advance("blue"); });
+      rBtn.addEventListener("click", function () { advance("red"); });
+
+      var startBtn = mk("button", "sb-btn sb-btn-primary", "시작");
+      startBtn.type = "button";
+      var rstBtn = mk("button", "sb-btn", "초기화");
+      rstBtn.type = "button";
+      startBtn.addEventListener("click", function () {
+        if (running) { stopClock("계속"); Core.audio.click(); return; }
+        if (!unlimited && rem <= 0) resetAll();
+        running = true;
+        startBtn.textContent = "일시정지";
+        startBtn.className = "sb-btn sb-btn-danger";
+        Core.audio.start();
+        window.clearInterval(timer);
+        timer = window.setInterval(function () {
+          elapsed++;
+          if (!unlimited) {
+            rem--;
+            if (rem <= 3 && rem > 0) Core.audio.warnTick();
+          }
+          sync();
+          if (!unlimited && rem <= 0) finishRelay("timeout");
+        }, 1000);
+      });
+      rstBtn.addEventListener("click", function () { Core.audio.click(); resetAll(); });
+
       big.hud.appendChild(hudTime);
-      big.stage.appendChild(boards);
-      big.foot.append(startBtn, qrBtn);
+      big.stage.appendChild(wrap);
+      big.foot.append(startBtn, rstBtn);
       sync();
     }
 
@@ -3156,7 +3637,6 @@
       paint();
     }
 
-
     return {
       mountSetting: function (host, opts, rerender) {
         host.innerHTML = "";
@@ -3176,20 +3656,25 @@
         var c = mk("div", "sb-setting-card");
         if (activeSub === "referee") {
           c.appendChild(mk("h3", "sb-setting-card-title", "경기장 · 라운드 시간 · 선수명"));
-          var r1 = mk("div", "sbe-btn-group");
-          [30, 60, 90, 120].forEach(function (s) {
-            var b = mk("button", "sb-btn sbe-chip-btn" + (refSt.seconds === s ? " is-active" : ""), s + "초");
-            b.type = "button";
-            b.addEventListener("click", function () { Core.audio.click(); refSt.seconds = s; writeStore("ifirst_sb_thu_ref_v1", refSt); rerender(); });
-            r1.appendChild(b);
+          var rc = setRow("경기장");
+          [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach(function (n) {
+            rc.appendChild(chip(n + "경기장", refSt.court === n, function () {
+              refSt.court = n; writeStore("ifirst_sb_thu_ref_v1", refSt); rerender();
+            }));
           });
-          var r2 = mk("div", "sbe-btn-group");
+          var r1 = setRow("라운드 시간");
+          [30, 60, 90, 120].forEach(function (s) {
+            r1.appendChild(chip(s + "초", refSt.seconds === s, function () {
+              refSt.seconds = s; writeStore("ifirst_sb_thu_ref_v1", refSt); rerender();
+            }));
+          });
+          var r2 = setRow("선수명");
           var bIn = mk("input", "sbe-input"); bIn.value = refSt.blueName; bIn.placeholder = "청팀 이름";
           bIn.addEventListener("input", function () { refSt.blueName = bIn.value; writeStore("ifirst_sb_thu_ref_v1", refSt); });
           var rIn = mk("input", "sbe-input"); rIn.value = refSt.redName; rIn.placeholder = "홍팀 이름";
           rIn.addEventListener("input", function () { refSt.redName = rIn.value; writeStore("ifirst_sb_thu_ref_v1", refSt); });
           r2.append(bIn, rIn);
-          c.append(r1, r2);
+          c.append(rc, r1, r2, hwNotice(HW_PHONE + " · 득점 +1/+2/+3/+4/+6, 감점은 짧게 상대 +1 · 길게 상대 +2"));
         } else if (activeSub === "kickcount") {
           c.appendChild(mk("h3", "sb-setting-card-title", "발차기 카운트 프리셋 · 신호 간격 · 종목"));
           var kp = mk("div", "sbe-btn-group");
@@ -3276,52 +3761,161 @@
           klist.appendChild(addBtn);
           c.appendChild(klist);
         } else if (activeSub === "combo") {
-          c.appendChild(mk("h3", "sb-setting-card-title", "발차기 콤보 동작 목록"));
-          var g = mk("div", "sbw-grid-3");
+          c.appendChild(mk("h3", "sb-setting-card-title", "발차기 콤보 동작 목록 · 자동 넘기기"));
+          var ra = setRow("자동 넘기기");
+          ra.appendChild(chip(comboSt.autoOn ? "켜짐" : "꺼짐", comboSt.autoOn, function () {
+            comboSt.autoOn = !comboSt.autoOn; saveCombo(); rerender();
+          }));
+          [2, 3, 4, 5, 6, 8, 10].forEach(function (s) {
+            ra.appendChild(chip(s + "초", comboSt.autoSec === s, function () {
+              comboSt.autoSec = s; saveCombo(); rerender();
+            }));
+          });
+          c.appendChild(ra);
+          var list = mk("div", "sbw-kick-list");
           comboSt.items.forEach(function (mv, i) {
+            var row = mk("div", "sbw-kick-row");
             var inp = mk("input", "sbe-input");
             inp.value = mv;
-            inp.addEventListener("input", function () { comboSt.items[i] = inp.value; writeStore("ifirst_sb_thu_combo_v1", comboSt); });
-            g.appendChild(inp);
+            inp.placeholder = "발차기 이름";
+            inp.addEventListener("input", function () { comboSt.items[i] = inp.value; saveCombo(); });
+            var del = mk("button", "sb-btn sb-btn-danger", "삭제");
+            del.type = "button";
+            del.disabled = comboSt.items.length <= 1;
+            del.addEventListener("click", function () {
+              Core.audio.click();
+              comboSt.items.splice(i, 1);
+              saveCombo();
+              rerender();
+            });
+            row.append(inp, del);
+            list.appendChild(row);
           });
-          c.appendChild(g);
+          var addRow = mk("div", "sbw-kick-row");
+          var addIn = mk("input", "sbe-input");
+          addIn.placeholder = "동작 추가 · 예: 뛰어앞차기";
+          var addBtn = mk("button", "sb-btn sb-btn-primary", "항목 추가");
+          addBtn.type = "button";
+          function addItem() {
+            var txt = addIn.value.trim();
+            if (!txt) return;
+            Core.audio.click();
+            comboSt.items.push(txt);
+            saveCombo();
+            rerender();
+          }
+          addBtn.addEventListener("click", addItem);
+          addIn.addEventListener("keydown", function (e) { if (e.key === "Enter") addItem(); });
+          addRow.append(addIn, addBtn);
+          list.appendChild(addRow);
+          c.appendChild(list);
+          c.appendChild(hwNotice("누적 " + comboSt.total + " COMBO · " + comboTier(comboSt.total) + " · 큰화면 진입만으로는 뽑히지 않아요"));
         } else if (activeSub === "strike") {
-          c.appendChild(mk("h3", "sb-setting-card-title", "타격·파워 챌린지 모드 및 제한 시간"));
-          var rm = mk("div", "sbe-btn-group");
-          [["count", "횟수 챌린지"], ["power", "최고 파워전"], ["vs", "청·홍 파워전"]].forEach(function (m) {
-            var b = mk("button", "sb-btn sbe-mode-btn" + (strikeSt.mode === m[0] ? " is-active" : ""), m[1]);
-            b.type = "button";
-            b.addEventListener("click", function () { Core.audio.click(); strikeSt.mode = m[0]; writeStore("ifirst_sb_thu_strike_v1", strikeSt); rerender(); });
-            rm.appendChild(b);
+          c.appendChild(mk("h3", "sb-setting-card-title", "타격·파워 모드 · 팀 수 · 시간 · 센서 설정"));
+          var rm = setRow("모드");
+          [["count", "횟수 챌린지"], ["power", "최고 파워전"], ["vs", "청·홍 파워전 (홀수 청 · 짝수 홍)"]].forEach(function (m) {
+            rm.appendChild(chip(m[1], strikeSt.mode === m[0], function () {
+              strikeSt.mode = m[0]; writeStore("ifirst_sb_thu_strike_v1", strikeSt); rerender();
+            }));
           });
-          var rt = mk("div", "sbe-btn-group");
+          var rteam = setRow("팀 수");
+          var decBtn = chip("− 팀 줄이기", false, function () {
+            strikeSt.teams = Math.max(1, strikeSt.teams - 1); writeStore("ifirst_sb_thu_strike_v1", strikeSt); rerender();
+          });
+          decBtn.disabled = strikeSt.teams <= 1;
+          var incBtn = chip("+ 팀 추가", false, function () {
+            strikeSt.teams = Math.min(10, strikeSt.teams + 1); writeStore("ifirst_sb_thu_strike_v1", strikeSt); rerender();
+          });
+          incBtn.disabled = strikeSt.teams >= 10;
+          rteam.append(decBtn, mk("span", "sbw-set-label", strikeSt.teams + "팀"), incBtn);
+          var rt = setRow("제한 시간");
           [15, 30, 45, 60].forEach(function (sec) {
-            var b = mk("button", "sb-btn sbe-chip-btn" + (strikeSt.seconds === sec ? " is-active" : ""), sec + "초");
-            b.type = "button";
-            b.addEventListener("click", function () { Core.audio.click(); strikeSt.seconds = sec; writeStore("ifirst_sb_thu_strike_v1", strikeSt); rerender(); });
-            rt.appendChild(b);
+            rt.appendChild(chip(sec + "초", strikeSt.seconds === sec, function () {
+              strikeSt.seconds = sec; writeStore("ifirst_sb_thu_strike_v1", strikeSt); rerender();
+            }));
           });
-          c.append(rm, rt);
+          c.append(rm, rteam, rt);
+          var rs = setRow("센서 설정");
+          [["threshold", "감도 기준 (1~150, 낮을수록 민감)", 1, 150, 1],
+           ["cooldown", "중복 방지 ms (100~2000)", 100, 2000, 10],
+           ["powerScale", "파워 배율 (0.01~3)", 0.01, 3, 0.01]].forEach(function (f) {
+            var lab = mk("label", "sbw-sensor-field");
+            lab.appendChild(mk("span", "sbw-set-label", f[1]));
+            var inp = mk("input", "sbe-input sbw-num-input");
+            inp.type = "number";
+            inp.min = String(f[2]); inp.max = String(f[3]); inp.step = String(f[4]);
+            inp.value = String(sensorSt[f[0]]);
+            inp.addEventListener("change", function () {
+              sensorSt[f[0]] = clampNum(inp.value, f[2], f[3], sensorSt[f[0]]);
+              inp.value = String(sensorSt[f[0]]);
+              saveSensor();
+            });
+            lab.appendChild(inp);
+            rs.appendChild(lab);
+          });
+          c.appendChild(rs);
+          c.appendChild(hwNotice(HW_PHONE + " · 센서 설정은 옛 화면과 같은 키에 저장돼 연결 시 그대로 적용돼요 (" + sensorSummary() + ")"));
         } else if (activeSub === "boss") {
-          c.appendChild(mk("h3", "sb-setting-card-title", "보스 HP 및 제한 시간"));
-          var rb = mk("div", "sbe-btn-group");
-          [300, 500, 1000, 2000].forEach(function (hp) {
-            var b = mk("button", "sb-btn sbe-chip-btn" + (bossSt.hp === hp ? " is-active" : ""), "HP " + hp);
-            b.type = "button";
-            b.addEventListener("click", function () { Core.audio.click(); bossSt.hp = hp; writeStore("ifirst_sb_thu_boss_v1", bossSt); rerender(); });
-            rb.appendChild(b);
+          c.appendChild(mk("h3", "sb-setting-card-title", "보스 선택 · 전투 방식 · HP · 제한 시간"));
+          var rBoss = setRow("보스");
+          BOSSES.forEach(function (b) {
+            rBoss.appendChild(chip(b.emoji + " " + b.name + " (" + b.tier + " · HP " + b.hp.toLocaleString() + " · " + b.sec + "초)",
+              bossSt.bossId === b.id, function () {
+                bossSt.bossId = b.id; bossSt.hp = b.hp; bossSt.seconds = b.sec;
+                writeStore("ifirst_sb_thu_boss_v1", bossSt); rerender();
+              }));
           });
-          c.appendChild(rb);
+          var rMode = setRow("전투 방식");
+          rMode.appendChild(chip("⚔️ 일반 모드 (연타 협동)", bossSt.mode === "normal", function () {
+            bossSt.mode = "normal"; writeStore("ifirst_sb_thu_boss_v1", bossSt); rerender();
+          }));
+          rMode.appendChild(chip("⚡ 파워 모드 (강타 방어막)", bossSt.mode === "power", function () {
+            bossSt.mode = "power"; writeStore("ifirst_sb_thu_boss_v1", bossSt); rerender();
+          }));
+          c.append(rBoss, rMode);
+          if (bossSt.mode === "power") {
+            var rShield = setRow("방어막 컷라인");
+            [100, 150, 180, 220, 260].forEach(function (v) {
+              rShield.appendChild(chip(v + "+", bossSt.minPower === v, function () {
+                bossSt.minPower = v; writeStore("ifirst_sb_thu_boss_v1", bossSt); rerender();
+              }));
+            });
+            c.appendChild(rShield);
+          }
+          var rHp = setRow("보스 HP · 시간");
+          var hpIn = mk("input", "sbe-input sbw-num-input");
+          hpIn.type = "number"; hpIn.min = "500"; hpIn.max = "99999"; hpIn.step = "500";
+          hpIn.value = String(bossSt.hp);
+          hpIn.setAttribute("aria-label", "보스 체력 HP");
+          hpIn.addEventListener("change", function () {
+            bossSt.hp = Math.round(clampNum(hpIn.value, 500, 99999, bossSt.hp));
+            hpIn.value = String(bossSt.hp);
+            writeStore("ifirst_sb_thu_boss_v1", bossSt);
+          });
+          rHp.appendChild(hpIn);
+          [30, 45, 60, 90].forEach(function (sec) {
+            rHp.appendChild(chip(sec + "초", bossSt.seconds === sec, function () {
+              bossSt.seconds = sec; writeStore("ifirst_sb_thu_boss_v1", bossSt); rerender();
+            }));
+          });
+          c.appendChild(rHp);
+          c.appendChild(hwNotice(HW_PHONE + " · 지금은 큰화면에서 사범님이 파워를 입력해 데미지·방어막·크리티컬을 적용하세요"));
         } else {
-          c.appendChild(mk("h3", "sb-setting-card-title", "릴레이 목표 타격 수"));
-          var rr = mk("div", "sbe-btn-group");
-          [50, 100, 150, 200].forEach(function (t) {
-            var b = mk("button", "sb-btn sbe-chip-btn" + (relaySt.target === t ? " is-active" : ""), t + "회");
-            b.type = "button";
-            b.addEventListener("click", function () { Core.audio.click(); relaySt.target = t; writeStore("ifirst_sb_thu_relay_v1", relaySt); rerender(); });
-            rr.appendChild(b);
+          c.appendChild(mk("h3", "sb-setting-card-title", "릴레이 목표 · 제한 시간"));
+          var rr = setRow("결승선 목표");
+          [20, 30, 50, 100].forEach(function (t) {
+            rr.appendChild(chip(t + "회", relaySt.target === t, function () {
+              relaySt.target = t; writeStore("ifirst_sb_thu_relay_v1", relaySt); rerender();
+            }));
           });
-          c.appendChild(rr);
+          var rTime = setRow("제한 시간");
+          [[0, "무제한"], [30, "30초"], [60, "60초"], [90, "90초"]].forEach(function (p) {
+            rTime.appendChild(chip(p[1], relaySt.seconds === p[0], function () {
+              relaySt.seconds = p[0]; writeStore("ifirst_sb_thu_relay_v1", relaySt); rerender();
+            }));
+          });
+          c.append(rr, rTime);
+          c.appendChild(hwNotice(HW_PHONE + " · QR 팀배정(홀수 팀 청 · 짝수 팀 홍)도 함께 준비 중이에요 · 시간 종료 동점은 무승부예요"));
         }
         host.appendChild(c);
         return null;
@@ -3338,83 +3932,166 @@
     };
   }
 
+
   /* ==========================================================================
-   * 5. 금요일 (게임) — 능력 피구 (26종 호환 · 3카드 선택 · 3배 종료음) · 몸으로 말해요
+   * 5. 금요일 (게임) — 능력 피구 · 몸으로 말해요
+   *    옛 데이터 계승: 능력 dojang_arcade_dodge_powers_v3 (app.js와 동일 키),
+   *    주제 ifirst_charades_topics_v2 · 설정 ifirst_charades_prefs_v1 ·
+   *    최근 단어 ifirst_charades_recent_v1 (charades-game.js와 동일 키).
+   *    옛 기본 주제는 charades-game.js의 DojangCharades.DEFAULT_TOPICS(11종)를
+   *    그대로 읽어 복원한다(체크리스트의 "12종"과 달리 실제 옛 데이터는 11종).
    * ======================================================================== */
   function buildFriday() {
     var activeSub = "dodge";
     var POWER_KEY = "dojang_arcade_dodge_powers_v3";
+    var CHAR_TOPICS_KEY = "ifirst_charades_topics_v2";
+    var CHAR_PREFS_KEY = "ifirst_charades_prefs_v1";
+    var CHAR_RECENT_KEY = "ifirst_charades_recent_v1";
     var DEFAULT_POWERS = [
-      { id: "p01", name: "반대 손잡이", desc: "모두 약한 손으로 던져요", tier: "fun", enabled: true },
-      { id: "p02", name: "손이 시려워", desc: "공 잡기를 잠시 쉬어요", tier: "fun", enabled: true },
-      { id: "p03", name: "너도 같이 가자", desc: "아웃될 때 함께 나설 친구 한 명을 골라요", tier: "strategy", enabled: true },
-      { id: "p04", name: "팅팅탱탱", desc: "바닥에 튕긴 공도 잘 살피며 튕겨내요", tier: "fun", enabled: true },
-      { id: "p05", name: "왕 vs 왕", desc: "각 팀 대표끼리 정면 대결을 펼쳐요", tier: "flip", enabled: true },
-      { id: "p06", name: "공이 두 개라고?", desc: "공을 두 개로 늘려 박진감 넘치게 진행해요", tier: "strategy", enabled: true },
-      { id: "p07", name: "헤딩 장인", desc: "머리로 공을 쳐내며 방어해 봐요", tier: "fun", enabled: true },
-      { id: "p08", name: "운명의 짝궁", desc: "짝꿍과 함께 움직이며 서로를 지켜요", tier: "strategy", enabled: true },
-      { id: "p09", name: "잡았다 요놈!", desc: "공을 잡으면 팀 분위기를 단숨에 끌어올려요", tier: "strategy", enabled: true },
-      { id: "p10", name: "한 번 더!!", desc: "연속으로 한 번 더 기회를 얻어요", tier: "strategy", enabled: true },
-      { id: "p11", name: "띠용띠용", desc: "탄력 있게 통통 튀며 공을 피해요", tier: "fun", enabled: true },
-      { id: "p12", name: "티키타카", desc: "짧고 빠른 패스로 호흡을 맞춰요", tier: "strategy", enabled: true },
-      { id: "p13", name: "목숨부자", desc: "여유 목숨으로 든든하게 버텨요", tier: "fun", enabled: true },
-      { id: "p14", name: "마음의 눈", desc: "날아오는 공의 흐름을 집중해서 읽어요", tier: "fun", enabled: true },
-      { id: "p15", name: "황금 몸통", desc: "단단한 몸통 방어로 공을 막아내요", tier: "fun", enabled: true },
-      { id: "p16", name: "깡총깡총", desc: "가볍게 폴짝폴짝 뛰며 공을 피해요", tier: "fun", enabled: true },
-      { id: "p17", name: "스파이크", desc: "강하고 빠른 스파이크 공격을 날려요", tier: "strategy", enabled: true },
-      { id: "p18", name: "코끼리 좀비", desc: "묵직하게 버티며 끝까지 살아남아요", tier: "fun", enabled: true },
-      { id: "p19", name: "황금 엉덩이", desc: "엉덩이까지 든든하게 방어해요", tier: "fun", enabled: true },
-      { id: "p20", name: "황금 손바닥", desc: "손바닥 감각으로 공을 안정적으로 막아내요", tier: "fun", enabled: true },
-      { id: "p21", name: "황금 다리", desc: "빠르고 튼튼한 다리 움직임으로 회피해요", tier: "fun", enabled: true },
-      { id: "p22", name: "운동좀비", desc: "지치지 않고 끝까지 움직여요", tier: "strategy", enabled: true },
-      { id: "p23", name: "깽깽이 피구", desc: "한 발 깽깽이로 균형을 잡으며 피해요", tier: "fun", enabled: true },
-      { id: "p24", name: "쉿! 도서관 피구", desc: "조용하고 차분하게 집중해서 플레이해요", tier: "fun", enabled: true },
-      { id: "p25", name: "두 손 공손히", desc: "두 손을 공손히 모은 자세로 규칙을 지켜요", tier: "fun", enabled: true },
-      { id: "p26", name: "축구왕 슛돌이", desc: "발기술과 스텝으로 재치 있게 움직여요", tier: "fun", enabled: true }
+      { id: "p01", name: "반대 손잡이", desc: "모두 약한 손으로 던져요", tier: "fun", scope: "team", duration: "즉발", enabled: true },
+      { id: "p02", name: "손이 시려워", desc: "공 잡기를 잠시 쉬어요", tier: "fun", scope: "team", duration: "즉발", enabled: true },
+      { id: "p03", name: "너도 같이 가자", desc: "아웃될 때 함께 나설 친구 한 명을 골라요", tier: "strategy", scope: "team", duration: "즉발", enabled: true },
+      { id: "p04", name: "팅팅탱탱", desc: "바닥에 튕긴 공도 잘 살피며 튕겨내요", tier: "fun", scope: "team", duration: "즉발", enabled: true },
+      { id: "p05", name: "왕 vs 왕", desc: "각 팀 대표끼리 정면 대결을 펼쳐요", tier: "flip", scope: "team", duration: "즉발", enabled: true },
+      { id: "p06", name: "공이 두 개라고?", desc: "공을 두 개로 늘려 박진감 넘치게 진행해요", tier: "strategy", scope: "team", duration: "즉발", enabled: true },
+      { id: "p07", name: "헤딩 장인", desc: "머리로 공을 쳐내며 방어해 봐요", tier: "fun", scope: "team", duration: "즉발", enabled: true },
+      { id: "p08", name: "운명의 짝궁", desc: "짝꿍과 함께 움직이며 서로를 지켜요", tier: "strategy", scope: "team", duration: "즉발", enabled: true },
+      { id: "p09", name: "잡았다 요놈!", desc: "공을 잡으면 팀 분위기를 단숨에 끌어올려요", tier: "strategy", scope: "team", duration: "즉발", enabled: true },
+      { id: "p10", name: "한 번 더!!", desc: "연속으로 한 번 더 기회를 얻어요", tier: "strategy", scope: "team", duration: "즉발", enabled: true },
+      { id: "p11", name: "띠용띠용", desc: "탄력 있게 통통 튀며 공을 피해요", tier: "fun", scope: "team", duration: "즉발", enabled: true },
+      { id: "p12", name: "티키타카", desc: "짧고 빠른 패스로 호흡을 맞춰요", tier: "strategy", scope: "team", duration: "즉발", enabled: true },
+      { id: "p13", name: "목숨부자", desc: "여유 목숨으로 든든하게 버텨요", tier: "fun", scope: "team", duration: "즉발", enabled: true },
+      { id: "p14", name: "마음의 눈", desc: "날아오는 공의 흐름을 집중해서 읽어요", tier: "fun", scope: "team", duration: "즉발", enabled: true },
+      { id: "p15", name: "황금 몸통", desc: "단단한 몸통 방어로 공을 막아내요", tier: "fun", scope: "team", duration: "즉발", enabled: true },
+      { id: "p16", name: "깡총깡총", desc: "가볍게 폴짝폴짝 뛰며 공을 피해요", tier: "fun", scope: "team", duration: "즉발", enabled: true },
+      { id: "p17", name: "스파이크", desc: "강하고 빠른 스파이크 공격을 날려요", tier: "strategy", scope: "team", duration: "즉발", enabled: true },
+      { id: "p18", name: "코끼리 좀비", desc: "묵직하게 버티며 끝까지 살아남아요", tier: "fun", scope: "team", duration: "즉발", enabled: true },
+      { id: "p19", name: "황금 엉덩이", desc: "엉덩이까지 든든하게 방어해요", tier: "fun", scope: "team", duration: "즉발", enabled: true },
+      { id: "p20", name: "황금 손바닥", desc: "손바닥 감각으로 공을 안정적으로 막아내요", tier: "fun", scope: "team", duration: "즉발", enabled: true },
+      { id: "p21", name: "황금 다리", desc: "빠르고 튼튼한 다리 움직임으로 회피해요", tier: "fun", scope: "team", duration: "즉발", enabled: true },
+      { id: "p22", name: "운동좀비", desc: "지치지 않고 끝까지 움직여요", tier: "strategy", scope: "team", duration: "즉발", enabled: true },
+      { id: "p23", name: "깽깽이 피구", desc: "한 발 깽깽이로 균형을 잡으며 피해요", tier: "fun", scope: "team", duration: "즉발", enabled: true },
+      { id: "p24", name: "쉿! 도서관 피구", desc: "조용하고 차분하게 집중해서 플레이해요", tier: "fun", scope: "team", duration: "즉발", enabled: true },
+      { id: "p25", name: "두 손 공손히", desc: "두 손을 공손히 모은 자세로 규칙을 지켜요", tier: "fun", scope: "team", duration: "즉발", enabled: true },
+      { id: "p26", name: "축구왕 슛돌이", desc: "발기술과 스텝으로 재치 있게 움직여요", tier: "fun", scope: "team", duration: "즉발", enabled: true }
     ];
-
-    function loadPowers() {
-      try {
-        var raw = JSON.parse(window.localStorage.getItem(POWER_KEY) || "null");
-        if (Array.isArray(raw) && raw.length) return raw;
-      } catch (_e) {}
-      return DEFAULT_POWERS.slice();
-    }
-
-    var dodgeSt = readStore("ifirst_sb_fri_dodge_v1", { seconds: 180 });
     var TIER_STYLE = {
       fun: { label: "💚 재미", color: "#4ade80" },
       strategy: { label: "💛 전략", color: "#facc15" },
       flip: { label: "❤️ 판뒤집기", color: "#fb7185" }
     };
 
-    var CHARADES_TOPICS = {
-      taekwondo: {
-        name: "태권도",
-        words: ["앞차기", "돌려차기", "옆차기", "뒤차기", "내려차기", "송판 격파", "품새", "겨루기", "기합", "도복 입기", "띠 묶기", "줄넘기", "팔굽혀펴기", "앞구르기", "호구 쓰기", "관장님", "사범님", "승급심사", "미트 차기", "다리 찢기", "주춤서기", "학다리서기", "차렷 경례", "버피 테스트"]
-      },
-      animals: {
-        name: "동물",
-        words: ["호랑이", "사자", "코끼리", "기린", "원숭이", "펭귄", "캥거루", "개구리", "토끼", "거북이", "악어", "뱀", "고릴라", "강아지", "고양이", "닭", "오리", "독수리", "상어", "문어", "판다", "치타", "공룡", "돌고래"]
-      },
-      food: {
-        name: "음식",
-        words: ["라면", "떡볶이", "피자", "햄버거", "치킨", "아이스크림", "수박", "바나나", "김밥", "만두", "짜장면", "탕후루", "솜사탕", "팝콘", "스파게티", "삼겹살", "초밥", "붕어빵", "핫도그", "도넛", "귤 까먹기", "레몬 먹기"]
-      },
-      sports: {
-        name: "스포츠·놀이",
-        words: ["축구", "농구", "야구", "배드민턴", "수영", "스키", "스케이트", "볼링", "탁구", "양궁", "복싱", "피구", "술래잡기", "무궁화꽃이피었습니다", "줄다리기", "제기차기", "딱지치기", "자전거 타기", "스케이트보드", "클라이밍"]
-      },
-      jobs: {
-        name: "직업·사물",
-        words: ["소방관", "경찰관", "의사", "요리사", "선생님", "우주비행사", "가수", "마술사", "미용사", "치과의사", "버스 기사", "로봇", "비행기", "청소기", "세탁기", "선풍기", "스마트폰", "카메라", "기타 치기", "드럼 치기"]
-      }
-    };
-    var charSt = readStore("ifirst_sb_fri_char_v1", { topic: "taekwondo", seconds: 90 });
+    function clampSec(v, min, max, fb) {
+      var n = Math.round(Number(v));
+      return isFinite(n) ? Math.max(min, Math.min(max, n)) : fb;
+    }
+    function normPower(p, i) {
+      var s = p && typeof p === "object" ? p : {};
+      return {
+        id: String(s.id || ("p" + String(i + 1).padStart(2, "0"))),
+        name: String(s.name || "새 능력").trim() || "새 능력",
+        desc: String(s.desc != null ? s.desc : (s.description != null ? s.description : "")),
+        tier: TIER_STYLE[s.tier] ? s.tier : "fun",
+        scope: s.scope === "random" ? "random" : "team",
+        duration: String(s.duration || "즉발"),
+        enabled: s.enabled !== false,
+        instantWin: s.instantWin === true
+      };
+    }
+    /* 옛 저장 데이터 계승: app.js loadDodgePowers와 같은 키·같은 정규화.
+       단 scope는 옛 app.js가 team으로 강제하던 것과 달리 저장값을 보존한다
+       (옛 라이브가 다시 읽으면 team으로 읽히므로 호환 문제는 없다). */
+    function loadPowers() {
+      try {
+        var raw = JSON.parse(window.localStorage.getItem(POWER_KEY) || "null");
+        if (Array.isArray(raw) && raw.length) return raw.map(normPower);
+      } catch (_e) {}
+      return DEFAULT_POWERS.map(normPower);
+    }
+    function savePowers(list) {
+      try { window.localStorage.setItem(POWER_KEY, JSON.stringify(list.map(normPower))); } catch (_e) {}
+    }
 
+    var dodgeSt = readStore("ifirst_sb_fri_dodge_v1", { seconds: 180 });
+    dodgeSt.seconds = clampSec(dodgeSt.seconds, 10, 1800, 180);
+    function saveDodgeSt() { writeStore("ifirst_sb_fri_dodge_v1", dodgeSt); }
+
+    /* ── 몸으로 말해요: 옛 주제·설정 계승 ── */
+    function defaultTopics() {
+      var src = window.DojangCharades && Array.isArray(window.DojangCharades.DEFAULT_TOPICS)
+        ? window.DojangCharades.DEFAULT_TOPICS : [];
+      var list = src.filter(function (t) { return t && t.id && t.name && Array.isArray(t.words) && t.words.length; })
+        .map(function (t) {
+          return { id: String(t.id), name: String(t.name), icon: String(t.icon || "🎭"),
+            builtin: t.builtin !== false, words: t.words.map(String) };
+        });
+      if (list.length) return list;
+      /* charades-game.js가 없을 때만 쓰는 최소 폴백 */
+      return [{ id: "taekwondo", name: "태권도", icon: "🥋", builtin: true,
+        words: ["앞차기", "돌려차기", "품새", "겨루기", "기합", "줄넘기", "앞구르기", "송판 격파"] }];
+    }
+    function loadTopics() {
+      try {
+        var saved = JSON.parse(window.localStorage.getItem(CHAR_TOPICS_KEY) || "null");
+        if (Array.isArray(saved) && saved.length) {
+          var list = saved.filter(function (t) { return t && t.id && t.name && Array.isArray(t.words) && t.words.length; })
+            .map(function (t) {
+              return { id: String(t.id), name: String(t.name), icon: String(t.icon || "🎭"),
+                builtin: t.builtin === true,
+                words: t.words.map(function (w) { return String(w).trim(); }).filter(Boolean) };
+            }).filter(function (t) { return t.words.length; });
+          if (list.length) return list;
+        }
+      } catch (_e) {}
+      return defaultTopics();
+    }
+    function saveTopics(list) {
+      try { window.localStorage.setItem(CHAR_TOPICS_KEY, JSON.stringify(list)); } catch (_e) {}
+    }
+    var topics = loadTopics();
+    /* 옛 prefs 우선, 없으면 스케치북 v1 설정(topic/seconds)에서 이관 */
+    var charSt = (function () {
+      var topics0 = topics;
+      try {
+        var p = JSON.parse(window.localStorage.getItem(CHAR_PREFS_KEY) || "null");
+        if (p && typeof p === "object") {
+          var sel = (Array.isArray(p.selected) ? p.selected : [])
+            .filter(function (id) { return topics0.some(function (t) { return t.id === id; }); });
+          return { mode: p.mode === "phone" ? "phone" : "screen",
+            selected: sel.length ? sel : [topics0[0].id],
+            seconds: clampSec(p.duration, 10, 600, 60) };
+        }
+      } catch (_e) {}
+      var sb = readStore("ifirst_sb_fri_char_v1", { topic: "taekwondo", seconds: 90 });
+      var first = topics0.some(function (t) { return t.id === sb.topic; }) ? sb.topic : topics0[0].id;
+      return { mode: "screen", selected: [first], seconds: clampSec(sb.seconds, 10, 600, 90) };
+    })();
+    function saveCharSt() {
+      try {
+        window.localStorage.setItem(CHAR_PREFS_KEY, JSON.stringify({
+          mode: charSt.mode, selected: charSt.selected.slice(), duration: charSt.seconds }));
+      } catch (_e) {}
+      writeStore("ifirst_sb_fri_char_v1", { topic: charSt.selected[0], seconds: charSt.seconds });
+    }
+    function selectedTopics() {
+      var list = topics.filter(function (t) { return charSt.selected.indexOf(t.id) !== -1; });
+      return list.length ? list : topics.slice(0, 1);
+    }
+    function loadRecent() {
+      try {
+        var r = JSON.parse(window.localStorage.getItem(CHAR_RECENT_KEY) || "[]");
+        if (Array.isArray(r)) return r.filter(Array.isArray);
+      } catch (_e) {}
+      return [];
+    }
+
+    var powerEditorOpen = false;
+    var topicEditId = null; /* null | "new" | topic id */
+
+    /* ── 능력 피구 큰화면: 뒤집기 → 선택 → 경기 → 승패 판정 ── */
     function mountDodgeBig(onExit) {
-      var powers = loadPowers().filter(function (p) { return p.enabled !== false; });
-      if (powers.length < 3) powers = DEFAULT_POWERS.slice();
+      var powers = loadPowers().filter(function (p) { return p.enabled; });
+      if (powers.length < 3) powers = DEFAULT_POWERS.map(normPower);
       var chosen = null;
       var rem = dodgeSt.seconds;
       var running = false;
@@ -3437,35 +4114,96 @@
         big.foot.innerHTML = "";
 
         var picks = shuffle(powers).slice(0, 3);
+        var revealed = {};
+        var guide = mk("div", "sbw-fri-guide", "카드를 뒤집어 확인하고, 원하는 카드를 한 번 더 눌러 골라요");
         var grid = mk("div", "sbw-dodge-pick-grid");
-        picks.forEach(function (card) {
-          var meta = TIER_STYLE[card.tier] || TIER_STYLE.fun;
-          var el = mk("button", "sbw-dodge-card");
-          el.type = "button";
-          el.style.setProperty("--d-accent", meta.color);
-          el.append(
-            mk("span", "sbw-dodge-tier", meta.label),
-            mk("div", "sbw-dodge-name", card.name),
-            mk("div", "sbw-dodge-desc", card.desc || "")
-          );
-          el.addEventListener("click", function () {
-            Core.audio.cardFlip();
-            chosen = card;
-            showMatchStage();
-          });
-          grid.appendChild(el);
-        });
-        big.stage.appendChild(grid);
+        var startBtn = mk("button", "sb-btn sb-btn-primary", "이 능력으로 시작");
+        startBtn.type = "button";
+        startBtn.disabled = true;
 
-        var rerollBtn = mk("button", "sb-btn sb-btn-primary", "🔄 능력 3장 다시 뽑기");
+        function paintCards(justFlippedId) {
+          grid.innerHTML = "";
+          picks.forEach(function (card, i) {
+            var meta = TIER_STYLE[card.tier] || TIER_STYLE.fun;
+            var el = mk("button", "sbw-dodge-card");
+            el.type = "button";
+            el.style.setProperty("--d-accent", meta.color);
+            if (!revealed[card.id]) {
+              el.classList.add("is-facedown");
+              el.setAttribute("aria-label", "능력 카드 " + (i + 1) + " 뒤집어서 능력 확인");
+              el.append(
+                mk("span", "sbw-dodge-tier", "아이퍼스트 능력 카드"),
+                mk("div", "sbw-dodge-back-mark", "?"),
+                mk("div", "sbw-dodge-name", "무슨 능력일까?"),
+                mk("span", "sbw-dodge-action", "터치해서 능력 뒤집기 ✦")
+              );
+            } else {
+              var isSel = chosen && chosen.id === card.id;
+              if (isSel) el.classList.add("is-selected");
+              if (justFlippedId === card.id) el.classList.add("is-just-flipped");
+              el.setAttribute("aria-pressed", String(!!isSel));
+              el.append(
+                mk("span", "sbw-dodge-tier", meta.label + (isSel ? " · 👑 선택 확정" : "")),
+                mk("div", "sbw-dodge-name", card.name),
+                mk("div", "sbw-dodge-desc", card.desc || ""),
+                mk("span", "sbw-dodge-tags",
+                  (card.scope === "random" ? "개인 · 랜덤" : "팀 전체") + " · " + card.duration +
+                  (card.instantWin ? " · 즉시 승리 조건" : "")),
+                mk("span", "sbw-dodge-action", isSel ? "✦ 이번 판 능력 확정 ✦" : "이 능력 선택하기 →")
+              );
+            }
+            el.addEventListener("click", function () {
+              if (!revealed[card.id]) {
+                revealed[card.id] = true;
+                Core.audio.cardFlip();
+                paintCards(card.id);
+              } else {
+                chosen = card;
+                startBtn.disabled = false;
+                Core.audio.click();
+                paintCards(null);
+              }
+            });
+            grid.appendChild(el);
+          });
+        }
+        paintCards(null);
+
+        var wrap = mk("div", "sbw-fri-pick-wrap");
+        wrap.append(guide, grid);
+        big.stage.appendChild(wrap);
+
+        var rerollBtn = mk("button", "sb-btn sb-btn-warn", "🔄 능력 3장 다시 뽑기");
         rerollBtn.type = "button";
         rerollBtn.addEventListener("click", function () { Core.audio.cardFlip(); showPickStage(); });
-        big.foot.appendChild(rerollBtn);
+        startBtn.addEventListener("click", function () {
+          if (!chosen) return;
+          Core.audio.start();
+          showMatchStage();
+        });
+        big.foot.append(rerollBtn, startBtn);
+      }
+
+      function finishMatch() {
+        running = false;
+        window.clearInterval(timer);
+        var title = blueOut === redOut ? "무승부!"
+          : (blueOut < redOut ? "청팀 승리!" : "홍팀 승리!");
+        big.showResult({
+          title: title,
+          sub: "⚡ " + chosen.name + " · 청팀 아웃 " + blueOut + " · 홍팀 아웃 " + redOut +
+            " (아웃이 적은 팀이 이겨요)",
+          singleLine: true,
+          retryLabel: "한 번 더",
+          onRetry: showPickStage
+        });
       }
 
       function showMatchStage() {
         big.stage.innerHTML = "";
         big.foot.innerHTML = "";
+        rem = dodgeSt.seconds;
+        blueOut = 0; redOut = 0;
 
         var wrap = mk("div", "sbw-dodge-match");
         var banner = mk("div", "sbw-dodge-banner");
@@ -3480,22 +4218,34 @@
         var clockEl = mk("div", "sb-big-display", formatMMSS(rem));
         clockEl.style.flex = "1 1 0";
 
+        function teamBox(cls, label, get, set) {
+          var box = mk("div", "sbw-dodge-team-box " + cls);
+          var val = mk("span", "", label + " 아웃 " + get());
+          var minus = mk("button", "sb-btn sbw-fri-step", "−1");
+          minus.type = "button";
+          minus.setAttribute("aria-label", label + " 아웃 1개 정정");
+          var plus = mk("button", "sb-btn sbw-fri-step " +
+            (cls === "is-blue" ? "sb-btn-primary" : "sb-btn-danger"), "+1");
+          plus.type = "button";
+          minus.addEventListener("click", function () {
+            if (get() <= 0) return;
+            set(get() - 1);
+            Core.audio.click();
+            val.textContent = label + " 아웃 " + get();
+          });
+          plus.addEventListener("click", function () {
+            set(get() + 1);
+            Core.audio.tick();
+            val.textContent = label + " 아웃 " + get();
+          });
+          box.append(val, minus, plus);
+          return box;
+        }
         var scores = mk("div", "sbw-dodge-scores");
-        var bBox = mk("div", "sbw-dodge-team-box is-blue");
-        var bVal = mk("span", "", "청팀 아웃 " + blueOut);
-        var bPlus = mk("button", "sb-btn sb-btn-primary", "+1");
-        bPlus.type = "button";
-        bPlus.addEventListener("click", function () { Core.audio.tick(); blueOut++; bVal.textContent = "청팀 아웃 " + blueOut; });
-        bBox.append(bVal, bPlus);
-
-        var rBox = mk("div", "sbw-dodge-team-box is-red");
-        var rVal = mk("span", "", "홍팀 아웃 " + redOut);
-        var rPlus = mk("button", "sb-btn sb-btn-danger", "+1");
-        rPlus.type = "button";
-        rPlus.addEventListener("click", function () { Core.audio.tick(); redOut++; rVal.textContent = "홍팀 아웃 " + redOut; });
-        rBox.append(rVal, rPlus);
-        scores.append(bBox, rBox);
-
+        scores.append(
+          teamBox("is-blue", "청팀", function () { return blueOut; }, function (v) { blueOut = v; }),
+          teamBox("is-red", "홍팀", function () { return redOut; }, function (v) { redOut = v; })
+        );
         wrap.append(banner, clockEl, scores);
         big.stage.appendChild(wrap);
 
@@ -3507,6 +4257,8 @@
 
         var toggleBtn = mk("button", "sb-btn sb-btn-primary", "경기 시작");
         toggleBtn.type = "button";
+        var finishBtn = mk("button", "sb-btn sb-btn-success", "종료 · 승패 판정");
+        finishBtn.type = "button";
         var repickBtn = mk("button", "sb-btn sb-btn-warn", "능력 다시 뽑기");
         repickBtn.type = "button";
         var rstBtn = mk("button", "sb-btn", "시간 리셋");
@@ -3530,21 +4282,17 @@
               paintClock();
               if (rem <= 3 && rem > 0) Core.audio.warnTick();
               if (rem <= 0) {
-                running = false;
-                window.clearInterval(timer);
-                // 시간 종료 시 안내 음성 없이 3배 증폭 종료 신호음만 재생
+                /* 시간 종료 시 안내 음성 없이 3배 증폭 종료 신호음만 재생 */
                 Core.audio.endChime(true);
-                big.showResult({
-                  title: "경기 종료!",
-                  sub: "청팀 아웃 " + blueOut + " · 홍팀 아웃 " + redOut,
-                  singleLine: true,
-                  onRetry: showPickStage
-                });
+                finishMatch();
               }
             }, 1000);
           }
         });
-
+        finishBtn.addEventListener("click", function () {
+          Core.audio.endChime(true);
+          finishMatch();
+        });
         repickBtn.addEventListener("click", function () { Core.audio.cardFlip(); showPickStage(); });
         rstBtn.addEventListener("click", function () {
           Core.audio.click();
@@ -3556,107 +4304,495 @@
           paintClock();
         });
 
-        big.foot.append(toggleBtn, repickBtn, rstBtn);
+        big.foot.append(toggleBtn, finishBtn, repickBtn, rstBtn);
         window.requestAnimationFrame(paintClock);
       }
 
       showPickStage();
     }
 
+    /* ── 몸으로 말해요 큰화면: 카운트다운 → 진행(일시정지·폰 머리 센서) → 등급 결과 ── */
+    function rankTitle(count) {
+      if (count >= 20) return "👑 전설의 표현왕";
+      if (count >= 12) return "🔥 환상의 팀워크";
+      if (count >= 6) return "⭐ 몸짓 에이스";
+      return "👏 도전 완료!";
+    }
     function mountCharadesBig(onExit) {
-      var topic = CHARADES_TOPICS[charSt.topic] || CHARADES_TOPICS.taekwondo;
-      var deck = shuffle(topic.words);
+      var sel = selectedTopics();
+      var pool = [];
+      sel.forEach(function (t) {
+        t.words.forEach(function (w) { pool.push({ word: w, topic: t.name }); });
+      });
+      /* 최근 3판에 나온 단어는 풀에 여유가 있을 때 제외(옛 방식 계승) */
+      var recentWords = {};
+      loadRecent().forEach(function (round) {
+        round.forEach(function (w) { recentWords[w] = true; });
+      });
+      var fresh = pool.filter(function (c) { return !recentWords[c.word]; });
+      var deck = shuffle(fresh.length >= 10 ? fresh : pool);
       var idx = 0;
-      var score = 0;
+      var correctWords = [], passedWords = [], shownWords = [];
+      var streak = 0, bestStreak = 0;
       var rem = charSt.seconds;
-      var running = false;
-      var timer = null;
+      var phase = "ready"; /* ready | countdown | playing | paused | result */
+      var timer = null, cdTimer = null;
+      var tiltLock = false;
 
       var hudTime = mk("div", "sb-big-hud-pill", "남은 시간 " + formatMMSS(rem));
-      var hudScore = mk("div", "sb-big-hud-pill", "맞춤 " + score + "개");
+      var hudScore = mk("div", "sb-big-hud-pill", "정답 0 · 패스 0");
       hudScore.style.color = "#34d399";
-
-      var display = mk("div", "sb-big-display", topic.name + " 준비!");
+      var topicTag = mk("div", "sbw-fri-topic-tag", sel.map(function (t) { return t.icon + " " + t.name; }).join(" · "));
+      var display = mk("div", "sb-big-display", "준비!");
+      var guide = mk("div", "sbw-fri-guide",
+        charSt.mode === "phone"
+          ? "📱 폰을 이마에 대세요 · 아래로 숙이면 정답 · 위로 올리면 패스 (버튼 터치도 가능)"
+          : "맞추는 친구들은 화면을 등지고 준비하세요!");
       var startBtn = mk("button", "sb-btn sb-btn-primary", "시작");
       startBtn.type = "button";
-      var passBtn = mk("button", "sb-btn sb-btn-warn", "패스");
+      var passBtn = mk("button", "sb-btn sb-btn-warn", "⏭ 패스");
       passBtn.type = "button";
       passBtn.style.display = "none";
+      var pauseBtn = mk("button", "sb-btn", "일시정지");
+      pauseBtn.type = "button";
+      pauseBtn.style.display = "none";
       var okBtn = mk("button", "sb-btn sb-btn-success", "⭕ 정답!");
       okBtn.type = "button";
       okBtn.style.display = "none";
 
       var big = Core.openBigScreen({
         hasHud: true,
-        isRunning: function () { return running; },
+        isRunning: function () { return phase === "playing" || phase === "countdown"; },
         onExit: onExit,
-        onCleanup: function () { running = false; window.clearInterval(timer); }
+        onCleanup: function () {
+          phase = "result";
+          window.clearInterval(timer);
+          window.clearTimeout(cdTimer);
+          window.removeEventListener("deviceorientation", onTilt);
+        }
       });
 
       function showWord(txt, color) {
         display.textContent = txt;
         display.style.color = color || "#facc15";
-        Core.fitTextInBox(display, big.stage, { min: 56, max: 320, singleLine: "auto", padX: 0.88, padY: 0.8 });
+        Core.fitTextInBox(display, big.stage, { min: 48, max: 320, singleLine: "auto", padX: 0.88, padY: 0.72 });
       }
-
-      function nextCard() {
-        idx++;
-        if (idx >= deck.length) { deck = shuffle(topic.words); idx = 0; }
-        showWord(deck[idx], "#facc15");
-      }
-
-      function resetAll() {
-        running = false;
-        window.clearInterval(timer);
-        score = 0;
-        rem = charSt.seconds;
-        deck = shuffle(topic.words);
-        idx = 0;
+      function paintHud() {
         hudTime.textContent = "남은 시간 " + formatMMSS(rem);
-        hudScore.textContent = "맞춤 0개";
-        startBtn.style.display = "inline-flex";
-        passBtn.style.display = "none";
-        okBtn.style.display = "none";
-        showWord(topic.name + " 준비!", "#ffffff");
+        hudTime.style.color = rem <= 10 && phase === "playing" ? "#fb7185" : "";
+        hudScore.textContent = "정답 " + correctWords.length + " · 패스 " + passedWords.length +
+          (streak >= 2 ? " · 🔥 " + streak + "연속" : "");
       }
-
-      startBtn.addEventListener("click", function () {
-        running = true;
+      function currentCard() {
+        if (idx >= deck.length) {
+          var last = deck.length ? deck[deck.length - 1].word : null;
+          deck = shuffle(pool);
+          if (deck.length > 1 && deck[0].word === last) {
+            var t = deck[0]; deck[0] = deck[1]; deck[1] = t;
+          }
+          idx = 0;
+        }
+        return deck[idx];
+      }
+      function paintCard() {
+        var card = currentCard();
+        if (!card) return;
+        shownWords.push(card.word);
+        topicTag.textContent = card.topic;
+        showWord(card.word, "#facc15");
+        paintHud();
+      }
+      function answer(kind) {
+        if (phase !== "playing") return;
+        var card = currentCard();
+        if (!card) return;
+        if (kind === "correct") {
+          correctWords.push(card.word);
+          streak++;
+          if (streak > bestStreak) bestStreak = streak;
+          Core.audio.fanfare();
+        } else {
+          passedWords.push(card.word);
+          streak = 0;
+          Core.audio.click();
+        }
+        idx++;
+        paintCard();
+      }
+      /* 폰 머리 모드 센서: 옛 charades-game.js onTilt 기준 그대로.
+         HTTPS + 기기 방향 센서 + (iOS) 권한 허용이 필요하며, 안 되면 버튼으로 진행. */
+      function onTilt(e) {
+        if (phase !== "playing") return;
+        var beta = Number(e.beta), gamma = Number(e.gamma);
+        if (!isFinite(beta) && !isFinite(gamma)) return;
+        if (!tiltLock) {
+          if (beta > 55 && beta < 125) return;
+          if (beta <= 42 || (gamma < -48 && gamma > -85)) {
+            tiltLock = true;
+            answer("correct");
+          } else if (beta >= 135 || (gamma > 48 && gamma < 85)) {
+            tiltLock = true;
+            answer("pass");
+          }
+        } else if (beta > 60 && beta < 118 && Math.abs(gamma) < 30) {
+          tiltLock = false;
+        }
+      }
+      function requestMotion() {
+        if (charSt.mode !== "phone") return;
+        try {
+          if (typeof window.DeviceOrientationEvent !== "undefined" &&
+              typeof window.DeviceOrientationEvent.requestPermission === "function") {
+            window.DeviceOrientationEvent.requestPermission().catch(function () {});
+          }
+        } catch (_e) {}
+      }
+      function finish() {
+        phase = "result";
+        window.clearInterval(timer);
+        window.removeEventListener("deviceorientation", onTilt);
+        var rounds = loadRecent();
+        rounds.push(shownWords.slice());
+        try {
+          window.localStorage.setItem(CHAR_RECENT_KEY, JSON.stringify(rounds.slice(-3)));
+        } catch (_e) {}
+        Core.audio.fanfare();
+        big.showResult({
+          retryLabel: "한 번 더",
+          onRetry: resetAll,
+          render: function (main) {
+            main.classList.add("sbw-fri-result");
+            var title = mk("div", "sb-result-title", correctWords.length + "개 맞췄어요!");
+            var rank = mk("div", "sbw-fri-rank",
+              rankTitle(correctWords.length) + (bestStreak >= 3 ? " · 최대 " + bestStreak + "연속" : ""));
+            main.append(title, rank);
+            [["✅ 정답", correctWords, "is-correct"], ["⏭ 패스", passedWords, "is-pass"]]
+              .forEach(function (sec) {
+                var box = mk("div", "sbw-fri-result-sec");
+                box.appendChild(mk("h3", "", sec[0] + " (" + sec[1].length + ")"));
+                var chips = mk("div", "sbw-fri-chips");
+                if (sec[1].length) {
+                  sec[1].forEach(function (w) { chips.appendChild(mk("span", "sbw-fri-chip " + sec[2], w)); });
+                } else {
+                  chips.appendChild(mk("span", "sbw-fri-chip is-empty", "없어요"));
+                }
+                box.appendChild(chips);
+                main.appendChild(box);
+              });
+            title.style.fontSize = "64px";
+          }
+        });
+      }
+      function tick() {
+        rem--;
+        paintHud();
+        if (rem <= 3 && rem > 0) Core.audio.warnTick();
+        if (rem <= 0) finish();
+      }
+      function beginPlay() {
+        phase = "playing";
         startBtn.style.display = "none";
         passBtn.style.display = "inline-flex";
+        pauseBtn.style.display = "inline-flex";
+        pauseBtn.textContent = "일시정지";
         okBtn.style.display = "inline-flex";
-        Core.audio.start();
-        showWord(deck[idx], "#facc15");
-        timer = window.setInterval(function () {
-          rem--;
-          hudTime.textContent = "남은 시간 " + formatMMSS(rem);
-          if (rem <= 3 && rem > 0) Core.audio.warnTick();
-          if (rem <= 0) {
-            running = false;
-            window.clearInterval(timer);
-            Core.audio.fanfare();
-            big.showResult({
-              sub: "몸으로 말해요 (" + topic.name + ")",
-              title: "총 " + score + "개 성공!",
-              singleLine: true,
-              onRetry: resetAll
-            });
+        if (charSt.mode === "phone") {
+          tiltLock = false;
+          window.addEventListener("deviceorientation", onTilt);
+        }
+        paintCard();
+        timer = window.setInterval(tick, 1000);
+      }
+      function resetAll() {
+        phase = "ready";
+        window.clearInterval(timer);
+        window.clearTimeout(cdTimer);
+        window.removeEventListener("deviceorientation", onTilt);
+        deck = shuffle(fresh.length >= 10 ? fresh : pool);
+        idx = 0;
+        correctWords = []; passedWords = []; shownWords = [];
+        streak = 0; bestStreak = 0;
+        rem = charSt.seconds;
+        topicTag.textContent = sel.map(function (t) { return t.icon + " " + t.name; }).join(" · ");
+        startBtn.style.display = "inline-flex";
+        passBtn.style.display = "none";
+        pauseBtn.style.display = "none";
+        okBtn.style.display = "none";
+        paintHud();
+        showWord("준비!", "#ffffff");
+      }
+      startBtn.addEventListener("click", function () {
+        if (phase !== "ready") return;
+        requestMotion();
+        phase = "countdown";
+        startBtn.style.display = "none";
+        var step = 3;
+        function paintStep() {
+          if (phase !== "countdown") return;
+          if (step > 0) {
+            showWord(String(step), "#ffffff");
+            Core.audio.warnTick();
+            step--;
+            cdTimer = window.setTimeout(paintStep, 800);
+          } else {
+            showWord("출발!", "#34d399");
+            Core.audio.start();
+            cdTimer = window.setTimeout(beginPlay, 500);
           }
-        }, 1000);
+        }
+        paintStep();
       });
-
-      passBtn.addEventListener("click", function () { Core.audio.click(); nextCard(); });
-      okBtn.addEventListener("click", function () {
-        score++;
-        hudScore.textContent = "맞춤 " + score + "개";
-        Core.audio.fanfare();
-        nextCard();
+      pauseBtn.addEventListener("click", function () {
+        if (phase === "playing") {
+          phase = "paused";
+          window.clearInterval(timer);
+          pauseBtn.textContent = "계속";
+          showWord("일시정지", "#ffffff");
+          Core.audio.click();
+        } else if (phase === "paused") {
+          phase = "playing";
+          pauseBtn.textContent = "일시정지";
+          var card = currentCard();
+          if (card) showWord(card.word, "#facc15");
+          Core.audio.click();
+          timer = window.setInterval(tick, 1000);
+        }
       });
+      passBtn.addEventListener("click", function () { answer("pass"); });
+      okBtn.addEventListener("click", function () { answer("correct"); });
 
+      var wrap = mk("div", "sbw-fri-char-wrap");
+      wrap.append(topicTag, display, guide);
       big.hud.append(hudTime, hudScore);
-      big.stage.appendChild(display);
-      big.foot.append(startBtn, passBtn, okBtn);
+      big.stage.appendChild(wrap);
+      big.foot.append(passBtn, pauseBtn, startBtn, okBtn);
       window.requestAnimationFrame(resetAll);
+    }
+
+    /* ── 설정 화면 ── */
+    function timeDirectRow(currentSec, min, max, onApply) {
+      var row = mk("div", "sbw-fri-direct");
+      var minInp = mk("input", "sbe-input sbw-fri-num");
+      minInp.type = "number"; minInp.min = "0"; minInp.max = "30"; minInp.inputMode = "numeric";
+      minInp.value = String(Math.floor(currentSec / 60));
+      minInp.setAttribute("aria-label", "분 직접 입력");
+      var secInp = mk("input", "sbe-input sbw-fri-num");
+      secInp.type = "number"; secInp.min = "0"; secInp.max = "59"; secInp.inputMode = "numeric";
+      secInp.value = String(currentSec % 60);
+      secInp.setAttribute("aria-label", "초 직접 입력");
+      var apply = mk("button", "sb-btn sbe-chip-btn", "직접 입력 적용");
+      apply.type = "button";
+      apply.addEventListener("click", function () {
+        var total = clampSec((Number(minInp.value) || 0) * 60 + (Number(secInp.value) || 0), min, max, currentSec);
+        Core.audio.click();
+        onApply(total);
+      });
+      row.append(minInp, mk("span", "sbw-fri-unit", "분"), secInp, mk("span", "sbw-fri-unit", "초"), apply);
+      return row;
+    }
+
+    function mountDodgeSetting(host, rerender) {
+      var c = mk("div", "sb-setting-card");
+      var powers = loadPowers();
+      var enabledCount = powers.filter(function (p) { return p.enabled; }).length;
+      c.appendChild(mk("h3", "sb-setting-card-title",
+        "능력 피구 경기 시간 · 능력 " + powers.length + "종 중 " + enabledCount + "종 사용" +
+        (enabledCount < 3 ? " (3종 미만이면 기본 26종으로 진행)" : "")));
+      var r = mk("div", "sbe-btn-group");
+      [120, 180, 240, 300].forEach(function (s) {
+        var b = mk("button", "sb-btn sbe-chip-btn" + (dodgeSt.seconds === s ? " is-active" : ""), (s / 60) + "분");
+        b.type = "button";
+        b.addEventListener("click", function () {
+          Core.audio.click(); dodgeSt.seconds = s; saveDodgeSt(); rerender();
+        });
+        r.appendChild(b);
+      });
+      c.append(r, timeDirectRow(dodgeSt.seconds, 10, 1800, function (total) {
+        dodgeSt.seconds = total; saveDodgeSt(); rerender();
+      }));
+      var editBtn = mk("button", "sb-btn sbe-mode-btn" + (powerEditorOpen ? " is-active" : ""),
+        powerEditorOpen ? "능력 편집기 닫기" : "✏️ 능력 편집기 (추가·수정·삭제)");
+      editBtn.type = "button";
+      editBtn.addEventListener("click", function () {
+        Core.audio.click(); powerEditorOpen = !powerEditorOpen; rerender();
+      });
+      c.appendChild(editBtn);
+      host.appendChild(c);
+
+      if (powerEditorOpen) {
+        var ec = mk("div", "sb-setting-card sbw-fri-editor-card");
+        if (window.DodgeEditor && typeof window.DodgeEditor.mount === "function") {
+          /* 옛 dodge-editor.js 재사용: 저장 키가 같아 옛 라이브와 편집분이 공유된다 */
+          window.DodgeEditor.mount(ec, {
+            cards: loadPowers(),
+            onSave: function (cards) {
+              savePowers(cards);
+              powerEditorOpen = false;
+              rerender();
+            },
+            onReset: function () {
+              savePowers(DEFAULT_POWERS);
+              powerEditorOpen = false;
+              rerender();
+            },
+            onCancel: function () { powerEditorOpen = false; rerender(); }
+          });
+        } else {
+          ec.appendChild(mk("p", "sbe-hint", "능력 편집기를 불러오지 못했어요. 새로고침 후 다시 열어 주세요."));
+        }
+        host.appendChild(ec);
+      }
+    }
+
+    function mountCharSetting(host, rerender) {
+      var c = mk("div", "sb-setting-card");
+      c.appendChild(mk("h3", "sb-setting-card-title",
+        "몸으로 말해요 · 주제 " + topics.length + "종 (여러 개 선택 가능)"));
+      var rm = mk("div", "sbe-btn-group");
+      [["screen", "📺 큰 화면 모드"], ["phone", "📱 폰 머리 모드"]].forEach(function (p) {
+        var b = mk("button", "sb-btn sbe-mode-btn" + (charSt.mode === p[0] ? " is-active" : ""), p[1]);
+        b.type = "button";
+        b.addEventListener("click", function () {
+          Core.audio.click(); charSt.mode = p[0]; saveCharSt(); rerender();
+        });
+        rm.appendChild(b);
+      });
+      c.appendChild(rm);
+      if (charSt.mode === "phone") {
+        c.appendChild(mk("p", "sbe-hint",
+          "폰을 이마에 대고 아래로 숙이면 정답, 위로 올리면 패스예요. 센서가 안 되면 큰화면 버튼으로 진행할 수 있어요."));
+      }
+      var rt = mk("div", "sbe-btn-group");
+      topics.forEach(function (t) {
+        var on = charSt.selected.indexOf(t.id) !== -1;
+        var b = mk("button", "sb-btn sbe-mode-btn" + (on ? " is-active" : ""),
+          t.icon + " " + t.name + " (" + t.words.length + ")");
+        b.type = "button";
+        b.setAttribute("aria-pressed", String(on));
+        b.addEventListener("click", function () {
+          Core.audio.click();
+          if (on) {
+            if (charSt.selected.length <= 1) return;
+            charSt.selected = charSt.selected.filter(function (id) { return id !== t.id; });
+          } else {
+            charSt.selected.push(t.id);
+          }
+          saveCharSt(); rerender();
+        });
+        rt.appendChild(b);
+      });
+      c.appendChild(rt);
+      var rs = mk("div", "sbe-btn-group");
+      [30, 60, 90, 120].forEach(function (sec) {
+        var b = mk("button", "sb-btn sbe-chip-btn" + (charSt.seconds === sec ? " is-active" : ""), sec + "초");
+        b.type = "button";
+        b.addEventListener("click", function () {
+          Core.audio.click(); charSt.seconds = sec; saveCharSt(); rerender();
+        });
+        rs.appendChild(b);
+      });
+      c.append(rs, timeDirectRow(charSt.seconds, 10, 600, function (total) {
+        charSt.seconds = total; saveCharSt(); rerender();
+      }));
+      var editRow = mk("div", "sbe-btn-group");
+      var newBtn = mk("button", "sb-btn sbe-chip-btn" + (topicEditId === "new" ? " is-active" : ""), "＋ 새 주제");
+      newBtn.type = "button";
+      newBtn.addEventListener("click", function () {
+        Core.audio.click(); topicEditId = topicEditId === "new" ? null : "new"; rerender();
+      });
+      editRow.appendChild(newBtn);
+      selectedTopics().forEach(function (t) {
+        var b = mk("button", "sb-btn sbe-chip-btn" + (topicEditId === t.id ? " is-active" : ""),
+          "✏️ " + t.name + " 수정");
+        b.type = "button";
+        b.addEventListener("click", function () {
+          Core.audio.click(); topicEditId = topicEditId === t.id ? null : t.id; rerender();
+        });
+        editRow.appendChild(b);
+      });
+      var resetBtn = mk("button", "sb-btn sbe-chip-btn", "기본 주제 복원");
+      resetBtn.type = "button";
+      resetBtn.addEventListener("click", function () {
+        Core.audio.click();
+        topics = defaultTopics();
+        saveTopics(topics);
+        charSt.selected = charSt.selected.filter(function (id) {
+          return topics.some(function (t) { return t.id === id; });
+        });
+        if (!charSt.selected.length) charSt.selected = [topics[0].id];
+        topicEditId = null;
+        saveCharSt(); rerender();
+      });
+      editRow.appendChild(resetBtn);
+      c.appendChild(editRow);
+      host.appendChild(c);
+
+      if (topicEditId) {
+        var existing = topicEditId === "new" ? null
+          : topics.filter(function (t) { return t.id === topicEditId; })[0];
+        if (topicEditId !== "new" && !existing) { topicEditId = null; return; }
+        var ec = mk("div", "sb-setting-card");
+        ec.appendChild(mk("h3", "sb-setting-card-title",
+          existing ? "「" + existing.name + "」 주제 수정" : "새 주제 만들기"));
+        var nameInp = mk("input", "sbe-input sbw-fri-topic-name");
+        nameInp.type = "text"; nameInp.maxLength = 20;
+        nameInp.placeholder = "주제 이름";
+        nameInp.value = existing ? existing.name : "";
+        var wordsTa = mk("textarea", "sbe-textarea sbw-fri-topic-words");
+        wordsTa.rows = 5;
+        wordsTa.placeholder = "단어를 쉼표나 줄바꿈으로 나눠 입력 (최소 3개)";
+        wordsTa.value = existing ? existing.words.join(", ") : "";
+        var msg = mk("p", "sbe-hint", "");
+        var btnRow = mk("div", "sbe-btn-group");
+        var saveBtn = mk("button", "sb-btn sbe-chip-btn sb-btn-primary", "저장");
+        saveBtn.type = "button";
+        saveBtn.addEventListener("click", function () {
+          var name = nameInp.value.trim();
+          var seen = {};
+          var words = wordsTa.value.split(/[,\n]/)
+            .map(function (w) { return w.trim(); })
+            .filter(function (w) { if (!w || seen[w]) return false; seen[w] = true; return true; });
+          if (!name) { msg.textContent = "주제 이름을 입력해 주세요."; return; }
+          if (words.length < 3) { msg.textContent = "단어를 최소 3개 이상 입력해 주세요."; return; }
+          if (existing) {
+            existing.name = name;
+            existing.words = words;
+          } else {
+            var nid = "custom-" + Date.now().toString(36);
+            topics.push({ id: nid, name: name, icon: "🎭", builtin: false, words: words });
+            charSt.selected.push(nid);
+          }
+          saveTopics(topics);
+          saveCharSt();
+          topicEditId = null;
+          Core.audio.click();
+          rerender();
+        });
+        btnRow.appendChild(saveBtn);
+        if (existing && !existing.builtin) {
+          var delBtn = mk("button", "sb-btn sbe-chip-btn sb-btn-danger", "주제 삭제");
+          delBtn.type = "button";
+          delBtn.addEventListener("click", function () {
+            topics = topics.filter(function (t) { return t.id !== existing.id; });
+            charSt.selected = charSt.selected.filter(function (id) { return id !== existing.id; });
+            if (!charSt.selected.length && topics.length) charSt.selected = [topics[0].id];
+            saveTopics(topics);
+            saveCharSt();
+            topicEditId = null;
+            Core.audio.click();
+            rerender();
+          });
+          btnRow.appendChild(delBtn);
+        }
+        var cancelBtn = mk("button", "sb-btn sbe-chip-btn", "취소");
+        cancelBtn.type = "button";
+        cancelBtn.addEventListener("click", function () {
+          Core.audio.click(); topicEditId = null; rerender();
+        });
+        btnRow.appendChild(cancelBtn);
+        ec.append(nameInp, wordsTa, msg, btnRow);
+        host.appendChild(ec);
+      }
     }
 
     return {
@@ -3675,36 +4811,8 @@
         subCard.appendChild(subRow);
         host.appendChild(subCard);
 
-        var c = mk("div", "sb-setting-card");
-        if (activeSub === "dodge") {
-          c.appendChild(mk("h3", "sb-setting-card-title", "능력 피구 경기 시간 (26종 능력 자동 연동)"));
-          var r = mk("div", "sbe-btn-group");
-          [120, 180, 240, 300].forEach(function (s) {
-            var b = mk("button", "sb-btn sbe-chip-btn" + (dodgeSt.seconds === s ? " is-active" : ""), (s / 60) + "분");
-            b.type = "button";
-            b.addEventListener("click", function () { Core.audio.click(); dodgeSt.seconds = s; writeStore("ifirst_sb_fri_dodge_v1", dodgeSt); rerender(); });
-            r.appendChild(b);
-          });
-          c.appendChild(r);
-        } else {
-          c.appendChild(mk("h3", "sb-setting-card-title", "초등학생용 주제 5종 및 제한 시간"));
-          var rt = mk("div", "sbe-btn-group");
-          Object.keys(CHARADES_TOPICS).forEach(function (tk) {
-            var b = mk("button", "sb-btn sbe-mode-btn" + (charSt.topic === tk ? " is-active" : ""), CHARADES_TOPICS[tk].name);
-            b.type = "button";
-            b.addEventListener("click", function () { Core.audio.click(); charSt.topic = tk; writeStore("ifirst_sb_fri_char_v1", charSt); rerender(); });
-            rt.appendChild(b);
-          });
-          var rs = mk("div", "sbe-btn-group");
-          [60, 90, 120, 180].forEach(function (sec) {
-            var b = mk("button", "sb-btn sbe-chip-btn" + (charSt.seconds === sec ? " is-active" : ""), sec + "초");
-            b.type = "button";
-            b.addEventListener("click", function () { Core.audio.click(); charSt.seconds = sec; writeStore("ifirst_sb_fri_char_v1", charSt); rerender(); });
-            rs.appendChild(b);
-          });
-          c.append(rt, rs);
-        }
-        host.appendChild(c);
+        if (activeSub === "dodge") mountDodgeSetting(host, rerender);
+        else mountCharSetting(host, rerender);
         return null;
       },
 
