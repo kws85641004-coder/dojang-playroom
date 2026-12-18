@@ -84,10 +84,11 @@
     const status = el('p', 'de-status'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
     const footer = el('footer', 'de-footer');
     const actions = el('div', 'de-actions');
+    const copyData = el('button', 'de-button de-copy-data', '데이터 복사'); copyData.type = 'button';
     const reset = el('button', 'de-button de-reset', '기본 목록 복원'); reset.type = 'button';
     const cancel = el('button', 'de-button de-cancel', '취소'); cancel.type = 'button';
     const save = el('button', 'de-button de-save', '저장'); save.type = 'button';
-    actions.append(reset, cancel, save); footer.append(actions);
+    actions.append(copyData, reset, cancel, save); footer.append(actions);
     root.append(header, columns, status, footer); container.append(root);
     function current() { return selected >= 0 ? draft[selected] : null; }
     function setStatus(text, isError) { status.textContent = text || ''; status.classList.toggle('is-error', !!isError); }
@@ -106,6 +107,21 @@
         return result;
       });
     }
+    listen(copyData, 'click', function () {
+      capture();
+      const text = JSON.stringify(exportCards());
+      const done = function () { setStatus('능력 데이터를 복사했어요. 새 앱 능력피구 편집에서 데이터 붙여넣기를 누르세요.'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(); });
+      } else fallbackCopy();
+      function fallbackCopy() {
+        const ta = doc.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        doc.body.append(ta); ta.select();
+        try { doc.execCommand('copy'); done(); } catch (e) { setStatus('복사에 실패했어요.', true); }
+        ta.remove();
+      }
+    });
     function render() {
       list.replaceChildren();
       count.textContent = draft.length + '개 등록 · ' + draft.filter(function (x) { return x.enabled; }).length + '개 활성화';
