@@ -4,7 +4,6 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { handleContest } = require('./poomsae-contest-api');
 const { handleAnnualFitness } = require('./annual-fitness');
-const { handleAnnualTimeline } = require('./annual-timeline-api');
 const { createVehicleTracker } = require('./vehicle-tracker-api');
 const { createFaceStore, profileId, metadata: faceMetadata, faceError, MAX_BODY_BYTES: FACE_BODY_BYTES } = require('./face-profiles');
 
@@ -26,7 +25,7 @@ let cachedAccessTokenUntil = 0;
 const types = {
   '.wav': 'audio/wav', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.png': 'image/png', '.webmanifest': 'application/manifest+json; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp3': 'audio/mpeg', '.json': 'application/json; charset=utf-8'
+  '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.json': 'application/json; charset=utf-8'
 };
 
 const publicFiles = new Set([
@@ -42,11 +41,6 @@ publicFiles.add('/vehicle-gps.html');
 publicFiles.add('/vehicle-gps.js');
 publicFiles.add('/vehicle-gps.css');
 publicFiles.add('/models/mobilefacenet.onnx');
-for (const extra of [
-  '/boss-golem.jpg', '/boss-tiger.jpg', '/boss-dragon.jpg', '/boss-demon.jpg',
-  '/boss-golem-char.png', '/boss-tiger-char.png', '/boss-dragon-char.png', '/boss-demon-char.png',
-  '/bgm-stairs-1.mp3', '/bgm-stairs-2.mp3'
-]) publicFiles.add(extra);
 for (const match of fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/(?:href|src)="(\/[^"#?]+)(?:[?#][^"]*)?"/g)) {
   publicFiles.add(match[1]);
 }
@@ -885,7 +879,7 @@ const vehicleTracker = createVehicleTracker({
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (req.method === 'OPTIONS') {
-    res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,X-Spec-Session,X-Coach-Token,X-Participant-Token,X-Referee-Token,X-Vehicle-Token' });
+    res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,X-Spec-Session,X-Coach-Token,X-Participant-Token,X-Referee-Token,X-Vehicle-Token' });
     return res.end();
   }
 
@@ -950,10 +944,6 @@ const server = http.createServer(async (req, res) => {
         json, readBody, readValues, writeValues, getSheetMetadata, ensureDataTab, appendValues,
         sheetsRequest, spreadsheetEndpoint, loadRoster, resolveSpreadsheetId, listConfiguredSheets,
         koreanDate: () => today, isValidDateString
-      })) return;
-      if (url.pathname === '/api/spec/timeline' && await handleAnnualTimeline(req, res, url, {
-        json, readBody, readValues, writeValues, getSheetMetadata, ensureDataTab, appendValues,
-        resolveSpreadsheetId, listConfiguredSheets
       })) return;
 
       if (req.method === 'GET' && url.pathname === '/api/spec/roster') {
@@ -1068,7 +1058,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 404, { error: 'not_found' });
     }
 
-    const match = url.pathname.match(/^\/api\/session\/([A-Z0-9]+)\/(events|join|leave|heartbeat|participants-reset|kick|kick-sync|kick-settings|kick-reset|kick-remove|arena-sync|arena-score|arena-control|referee-connect|referee-leave|referee-action|referees-reset-all|reconnect-phones)$/i);
+    const match = url.pathname.match(/^\/api\/session\/([A-Z0-9]+)\/(events|join|leave|heartbeat|participants-reset|kick|kick-sync|kick-settings|kick-reset|kick-remove|arena-sync|arena-score|arena-control|referee-connect|referee-leave|referee-action|referees-reset-all)$/i);
     if (match) {
       const code = match[1].toUpperCase();
       const action = match[2].toLowerCase();
@@ -1090,13 +1080,6 @@ const server = http.createServer(async (req, res) => {
         const data = await readBody(req);
         const id = String(data.id || crypto.randomUUID()).slice(0, 50);
         if (!/^[A-Za-z0-9_-]{1,50}$/.test(id)) return json(res, 400, { error: 'invalid_participant_id' });
-        // The QR carries the current join token. Participants-reset rotates it,
-        // so an old QR (or a reconnect from a reset phone) can never rejoin;
-        // only the new QR the coach shows afterwards lets phones in. A phone
-        // that merely dropped (unstable network / accidental exit) still holds
-        // the current token, so its reconnect button keeps working.
-        if (!safeEqual(data.joinToken || '', session.joinToken || '')) return json(res, 403, { error: 'join_closed' });
-        if (session.bannedParticipantIds.has(id)) return json(res, 403, { error: 'join_closed' });
         const existing = session.people[id];
         const existingToken = session.participantTokens.get(id);
         if ((existing || req.headers['x-participant-token']) && !hasCapability(req, 'x-participant-token', existingToken)) {
@@ -1112,14 +1095,8 @@ const server = http.createServer(async (req, res) => {
         const participantToken = existingToken || crypto.randomBytes(24).toString('base64url');
         const person = existing || { id, team, name: `${team}팀`, hits: 0, best: 0, power: 0, sensorOverride: null };
         refreshPersonSettings(session, person);
-        const seenNow = Date.now();
-        person.lastSeen = seenNow;
-        if (Number.isFinite(Number(data.battery)) && data.battery !== null && data.battery !== '') {
-          person.battery = Math.max(0, Math.min(100, Math.round(Number(data.battery))));
-          person.batteryCharging = Boolean(data.batteryCharging);
-        }
         session.participantTokens.set(id, participantToken);
-        session.participantSeen.set(id, seenNow);
+        session.participantSeen.set(id, Date.now());
         session.people[id] = person;
         emit(session, sessionSnapshot(session));
         return json(res, 200, { person, participantToken, kickState: session.kickState });
@@ -1138,21 +1115,7 @@ const server = http.createServer(async (req, res) => {
           emit(session, sessionSnapshot(session));
           return json(res, 200, { ok: true });
         }
-        const hbNow = Date.now();
-        session.participantSeen.set(id, hbNow);
-        if (session.people[id]) {
-          const person = session.people[id];
-          person.lastSeen = hbNow;
-          if (Number.isFinite(Number(data.battery)) && data.battery !== null && data.battery !== '') {
-            const level = Math.max(0, Math.min(100, Math.round(Number(data.battery))));
-            const charging = Boolean(data.batteryCharging);
-            const wasLow = typeof person.battery === 'number' && person.battery <= 20 && !person.batteryCharging;
-            const isLow = level <= 20 && !charging;
-            person.battery = level;
-            person.batteryCharging = charging;
-            if (wasLow !== isLow) emit(session, sessionSnapshot(session));
-          }
-        }
+        session.participantSeen.set(id, Date.now());
         return json(res, 200, { person: session.people[id], kickState: session.kickState });
       }
       if (req.method === 'POST' && action === 'participants-reset') {
@@ -1160,15 +1123,10 @@ const server = http.createServer(async (req, res) => {
         session.people = {};
         session.participantTokens.clear();
         session.participantSeen.clear();
-        session.bannedParticipantIds.clear();
-        // Rotate the QR join token: every QR/reconnect from before this reset
-        // is dead. The new token goes only to the coach response, never into
-        // the broadcast snapshot phones can read.
-        session.joinToken = crypto.randomBytes(18).toString('base64url');
         session.kickState.running = false;
         session.kickState.roundId += 1;
         emit(session, sessionSnapshot(session, 'participants-reset'));
-        return json(res, 200, { ...sessionSnapshot(session, 'participants-reset'), joinToken: session.joinToken });
+        return json(res, 200, sessionSnapshot(session, 'participants-reset'));
       }
       if (req.method === 'POST' && action === 'kick') {
         const data = await readBody(req);
@@ -1248,17 +1206,6 @@ const server = http.createServer(async (req, res) => {
         emit(session, snapshot);
         return json(res, 200, snapshot);
       }
-      if (req.method === 'POST' && action === 'reconnect-phones') {
-        if (!hasCapability(req, 'x-coach-token', session.coachToken)) return json(res, 403, { error: 'coach_token_required' });
-        const data = await readBody(req).catch(() => ({}));
-        const mode = ['kick', 'referee'].includes(data.mode) ? data.mode : 'all';
-        const team = Number.isInteger(Number(data.team)) && Number(data.team) >= 1 ? Number(data.team) : null;
-        const personId = typeof data.personId === 'string' && data.personId.trim() ? data.personId.trim() : null;
-        const court = Number.isInteger(Number(data.court)) && Number(data.court) >= 1 && Number(data.court) <= 10 ? Number(data.court) : null;
-        const requestedAt = Date.now();
-        emit(session, { type: 'reconnect-request', mode, team, personId, court, requestedAt, people: session.people, kickState: session.kickState, arenas: session.arenas });
-        return json(res, 200, { ok: true, mode, team, personId, court, requestedAt, people: session.people, kickState: session.kickState, arenas: session.arenas });
-      }
       if (req.method === 'POST' && action === 'kick-reset') {
         if (!hasCapability(req, 'x-coach-token', session.coachToken)) return json(res, 403, { error: 'coach_token_required' });
         session.kickState.running = false;
@@ -1280,9 +1227,6 @@ const server = http.createServer(async (req, res) => {
           if (found) targetId = found.id;
         }
         if (!targetId || !session.people[targetId]) return json(res, 404, { error: 'participant_not_found' });
-        // A coach-removed phone stays out until the next participants-reset
-        // opens a new QR; accidental drops never land on this list.
-        session.bannedParticipantIds.add(targetId);
         removeParticipant(session, targetId);
         const snapshot = sessionSnapshot(session, 'kick-remove');
         emit(session, snapshot);
@@ -1479,7 +1423,7 @@ const server = http.createServer(async (req, res) => {
       const code = crypto.randomBytes(6).toString('hex').toUpperCase();
       const coachToken = crypto.randomBytes(32).toString('base64url');
       const refereeTokens = Object.fromEntries(Array.from({ length: 10 }, (_, index) => [index + 1, crypto.randomBytes(24).toString('base64url')]));
-      const session = { code, coachToken, joinToken: crypto.randomBytes(18).toString('base64url'), bannedParticipantIds: new Set(), refereeTokens, refereeRooms: new Map(), participantTokens: new Map(), participantSeen: new Map(), people: {}, arenas: createInitialArenas(), kickState: createInitialKickState(), clients: new Set(), created: Date.now() };
+      const session = { code, coachToken, refereeTokens, refereeRooms: new Map(), participantTokens: new Map(), participantSeen: new Map(), people: {}, arenas: createInitialArenas(), kickState: createInitialKickState(), clients: new Set(), created: Date.now() };
       // Defaults are initialized before the session/link is published, so a
       // late reconnect or incoming participant can never be overwritten.
       if (data.kickDefaults) Object.assign(session.kickState, sensorSettings(data.kickDefaults));
@@ -1491,7 +1435,7 @@ const server = http.createServer(async (req, res) => {
           sessions.delete(code);
         }
       }, 8 * 60 * 60 * 1000);
-      return json(res, 200, { code, coachToken, joinToken: session.joinToken, refereeTokens, arenas: session.arenas, kickState: session.kickState });
+      return json(res, 200, { code, coachToken, refereeTokens, arenas: session.arenas, kickState: session.kickState });
     }
 
     if (req.method === 'GET') {
