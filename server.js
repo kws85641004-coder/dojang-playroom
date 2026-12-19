@@ -578,7 +578,7 @@ function normalizeRecord(input) {
   const date = String(value.date || '').trim().slice(0, 30);
   const studentName = String(value.studentName || '').trim().slice(0, 60);
   const kindRaw = String(value.kind || '스펙').trim();
-  const kind = ['행사', '심사', '기타', '스펙'].includes(kindRaw) ? kindRaw : '스펙';
+  const kind = ['행사', '대회', '심사', '체험학습', '합숙', '기타', '스펙'].includes(kindRaw) ? kindRaw : '스펙';
   const title = String(value.title || '').trim().slice(0, 120);
   const result = String(value.result || '').trim().slice(0, 120);
   const memo = String(value.memo || '').trim().slice(0, 500);
